@@ -1,0 +1,5898 @@
+/*! normalize.css v3.0.3 | MIT License | github.com/necolas/normalize.css */html{font-family:sans-serif;-ms-text-size-adjust:100%;-webkit-text-size-adjust:100%}body{margin:0}article,aside,details,figcaption,figure,footer,header,hgroup,main,menu,nav,section,summary{display:block}audio,canvas,progress,video{display:inline-block;vertical-align:baseline}audio:not([controls]){display:none;height:0}[hidden],template{display:none}a{background-color:transparent}a:active,a:hover{outline:0}abbr[title]{border-bottom:1px dotted}b,strong{font-weight:700}dfn{font-style:italic}h1{font-size:2em;margin:.67em 0}mark{background:#ff0;color:#000}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sup{top:-.5em}sub{bottom:-.25em}img{border:0}svg:not(:root){overflow:hidden}figure{margin:1em 40px}hr{box-sizing:content-box;height:0}pre{overflow:auto}code,kbd,pre,samp{font-family:monospace,monospace;font-size:1em}button,input,optgroup,select,textarea{color:inherit;font:inherit;margin:0}button{overflow:visible}button,select{text-transform:none}button,html input[type=button],input[type=reset],input[type=submit]{-webkit-appearance:button;cursor:pointer}button[disabled],html input[disabled]{cursor:default}button::-moz-focus-inner,input::-moz-focus-inner{border:0;padding:0}input{line-height:normal}input[type=checkbox],input[type=radio]{box-sizing:border-box;padding:0}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{height:auto}input[type=search]{-webkit-appearance:textfield;box-sizing:content-box}input[type=search]::-webkit-search-cancel-button,input[type=search]::-webkit-search-decoration{-webkit-appearance:none}fieldset{border:1px solid silver;margin:0 2px;padding:.35em .625em .75em}legend{border:0;padding:0}textarea{overflow:auto}optgroup{font-weight:700}table{border-collapse:collapse;border-spacing:0}td,th{padding:0}
+
+@-webkit-keyframes init-loading-spin{0%{-webkit-transform:rotate(0);transform:rotate(0)}100%{-webkit-transform:rotate(360deg);transform:rotate(360deg)}}@-o-keyframes init-loading-spin{0%{-o-transform:rotate(0);transform:rotate(0)}100%{-o-transform:rotate(360deg);transform:rotate(360deg)}}@keyframes init-loading-spin{0%{-webkit-transform:rotate(0);-o-transform:rotate(0);transform:rotate(0)}100%{-webkit-transform:rotate(360deg);-o-transform:rotate(360deg);transform:rotate(360deg)}}#init-screen{display:none;z-index:500000;position:fixed;top:0;left:0;height:100%;width:100%;font:28px/1 Helmet,Freesans,sans-serif;font-weight:700;color:#eee;background-color:#111;text-align:center}#init-screen>div{display:none;position:relative;margin:0 auto;max-width:1136px;top:25%}html[data-init=lacking] #init-screen,html[data-init=loading] #init-screen,html[data-init=no-js] #init-screen{display:block}html[data-init=lacking] #init-lacking,html[data-init=no-js] #init-no-js{display:block;padding:0 1em}html[data-init=no-js] #init-no-js{color:red}html[data-init=loading] #init-loading{display:block;border:24px solid transparent;border-radius:50%;border-top-color:#7f7f7f;border-bottom-color:#7f7f7f;width:100px;height:100px;-webkit-animation:init-loading-spin 2s linear infinite;-o-animation:init-loading-spin 2s linear infinite;animation:init-loading-spin 2s linear infinite}html[data-init=loading] #init-loading>div{text-indent:9999em;overflow:hidden;white-space:nowrap}html[data-init=loading] #passages,html[data-init=loading] #ui-bar{display:none}
+
+@font-face{font-family:tme-fa-icons;src:url('data:application/octet-stream;base64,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') format('woff')}
+
+html{font:16px/1 Helmet,Freesans,sans-serif}#store-area,tw-storydata{display:none!important;z-index:0}.no-transition{-webkit-transition:none!important;-o-transition:none!important;transition:none!important}:-webkit-full-screen{height:100%;width:100%}:-ms-fullscreen{height:100%;width:100%}:fullscreen{height:100%;width:100%}body::-ms-backdrop{background:0 0}:focus{outline:thin dotted}:disabled{cursor:not-allowed!important}body{color:#eee;background-color:#111;overflow:auto}a{cursor:pointer;color:#68d;text-decoration:none;-webkit-transition-duration:.2s;-o-transition-duration:.2s;transition-duration:.2s}a:hover{color:#8af;text-decoration:underline}a.link-broken{color:#c22}a.link-broken:hover{color:#e44}a[disabled],span.link-disabled{color:#aaa;cursor:not-allowed!important;text-decoration:none}area{cursor:pointer}button{cursor:pointer;color:#eee;background-color:#35a;border:1px solid #57c;line-height:normal;padding:.4em;-webkit-transition-duration:.2s;-o-transition-duration:.2s;transition-duration:.2s;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}button:hover{background-color:#57c;border-color:#79e}button:disabled{background-color:#444;border:1px solid #666}input,select,textarea{color:#eee;background-color:transparent;border:1px solid #444;padding:.4em}select{padding:.34em .4em}input[type=text]{min-width:18em}textarea{min-width:30em;resize:vertical}input[type=checkbox],input[type=file],input[type=radio],select{cursor:pointer}input[type=range]{-webkit-appearance:none;min-height:1.2em}input[type=range]:focus{outline:0}input[type=range]::-webkit-slider-runnable-track{background:#222;border:1px solid #444;border-radius:0;cursor:pointer;height:10px;width:100%}input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;background:#35a;border:1px solid #57c;border-radius:0;cursor:pointer;height:18px;margin-top:-5px;width:33px}input[type=range]:focus::-webkit-slider-runnable-track{background:#222}input[type=range]::-moz-range-track{background:#222;border:1px solid #444;border-radius:0;cursor:pointer;height:10px;width:100%}input[type=range]::-moz-range-thumb{background:#35a;border:1px solid #57c;border-radius:0;cursor:pointer;height:18px;width:33px}input[type=range]::-ms-track{background:0 0;border-color:transparent;color:transparent;cursor:pointer;height:10px;width:calc(100% - 1px)}input[type=range]::-ms-fill-lower{background:#222;border:1px solid #444;border-radius:0}input[type=range]::-ms-fill-upper{background:#222;border:1px solid #444;border-radius:0}input[type=range]::-ms-thumb{background:#35a;border:1px solid #57c;border-radius:0;cursor:pointer;height:16px;width:33px}input:not(:disabled):focus,input:not(:disabled):hover,select:not(:disabled):focus,select:not(:disabled):hover,textarea:not(:disabled):focus,textarea:not(:disabled):hover{background-color:#333;border-color:#eee}hr{display:block;height:1px;border:none;border-top:1px solid #eee;margin:1em 0;padding:0}audio,canvas,progress,video{max-width:100%;vertical-align:middle}.error-view{background-color:#511;border-left:.5em solid #c22;display:inline-block;margin:.1em;max-width:100%;padding:0 .25em;position:relative}.error-view>.error-toggle{background-color:transparent;border:none;line-height:inherit;left:0;padding:0;position:absolute;top:0;width:1.75em}.error-view>.error{display:inline-block;margin-left:.25em}.error-view>.error-toggle+.error{margin-left:1.5em}.error-view>.error-source[hidden]{display:none}.error-view>.error-source:not([hidden]){background-color:rgba(0,0,0,.2);display:block;margin:0 0 .25em;overflow-x:auto;padding:.25em}.highlight,.marked{color:#ff0;font-weight:700;font-style:italic}.nobr{white-space:nowrap}.error-view>.error-toggle:before,.error-view>.error:before,[data-icon-after]:after,[data-icon-before]:before,[data-icon]:before,a.link-external:after{font-family:tme-fa-icons!important;font-style:normal;font-weight:900;font-variant:normal;line-height:1;speak:never;text-rendering:auto;text-transform:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}[data-icon]:before{content:attr(data-icon)}[data-icon-before]:before{content:attr(data-icon-before) "\00a0\00a0"}[data-icon-after]:after{content:"\00a0\00a0" attr(data-icon-after)}.error-view>.error-toggle:before{content:"\e81a"}.error-view>.error-toggle.enabled:before{content:"\e818"}.error-view>.error:before{content:"\e80d\00a0\00a0"}a.link-external:after{content:"\00a0\e80e"}
+
+#story{z-index:10;margin:2.5em}@media screen and (max-width:1136px){#story{margin-right:1.5em}}#passages{max-width:54em;margin:0 auto}
+
+.passage{line-height:1.75;text-align:left;-webkit-transition:opacity .4s ease-in;-o-transition:opacity .4s ease-in;transition:opacity .4s ease-in}.passage-in{opacity:0}.passage ol,.passage ul{margin-left:.5em;padding-left:1.5em}.passage table{margin:1em 0;border-collapse:collapse;font-size:100%}.passage caption,.passage td,.passage th,.passage tr{padding:3px}@media (prefers-reduced-motion:reduce){.passage{-webkit-transition:opacity 0s;-o-transition:opacity 0s;transition:opacity 0s}}
+
+@-webkit-keyframes cursor-blink{0%{opacity:1}50%{opacity:0}100%{opacity:1}}@-o-keyframes cursor-blink{0%{opacity:1}50%{opacity:0}100%{opacity:1}}@keyframes cursor-blink{0%{opacity:1}50%{opacity:0}100%{opacity:1}}.macro-append-insert,.macro-linkappend-insert,.macro-linkprepend-insert,.macro-linkreplace-insert,.macro-prepend-insert,.macro-repeat-insert,.macro-replace-insert,.macro-timed-insert{-webkit-transition:opacity .4s ease-in;-o-transition:opacity .4s ease-in;transition:opacity .4s ease-in}.macro-append-in,.macro-linkappend-in,.macro-linkprepend-in,.macro-linkreplace-in,.macro-prepend-in,.macro-repeat-in,.macro-replace-in,.macro-timed-in{opacity:0}.macro-type-cursor:after{-webkit-animation:cursor-blink 1s infinite;-o-animation:cursor-blink 1s infinite;animation:cursor-blink 1s infinite;content:"\2590";opacity:1}
+
+html[data-dialog] body{overflow:hidden}#ui-overlay.open{visibility:visible;-webkit-transition:opacity .2s ease-in;-o-transition:opacity .2s ease-in;transition:opacity .2s ease-in}#ui-overlay:not(.open){-webkit-transition:visibility .2s step-end,opacity .2s ease-in;-o-transition:visibility .2s step-end,opacity .2s ease-in;transition:visibility .2s step-end,opacity .2s ease-in}#ui-overlay{visibility:hidden;opacity:0;z-index:100000;position:fixed;top:-50%;left:-50%;height:200%;width:200%}#ui-dialog.open{display:block;-webkit-transition:opacity .2s ease-in;-o-transition:opacity .2s ease-in;transition:opacity .2s ease-in}#ui-dialog{display:none;opacity:0;z-index:100100;position:fixed;top:50px;margin:0;padding:0}#ui-dialog>*{-webkit-box-sizing:border-box;box-sizing:border-box}#ui-dialog-titlebar{position:relative}#ui-dialog-close{display:block;position:absolute;right:0;top:0;white-space:nowrap}#ui-dialog-body{overflow:auto;min-width:280px;height:92%;height:calc(100% - 2.1em)}@media (prefers-reduced-motion:reduce){#ui-overlay.open{-webkit-transition:opacity 0s;-o-transition:opacity 0s;transition:opacity 0s}#ui-overlay:not(.open){-webkit-transition:opacity 0s;-o-transition:opacity 0s;transition:opacity 0s}#ui-dialog.open{-webkit-transition:opacity 0s;-o-transition:opacity 0s;transition:opacity 0s}}#ui-overlay{background-color:#000}#ui-overlay.open{opacity:.8}#ui-dialog{max-width:66em}#ui-dialog.open{opacity:1}#ui-dialog-titlebar{background-color:#444;min-height:24px}#ui-dialog-title{margin:0;padding:.2em 3.5em .2em .5em;font-size:1.5em;text-align:center;text-transform:uppercase}#ui-dialog-close{cursor:pointer;font-size:120%;margin:0;padding:0;width:3.6em;height:92%;background-color:transparent;border:1px solid transparent;-webkit-transition-duration:.2s;-o-transition-duration:.2s;transition-duration:.2s}#ui-dialog-close:hover{background-color:#b44;border-color:#d66}#ui-dialog-body{background-color:#111;border:1px solid #444;text-align:left;line-height:1.5;padding:1em}#ui-dialog-body>:first-child{margin-top:0}#ui-dialog-body hr{background-color:#444}#ui-dialog-body ul.buttons{margin:0;padding:0;list-style:none}#ui-dialog-body ul.buttons li{display:inline-block;margin:0;padding:.4em .4em 0 0}#ui-dialog-body ul.buttons>li+li>button{margin-left:1em}#ui-dialog-close{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}#ui-dialog-close{font-family:tme-fa-icons!important;font-style:normal;font-weight:900;font-variant:normal;line-height:1;speak:never;text-rendering:auto;text-transform:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+
+#ui-dialog-body.settings [id|=setting-body]>div:first-child{display:table;width:100%}#ui-dialog-body.settings [id|=setting-label]{display:table-cell;padding:.4em 2em .4em 0}#ui-dialog-body.settings [id|=setting-label]+div{display:table-cell;min-width:8em;text-align:right;vertical-align:middle;white-space:nowrap}#ui-dialog-body.list{padding:0}#ui-dialog-body.list ul{margin:0;padding:0;list-style:none;border:1px solid transparent}#ui-dialog-body.list li{margin:0}#ui-dialog-body.list li:not(:first-child){border-top:1px solid #444}#ui-dialog-body.list li a{display:block;padding:.25em .75em;border:1px solid transparent;color:#eee;text-decoration:none}#ui-dialog-body.list li a:hover{background-color:#333;border-color:#eee}#ui-dialog-body.saves{padding:0 0 1px}#ui-dialog-body.saves>:not(:first-child){border-top:1px solid #444}#ui-dialog-body.saves table{border-spacing:0;width:100%}#ui-dialog-body.saves tr:not(:first-child){border-top:1px solid #444}#ui-dialog-body.saves td{padding:.33em .33em}#ui-dialog-body.saves td:first-child{min-width:1.5em;text-align:center}#ui-dialog-body.saves td:nth-child(3){line-height:1.2}#ui-dialog-body.saves td:last-child{text-align:right}#ui-dialog-body.saves .empty{color:#999;speak:none;text-align:center;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}#ui-dialog-body.saves .datestamp{font-size:75%;margin-left:1em}#ui-dialog-body.saves ul.buttons li{padding:.4em}#ui-dialog-body.saves ul.buttons>li+li>button{margin-left:.2em}#ui-dialog-body.saves ul.buttons li:last-child{float:right}#ui-dialog-body.settings div[id|=header-body]{margin:1em 0}#ui-dialog-body.settings div[id|=header-body]:first-child{margin-top:0}#ui-dialog-body.settings div[id|=header-body]:not(:first-child){border-top:1px solid #444;padding-top:1em}#ui-dialog-body.settings div[id|=header-body]>*{margin:0}#ui-dialog-body.settings h2[id|=header-heading]{font-size:1.375em}#ui-dialog-body.settings p[id|=header-desc],#ui-dialog-body.settings p[id|=setting-desc]{font-size:87.5%;margin:0 0 0 .5em}#ui-dialog-body.settings div[id|=setting-body]+div[id|=setting-body]{margin:1em 0}#ui-dialog-body.settings [id|=setting-control]{white-space:nowrap}#ui-dialog-body.settings button[id|=setting-control]{color:#eee;background-color:transparent;border:1px solid #444;padding:.4em}#ui-dialog-body.settings button[id|=setting-control]:hover{background-color:#333;border-color:#eee}#ui-dialog-body.settings button[id|=setting-control].enabled{background-color:#282;border-color:#4a4}#ui-dialog-body.settings button[id|=setting-control].enabled:hover{background-color:#4a4;border-color:#6c6}#ui-dialog-body.settings input[type=range][id|=setting-control]{max-width:35vw}#ui-dialog-body.list a,#ui-dialog-body.settings span[id|=setting-input]{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}#ui-dialog-body.saves button[id=saves-clear]:before,#ui-dialog-body.saves button[id=saves-export]:before,#ui-dialog-body.saves button[id=saves-import]:before,#ui-dialog-body.settings button[id|=setting-control].enabled:after,#ui-dialog-body.settings button[id|=setting-control]:after{font-family:tme-fa-icons!important;font-style:normal;font-weight:900;font-variant:normal;line-height:1;speak:never;text-rendering:auto;text-transform:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}#ui-dialog-body.saves button[id=saves-export]:before{content:"\e829\00a0"}#ui-dialog-body.saves button[id=saves-import]:before{content:"\e82a\00a0"}#ui-dialog-body.saves button[id=saves-clear]:before{content:"\e827\00a0"}#ui-dialog-body.settings button[id|=setting-control]:after{content:"\00a0\00a0\e830"}#ui-dialog-body.settings button[id|=setting-control].enabled:after{content:"\00a0\00a0\e831"}
+
+#story{margin-left:20em;-webkit-transition:margin-left .2s ease-in;-o-transition:margin-left .2s ease-in;transition:margin-left .2s ease-in}#ui-bar.stowed~#story{margin-left:4.5em}@media screen and (max-width:1136px){#story{margin-left:19em}#ui-bar.stowed~#story{margin-left:3.5em}}@media screen and (max-width:768px){#story{margin-left:3.5em}}#ui-bar{position:fixed;z-index:50;top:0;left:0;width:17.5em;height:100%;margin:0;padding:0;-webkit-transition:left .2s ease-in;-o-transition:left .2s ease-in;transition:left .2s ease-in}#ui-bar.stowed{left:-15.5em}#ui-bar-tray{position:absolute;top:.2em;left:0;right:0}#ui-bar-body{height:90%;height:calc(100% - 2.5em);margin:2.5em 0;padding:0 1.5em}#ui-bar.stowed #ui-bar-body,#ui-bar.stowed #ui-bar-history{visibility:hidden;-webkit-transition:visibility .2s step-end;-o-transition:visibility .2s step-end;transition:visibility .2s step-end}@media (prefers-reduced-motion:reduce){#story{-webkit-transition:margin-left 0s;-o-transition:margin-left 0s;transition:margin-left 0s}#ui-bar{-webkit-transition:left 0s;-o-transition:left 0s;transition:left 0s}}#ui-bar{background-color:#222;border-right:1px solid #444;text-align:center}#ui-bar a{text-decoration:none}#ui-bar hr{border-color:#444}#ui-bar-history [id|=history],#ui-bar-toggle{font-size:1.2em;line-height:inherit;color:#eee;background-color:transparent;border:1px solid #444}#ui-bar-toggle{display:block;position:absolute;top:0;right:0;border-right:none;padding:.3em .45em .25em}#ui-bar.stowed #ui-bar-toggle{padding:.3em .35em .25em .55em}#ui-bar-toggle:hover{background-color:#444;border-color:#eee}#ui-bar-history{margin:0 auto}#ui-bar-history [id|=history]{padding:.2em .45em .35em}#ui-bar-history #history-jumpto{padding:.2em .665em .35em}#ui-bar-history [id|=history]:not(:first-child){margin-left:1.2em}#ui-bar-history [id|=history]:hover{background-color:#444;border-color:#eee}#ui-bar-history [id|=history]:disabled{color:#444;background-color:transparent;border-color:#444}#ui-bar-body{line-height:1.5;overflow:auto}#ui-bar-body>:not(:first-child){margin-top:2em}#story-title{margin:0;font-size:162.5%}#story-author{margin-top:2em;font-weight:700}#menu ul{margin:1em 0 0;padding:0;list-style:none;border:1px solid #444}#menu ul:empty{display:none}#menu li{margin:0}#menu li:not(:first-child){border-top:1px solid #444}#menu li a{display:block;padding:.25em .75em;border:1px solid transparent;color:#eee;text-transform:uppercase}#menu li a:hover{background-color:#444;border-color:#eee}#menu a,#ui-bar-history [id|=history],#ui-bar-toggle{-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none}#menu-core li[id|=menu-item] a:before,#ui-bar-history [id|=history],#ui-bar-toggle:before{font-family:tme-fa-icons!important;font-style:normal;font-weight:900;font-variant:normal;line-height:1;speak:never;text-rendering:auto;text-transform:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}#ui-bar-toggle:before{content:"\e81d"}#ui-bar.stowed #ui-bar-toggle:before{content:"\e81e"}#menu-item-saves a:before{content:"\e82b\00a0"}#menu-item-settings a:before{content:"\e82d\00a0"}#menu-item-restart a:before{content:"\e82c\00a0"}#menu-item-share a:before{content:"\e82f\00a0"}
+
+#debug-bar{background-color:#222;border-left:1px solid #444;border-top:1px solid #444;bottom:0;margin:0;max-height:75%;padding:.5em;position:fixed;right:0;z-index:99900}#debug-bar>div:not([id])+div{margin-top:.5em}#debug-bar>div>label{margin-right:.5em}#debug-bar>div>input[type=text]{min-width:0;width:8em}#debug-bar>div>select{width:15em}#debug-bar-toggle{color:#eee;background-color:#222;border:1px solid #444;height:101%;height:calc(100% + 1px);left:-2em;left:calc(-2em - 1px);position:absolute;top:-1px;width:2em}#debug-bar-toggle:hover{background-color:#333;border-color:#eee}#debug-bar-hint{bottom:.175em;font-size:4.5em;opacity:.33;pointer-events:none;position:fixed;right:.6em;-webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;white-space:nowrap}#debug-bar-watch{background-color:#222;border-left:1px solid #444;border-top:1px solid #444;bottom:102%;bottom:calc(100% + 1px);font-size:.9em;left:-1px;max-height:650%;max-height:65vh;position:absolute;overflow-x:hidden;overflow-y:scroll;right:0;z-index:99800}#debug-bar-watch[hidden]{display:none}#debug-bar-watch div{color:#999;font-style:italic;margin:1em auto;text-align:center}#debug-bar-watch table{width:100%}#debug-bar-watch tr:nth-child(2n){background-color:rgba(127,127,127,.15)}#debug-bar-watch td{padding:.2em 0}#debug-bar-watch td:first-child+td{padding:.2em .3em .2em .1em}#debug-bar-watch .watch-delete{background-color:transparent;border:none;color:#c00}#debug-bar-watch-all,#debug-bar-watch-none{margin-left:.5em}#debug-bar-views-toggle,#debug-bar-watch-toggle{color:#eee;background-color:transparent;border:1px solid #444;margin-right:1em;padding:.4em}#debug-bar-views-toggle:hover,#debug-bar-watch-toggle:hover{background-color:#333;border-color:#eee}#debug-bar-watch:not([hidden])~div #debug-bar-watch-toggle,html[data-debug-view] #debug-bar-views-toggle{background-color:#282;border-color:#4a4}#debug-bar-watch:not([hidden])~div #debug-bar-watch-toggle:hover,html[data-debug-view] #debug-bar-views-toggle:hover{background-color:#4a4;border-color:#6c6}#debug-bar-hint:after,#debug-bar-toggle:before,#debug-bar-views-toggle:after,#debug-bar-watch .watch-delete:before,#debug-bar-watch-add:before,#debug-bar-watch-all:before,#debug-bar-watch-none:before,#debug-bar-watch-toggle:after{font-family:tme-fa-icons!important;font-style:normal;font-weight:900;font-variant:normal;line-height:1;speak:never;text-rendering:auto;text-transform:none;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}#debug-bar-toggle:before{content:"\e838"}#debug-bar-hint:after{content:"\e838\202f\e822"}#debug-bar-watch .watch-delete:before{content:"\e804"}#debug-bar-watch-add:before{content:"\e805"}#debug-bar-watch-all:before{content:"\e83a"}#debug-bar-watch-none:before{content:"\e827"}#debug-bar-views-toggle:after,#debug-bar-watch-toggle:after{content:"\00a0\00a0\e830"}#debug-bar-watch:not([hidden])~div #debug-bar-watch-toggle:after,html[data-debug-view] #debug-bar-views-toggle:after{content:"\00a0\00a0\e831"}html[data-debug-view] .debug{padding:.25em;background-color:#234}html[data-debug-view] .debug[title]{cursor:help}html[data-debug-view] .debug.block{display:inline-block;vertical-align:middle}html[data-debug-view] .debug.invalid{text-decoration:line-through}html[data-debug-view] .debug.hidden,html[data-debug-view] .debug.hidden .debug{background-color:#555}html:not([data-debug-view]) .debug.hidden{display:none}html[data-debug-view] .debug[data-name][data-type].nonvoid:after,html[data-debug-view] .debug[data-name][data-type]:before{background-color:rgba(0,0,0,.25);font-family:monospace,monospace;white-space:pre}html[data-debug-view] .debug[data-name][data-type]:before{content:attr(data-name)}html[data-debug-view] .debug[data-name][data-type|=macro]:before{content:"<<" attr(data-name) ">>"}html[data-debug-view] .debug[data-name][data-type|=macro].nonvoid:after{content:"<</" attr(data-name) ">>"}html[data-debug-view] .debug[data-name][data-type|=html]:before{content:"<" attr(data-name) ">"}html[data-debug-view] .debug[data-name][data-type|=html].nonvoid:after{content:"</" attr(data-name) ">"}html[data-debug-view] .debug[data-name][data-type]:not(:empty):before{margin-right:.25em}html[data-debug-view] .debug[data-name][data-type].nonvoid:not(:empty):after{margin-left:.25em}html[data-debug-view] .debug[data-name][data-type|=special],html[data-debug-view] .debug[data-name][data-type|=special]:before{display:block}
+
+/* Story Format - Start */
+
+/*#ui-bar {
+  min-width: 20vw;
+}
+
+#ui-bar-body {
+  line-height: 1.25;
+  overflow-x: hidden;
+}
+
+#ui-bar-body>:not(:first-child) {
+    margin-top: -1em;
+}
+
+#menu ul {
+    margin: 2em 0 0;
+    padding: 0;
+    list-style: none;
+    border: 1px solid #444;
+}*/
+
+#ui-bar-body {
+  line-height: 1.2;
+}
+
+#ui-dialog {
+  max-width: 50em;
+  margin: auto;
+}
+
+#passages {
+ max-width: 95%;
+}
+
+body
+{
+  font-family: Helvetica;
+  font-size: 1.2em;
+}
+
+.passage {
+	line-height: 1.4; /* default: 1.75 */
+}
+
+* {
+  box-sizing: border-box;
+}
+
+
+/* Medium monitors */
+@media (max-width: 1023px) {
+  
+  #passages {
+ 	max-width: 100%;
+	}
+  
+  body {
+	font-size: 0.9em;
+  }
+}
+
+/* Small monitors */
+@media (max-width: 767px) {
+  
+  #passages {
+ 	max-width: 100%;
+	}
+  
+  body {
+	font-size: 0.6em;
+  }
+}
+
+/* Color Text - Start */
+
+.gold {
+  color: gold;
+}
+
+.health, .limegreen {
+  color: limegreen;
+}
+
+.royalblue {
+   color: royalblue;
+}
+
+.sex, .libido, .sexual {
+  color: fuchsia;
+}
+
+.energy {
+  color: mediumseagreen;
+}
+
+.le, .lust {
+  color: mediumvioletred;
+}
+
+.love {
+  color: crimson;
+}
+
+.obedience, .aware, .obe, .trapcheck, .trap {
+  color: cyan;
+}
+
+.vig, .str, .phy, .strength, .physical {
+  color: orange;
+}
+
+.mag, .mana, .will, .magical {
+  color: skyblue;
+}
+
+.pres, .end {
+  color: yellow;
+}
+
+.mres, .pers {
+  color: MediumAquaMarine;
+}
+
+.reas, .spellcheck, .spell {
+  color: LightGoldenRodYellow;
+}
+
+.toler, .intel, .intelligence {
+  color: mediumorchid;
+}
+
+.rep, .reputation {
+  color: purple;
+}
+
+.stress {
+  color: slategray;
+}
+
+.good {
+  color: green;
+}
+
+.bad {
+  color: red;
+}
+
+.neutral, .common {
+  color: white;
+}
+
+.pc-dialogue {
+  color: green;
+}
+
+.npc-dialogue, .lust-energy {
+  color: plum;
+}
+
+.legendary {
+  color: goldenrod;
+}
+
+.rare {
+  color: darkviolet;
+}
+
+.uncommon {
+  color: cornflowerblue;
+}
+
+.special {
+  color: turquoise;
+}
+
+.onsen {
+  color: aqua;
+}
+
+.white {
+  color: white;
+}
+
+/* Color Text - End */
+
+/* Text Style - Start */
+
+.text-center {
+  text-align: center;
+}
+
+.text-center-bold {
+  font-weight: bold;
+  text-align: center;
+}
+
+/* Text Style - End */
+
+/* Scrollbar Style - Start */
+
+::-webkit-scrollbar {
+    width: 0.75vw;
+}
+
+::-webkit-scrollbar-track {
+    border-radius: 5vw;
+}
+
+::-webkit-scrollbar-thumb {
+  	background: darkviolet;
+    border-radius: 5vw;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: darkorchid;
+}
+
+/* Scrollbar Style - End */
+
+/* Button Styles - Start */
+
+.macro-button {
+	background:linear-gradient(to bottom, #c123de 5%, #a20dbd 100%);
+	background-color:#c123de;
+	border-radius:6px;
+	border:1px solid #a511c0;
+	display:inline-block;
+	cursor:pointer;
+	color:#ffffff;
+	font-weight:bold;
+	padding:6px 18px;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #9b14b3;
+}
+.macro-button:hover {
+	background:linear-gradient(to bottom, #a20dbd 5%, #c123de 100%);
+	background-color:#a20dbd;
+}
+.macro-button:active {
+	position:relative;
+	top:1px;
+}
+
+.transparent-button button {
+	background:transparent;
+  	background-color:transparent;
+	border-radius:6px;
+	border:1px solid #a511c0;
+	display:inline-block;
+	cursor:pointer;
+	color:#ffffff;
+	font-weight:bold;
+	padding:6px 18px;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #9b14b3;
+}
+.transparent-button:hover button {
+	background:transparent;
+  	background-color:transparent;
+}
+.transparent-button:active button {
+	position:relative;
+	top:1px;
+}
+
+.offbutton button {
+	box-shadow:inset 0px 1px 0px 0px #ffffff;
+	background:linear-gradient(to bottom, #ededed 5%, #dfdfdf 100%);
+	background-color:#ededed;
+	border-radius:6px;
+	border:1px solid #dcdcdc;
+	display:inline-block;
+	cursor:pointer;
+	color:#777777;
+	font-weight:bold;
+	padding:6px 18px;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #ffffff;
+ 	cursor: not-allowed;
+}
+.offbutton:hover button {
+	background:linear-gradient(to bottom, #dfdfdf 5%, #ededed 100%);
+	background-color:#dfdfdf;
+}
+.offbutton:active button{
+	position:relative;
+	top:1px;
+}
+
+.titlebutton button {
+  	width: 100%;
+	background:linear-gradient(to bottom, #285910 5%, #8dc40e 100%);
+	background-color:#285910;
+	border-radius:6px;
+	border:1px solid #7f9c51;
+	display:inline-block;
+	cursor:pointer;
+	color:#ffffff;
+ 	font-size: 150%;
+	font-weight:bold;
+	padding:6px 24px;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #181c11;
+}
+.titlebutton:hover button {
+	background:linear-gradient(to bottom, #8dc40e 5%, #285910 100%);
+	background-color:#8dc40e;
+}
+.titlebutton:active button{
+	position:relative;
+	top:1px;
+}
+
+.menubutton button {
+  	width: 100%;
+	background:linear-gradient(to bottom, #c123de 5%, #a20dbd 100%);
+	background-color:#c123de;
+	border-radius:6px;
+	border:1px solid #a511c0;
+	display:inline-block;
+	cursor:pointer;
+	color:#ffffff;
+  	font-size: 120%;
+	font-weight:bold;
+	padding:10px 40px;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #9b14b3;
+}
+.menubutton:hover button{
+	background:linear-gradient(to bottom, #a20dbd 5%, #c123de 100%);
+	background-color:#a20dbd;
+}
+.menubutton:active button{
+	position:relative;
+	top:1px;
+}
+
+.raidbutton button {
+  	width: 100%;
+	box-shadow:inset 0px 1px 0px 0px #f5978e;
+	background:linear-gradient(to bottom, #f24537 5%, #c62d1f 100%);
+	background-color:#f24537;
+	border-radius:6px;
+	border:1px solid #d02718;
+	display:inline-block;
+	cursor:pointer;
+	color:#ffffff;
+  	font-size: 120%;
+	font-weight:bold;
+	padding:10px 40px;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #810e05;
+}
+.raidbutton:hover button{
+	background:linear-gradient(to bottom, #c62d1f 5%, #f24537 100%);
+	background-color:#c62d1f;
+}
+.raidbutton:active button{
+	position:relative;
+	top:1px;
+}
+
+.purplebutton button {
+  	width:75%;
+	background:linear-gradient(to bottom, #c123de 5%, #a20dbd 100%);
+	background-color:#c123de;
+	border-radius:6px;
+	border:1px solid #a511c0;
+	display:inline-block;
+	cursor:pointer;
+	color:#ffffff;
+	font-weight:bold;
+	padding:6px 18px;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #9b14b3;
+}
+.purplebutton:hover button{
+	background:linear-gradient(to bottom, #a20dbd 5%, #c123de 100%);
+	background-color:#a20dbd;
+}
+.purplebutton:active button{
+	position:relative;
+	top:1px;
+}
+
+.offpurplebutton button {
+  	width:75%;
+ 	box-shadow:inset 0px 1px 0px 0px #ffffff;
+	background:linear-gradient(to bottom, #ededed 5%, #dfdfdf 100%);
+	background-color:#ededed;
+	border-radius:6px;
+	border:1px solid #dcdcdc;
+	display:inline-block;
+	cursor:pointer;
+	color:#777777;
+	font-weight:bold;
+	padding:6px 18px;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #ffffff;
+ 	cursor: not-allowed;
+}
+.offpurplebutton:hover button{
+	background:linear-gradient(to bottom, #dfdfdf 5%, #ededed 100%);
+	background-color:#dfdfdf;
+}
+.offpurplebutton:active button{
+	position:relative;
+	top:1px;
+}
+
+.slaveoffbutton button {
+  	width:75%;
+	box-shadow:inset 0px 1px 0px 0px #ffffff;
+	background:linear-gradient(to bottom, #ededed 5%, #dfdfdf 100%);
+	background-color:#ededed;
+	border-radius:6px;
+	border:1px solid #dcdcdc;
+	display:inline-block;
+	cursor:pointer;
+	color:#777777;
+	font-weight:bold;
+	padding:6px 18px;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #ffffff;
+ 	cursor: not-allowed;
+}
+.slaveoffbutton:hover button {
+	background:linear-gradient(to bottom, #dfdfdf 5%, #ededed 100%);
+	background-color:#dfdfdf;
+}
+.slaveoffbutton:active button{
+	position:relative;
+	top:1px;
+}
+
+.studybutton button {
+  	width:80%;
+ 	height: 60%;
+	background:linear-gradient(to bottom, #c123de 5%, #a20dbd 100%);
+	background-color:#c123de;
+	border-radius:6px;
+	border:1px solid #a511c0;
+	display:inline-block;
+	cursor:pointer;
+	color:#ffffff;
+	font-weight:bold;
+	padding:6px 18px;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #9b14b3;
+}
+.studybutton:hover button{
+	background:linear-gradient(to bottom, #a20dbd 5%, #c123de 100%);
+	background-color:#a20dbd;
+}
+.studybutton:active button{
+	position:relative;
+	top:1px;
+}
+
+.studybutton-off button {
+  	width:80%;
+ 	height: 60%;
+	box-shadow:inset 0px 1px 0px 0px #ffffff;
+	background:linear-gradient(to bottom, #ededed 5%, #dfdfdf 100%);
+	background-color:#ededed;
+	border-radius:6px;
+	border:1px solid #dcdcdc;
+	display:inline-block;
+	cursor:pointer;
+	color:#777777;
+	font-weight:bold;
+	padding:6px 18px;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #ffffff;
+ 	cursor: not-allowed;
+}
+.studybutton-off:hover button{
+	background:linear-gradient(to bottom, #dfdfdf 5%, #ededed 100%);
+	background-color:#dfdfdf;
+}
+.studybutton-off:active button{
+	position:relative;
+	top:1px;
+}
+
+.tallbutton button {
+	background:linear-gradient(to bottom, #c123de 5%, #a20dbd 100%);
+	background-color:#c123de;
+	border-radius:6px;
+	border:1px solid #a511c0;
+	display:inline-block;
+	cursor:pointer;
+	color:#ffffff;
+	font-weight:bold;
+	padding:80% 10%;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #9b14b3;
+}
+.tallbutton:hover button{
+	background:linear-gradient(to bottom, #a20dbd 5%, #c123de 100%);
+	background-color:#a20dbd;
+}
+.tallbutton:active button{
+	position:relative;
+	top:1px;
+}
+
+.tallbutton-off button {
+	box-shadow:inset 0px 1px 0px 0px #ffffff;
+	background:linear-gradient(to bottom, #ededed 5%, #dfdfdf 100%);
+	background-color:#ededed;
+	border-radius:6px;
+	border:1px solid #dcdcdc;
+	display:inline-block;
+	cursor:pointer;
+	color:#777777;
+	font-weight:bold;
+	padding:80% 10%;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #ffffff;
+ 	cursor: not-allowed;
+}
+.tallbutton-off:hover button{
+	background:linear-gradient(to bottom, #dfdfdf 5%, #ededed 100%);
+	background-color:#dfdfdf;
+}
+.tallbutton-off:active button{
+	position:relative;
+	top:1px;
+}
+
+.invisbutton button {
+ 	box-shadow:none;
+	background:none;
+	background-color:#ededed;
+	border-radius:6px;
+	border:none;
+	display:inline-block;
+	cursor:pointer;
+	color:#777777;
+	font-weight:bold;
+	padding: 0;
+	text-decoration:none;
+	text-shadow:0px 1px 0px #ffffff;
+ 	cursor: pointer;
+}
+.invisbutton:hover button{
+	background:none;
+	background-color:#dfdfdf;
+}
+.invisbutton:active button{
+	position:relative;
+	top:1px;
+}
+
+/* Button Styles - End */
+
+/* Extra small devices (phones, 600px and down) */
+@media only screen and (max-width: 600px) {
+#section {
+  width: 600px;
+  height: 475px;
+  }
+}
+
+/* Small devices (portrait tablets and large phones, 600px and up) */
+@media only screen and (min-width: 600px) {
+#section {
+  width: 600px;
+  height: 475px;
+  }
+}
+
+/* Medium devices (landscape tablets, 768px and up) */
+@media only screen and (min-width: 768px) {
+#section {
+  width: 768px;
+  height: 608px;
+  }
+}
+
+/* Large devices (laptops/desktops, 992px and up) */
+@media only screen and (min-width: 992px) {
+#section {
+  width: 992px;
+  height: 785px;
+  }
+}
+
+/* Extra large devices (large laptops and desktops, 1200px and up) */
+@media only screen and (min-width: 1200px) {
+#section {
+  width: 1200px;
+  height: 950px;
+  }
+}
+/*
+@media screen and (min-width: 601px) {
+  .section {
+  width: 70vw;
+  height: 87vh;
+	}
+}
+
+@media screen and (max-width: 600px) {
+  .section {
+  width: 65vw;
+  height: 85vh;
+	}
+}
+
+.section {
+  width: 70vw;
+  height: 90vh;
+  margin: auto;
+}
+*/
+
+.wrapper {
+  height: calc(100vh - 5em);
+  display: flex;
+  flex-direction: column;
+
+}
+
+.titlebox {
+  width: 100%;
+  height: 1.5em;
+  font-size: 175%;
+  font-weight: bold;
+  text-align: center;
+}
+
+.imagebox {
+  width: 100%;
+  height: 30em;
+  text-align: center;
+  margin: auto;
+  padding-top: 0.5%;
+  font-size: 85%;
+}
+
+.imagebox img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.textbox {
+  width: 100%;
+  height: 14em;
+  padding-top: 0.5%;
+  font-size: 85%;
+}
+
+.textbox-center {
+  width: 100%;
+  height: 14em;
+  padding-top: 0.5%;
+  font-size: 85%;
+  text-align: center;
+}
+#menu-item-restart {
+	display: none;
+}
+
+#menu-item-saves {
+	display: none;
+}
+
+.ul {
+  margin: 0;
+  padding: 0;
+}
+
+/* Story Format - End */
+/* hovertip v2.0 - Start */
+.hoverTip {
+	display: inline-block;
+  	top: 0px;
+  	border-width: 0px;
+}
+.hoverTipTxt {
+	position: relative;
+	vertical-align: text-bottom;
+	line-height: initial;
+  	font-weight: bold;
+}
+.hoverTipTxt .hoverBox {
+  	visibility: hidden;
+	position: absolute;
+}
+.hoverTipTxt:hover .hoverBox, .hoverTipTxt:focus .hoverBox {
+	visibility: visible;
+  	position: absolute;
+}
+.hoverBox {
+	padding: 3px 6px;
+	width: intrinsic;  /* Safari/WebKit uses a non-standard name */
+	width: -webkit-max-content;  /* Chrome */
+	width: -moz-max-content;  /* Firefox/Gecko */
+	width: max-content;
+	max-width: 330px;
+	line-height: initial;
+	text-align: left;
+  	font-weight:normal;
+    font-size: 95%;
+	color: white;
+	background-color: black;
+	border: #7f7f7f solid 2px;
+	-webkit-border-radius: 6px;
+	   -moz-border-radius: 6px;
+	        border-radius: 6px;
+	-webkit-box-shadow: 0px 0px 12px 2px rgba(0, 0, 0, 0.75);
+	   -moz-box-shadow: 0px 0px 12px 2px rgba(0, 0, 0, 0.75);
+	        box-shadow: 0px 0px 12px 2px rgba(0, 0, 0, 0.75);
+	z-index: 100;
+}
+.hoverTail::after {
+	content: "";
+	position: absolute;
+	top: 100%;  /* At the bottom of the tooltip */
+	left: 50%;
+	margin-left: -5px;
+	border-width: 8px;
+	border-style: solid;
+	border-color: #7f7f7f transparent transparent transparent;
+	z-index: 100;
+}
+
+.hoverBox a {
+	-webkit-transition-duration: unset;
+	   -moz-transition-duration: unset;
+	     -o-transition-duration: unset;
+	        transition-duration: unset;
+}
+
+#ui-bar .hoverBox {
+	max-width: 230px;
+}
+/* hovertip v2.0 - End */
+
+
+/* Fullscreen Button - Start */
+/*html, body {
+	position: absolute;
+	min-width: -webkit-calc(100vw - 16px);
+	min-width: -moz-calc(100vw - 16px);
+	min-width: calc(100vw - 16px);
+	min-height: 100vh;
+}*/
+:-webkit-full-screen {  /* Chrome/Blink fullscreen fix */
+	background-color: #111;  /* Change to match your game's background color. */
+}
+input#fullscreen {
+	display: none;
+}
+.exitfullscreen img {
+	display: none;
+}
+input#fullscreen:checked ~ .exitfullscreen img {
+	display: inline;
+}
+input#fullscreen:checked ~ .gofullscreen img {
+	display: none;
+}
+.fullscreenImg {
+	cursor: pointer;
+	transition: 0.3s;
+	border-radius: 6px;
+	position: absolute;
+	top: 0.25%;
+	left: 0.25%;
+	height: 3.5%;
+	vertical-align: text-bottom;
+	visibility: visible;
+}
+.fullscreenImg:hover {
+	background: #444444;
+}
+/* Fullscreen Button - End */
+
+/* Font Size Buttons - Start */
+.fullscreenImg {
+	cursor: pointer;
+	transition: 0.3s;
+	border-radius: 5px;
+	position: absolute;
+	top: 0.6%;
+	height: 3%;
+	vertical-align: text-bottom;
+	visibility: visible;
+}
+.fullscreenImg:hover {
+	background: #444444;
+}
+/*#story {
+	margin-left: 375px;
+  	margin-right: 20px;
+}
+@media screen and (max-width: 1136px) {
+	#story {
+		margin-left: 375px;
+  		margin-right: 20px;
+	}
+	#ui-bar.stowed~#story {
+		margin-left: 56px;
+	}
+}
+/* Font Size Buttons - End */
+
+/* Text Formatting - Start */
+
+#ui-health {
+  font-size: 70%;
+  padding: 2%;
+  position: relative;
+  text-align: center;
+}
+
+.exit-link-right {
+  position: fixed;
+  bottom: 1.5%;
+  right: 1%;
+  text-align: center;
+  z-index: 50;
+}
+
+.exit-link-topright {
+  position: absolute;
+  top: 3%;
+  right: 9%;
+  text-align: center;
+  z-index: 50;
+}
+
+/* Text Formatting - End */
+
+/* Disclaimer and Title Format Info - Start */
+
+.disclaimer-textbox {
+  width: 100%;
+  height: 33em;
+  text-align: center;
+  font-size: 115%;
+  font-weight: bold;
+}
+
+.gametitle-title {
+  width: 100%;
+  height: 2em;
+  text-align: center;
+  font-size: 200%;
+  font-weight: bold;
+}
+
+.titlepic-title {
+  width: 75%;
+  height: 35em;
+  margin: auto;
+}
+
+.titlepic-title img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.titlebox-buttons {
+  width: 33.33%;
+  height: 5em;
+  float: left;
+  padding-top: 2%;
+}
+
+.linkbox-title {
+  width: 75%;
+  margin: auto;
+}
+
+/* Disclaimer Format Info - End */
+
+/* New Game Format Info - Start */
+
+.inputbox-newgame {
+  width: 50%;
+  height: 4em;
+  text-align: center;
+  margin: auto;
+  float: left;
+}
+
+.infotext-newgame {
+  width: 100%;
+  height: 5em;
+  text-align: center;
+  font-weight: bold;
+  float: left;
+  padding: 1%;
+}
+
+.checkbox-newgame {
+  width: 33.333%;
+  height: 25em;
+  margin: auto;
+  float: left;
+  padding: 1%;
+  border-style: ridge;
+  border-width: thin;
+  border-color: azure;
+}
+
+/* New Game Format Info - End */
+
+/* Intro Format info - Start */
+
+.picbox-intro-center {
+  width: 90%;
+  height: 15em;
+  margin: auto;
+}
+
+.picbox-intro-center img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0% 75%;
+}
+
+.picbox-intro {
+  width: 36%;
+  height: 40em;
+  float: left;
+  margin-top: 2%;
+}
+
+.picbox-intro img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.textbox-intro {
+  width: 60%;
+  height: 40em;
+  padding: 1.25%;
+  float: left;
+  overflow: auto;
+}
+
+.textbox-intro-center {
+  width: 100%;
+  height: 25em;
+  padding: 1.25%;
+  text-align: center;
+  overflow: auto;
+}
+
+/* Intro Format info - End */
+
+/* Tutorial Format Info - Start */
+
+.tutorial-textbox {
+  width: 100%;
+  height: 86%;
+}
+
+/* Tutorial Format Info - End */
+
+/* Dialogue Format Info - Start */
+
+.dialogue-container {
+  width: 100%;
+  height: 18em;
+  margin-top: 2%;
+}
+
+.dialogue-box {
+  width: 90%;
+  height: 100%;
+  border-style: groove;
+  border-width: thick;
+  border-color: plum;
+  margin: auto;
+}
+
+.dialogue-pic {
+  width: 27%;
+  height: 100%;
+  border-right-style: groove;
+  border-width: thick;
+  border-color: plum;
+  float: left;
+}
+
+.dialogue-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dialogue-text{
+  height: 100%;
+  text-align: center;
+  color: plum;
+  padding: 2% 1%;
+  overflow-y: scroll
+}
+
+.dialogue-buttonbox {
+  width: 100%;
+  height: 4em;
+  margin: auto;
+  margin-top: 6%;
+}
+
+.dialogue-4buttons {
+  width: 25%;
+  height: 100%;
+  float: left;
+  text-align: center;
+}
+
+.dialogue-3buttons {
+  width: 33.33%;
+  height: 100%;
+  float: left;
+  text-align: center;
+}
+
+.dialogue-2buttons {
+  width: 50%;
+  height: 100%;
+  float: left;
+  text-align: center;
+}
+.dialogue-buttonholder {
+  width: 80%;
+  height: 100%;
+  margin: auto;
+}
+
+/* Dialogue Format Info - End */
+
+/* Sidebar Formatting Raids Info - Start */
+
+.sidebar-player-container {
+  width: 100%;
+  height: 6em;
+  border-bottom: 1px solid #444;
+}
+
+.sidebar-player-box {
+  width: 50%;
+  height: 33.33%;
+  padding-top: 2%;
+  text-align: center;
+  float: left;
+}
+
+.sidebar-raid-container {
+  width: 100%;
+  height: 32em;
+}
+
+.sidebar-raid-titlebox {
+  width: 100%;
+  height: 5%;
+  font-size: 125%;
+  font-weight: bold;
+  padding-top: 1%;
+  text-align: center;
+}
+
+.sidebar-raid-raidercountbox {
+  width: 100%;
+  height: 5%;
+  text-align: center;
+}
+
+.sidebar-raider-container {
+  width: 100%;
+  height: 30%;
+}
+
+.sidebar-raider-textbox {
+  width: 100%;
+  height: 33%;
+}
+
+.sidebar-raider-name {
+  width: 50%;
+  height: 65%;
+  float: left;
+  text-align: center;
+  font-weight: bold;
+  padding-top: 3%;
+}
+
+.sidebar-raider-icon {
+  width: 25%;
+  height: 65%;
+  float: left;
+  text-align: center;
+}
+
+.sidebar-raider-icon img {
+  object-fit: contain;
+}
+
+.sidebar-raider-spacer {
+  width: 50%;
+  height: 35%;
+  float: left;
+}
+
+.sidebar-raider-text {
+  width: 25%;
+  height: 35%;
+  float: left;
+  text-align: center;
+}
+
+.sidebar-raider-statuses {
+  width: 100%;
+  height: 67%;
+  padding-top: 1.5%;
+  font-size: 75%;
+}
+
+.sidebar-raider-statuses img{
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.sidebar-dungeon-container {
+  width: 100%;
+  height: 25em;
+}
+
+.sidebar-dungeon-titlebox {
+  width: 100%;
+  height: 10%;
+  font-size: 125%;
+  font-weight: bold;
+  padding-top: 2%;
+  text-align: center;
+}
+
+.sidebar-dungeon-daybox {
+  width: 100%;
+  height: 7.5%;
+  text-align: center;
+}
+
+.sidebar-dungeon-smallbox {
+  width: 100%;
+  height: 7.5%;
+  text-align: center;
+}
+
+.sidebar-dungeon-iconbox {
+  width: 100%;
+  height: 12%;
+  text-align: center;
+}
+
+.sidebar-dungeon-iconbox img{
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+.sidebar-dungeon-link {
+  width: 100%;
+  height: 20%;
+  font-size: 90%;
+  text-align: center;
+  padding-top: 5%;
+}
+
+/* Sidebar Formatting Raids Info - End */
+
+/* Raiders Summary 3 Girls Format Info - Start */
+
+.cardholder-3girls {
+  height: 39em;
+  width: 33.33%;
+  float: left;
+  margin-top: 1%;
+}
+
+.cardinfo-3girls {
+  width: 90%;
+  height: 100%;
+  background-color: maroon;
+  margin: auto;
+}
+
+.picbox-3girls {
+  width: 85%;
+  height: 62%;
+  position: relative;
+  bottom: 2%;
+  left: 6%;
+}
+
+.picbox-3girls img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: outset;
+  border-color: blueviolet;
+}
+
+.textbox-3girls {
+  width: 100%;
+  height: 39%;
+  font-size: 80%;
+  position: relative;
+  bottom: 1%;
+  padding: 0% 2%;
+}
+
+.linkbox-targeting-3girls {
+  width: 100%;
+  height: 3em;
+  text-align: center;
+  font-size: 80%;
+  padding-top: 1.5%;
+}
+
+/* Raiders Summary 3 Girls Format Info - End */
+
+/* Raiders Summary 2 Girls Format Info - Start */
+
+.cardholder-2girls{
+  height: 39em;
+  width: 50%;
+  float: left;
+  margin-top: 2%;
+}
+
+.cardinfo-2girls {
+  width: 60%;
+  height: 100%;
+  background-color: maroon;
+  margin: auto;
+}
+
+.picbox-2girls {
+  width: 90%;
+  height: 67%;
+  position: relative;
+  bottom: 5%;
+  margin: auto;
+}
+
+.picbox-2girls img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: outset;
+  border-color: blueviolet;
+}
+
+.textbox-2girls {
+  width: 100%;
+  height: 38%;
+  font-size: 85%;
+  padding: 1.5%;
+  position: relative;
+  bottom: 5%;
+}
+
+.linkbox-targeting-2girls {
+  width: 100%;
+  height: 3em;
+  text-align: center;
+  font-size: 80%;
+  padding-top: 1%;
+}
+
+/* Raiders Summary 2 Girls Format Info - End */
+
+/* Raiders Summary 1 Girl Format Info - Start */
+
+.cardholder-1girls {
+  height: 35em;
+  width: 100%;
+  margin: auto;
+  margin-top: 5%;
+}
+
+.cardinfo-1girls {
+  height: 80%;
+  width: 75%;
+  background-color: maroon;
+  margin: auto;
+}
+
+.picbox-1girls {
+  max-width: 45%;
+  height: auto;
+  float: left;
+  position: relative;
+  bottom: 6.5%;
+}
+
+.picbox-1girls img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: outset;
+  border-color: blueviolet;
+}
+
+.textbox-1girls {
+  width: 55%;
+  height: 100%;
+  float: left;
+  padding: 1%;
+  position: relative;
+}
+
+.linkbox-targeting-1girls {
+  width: 100%;
+  height: 10%;
+  text-align: center;
+  font-size: 80%;
+  position: relative;
+  right: 7%;
+  padding-top: 0.5%;
+}
+
+/* Raiders Summary 1 Girl Format Info - End */
+
+/* Raid Player Room Format Info - Start */
+
+.cardholder-raid-playerside {
+  height: 44em;
+  width: 30%;
+  max-width: 30%;
+  float: left;
+}
+
+.cardholder-raid-raiderside {
+  height: 44em;
+  width: 70%;
+  max-width: 70%;
+  float: left;
+}
+
+.cardinfo-raid-trap {
+  height: 100%;
+  width: 98%;
+  background-color: darkblue;
+}
+
+.cardinfo-raid-creature {
+  height: 100%;
+  width: 98%;
+  background-color: darkgreen;
+}
+
+.cardinfo-raid-summon {
+  height: 100%;
+  width: 98%;
+  background-color: mediumpurple;
+}
+
+.cardinfo-raid-spell {
+  height: 100%;
+  width: 98%;
+  background-color: teal;
+}
+
+.roomtitle-raid-player {
+  width: 100%;
+  height: 5%;
+  text-align: center;
+  font-weight: bold;
+  font-size: 150%;
+}
+
+.picbox-raid-player {
+  max-width: 85%;
+  height: 55%;
+  margin: auto;
+}
+
+.picbox-raid-player img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: outset;
+  border-color: azure;
+}
+
+.namebox-raid-player {
+  width: 100%;
+  height: 6%;
+  text-align: center;
+  font-size: 80%;
+  padding: 1%;
+}
+
+.textbox-raid-player {
+  width: 100%;
+  height: 32%;
+  padding-right: 1.5%;
+  font-size: 80%;
+}
+
+/* Raid Player Room Format Info - End */
+
+/* Raid 3 Raiders Format Info - Start */
+
+.cardholder-raid-3raiders{
+  height: 33.33%;
+  width: 100%;
+  padding-top: 0.75%;
+}
+
+.cardinfo-raid-3raiders{
+  width: 100%;
+  height: 100%;
+  background-color: darkred;
+}
+
+.textbox-raid-3raiders {
+  width: 78%;
+  height: 100%;
+  float: left;
+  font-size: 70%;
+}
+
+.picbox-raid-3raiders {
+  width: 22%;
+  height: 103%;
+  float: left;
+  position: relative;
+  bottom: 1.5%;
+}
+
+.picbox-raid-3raiders img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: outset;
+  border-color: blueviolet;
+}
+
+/* Raid 3 Raiders Format Info - End */
+
+/* Raid 2 Raiders Format Info - Start */
+
+.cardholder-raid-2raiders{
+  height: 50%;
+  width: 100%;
+  padding-top: 2%;
+}
+
+.cardinfo-raid-2raiders{
+  width: 100%;
+  height: 100%;
+  background-color: darkred;
+}
+
+.textbox-raid-2raiders {
+  width: 67%;
+  height: 100%;
+  float: left;
+  font-size: 80%;
+  padding: 0% 1%;
+}
+
+.picbox-raid-2raiders {
+  width: 33%;
+  height: 104%;
+  float: left;
+  position: relative;
+  bottom: 2%;
+}
+
+.picbox-raid-2raiders img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: outset;
+  border-color: blueviolet;
+}
+
+/* Raid 2 Raiders Format Info - End */
+
+/* Raid 1 Raiders Format Info - Start */
+
+.cardholder-raid-1raiders{
+  height: 90%;
+  max-width: 100%;
+  margin-top: 10%;
+}
+
+.cardinfo-raid-1raiders{
+  height: 75%;
+  max-width: 100%;
+  background-color: darkred;
+}
+
+.textbox-raid-1raiders {
+  height: 100%;
+  width: 53%;
+  float: left;
+  font-size: 80%;
+  padding: 0% 1%;
+}
+
+.picbox-raid-1raiders {
+  width: 47%;
+  height: 106%;
+  float: left;
+  position: relative;
+  bottom: 3%;
+  right: 0.5%;
+}
+
+.picbox-raid-1raiders img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: outset;
+  border-color: blueviolet;
+}
+
+/* Raid 1 Raiders Format Info - Start */
+
+/* Between Rooms Format Info - Start */
+
+.cardinfo-links{
+  width: 80%;
+  margin: auto;
+  display:grid;
+  grid-template-columns: auto auto auto auto;
+  gap: 0.4em;
+  padding: 0.4em;
+}
+
+.cardinfo-links .purplebutton button {
+  width: 100%;
+}
+
+.cardinfo-links .offpurplebutton button {
+  width: 100%;
+}
+
+.links-table {
+  text-align: center;
+  font-size: 85%;
+}
+
+.longlinks-table {
+  text-align: center;
+  font-size: 85%;
+  grid-column: span 2;
+}
+
+.cardholder-columns{
+  width: 100%;
+  margin: auto;
+  flex-grow: 1;
+}
+
+.cardholder-3columns{
+  width: 33.33%;
+  height: 100%;
+  float: left;
+}
+
+.cardinfo-3columns {
+  width: 85%;
+  height: 100%;
+  margin: auto;
+  background-color: maroon;
+}
+
+.picbox-3columns {
+  width: 85%;
+  height: 60%;
+  position: relative;
+  bottom: 1%;
+  left: 5%;
+}
+
+.picbox-3columns img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border: outset;
+  border-color: blueviolet;
+}
+
+.textbox-3columns {
+  width: 100%;
+  height: 40%;
+  font-size: 75%;
+  position: relative;
+  bottom: 2%;
+  padding-right: 2%;
+}
+  
+/* Between Rooms Format Info - End */
+
+/* Dungeon Manager Format Info - Start */
+
+.tableholder-manager {
+  width: 65%;
+  height: 41em;
+  margin: auto;
+}
+
+.cell-manager {
+  width: 33.333%;
+  height: 50%;
+  float: left;
+  border-color: azure;
+  border-width: thin;
+  border-style: groove;
+}
+
+.cell-textholder-manager {
+  width: 100%;
+  height: 15%;
+  text-align: center;
+  font-size: 80%;
+}
+
+.cell-picholder-manager {
+  width: 100%;
+  height: 85%;
+}
+
+.cell-picholder-manager img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Dungeon Manager Format Info - End */
+
+/* Slave Manager Table Format Info - Start */
+
+.tableholder-manager-slave {
+  width: 80%;
+  height: 42em;
+  margin: auto;
+}
+
+.cell-slave-manager {
+  width: 50%;
+  height: 20%;
+  float: left;
+  border-color: azure;
+  border-width: thin;
+  border-style: groove;
+}
+
+.cell-textholder-slave-manager {
+  width: 70%;
+  height: 100%;
+  text-align: center;
+  float: left;
+  padding: 1%;
+}
+
+.cell-namebox-slave-manager {
+  width: 100%;
+  height: 25%;
+  text-align: center;
+  font-size: 125%;
+  font-weight: bold;
+}
+
+.cell-textbox-slave-manager {
+  width: 100%;
+  height: 50%;
+  padding: 1.5%;
+  text-align: center;
+  font-size: 90%;
+}
+
+.cell-buttonbox-slave-manager {
+  width: 100%;
+  height: 25%;
+  text-align: center;
+  font-size: 80%;
+}
+
+.cell-picholder-slave-manager {
+  width: 30%;
+  height: 100%;
+  float: left;
+  border-color: azure;
+  border-width: thin;
+  border-right: groove;
+}
+
+.cell-picholder-slave-manager img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Slave Manager Table Format Info - End */
+  
+/* Room Display Format Info - Start */
+
+.cardholder-infoside {
+  width: 60%;
+  height: 45em;
+  float: left;
+}
+
+.textbox-inforoom-green {
+  width: 98%;
+  height: 85%;
+  border-color: darkgreen;
+  border-style: double;
+  border-width: thick;
+  padding: 1.5%;
+  margin: auto;
+}
+
+.textbox-inforoom-blue {
+  width: 98%;
+  height: 85%;
+  border-color: darkblue;
+  border-style: double;
+  border-width: thick;
+  padding: 1.5%;
+  margin: auto;
+}
+
+.textbox-inforoom-red {
+  width: 98%;
+  height: 85%;
+  border-color: maroon;
+  border-style: double;
+  border-width: thick;
+  padding: 1.5%;
+  margin: auto;
+}
+
+.textbox-inforoom-purple {
+  width: 98%;
+  height: 85%;
+  max-width: 100%;
+  border-color: mediumpurple;
+  border-style: double;
+  border-width: thick;
+  padding: 1.5%;
+  margin: auto;
+}
+
+.table-stats {
+  width: 100%;
+  height: 60%;
+}
+
+.table-stats-trap {
+  width: 100%;
+  height: 55%;
+}
+
+.cell-stats {
+  width: 50%;
+  height: 16.666%;
+  float: left;
+  text-align: center;
+  padding: 1%;
+}
+
+.cell-stats-trap {
+  width: 50%;
+  height: 20%;
+  float: left;
+  text-align: center;
+  padding: 1%;
+}
+
+.longcell-stats {
+  width: 100%;
+  height: 16.666%;
+  float: left;
+  text-align: center;
+  padding: 1%;
+}
+
+.longcell-stats-trap {
+  width: 100%;
+  height: 20%;
+  float: left;
+  text-align: center;
+  padding: 1%;
+}
+
+.halfcell-stats {
+  width: 50%;
+  height: 16.666%;
+  float: left;
+  text-align: center;
+  padding: 1%;
+}
+
+.shortcell-stats {
+  width: 33.33%;
+  height: 16.666%;
+  float: left;
+  text-align: center;
+  font-size: 85%;
+  padding: 1%;
+}
+
+.shortcell-stats-trap {
+  width: 33.33%;
+  height: 20%;
+  float: left;
+  text-align: center;
+  font-size: 85%;
+  padding: 1%;
+}
+
+.description-stats {
+  width: 100%;
+  height: 40%;
+  font-size: 90%;
+  padding: 1.5%;
+  border-style: inset;
+  border-color: darkgreen;
+}
+
+.description-stats-trap {
+  width: 100%;
+  height: 45%;
+  font-size: 90%;
+  padding: 1.5%;
+  border-style: inset;
+  border-color: darkblue;
+}
+
+.description-stats-summon {
+  width: 100%;
+  height: 40%;
+  font-size: 90%;
+  padding: 1.5%;
+  border-style: inset;
+  border-color: mediumpurple;
+}
+
+.linkbox-inforoom {
+  width: 100%;
+  height: 15%;
+}
+
+.links-inforoom {
+  width: 33.33%;
+  height: 100%;
+  float: left;
+  text-align: center;
+  padding: 2% 0%;
+}
+
+.linkbox-text {
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  font-size: 90%;
+  padding: 2%;
+}
+
+.cardholder-picside {
+  width: 40%;
+  height: 45em;
+  float: left;
+}
+
+.picbox-inforoom-green {
+  width: 90%;
+  height: 100%;
+  background-color: darkgreen;
+  margin: auto;
+  padding: 2%;
+}
+
+.picbox-inforoom-blue {
+  width: 90%;
+  height: 100%;
+  background-color: darkblue;
+  margin: auto;
+  padding: 2%;
+}
+
+.picbox-inforoom-red {
+  width: 90%;
+  height: 100%;
+  background-color: maroon;
+  margin: auto;
+  padding: 2%;
+}
+
+.picbox-inforoom-purple {
+  width: 90%;
+  height: 100%;
+  background-color: mediumpurple;
+  margin: auto;
+  padding: 2%;
+}
+
+.titlebox-abovepic {
+  width: 100%;
+  height: 5%;
+  text-align: center;
+  font-size: 150%;
+  font-weight: bold;
+}
+
+.textbox-abovepic {
+  width: 50%;
+  height: 3%;
+  text-align: center;
+  float: left;
+}
+
+.textboxlarge-abovepic {
+  width: 100%;
+  height: 4%;
+  font-size: 120%;
+  text-align: center;
+  float: left;
+}
+
+.picbox-inforoom {
+  width: 100%;
+  height: 78%;
+  margin: auto;
+  float: left;
+}
+
+.picbox-inforoom img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.statusbox-belowpic {
+  width: 100%;
+  height: 10%;
+  text-align: center;
+  padding-top: 3%;
+  float: left;
+}
+
+/* Room Display Format Info - End */
+
+/* Upgrade Creature Room Format Info - Start */
+
+.upgrade-textbox {
+  width: 50%;
+  height: 2em;
+  margin: auto;
+  text-align: center;
+}
+
+.upgrade-cardholder {
+  width: 33.33%;
+  height: 40em;
+  float: left;
+}
+
+.upgrade-card-green {
+  width: 95%;
+  height: 100%;
+  margin: auto;
+  border-style: double;
+  border-color: darkgreen;
+}
+
+.upgrade-card-blue {
+  width: 95%;
+  height: 100%;
+  margin: auto;
+  border-style: double;
+  border-color: darkblue;
+}
+
+.upgrade-titlebox {
+  width: 100%;
+  height: 5%;
+  text-align: center;
+  font-weight: bold;
+  padding: 1.5%;
+}
+
+.upgrade-picbox-creature {
+  width: 80%;
+  height: 60%;
+  margin: auto;
+  border-style: outset;
+  border-width: thick;
+  border-color: darkgreen;
+}
+
+.upgrade-picbox-trap {
+  width: 80%;
+  height: 60%;
+  margin: auto;
+  border-style: outset;
+  border-width: thick;
+  border-color: darkblue;
+}
+
+.upgrade-picbox-creature img, .upgrade-picbox-trap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.upgrade-infobox-creature, .upgrade-infobox-trap {
+  width: 100%;
+  height: 30%;
+  font-size: 80%;
+  padding: 1% 2%;
+}
+
+.upgrade-buttonbox {
+  width: 100%;
+  height: 5%;
+  text-align: center;
+  font-size: 70%;
+  padding: 1%;
+}
+
+/* Upgrade Creature Room Format Info - End */
+
+/* Slave Room Display - Start */
+
+.textbox-inforoom-violet {
+  width: 98%;
+  height: 85%;
+  max-width: 100%;
+  border-color: blueviolet;
+  border-style: double;
+  border-width: thick;
+  padding: 1.5%;
+  margin: auto;
+}
+
+.stats-container-slave {
+  width: 100%;
+  height: 30%;
+}
+
+.rec-skill-container-slave {
+  width: 100%;
+  height: 30%;
+}
+
+.status-textbox-slave {
+  width: 100%;
+  height: 40%;
+  padding: 1%;
+  font-size: 90%;
+  border-style: inset;
+  border-color: blueviolet;
+}
+
+.stats-titlebox-slave {
+  width: 100%;
+  height: 15%;
+  font-size: 125%;
+  font-weight: bold;
+  text-align: center;
+  float: left;
+}
+
+.stats-smallcell-slave {
+  width: 16.666%;
+  height: 45%;
+  float: left;
+  text-align: center;
+  padding-top: 2%;
+}
+
+.stats-bigcell-slave {
+  width: 100%;
+  height: 25%;
+  float: left;
+  text-align: center;
+  padding-top: 1.5%;
+}
+
+.rec-titlebox-slave {
+  width: 100%;
+  height: 15%;
+  font-size: 120%;
+  font-weight: bold;
+  text-align: center;
+  float: left;
+}
+
+.rec-cell-slave {
+  width: 25%;
+  height: 28.33%;
+  float: left;
+  text-align: center;
+  font-size: 80%;
+  padding-top: 1%;
+}
+
+.skill-cell-slave {
+  width: 25%;
+  height: 42.5%;
+  float: left;
+  text-align: center;
+  padding-top: 1.5%;
+}
+
+.button-container-slave {
+  width: 100%;
+  height: 13%;
+  margin-top: 1.5%;
+}
+
+.button-box-slave {
+  width: 33.33%;
+  height: 50%;
+  float: left;
+  text-align: center;
+}
+
+.picbox-inforoom-violet {
+  width: 90%;
+  height: 100%;
+  background-color: blueviolet;
+  margin: auto;
+  padding: 2%;
+}
+
+.titlebox-abovepic-slaveroom {
+  width: 80%;
+  height: 5.5%;
+  font-size: 125%;
+  font-weight: bold;
+  text-align: center;
+  float: left;
+}
+
+.buttonbox-slaveroom {
+  width: 10%;
+  height: 5.5%;
+  text-align: center;
+  float: left;
+}
+
+.buttonbox-slaveroom button {
+}
+
+.textbox-abovepic-slaveroom {
+  width: 50%;
+  height: 5.5%;
+  text-align: center;
+  float: left;
+}
+
+.picbox-slaveroom {
+  width: 100%;
+  height: 79%;
+  float: left;
+}
+
+.picbox-slaveroom img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.statusbox-belowpic-slaveroom {
+  width: 100%;
+  height: 11%;
+  text-align: center;
+  padding-top: 5%;
+  float: left;
+}
+
+.statusbox-belowpic-slaveroom img {
+  max-width: 95%;
+}
+
+/* Slave Room Display - End */
+
+/* Edit Slave Info - Start */
+
+.namebox-slaveinfo {
+  width: 100%;
+  padding: 0.5%;
+  text-align: center;
+}
+
+.container-slaveinfo {
+  display: flex;
+  flex-grow: 1;
+}
+
+.cardholder-slaveinfo {
+  flex-basis: 50%;
+  flex-direction: column;
+  display: flex;
+}
+
+.buttonbox-slaveinfo {
+  flex-basis: 10%;
+  text-align: center;
+}
+
+.imagebox-slaveinfo {
+  flex-basis: 90%;
+  text-align: center;
+}
+
+.imagebox-slaveinfo img {
+  width: 70%;
+  height: auto;
+}
+
+/* Edit Slave Info - End */
+
+/* Scouting Report Format Info - Start */
+
+.container-preraid {
+  width: 50%;
+  height: 40em;
+  float: left;
+}
+
+.cardholder-preraid {
+  width: 90%;
+  height: 100%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thick;
+  padding: 3%;
+  margin: auto;
+}
+
+.titlebox-preraid {
+  width: 100%;
+  height: 5%;
+  text-align: center;
+  font-weight: bold;
+  font-size: 125%;
+}
+
+.textbox-preraid {
+  width: 100%;
+  height: 45%;
+  padding: 3%;
+}
+
+.tablebox-preraid {
+  width: 100%;
+  height: 50%;
+  padding: 3%;
+}
+
+.cardholder-scout {
+  width: 80%;
+  height: 75%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thick;
+  padding: 2.5%;
+  margin: auto;
+}
+
+.textbox-scout {
+  width: 100%;
+  height: 60%;
+}
+
+.titlebox-scout {
+  width: 100%;
+  height: 10%;
+  text-align: center;
+  font-size: 120%;
+  font-weight: bold;
+  padding: 2%;
+}
+
+.listbox-scout: {
+  width: 50%;
+  height: 30%;
+  float: left;
+}
+
+#left-section-scouting {
+  width: 60%;
+  height: 100%;
+  max-width: 100%;
+  float: left;
+}
+
+#right-section-scouting {
+  width: 40%;
+  height: 100%;
+  max-width: 100%;
+  float: left;
+}
+
+#textholder-scouting {
+  width: 100%;
+  height: 75%;
+  max-width: 100%;
+  border-style: double;
+  border-color: maroon;
+  border-width: thick;
+  margin-top: 10%;
+  margin-right: 15%;
+}
+
+#textbox-small-scouting {
+  width: 100%;
+  height: 25%;
+  max-width: 100%;
+  padding: 1.5%;
+}
+
+#textbox-large-scouting {
+  width: 100%;
+  height: 50%;
+  max-width: 100%;
+  padding: 1.5%;
+}
+
+#picholder-scouting {
+  width: 100%;
+  height: 60%;
+  max-height: 100%;
+  margin-top: 35%;
+  margin-left: 20%;
+}
+
+.passage .cardpic-scouting img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: 125%;
+  border: outset;
+  border-color: blueviolet;
+  position: relative;
+  right: 10%;
+  top: 50%;
+}
+
+/* Scouting Report Format Info - End */
+
+/* Raid Report Format Info - Start */
+
+.header-raid-report {
+  width: 70%;
+  height: 5em;
+  margin: auto;
+  text-align: center;
+}
+
+.cardholder-raid-report {
+  width: 50%;
+  height: 100%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.titlebox-raid-report {
+  width: 100%;
+  height: 60%;
+  text-align: center;
+  font-size: 120%;
+  font-weight: bold;
+}
+
+.textbox-raid-report {
+  width: 100%;
+  height: 40%;
+  text-align: center;
+}
+
+.cardholder-treasures-raid-report {
+  width: 90%;
+  height: 35em;
+  margin: auto;
+  margin-top: 2.5%;
+}
+
+.headerholder-treasures-raid-report {
+  width: 100%;
+  height: 20%;  
+}
+
+.header-title-raid-report {
+  width: 100%;
+  height: 50%;
+  text-align: center;
+  font-size: 120%;
+  font-weight: bold;
+}
+
+.header-count-raid-report {
+  width: 12.5%;
+  height: 50%;
+  text-align: center;
+  padding: 0.75%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.header-name-raid-report {
+  width: 25%;
+  height: 50%;
+  text-align: center;
+  padding: 0.75%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.header-description-raid-report {
+  width: 50%;
+  height: 50%;
+  text-align: center;
+  padding: 0.75%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.header-value-raid-report {
+  width: 12.5%;
+  height: 50%;
+  text-align: center;
+  padding: 0.75%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cellholder-treasures-raid-report {
+  width: 100%;
+  height: 80%;
+  overflow: scroll;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cell-count-raid-report {
+  width: 12.5%;
+  height: 12.5%;
+  text-align: center;
+  padding: 1%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cell-name-raid-report {
+  width: 25%;
+  height: 12.5%;
+  text-align: center;
+  font-weight: bold;
+  padding: 1%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cell-description-raid-report {
+  width: 50%;
+  height: 12.5%;
+  padding: 0.25%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  font-size: 80%;
+}
+
+.cell-value-raid-report {
+  width: 12.5%;
+  height: 12.5%;
+  text-align: center;
+  padding: 1%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+/* Raid Report Format Info - End */
+
+/* Slave List Format Info - Start */
+
+.titlebox-slavelist {
+  width: 100%;
+  height: 8%;
+  max-width: 100%;
+  text-align: center;
+  font-size: 150%;
+}
+
+.slaveholder-slavelist {
+  width: 100%;
+  height: 87.5%;
+}
+
+.buttonholder-slavelist {
+  width: 33.33%;
+  height: 12.5%;
+  float: left;
+  text-align: center;
+  padding-top: 1%;
+}
+
+.cellholder-slavelist {
+  width: 50%;
+  height: 33.33%;
+  float: left;
+}
+
+.slavecell-slavelist {
+  width: 98%;
+  height: 98%;
+  border-color: maroon;
+  border-style: inset;
+  margin: auto;
+}
+
+.cells-picholder-slavelist {
+  width: 27%;
+  height: 65%;
+  max-width: 100%;
+  float: left;
+}
+
+.cells-textholder-slavelist {
+  width: 73%;
+  height: 65%;
+  max-width: 100%;
+  float: left;
+}
+
+.cells-statsholder-slavelist {
+  width: 100%;
+  height: 35%;
+}
+
+.cells-title-slavelist {
+  width: 50%;
+  height: 40%;
+  float: left;
+  text-align: center;
+  padding: 0.5%;
+  font-size: 85%;
+}
+
+.cells-stats-slavelist {
+  width: 20%;
+  height: 100%;
+  float: left;
+  text-align: center;
+  font-size: 75%;
+  padding-top: 1%;
+}
+
+.cells-traits-slavelist {
+  width: 100%;
+  height: 40%;
+  font-size: 80%;
+  float: left;
+  text-align: center;
+  padding: 1%;
+}
+
+.cells-links-slavelist {
+  width: 100%;
+  height: 20%;
+  text-align: center;
+  font-size: 75%;
+  float: left;
+  padding: 0.5;
+}
+
+.passage .pic-slave-cells img {
+  width: 100%;
+  height: 100%;
+  border: outset;
+  border-color: blueviolet;
+  object-fit: cover;
+}
+
+/* Slave List Format Info - End */
+
+/* Sex List Format Info - Start */
+
+.listbox-sexlist {
+  width: 100%;
+  height: 4em;
+  text-align: center;
+  padding-top: 1%;
+}
+
+.textbox-sexlist {
+  width: 100%;
+  height: 20%;
+  padding: 1.5%;
+  text-align: center;
+}
+
+.picbox-sexlist {
+  width: 100%;
+  height: 35em;
+  text-align: center;
+}
+
+.picbox-sexlist img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* Sex List Format Info - End */
+
+/* Nightly Report Format Info - Start */
+
+.cardholder-report {
+  width: 95%;
+  height: 98%;
+  margin: auto;
+  border: ridge;
+  border-color: azure;
+  border-width: thick;
+}
+
+.textbox-report {
+  width: 100%;
+  height: 94%;
+  max-width: 100%;
+  padding: 1%;
+}
+
+.column-report {
+  width: 50%;
+  height: 40%;
+  float: left;
+  font-size: 85%;
+  padding: 2%;
+  border: ridge;
+  border-color: azure;
+  border-width: thick;
+}
+
+.body-report {
+  width: 100%;
+  height: 50%;
+  float: left;
+  font-size: 85%;
+  padding: 2%;
+  overflow: auto;
+}
+
+.header-report {
+  width: 100%;
+  height: 10%;
+  text-align: center;
+  padding-top: 1%;
+  font-size: 150%;
+}
+
+.header-small-report {
+  width: 100%;
+  height: 6%;
+  text-align: center;
+  font-size: 125%;
+}
+
+.header-long-report {
+  width: 100%;
+  height: 5%;
+  text-align: center;
+  font-size: 125%;
+}
+
+.textbox-report-scroll {
+  width: 100%;
+  height: 95%;
+  overflow: auto;
+  font-size: 90%;
+  padding: 1%;
+}
+
+/* Nightly Report Format Info - End */
+
+/* Main Menu Format Info - Start */
+
+.hints-main-menu {
+  width: 100%;
+  height: 10em;
+  max-width: 100%;
+  border-style: solid;
+  border-color: plum;
+}
+
+.hints-picbox-main-menu {
+  width: 14%;
+  height: 100%;
+  border-right: solid;
+  border-color: plum;
+  float: left;
+}
+
+.hints-picbox-main-menu img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.hints-textbox-main-menu {
+  width: 86%;
+  height: 100%;
+  padding: 1%;
+  overflow: auto;
+  color: plum;
+  text-align: center;
+  float: left;
+}
+
+.bodybox-main-menu{
+  flex-grow: 1;
+  display: flex;
+}
+
+.buttonholder-main-menu {
+  flex-basis: 30%;
+  padding: 1%;
+  display: flex;
+  flex-direction: column;
+}
+
+.infoholder-main-menu {
+  flex-basis: 70%;
+  padding-top: 1%;
+  display: flex;
+  flex-direction: column;
+  gap: 2%;
+}
+
+.buttoncells-main-menu {
+  width: 110%;
+  max-width: 100%;
+  margin: auto;
+  text-align: center;
+}
+
+.event-holder-main-menu  {
+  flex-basis: 35%;
+}
+
+.event-box-main-menu {
+  width: 95%;
+  height: 100%;
+  max-width: 100%;
+  margin: auto;
+  border-style: outset;
+  border-color: deepskyblue;
+}
+
+.event-title-main-menu{
+  width:100%;
+  height: 25%;
+  text-align: center;
+  font-size: 120%;
+  font-weight: bold;
+  padding-top: 1%;
+}
+
+.event-text-main-menu{
+  width: 100%;
+  height: 75%;
+  overflow: auto;
+  padding: 2%;
+}
+
+.dungeon-holder-main-menu {
+  flex-basis: 65%;
+}
+
+.dungeon-box-main-menu {
+  width: 95%;
+  height: 100%;
+  max-width: 100%;
+  margin: auto;
+  border-style: outset;
+  border-color: limegreen;
+}
+
+.dungeon-title-main-menu {
+  width: 100%;
+  height: 12%;
+  text-align: center;
+  font-size: 120%;
+  font-weight: bold;
+  padding-top: 1%;
+}
+
+.dungeon-text-main-menu{
+  width: 100%;
+  height: 88%;
+  font-size: 90%;
+  overflow: auto;
+  padding: 0% 2% 2%;
+}
+
+/* Main Menu Format Info - End */
+
+/* View Slave Pack List Format Info - Start */
+
+.textbox-packs-menu {
+  width: 100%;
+  height: 30em;
+  padding: 1%;
+}
+
+.linkbox-holder-menu {
+  width: 80%;
+  height: 3em;
+  margin: auto;
+}
+
+.linkbox-packs-menu {
+  width: 25%;
+  height: 100%;
+  float: left;
+  padding: 1%;
+  text-align: center;
+}
+
+.cardholder-packs-edit {
+  width: 100%;
+  height: 42em;
+}
+
+.textbox-packs-edit {
+  width: 100%;
+  height: 10%;
+  text-align: center;
+}
+
+.slavebox-packs-edit {
+  width: 100%;
+  height: 90%;
+  overflow-y: scroll;
+  padding: 3% 0%;
+}
+
+.slaveholder-packs-edit {
+  width: 33.333%;
+  height: 20%;
+  float: left;
+}
+
+.slavecell-packs-edit {
+  width: 99%;
+  height: 98%;
+  border-style: groove;
+  border-color: azure;
+}
+
+.cellpic-packs-edit {
+  width: 30%;
+  height: 100%;
+  float: left;
+  border-right-style: groove;
+  border-color: azure;
+}
+
+.cellpic-packs-edit img  {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cellname-packs-edit {
+  width: 70%;
+  height: 45%;
+  float: left;
+  text-align: center;
+  font-weight: bold;
+  padding: 2%;
+}
+
+.cellbody-packs-edit {
+  width: 35%;
+  height: 55%;
+  float: left;
+  font-size: 90%;
+  text-align: center;
+  padding-top: 2%;
+}
+
+.cellbutton-packs-edit {
+  width: 35%;
+  height: 55%;
+  float: left;
+  font-size: 80%;
+  text-align: center;
+  padding-top: 2%;
+}
+
+.cardholder-packs-view {
+  width: 60%;
+  height: 7em;
+  padding: 0.5%;
+  margin: auto;
+}
+
+.listbox-packs-view {
+  width: 33.333%;
+  height: 60%;
+  float: left;
+  font-size: 90%;
+  text-align: center;
+}
+
+.slavebox-packs-view {
+  width: 100%;
+  height: 40%;
+  text-align: center;
+  float: left;
+  font-size: 90%;
+  padding: 0.5%
+}
+
+.slavepic-packs-view {
+  width: 100%;
+  height: 35em;
+  text-align: center;
+}
+
+.slavepic-packs-view img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.slaveheader-packs-assign {
+  width: 19.8%;
+  height: 5em;
+  float: left;
+  text-align: center;
+  padding-top: 1%;
+  border-style: groove;
+  border-color: azure;
+}
+
+.header-packs-assign {
+  width: 7.915%;
+  height: 5em;
+  text-align: center;
+  float: left;
+  padding: 0.75%;
+  border-style: groove;
+  border-color: azure;
+}
+
+.header-packs-assign-checkbox img {
+  text-align: center;
+  width: 30%;
+}
+
+.tablebox-packs-assign {
+  width: 100%;
+  height: 35em;
+  overflow-y: scroll;
+}
+
+.row-packs-assign {
+  width: 100%;
+  height: 8%;
+}
+
+.slavecell-packs-assign {
+  width: 20%;
+  height: 100%;
+  float: left;
+  font-size: 90%;
+  padding: 0.75%;
+  border-style: groove;
+  border-color: azure;
+}
+
+.slavecell-packs-assign img {
+  width: 9%;
+  float: right;
+}
+
+.cell-packs-assign {
+  width: 7.995%;
+  height: 100%;
+  float: left;
+  padding: 0.6%;
+  text-align: center;
+  border-style: groove;
+  border-color: azure;
+}
+
+.linkbox-packs-assign {
+  width: 33.333%;
+  height: 4em;
+  float: left;
+  text-align: center;
+  padding-top: 1%
+}
+
+.titlebox-packs-reset {
+  width: 100%;
+  height: 20%;
+  max-width: 100%;
+  font-size: 150%;
+  text-align: center;
+}
+
+.textbox-packs-reset {
+  width: 100%;
+  height: 20%;
+}
+
+.buttonbox-packs-reset {
+  width: 100%;
+  height: 10%;
+  text-align: center;
+}
+
+/* View Slave Pack List Format Info - End */
+
+/* Spellbook and Blessing Format Info - Start */
+
+.buttonbox-spellbook {
+  width: 100%;
+  height: 2.5em;
+}
+
+.buttonholder-spellbook {
+  width: 25%;
+  height: 100%;
+  padding: 0.5%;
+  float: left;
+  text-align: center;
+  margin: auto;
+}
+
+.buttonholder-blessing {
+  width: 25%;
+  height: 100%;
+  padding: 0.5%;
+  float: left;
+  text-align: center;
+}
+
+.pagebutton-spellbook {
+  width: 50%;
+  height: 100%;
+  padding: 0.5%;
+  float: left;
+  text-align: center;
+  margin: auto;
+}
+
+.container-spellbook {
+  width: 100%;
+  height: 37em;
+}
+
+.cellholder-spellbook {
+  width: 33.333%;
+  height: 33.333%;
+  float: left;
+}
+
+.cells-spellbook {
+  width: 98%;
+  height: 98%;
+  margin: auto;
+  padding: 1%;
+  border-style: groove;
+  border-color: azure;
+}
+
+.cells-blessing {
+  width: 98%;
+  height: 98%;
+  margin: auto;
+  padding: 1%;
+  border-style: groove;
+  border-color: plum;
+}
+
+.cells-favorite-spellbook {
+  width: 98%;
+  height: 98%;
+  margin: auto;
+  padding: 1%;
+  border-style: groove;
+  border-color: yellow;
+}
+
+.cell-levelreq-spellbook {
+  width: 20%;
+  height: 12.5%;
+  text-align: left;
+  font-size: 70%;
+  float: left;
+  padding-left: 1.5%;
+}
+
+.cell-name-spellbook {
+  width: 60%;
+  height: 12.5%;
+  text-align: center;
+  font-size: 95%;
+  font-weight: bold;
+  float: left;
+}
+
+.cell-name-blessing {
+  width: 100%;
+  height: 12.5%;
+  text-align: center;
+  font-size: 95%;
+  font-weight: bold;
+}
+
+.cell-name-blessing-teal {
+  width: 100%;
+  height: 12.5%;
+  text-align: center;
+  font-size: 95%;
+  font-weight: bold;
+  color: turquoise;
+}
+
+.cell-name-blessing-gold {
+  width: 100%;
+  height: 12.5%;
+  text-align: center;
+  font-size: 95%;
+  font-weight: bold;
+  color: darkgoldenrod;
+}
+
+.cell-title-blessing {
+  width: 100%;
+  height: 10%;
+  text-align: center;
+  font-size: 80%;
+}
+
+.cell-cost-spellbook {
+  width: 20%;
+  height: 12.5%;
+  text-align: right;
+  font-size: 70%;
+  float: left;
+  padding-right: 1.5%;
+}
+
+.cell-description-spellbook {
+  width: 100%;
+  height: 75%;
+  font-size: 75%;
+  float: left;
+  padding: 1%;
+}
+
+.cell-description-blessing {
+  width: 100%;
+  height: 65%;
+  font-size: 75%;
+  float: left;
+  padding-top: 0.75%;
+}
+
+.cell-link-spellbook {
+  width: 100%;
+  height: 12.5%;
+  text-align: center;
+  font-size: 60%;
+  float: left;
+  position: relative;
+  z-index: 15;
+}
+
+.cell-link-spellbook img {
+  width: 35%;
+}
+
+.cell-link-spellbook button {
+  vertical-align: top;
+}
+
+/* Spellbook and Blessing Format Info - End */
+
+/* Utility Menu Format Info - Start */
+
+.cellholder-utility {
+  width: 70%;
+  height: 41em;
+  margin: auto;
+}
+
+.cell-utility {
+  width: 33.33%;
+  height: 50%;
+  float: left;
+  border-style: groove;
+  border-width: thin;
+  border-color: azure;
+}
+
+.cell-link-utility {
+  width: 100%;
+  height: 12%;
+  text-align: center;
+  padding-top: 2%;
+}
+
+.cell-picbox-utility {
+  width: 100%;
+  height: 88%;
+}
+
+.cell-picbox-utility img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Utility Menu Format Info - End */
+
+/* Study Format Info - Start */
+
+.cardholder-study {
+  width: 50%;
+  height: 43em;
+  float: left;
+}
+
+.cardholder-study-stats {
+  width: 90%;
+  height: 100%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thick;
+  margin: auto;
+}
+
+.namebox-study-stats {
+  width: 100%;
+  height: 5%;
+  text-align: center;
+  font-weight: bold;
+  font-size: 125%;
+  padding-top: 1%;
+}
+
+.namebox-study-packs {
+  width: 100%;
+  height: 12.5%;
+  text-align: center;
+  font-weight: bold;
+  font-size: 125%;
+  padding-top: 1%;
+}
+
+.textbox-study-stats {
+  width: 100%;
+  height: 90%;
+  padding: 2%;
+}
+
+.textbox-study-packs {
+  width: 100%;
+  height: 75%;
+  padding: 2%;
+}
+
+.buttonbox-study-stats {
+  width: 100%;
+  height: 5%;
+  font-size: 80%;
+  text-align: center;
+}
+
+.buttonbox-study-packs {
+  width: 100%;
+  height: 12.5%;
+  font-size: 80%;
+  text-align: center;
+}
+
+.cardholder-smallbox {
+  width: 100%;
+  height: 50%;
+}
+
+.smallbox-study {
+  width: 90%;
+  height: 90%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thick;
+  margin: auto;
+}
+
+.buttonbox-study {
+  width: 50%;
+  height: 20%;
+  float: left;
+  font-size: 80%;
+  text-align: center;
+  padding: 3%;
+}
+
+/* Study Format Info - End */
+
+/* Town Format Info - Start */
+
+.cardholder-town {
+  width: 50%;
+  height: 14em;
+  float: left;
+}
+
+.cardborder-town {
+  width: 100%;
+  height: 100%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.textbox-town {
+  width: 45%;
+  height: 100%;
+  float: left;
+}
+
+.textbox-title-town {
+  width: 100%;
+  height: 17.5%;
+  font-weight: bold;
+  text-align: center;
+  font-size: 125%;
+  padding-top: 2%;
+}
+
+.textbox-info-town {
+  width: 100%;
+  height: 65%;
+  padding: 1.5%;
+  text-align: center;
+  font-size: 90%;
+}
+
+.textbox-link-town {
+  width: 100%;
+  height: 17.5%;
+  text-align: center;
+  font-size: 75%;
+  padding-top: 2%;
+}
+
+.picbox-town {
+  width: 55%;
+  height: 100%;
+  float: left;
+}
+
+.picbox-town img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Town Format Info - End */
+
+/* Town Shops Format Info - Start */
+
+.dialoguebox-townshops {
+  width: 100%;
+  height: 15em;
+  border-style: groove;
+  border-width: thick;
+  border-color: plum;
+}
+
+.dialoguetext-townshops {
+  width: 80%;
+  height: 100%;
+  padding: 1.5%;
+  text-align: center;
+  color: plum;
+  float: left;
+}
+
+.dialoguepic-townshops {
+  width: 20%;
+  height: 100%;
+  border-right-style: groove;
+  border-width: thick;
+  border-color: plum;
+  float: left;
+}
+
+.dialoguepic-townshops img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cardholder-townshops {
+  width: 33.333%;
+  height: 25em;
+  float: left;
+}
+
+.cardholder-townshops-4 {
+  width: 25%;
+  height: 25em;
+  float: left;
+}
+
+.infobox-townshops {
+  width: 95%;
+  height: 90%;
+  margin: auto;
+  margin-top: 10%;
+  padding: 2.5%;
+  border-style: groove;
+  border-width: thick;
+  border-color: azure;
+}
+
+.infobox-title-townshops {
+  width: 100%;
+  height: 12.5%;
+  text-align: center;
+  font-size: 125%;
+  font-weight: bold;
+}
+
+.infobox-body-townshops {
+  width: 100%;
+  height: 75%;
+  text-align: center;
+  padding: 1%;
+}
+
+.infobox-link-townshops {
+  width: 100%;
+  height: 12.5%;
+  text-align: center;
+  font-size: 80%;
+  padding-top: 2.5%;
+}
+
+/* Town Shops Format Info - End */
+
+/* Slave Market Format Info - Start */
+
+.container-marketstats {
+  width: 100%;
+  height: 5em;
+}
+
+.buttonbox-capturedlist {
+  width: 25%;
+  height: 6%;
+  text-align: center;
+  float: left;
+}
+
+.infobox-goldstat-buyslaves {
+  width: 28%;
+  height: 80%;
+  text-align: center;
+  border-style: outset;
+  border-color: darkgoldenrod;
+  padding: 0.5%;
+  margin: 1%;
+  float: left;
+}
+
+.infobox-redstat-buyslaves {
+  width: 38%;
+  height: 80%;
+  text-align: center;
+  border-style: outset;
+  border-color: red;
+  padding: 0.5%;
+  margin: 1%;
+  float: left;
+}
+
+.infobox-bluestat-buyslaves {
+  width: 28%;
+  height: 80%;
+  text-align: center;
+  border-style: outset;
+  border-color: blue;
+  padding: 0.5%;
+  margin: 1%;
+  float: left;
+}
+
+.pagebox-buyslaves {
+  width: 60%;
+  height: 2.5em;
+  margin: auto;
+}
+
+.pagecells-buyslaves {
+  width: 25%;
+  height: 100%;
+  float: left;
+  text-align: center;
+}
+
+.slavebox-buyslaves {
+  width: 100%;
+  height: 34.5em;
+}
+
+.cellholder-slaves-slavecard {
+  width: 50%;
+  height: 33.333%;
+  float: left;
+}
+
+.cell-slaves-slavecard {
+  width: 99%;
+  height: 96%;
+  margin: auto;
+  border-style: outset;
+  border-color: blueviolet;
+  border-width: thick;
+}
+
+.picholder-cells-slavecard {
+  width: 30%;
+  height: 100%;
+  float: left;
+  border-right: outset;
+  border-color: blueviolet;
+  border-width: thick;
+}
+
+.picholder-cells-slavecard img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.textholder-cells-slavecard {
+  width: 70%;
+  height: 100%;
+  padding: 0.5%;
+  float: right;
+}
+
+.title-cells-slavecard {
+  width: 100%;
+  height: 20%;
+  text-align: center;
+  font-size: 125%;
+  float: left;
+}
+
+.stats-cells-slavecard {
+  width: 16.666%;
+  height: 40%;
+  float: left;
+  text-align: center;
+}
+
+.stats-cells-slavecard img {
+  max-width: 90%;
+  height: auto;
+}
+
+.traits-cells-slavecard {
+  width: 100%;
+  height: 20%;
+  text-align: center;
+  float: left;
+}
+
+.skills-cell-slavecard {
+  width: 25%;
+  height: 30%;
+  float: left;
+  text-align: center;
+}
+
+.value-cells-slavecard{
+  width: 33.33%;
+  height: 20%;
+  text-align: center;
+  float: left;
+}
+
+.button-cells-slavecard {
+  width: 33.33%;
+  height: 20%;
+  text-align: center;
+  font-size: 75%;
+  float: left;
+}
+
+.largebutton-cells-slavecard {
+  width: 50%;
+  height: 20%;
+  text-align: center;
+  font-size: 75%;
+  float: left;
+}
+
+/* Slave Market Format Info - End */
+
+/* Ahri's Quarters Format Info - Start */
+
+.cardcontainer-newroom {
+  width: 80%;
+  height: 42em;
+  float: left;
+  padding: 0.25%;
+}
+
+.sidebutton-newroom {
+  width: 10%;
+  height: 42em;
+  text-align: center;
+  padding-top: 21%;
+  float: left;
+}
+
+.cardholder-newroom {
+  width: 100%;
+  height: 50%;
+  margin: auto;
+}
+
+.cellholder-newroom {
+  width: 25%;
+  height: 100%;
+  float: left;
+}
+
+.cells-newroom {
+  width: 94%;
+  height: 99%;
+  border-style: groove;
+  border-color: azure;
+  margin: auto;
+}
+
+.cell-title-newroom {
+  width: 100%;
+  height: 9%;
+  text-align: center;
+  font-size: 90%;
+  font-weight: bold;
+  padding-top: 1%;
+}
+
+.cell-title-newroom img {
+  vertical-align: middle;
+}
+
+.cell-pic-newroom {
+  width: 100%;
+  height: 82%;
+}
+
+.cell-pic-newroom img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cell-text-newroom {
+  width: 100%;
+  height: 9%;
+  font-size: 65%;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  justify-content: space-evenly;
+  align-items: center;
+  position: relative;
+  z-index: 10;
+}
+
+.cell-text-newroom img {
+  width: 40%;
+  height: 40%;
+  vertical-align: middle;
+}
+
+/* Ahri's Quarters Format Info - End */
+
+/* Adventure's Guild Format Info - Start */
+
+.cellholder-guild {
+  width: 90%;
+  height: 23em;
+  margin: auto;
+  margin-top: 2.5%;
+}
+
+.cell-class-guild {
+  width: 20%;
+  height: 45%;
+  float: left;
+  text-align: center;
+  padding-top: 4%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cell-link-guild {
+  width: 100%;
+  height: 10%;
+  text-align: center;
+}
+
+/* Adventure's Guild Format Info - End */
+
+/* Empty Room Format Info - End */
+
+/* Treasure Shop Format Info - Start */
+
+.dialoguebox-treasureshop {
+  width: 80%;
+  height: 9em;
+  margin: auto;
+  border-style: groove;
+  border-width: thick;
+  border-color: plum;
+}
+
+.dialoguetext-treasureshop {
+  width: 85%;
+  height: 100%;
+  padding: 1.5%;
+  text-align: center;
+  color: plum;
+  float: left;
+}
+
+.dialoguepic-treasureshop {
+  width: 15%;
+  height: 100%;
+  border-right-style: groove;
+  border-width: thick;
+  border-color: plum;
+  float: left;
+}
+
+.dialoguepic-treasureshop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cardholder-treasure-list {
+  width: 92%;
+  height: 30em;
+  margin-top: 1%;
+  float: left;
+}
+
+.button-treasure-list {
+  width: 4%;
+  height: 30em;
+  text-align: center;
+  float: left;
+  padding-top: 14%;
+}
+
+.button-treasure-list button {
+  padding: 220% 20%;
+}
+
+.headerholder-treasure-list {
+  width: 100%;
+  height: 9%;
+}
+
+.header-count-treasure-list {
+  width: 10%;
+  height: 100%;
+  text-align: center;
+  float: left;
+  font-size: 80%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  padding-top: 0.75%;
+}
+
+.header-name-treasure-list {
+  width: 20%;
+  height: 100%;
+  text-align: center;
+  float: left;
+  font-size: 80%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  padding-top: 0.75%;
+}
+
+.header-description-treasure-list {
+  width: 50%;
+  height: 100%;
+  text-align: center;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  padding-top: 0.75%;
+}
+
+.header-value-treasure-list {
+  width: 10%;
+  height: 100%;
+  text-align: center;
+  float: left;
+  font-size: 80%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  padding-top: 0.75%;
+}
+
+.header-button-treasure-list {
+  width: 10%;
+  height: 100%;
+  text-align: center;
+  float: left;
+  font-size: 80%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  padding-top: 0.25%;
+}
+
+.cellholder-treasure-list {
+  width: 100%;
+  height: 91%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cell-count-treasure-list {
+  width: 10%;
+  height: 12.5%;
+  text-align: center;
+  padding-top: 1.5%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cell-name-treasure-list {
+  width: 20%;
+  height: 12.5%;
+  text-align: center;
+  font-weight: bold;
+  padding-top: 0.75%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cell-description-treasure-list {
+  width: 50%;
+  height: 12.5%;
+  padding: 0.25% 0.75%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  font-size: 80%;
+}
+
+.cell-value-treasure-list {
+  width: 10%;
+  height: 12.5%;
+  text-align: center;
+  padding-top: 1.5%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cell-button-treasure-list {
+  width: 10%;
+  height: 12.5%;
+  text-align: center;
+  padding-top: 1.25%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  font-size: 75%;
+}
+
+/* Treasure Shop Format Info - End */
+
+/* Creature Keeper Format Into - Start */
+
+.keeper-manager {
+  width: 100%;
+  height: 30em;
+  margin-top: 5%;
+}
+
+.keeper-cellholder {
+  width: 25%;
+  height: 100%;
+  float: left;
+  border-color: azure;
+  border-width: thin;
+  border-style: groove;
+}
+
+.keeper-cell-textbox {
+  width: 100%;
+  height: 12.5%;
+  text-align: center;
+}
+
+.keeper-cell-picbox {
+  width: 100%;
+  height: 87.5%;
+}
+
+.keeper-cell-picbox img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Creature Keeper Format Into - End */
+
+/* Guidebook Format Info - Start */
+
+.guidebook-coverpic {
+  width: 100%;
+  height: auto;
+  text-align: center;
+}
+
+.wrapper-guidebook-table {
+  width: 100%;
+  flex-grow: 1;
+}
+
+.guidebook-header {
+  font-size: 120%;
+  font-weight: bold;
+  text-align: center;
+  padding: 0.5%;
+}
+
+.guidebook-table {
+  width: 100%;
+  margin: auto;
+  column-count: 4;
+  column-fill: balance;
+  padding: 0.5%;
+}
+
+.guidebook-smalltable {
+  width: 50%;
+  margin: auto;
+  column-count: 2;
+  column-fill: auto;
+  padding: 0.25%;
+}
+
+.guidebook-titlebox {
+  width: 100%;
+  height: 2em;
+  font-size: 120%;
+  font-weight: bold;
+  text-align: center;
+}
+
+.guidebook-textbox {
+  width: 100%;
+  flex-grow: 1;
+  overflow: auto;
+}
+.guidebook-linkbox {
+  width: 100%;
+  height: 25%;
+}
+
+.guidebook-picbox-large {
+  width: 80%;
+  height: 40%;
+  margin: auto;
+}
+
+.guidebook-picbox-small {
+  width: 40%;
+  height: 40%;
+  margin: auto;
+}
+
+.guidebook-textbox-with-pic {
+  width: 100%;
+  height: 20%;
+}
+
+.guidebook-picbox-large img .guildebook-picbox-small img .guidebook-coverpic img {
+  width: 100%;
+  height:100%;
+  object-fit: contain;
+}
+
+.guidebook-linkcells { 
+  width: 33.33%;
+  height: 25%;
+  text-align: center;
+  float: left;
+  padding-top: 1%;
+  border-style: groove;
+  border-color: azure;
+}
+
+.guidebook-statbox {
+  width: 100%;
+  height: 60%;
+  padding: 1%;
+}
+
+.guidebook-statcell-large {
+  width: 100%;
+  height: 10%;
+  text-align: center;
+  font-size: 90%;
+}
+
+.guidebook-statcell-small {
+  width: 50%;
+  height: 10%;
+  float: left;
+  font-size: 90%;
+}
+
+.guidebook-descriptionbox- {
+  width: 100%;
+  height: 60%;
+  padding: 1.5%;
+  font-size: 90%;
+}
+
+.guidebook-description-buttonbox {
+  width: 100%;
+  font-size: 120%;
+  text-align: center;
+}
+
+.guidebook-description-wrapper {
+  width: 70%;
+  flex-grow: 1;
+  display: flex;
+  margin: auto;
+  padding: 0.5%;
+}
+
+.guidebook-description-statbox {
+  flex-basis: 26%;
+  display: flex;
+  flex-direction: column;
+}
+
+.guidebook-description-cell {
+  font-size: 120%;
+  text-align: center;
+  margin: auto;
+}
+
+.guidebook-description-picbox {
+  flex-basis: 48%;
+  margin: auto;
+  text-align: center;
+}
+
+.guidebook-description-picbox img {
+  width: 100%;
+  height: auto;
+}
+
+.guidebook-description-textbox {
+  width: 100%;
+  height: 6em;
+  overflow: auto;
+}
+
+/* Guidebook Format Info - End */
+
+/* Quick Travel Format Info - Start */
+
+.subheader-quick-travel {
+  width: 100%;
+  height: 2em;
+  text-align: center;
+}
+
+.cardholder-quick-travel {
+  width: 25%;
+  height: 19.8em;
+  float: left;
+  border-color: azure;
+  border-style: groove;
+  border-width: thin;
+}
+
+.titlebox-quick-travel {
+  width: 100%;
+  height: 12.5%;
+  text-align: center;
+  font-weight: bold;
+  padding: 2%;
+}
+
+.picbox-quick-travel {
+  width: 100%;
+  height: 87.5%;
+}
+
+.picbox-quick-travel img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Quick Travel Format Info - End */
+
+/* Assign Job Info - Start */
+
+.slaveholder-assignjob {
+  width: 100%;
+  height: 12em;
+}
+
+.sidebutton-assignjob {
+  width: 9%;
+  height: 100%;
+  text-align: center;
+  padding-top: 0.5%;
+  float: left;
+}
+
+.slaveinfo-assignjob{
+  width: 82%;
+  height: 100%;
+  border-color: blueviolet;
+  border-style: outset;
+  border-width: thick;
+  float: left;
+}
+
+.picbox-slaveinfo-assignjob {
+  width: 20%;
+  height: 100%;
+  float: left;
+  border-right: outset;
+  border-color: blueviolet;
+  border-width: thick;
+}
+
+.picbox-slaveinfo-assignjob img{
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.textholder-slaveinfo-assignjob{
+  width: 80%;
+  height: 100%;
+  float: left;
+}
+
+.namebox-slaveinfo-assignjob{
+  width: 100%;
+  height: 25%;
+  text-align: center;
+  font-size: 125%;
+  font-weight: bold;
+}
+
+.statholder-slaveinfo-assignjob{
+  width: 100%;
+  height: 45%;
+  float: left;
+}
+
+.statbox-slaveinfo-assignjob{
+  width: 16.666%;
+  height: 100%;
+  float: left;
+  text-align: center;
+}
+
+.traitbox-slaveinfo-assignjob{
+  width: 100%;
+  height: 30%;
+  text-align: center;
+  float: left;
+}
+
+.skillholder-slaveinfo-assignjob{
+  width: 100%;
+  height: 75%;
+}
+
+.skillbox-slaveinfo-assignjob{
+  width: 25%;
+  height: 50%;
+  float: left;
+  text-align: center;
+}
+
+.jobinfo-assignjob{
+  width: 100%;
+  height: 26em;
+  margin-top: 2%;
+}
+
+.cardholder-jobinfo-assignjob{
+  width: 25%;
+  height: 50%;
+  float: left;
+}
+
+.card-jobinfo-assignjob{
+  width: 94%;
+  height: 98%;
+  border-color: azure;
+  border-style: groove;
+  border-width: thick;
+  margin: auto;
+  padding: 1%;
+}
+
+.title-jobinfo-assignjob{
+  width: 100%;
+  height: 20%;
+  text-align: center;
+  font-weight: bold;
+  font-size: 110%;
+}
+
+.title-jobinfo-assignjob button {
+  font-size: 50%;
+}
+
+.title-jobinfo-assignjob img {
+  width: 75%;
+}
+
+.text-jobinfo-assignjob{
+  width: 100%;
+  height: 15%;
+  text-align: center;
+  font-size: 90%;
+}
+
+.button-jobinfo-assignjob{
+  width: 100%;
+  height: 15%;
+  text-align: center;
+}
+
+.button-jobinfo-assignjob button {
+  vertical-align: top;
+  font-size: 75%;
+}
+
+.icon-jobinfo-assignjob{
+  width: 100%;
+  height: 50%;
+  text-align: center;
+  padding-top: 6%;
+}
+
+.icon-jobinfo-assignjob img {
+  max-width: 100%;
+  display: inline;
+}
+
+.buttons-assignjob{
+  width: 100%;
+  height: 2.5em;
+}
+
+.box-buttons-assignjob{
+  width: 33.333%;
+  height: 100%;
+  float: left;
+  text-align: center;
+}
+
+.description-assignjob{
+  width: 60%;
+  height: 45em;
+  margin: auto;
+  padding: 1%;
+  border-color: azure;
+  border-style: groove;
+  border-width: thick;
+}
+
+.title-description-assignjob{
+  width: 100%;
+  height: 8%;
+  text-align: center;
+  font-size: 150%;
+  font-weight: bold;
+}
+
+.subtitle-description-assignjob{
+  width: 100%;
+  height: 6%;
+  text-align: center;
+  font-size: 125%;
+}
+
+.body-description-assignjob{
+  width: 100%;
+  height: 80%;
+  padding: 3% 0%;
+}
+
+.link-description-assignjob{
+  width: 100%;
+  height: 6%;
+  text-align: center;
+}
+
+.textbox-option-assignjob{
+  width: 100%;
+  height: 20%;
+  text-align:  center;
+  padding: 3%;
+}
+
+.titlebox-option-assignjob{
+  width: 100%;
+  height: 10%;
+  text-align: center;
+  font-size: 120%;
+  font-weight: bold;
+  float: left;
+  padding: 3%;
+}
+
+.checkbox-option-assignjob{
+  width: 25%;
+  height: 15%;
+  float: left;
+  text-align: center;
+  font-size: 90%;
+  padding: 2.5%;
+  border-style: groove;
+  border-color: azure;
+}
+
+.infotext-assignjob {
+  width: 100%;
+  height: 30%;
+  text-align: center;
+  font-size: 90%;
+}
+
+.servicebox-assignjob {
+  width: 25%;
+  height: 25%;
+  float: left;
+  text-align: center;
+  border-style: groove;
+  border-color: azure;
+  padding: 2.5%;
+}
+
+/* Assign Job Info - End */
+
+/* Assign Quest Info - Start */
+
+.cardholder-jobinfo-assignquest{
+  width: 25%;
+  height: 50%;
+  float: left;
+}
+
+.card-jobinfo-assignquest{
+  width: 98%;
+  height: 98%;
+  border-color: azure;
+  border-style: groove;
+  margin: auto;
+  padding: 1%;
+}
+
+.title-jobinfo-assignquest{
+  width: 100%;
+  height: 15%;
+  text-align: center;
+  font-weight: bold;
+  font-size: 110%;
+}
+
+.title-jobinfo-assignquest button {
+  font-size: 50%;
+}
+
+.title-jobinfo-assignquest img {
+  width: 75%;
+}
+
+.bigtext-jobinfo-assignquest {
+  width: 100%;
+  height: 15%;
+  text-align: center;
+}
+
+.text-jobinfo-assignquest{
+  width: 50%;
+  height: 15%;
+  float: left;
+  text-align: center;
+  font-size: 90%;
+}
+
+.reward-jobinfo-assignquest{
+  width: 100%;
+  height: 35%;
+  text-align: center;
+  float: left;
+  font-size: 90%;
+}
+
+.icon-jobinfo-assignquest{
+  width: 100%;
+  height: 20%;
+  text-align: center;
+  float: left;
+}
+
+.button-jobinfo-assignquest {
+  width: 100%;
+  height: 15%;
+  text-align: center;
+  float: left;
+  font-size: 75%;
+}
+
+/* Assign Quest Info - End */
+
+/* Daily Summary Info - Start */
+
+.cardholder-daily{
+  width: 33.333%;
+  height: 17em;
+  float: left;
+}
+
+.cardholder-bottom-daily{
+  width: 100%;
+  height: 8em;
+  float: left;
+}
+
+.column-gold-daily{
+  width: 98%;
+  height: 98%;
+  margin: auto;
+  border-style: groove;
+  border-color: gold;
+}
+
+.column-reputation-daily{
+  width: 98%;
+  height: 98%;
+  margin: auto;
+  border-style: groove;
+  border-color: purple;
+}
+
+.column-threat-daily{
+  width: 98%;
+  height: 98%;
+  margin: auto;
+  border-style: groove;
+  border-color: dodgerblue;
+}
+
+.column-treasure-daily{
+  width: 98%;
+  height: 98%;
+  margin: auto;
+  border-style: groove;
+  border-color: goldenrod;
+}
+
+.column-dungeon-daily{
+  width: 98%;
+  height: 98%;
+  margin: auto;
+  border-style: groove;
+  border-color: maroon;
+}
+
+.column-slave-daily{
+  width: 98%;
+  height: 98%;
+  margin: auto;
+  border-style: groove;
+  border-color: blueviolet;
+}
+
+.column-header-daily{
+  width: 100%;
+  height: 10%;
+  text-align: center;
+  font-size: 125%;
+  font-weight: bold;
+}
+
+.column-body-daily{
+  width: 100%;
+  height: 80%;
+  padding: 1.5%;
+  overflow-y: scroll;
+}
+
+.column-largecell-daily{
+  width: 80%;
+  height: 12.5%;
+  padding: 0.5%;
+  float: left;
+  font-weight: bold;
+  font-size: 90%;
+}
+
+.column-smallcell-daily{
+  width: 20%;
+  height: 12.5%;
+  padding: 0.5%;
+  text-align: right;
+  float: left;
+  font-weight: bold;
+  font-size: 90%;
+}
+
+.column-footer-daily{
+  width: 100%;
+  height: 10%;
+  text-align: center;
+  padding-top: 1%;
+}
+
+.detailed-report-holder-daily {
+  width: 33.333%;
+  height: 100%;
+  float: left;
+}
+
+.detailed-report-box-daily {
+  width: 80%;
+  height: 100%;
+  margin: auto;
+  border-color: azure;
+  border-style: groove;
+  border-width: thick;
+}
+
+.detailed-report-header-daily {
+  width: 100%;
+  height: 60%;
+  text-align: center;
+  font-size: 120%;
+  font-weight: bold;
+  padding: 5%;
+}
+
+.detailed-report-button-daily {
+  width: 100%;
+  height: 40%;
+  text-align: center;
+}
+  
+/* Daily Summary Info - End */
+
+/* Slave Detailed Report Info - Start */
+
+.detailreport-slave-holder {
+  width: 50%;
+  height: 8.5em;
+  float: left;
+}
+
+.detailreport-slave-box {
+  width: 98%;
+  height: 98%;
+  margin: auto;
+  border-style: outset;
+  border-color: blueviolet;
+  border-width: thick;
+}
+
+.detailreport-slave-picbox {
+  width: 22%;
+  height: 100%;
+  float: left;
+  border: outset;
+  border-color: blueviolet;
+  border-width: thick;
+}
+
+.detailreport-slave-picbox img {
+  width: 100%;
+  height: 100%;
+  float: left;
+  object-fit: cover;
+}
+
+.detailreport-slave-textbox {
+  width: 78%;
+  height: 100%;
+  float: left;
+}
+
+.detailreport-slave-name {
+  width: 100%;
+  height: 25%;
+  text-align: center;
+  font-weight: bold;
+  padding: 1%;
+}
+
+.detailreport-slave-text {
+  width: 100%;
+  height: 75%;
+  font-size: 75%;
+  padding: 2% 1%;
+  overflow-y: scroll;
+}
+
+/* Slave Detailed Report Info - End */
+
+/* Dungeon Detailed Report Info - Start */
+
+.detailreport-dungeon-holder {
+  width: 50%;
+  height: 13em;
+  float: left;
+}
+
+.detailreport-dungeon-creaturebox {
+  width: 99%;
+  height: 95%;
+  border-style: groove;
+  border-color: green;
+}
+
+.detailreport-dungeon-trapbox {
+  width: 99%;
+  height: 95%;
+  border-style: groove;
+  border-color: blue;
+}
+
+.detailreport-dungeon-picbox {
+  width: 23%;
+  height: 100%;
+  float: left;
+}
+
+.detailreport-dungeon-picbox img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.detailreport-dungeon-textbox {
+  width: 77%;
+  height: 100%;
+  float: left;
+}
+
+.detailreport-dungeon-name {
+  width: 100%;
+  height: 15%;
+  font-weight: bold;
+  text-align: center;
+  padding: 1%;
+}
+
+.detailreport-dungeon-body {
+  width: 100%;
+  height: 85%;
+  font-size: 90%;
+  padding: 1% 2%;
+  overflow-y: scroll;
+}
+
+/* Dungeon Detailed Report Info - End */
+
+/* Raider Detailed Report Info - Start */
+
+.detailreport-raider-scrollbox {
+  width: 100%;
+  height: 41em;
+  overflow-y: scroll;
+  padding: 1% 0%;
+}
+
+.detailreport-raider-holder {
+  width: 33.333%;
+  height: 30%;
+  float: left;
+}
+
+.detailreport-raider-box {
+  width: 98%;
+  height: 98%;
+  margin: auto;
+  border-color: blueviolet;
+  border-style: outset;
+}
+
+.detailreport-raider-picbox {
+  width: 35%;
+  height: 100%;
+  float: left;
+}
+
+.detailreport-raider-picbox img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.detailreport-raider-textbox {
+  width: 65%;
+  height: 100%;
+  float: left;
+  padding: 1.5%;
+}
+
+.detailreport-raider-name {
+  width: 100%;
+  height: 12.5%;
+  text-align: center;
+  font-weight: bold;
+}
+
+.detailreport-raider-class {
+  width: 100%;
+  height: 12.5%;
+  text-align: center;
+  font-weight: bold;
+  font-size: 90%;
+}
+
+.detailreport-raider-body {
+  width: 100%;
+  height: 60%;
+  font-size: 80%;
+  padding: 2% 0%;
+}
+
+.detailreport-raider-button {
+  width: 100%;
+  height: 15%;
+  text-align: center;
+  font-size: 60%;
+}
+
+.detailreport-raider-single-container {
+  width: 50%;
+  height: 42em;
+  float: left;
+}
+
+.detailreport-raider-single-picbox {
+  width: 75%;
+  height: 85%;
+  margin: auto;
+  margin-top: 7.5%;
+  border-color: blueviolet;
+  border-style: outset;
+}
+
+.detailreport-raider-single-picbox img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.detailreport-raider-single-holder {
+  width: 95%;
+  height: 100%;
+  border-color: azure;
+  border-style: ridge;
+  border-width: thick;
+  padding: 1%;
+  margin: auto;
+}
+
+.detailreport-raider-single-textbox {
+  width: 100%;
+  height: 94%;
+  padding: 2% 0%;
+  overflow-y: scroll;
+}
+  
+
+.detailreport-raider-single-buttonholder {
+  width: 100%;
+  height: 6%;
+}
+
+.detailreport-raider-single-buttonbox {
+  width: 50%;
+  height: 100%;
+  text-align: center;
+  float: left;
+  font-size: 90%;
+}
+
+/* Raider Detailed Report Info - End */
+
+/* Effect List Info - START */
+
+.effect-box {
+  width: 75%;
+  height: 40em;
+  margin: auto;
+  border-color: azure;
+  border-style: groove;
+  border-width: thick;
+}
+
+.effect-cell {
+  width: 14.285%;
+  height: 16.666%;
+  padding: 1%;
+  float: left;
+  text-align: center;
+}
+
+.effect-cell-icon {
+  width: 100%;
+  height: 40%;
+}
+
+.effect-cell-name {
+  width: 100%;
+  height: 60%;
+  font-size: 85%;
+}
+
+/* Effect List Info - END */
+
+/* Quest Log Info - START */
+
+.quest-box{
+  width: 100%;
+  height: 42em;
+}
+
+.quest-cell{
+  width: 50%;
+  height: 25%;
+  float: left;
+  border-color: azure;
+  border-style: groove;
+  border-width: thin;
+}
+
+.quest-picbox{
+  width: 30%;
+  height: 100%;
+  float: left;
+  border-color: azure;
+  border-style: groove;
+  border-width: thin;
+}
+
+.quest-picbox img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.quest-namebox{
+  width: 70%;
+  height: 20%;
+  float: left;
+  padding: 1%;
+  font-weight: bold;
+  text-align: center;
+}
+
+.quest-textbox{
+  width: 70%;
+  height: 80%;
+  float: left;
+  padding: 2%;
+  font-size: 90%;
+}
+
+/* Quest Log Info - END */
+
+/* Treasure Room Info - START */
+
+.subtitle-treasure-vault {
+  width: 100%;
+  height: 4em;
+  text-align: center;
+  font-size: 125%;
+  font-weight: bold;
+}
+
+.subtitle-treasure-vault button {
+ font-size: 75%;
+}
+
+.cardholder-treasure-vault {
+  width: 88%;
+  height: 33em;
+  margin-top: 1%;
+  float: left;
+}
+
+.button-treasure-vault {
+  width: 6%;
+  height: 33em;
+  text-align: center;
+  float: left;
+  padding-top: 14%;
+}
+
+.button-treasure-vault button {
+  padding: 220% 20%;
+}
+
+.headerholder-treasure-vault {
+  width: 100%;
+  height: 9%;
+}
+
+.header-count-treasure-vault {
+  width: 10%;
+  height: 100%;
+  text-align: center;
+  float: left;
+  font-size: 80%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  padding-top: 0.75%;
+}
+
+.header-name-treasure-vault {
+  width: 20%;
+  height: 100%;
+  text-align: center;
+  float: left;
+  font-size: 80%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  padding-top: 0.75%;
+}
+
+.header-description-treasure-vault {
+  width: 50%;
+  height: 100%;
+  text-align: center;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  padding-top: 0.75%;
+}
+
+.header-value-treasure-vault {
+  width: 10%;
+  height: 100%;
+  text-align: center;
+  float: left;
+  font-size: 80%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  padding-top: 0.75%;
+}
+
+.header-button-treasure-vault {
+  width: 10%;
+  height: 100%;
+  text-align: center;
+  float: left;
+  font-size: 80%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  padding-top: 0.25%;
+}
+
+.cellholder-treasure-vault {
+  width: 100%;
+  height: 91%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cell-count-treasure-vault {
+  width: 10%;
+  height: 12.5%;
+  text-align: center;
+  padding-top: 1.5%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cell-name-treasure-vault {
+  width: 20%;
+  height: 12.5%;
+  text-align: center;
+  font-weight: bold;
+  padding-top: 0.75%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cell-description-treasure-vault {
+  width: 50%;
+  height: 12.5%;
+  padding: 0.25% 0.75%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  font-size: 80%;
+}
+
+.cell-value-treasure-vault {
+  width: 10%;
+  height: 12.5%;
+  text-align: center;
+  padding-top: 1.5%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+}
+
+.cell-button-treasure-vault {
+  width: 10%;
+  height: 12.5%;
+  text-align: center;
+  padding-top: 1.25%;
+  float: left;
+  border-style: groove;
+  border-color: azure;
+  border-width: thin;
+  font-size: 75%;
+}
+
+.picbox-treasure-room {
+  width: 70%;
+  height: 20em;
+  margin: auto;
+  text-align: center;
+}
+
+.picbox-treasure-room img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0% 80%;
+}
+
+.cardholder-treasure-room {
+  width: 90%;
+  height: 20em;
+  margin: auto;
+  margin-top: 1%;
+}
+
+.textbox-treasure-room {
+  width: 60%;
+  height: 100%;
+  font-size: 90%;
+  border-style: outset;
+  border-color: gold;
+  border-width: thick;
+  margin: auto;
+  padding: 0 1%;
+}
+
+/* Treasure Room Info - END */
+
+/* Building Room Info - START */
+
+.cardholder-building {
+  width: 100%;
+  height: 20em;
+}
+
+.imagebox-building {
+  width: 75%;
+  height: 100%;
+  margin: auto;
+}
+
+.imagebox-building img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0% 80%;
+}
+
+.textbox-building {
+  width: 50%;
+  height: 70%;
+  text-align: center;
+  margin: auto;
+  margin-top: 3%;
+  border-style: groove;
+  border-color: azure;
+  border-width: thick;
+  padding: 1.5%;
+}
+
+.buttoncontainer-building {
+  width: 70%;
+  height: 25%;
+  margin: auto;
+  padding: 1.5%;
+}
+
+.buttonbox-building {
+  width: 33.33%;
+  height: 100%;
+  margin: auto;
+  float: left;
+  text-align: center;
+}
+
+/* Building Room Info - END */
+
+/* Popup Alert - START */
+
+.popup-title {
+  width: 100%;
+  height: 1.5em;
+  font-weight: bold;
+  font-size: 150%;
+  text-align: center;
+}
+
+.popup-pic {
+  width: 100%;
+  height: 10em;
+  margin: auto;
+}
+.popup-pic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.popup-text {
+  width: 100%;
+  font-size: 80%;
+  padding-top: 2%;
+}
+
+/* Popup Alert - END */
+
+/* Dungeon Lord visual identity */
+:root {
+  --dungeon-ink: #101722;
+  --dungeon-panel: #182230;
+  --dungeon-panel-raised: #202d3a;
+  --dungeon-parchment: #e9dfc9;
+  --dungeon-muted: #b4ad9d;
+  --dungeon-gold: #c7a66a;
+  --dungeon-gold-bright: #e3c88d;
+  --dungeon-wine: #713b4a;
+  --dungeon-wine-bright: #985568;
+  --dungeon-line: rgba(199, 166, 106, 0.42);
+  --dungeon-shadow: 0 1rem 2.5rem rgba(0, 0, 0, 0.32);
+}
+
+html {
+  min-height: 100%;
+  background: var(--dungeon-ink);
+}
+
+body {
+  min-height: 100vh;
+  color: var(--dungeon-parchment);
+  background:
+    radial-gradient(ellipse at 50% 0, rgba(67, 83, 99, 0.34), transparent 55%),
+    linear-gradient(145deg, #111923 0%, #0e141d 55%, #171720 100%);
+  font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+#story {
+  padding: clamp(1rem, 3vw, 2.75rem);
+}
+
+#passages {
+  width: 100%;
+  max-width: 78rem;
+}
+
+.passage {
+  padding: clamp(1rem, 2.5vw, 2rem);
+  border: 1px solid var(--dungeon-line);
+  border-radius: 0.35rem;
+  background:
+    linear-gradient(135deg, rgba(32, 45, 58, 0.96), rgba(17, 25, 36, 0.98)),
+    var(--dungeon-panel);
+  box-shadow: var(--dungeon-shadow);
+  line-height: 1.6;
+}
+
+.passage h1,
+.passage h2,
+.passage h3,
+.titlebox,
+.textbox-title-town {
+  color: var(--dungeon-gold-bright);
+  font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+  font-weight: 600;
+  letter-spacing: 0.035em;
+  text-wrap: balance;
+}
+
+.passage h1,
+.passage h2 {
+  text-shadow: 0 0.15rem 1rem rgba(199, 166, 106, 0.18);
+}
+
+.passage hr {
+  border: 0;
+  border-top: 1px solid var(--dungeon-line);
+}
+
+.passage a,
+.passage a:visited {
+  color: var(--dungeon-gold-bright);
+  text-decoration-color: rgba(227, 200, 141, 0.55);
+  text-underline-offset: 0.18em;
+  transition: color 160ms ease, text-decoration-color 160ms ease;
+}
+
+.passage a:hover,
+.passage a:focus-visible {
+  color: #fff0c8;
+  text-decoration-color: currentColor;
+}
+
+#ui-bar {
+  color: var(--dungeon-parchment);
+  background:
+    linear-gradient(180deg, rgba(34, 46, 59, 0.98), rgba(14, 20, 29, 0.99)),
+    var(--dungeon-ink);
+  border-right: 1px solid var(--dungeon-line);
+  box-shadow: 0.5rem 0 2rem rgba(0, 0, 0, 0.22);
+}
+
+#story-title {
+  color: var(--dungeon-gold-bright);
+  font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+  font-size: 1.35em;
+  line-height: 1.25;
+}
+
+#ui-bar a,
+#ui-bar a:visited {
+  color: var(--dungeon-parchment);
+  text-decoration-color: rgba(199, 166, 106, 0.48);
+  text-underline-offset: 0.16em;
+}
+
+#ui-bar a:hover,
+#ui-bar a:focus-visible {
+  color: var(--dungeon-gold-bright);
+}
+
+#ui-bar hr {
+  border-color: var(--dungeon-line);
+}
+
+#ui-bar-toggle,
+#ui-bar-history [id|="history"] {
+  color: var(--dungeon-parchment);
+  background: rgba(255, 255, 255, 0.035);
+  border-color: var(--dungeon-line);
+  border-radius: 0.25rem;
+}
+
+#ui-bar-toggle:hover,
+#ui-bar-history [id|="history"]:hover {
+  color: #fff0c8;
+  background: var(--dungeon-panel-raised);
+  border-color: var(--dungeon-gold);
+}
+
+#menu ul {
+  overflow: hidden;
+  border: 1px solid var(--dungeon-line);
+  border-radius: 0.35rem;
+  background: rgba(10, 15, 22, 0.38);
+}
+
+#menu li:not(:first-child) {
+  border-color: rgba(199, 166, 106, 0.18);
+}
+
+#menu li a {
+  padding: 0.65em 0.8em;
+  color: var(--dungeon-parchment);
+  font-size: 0.82em;
+  letter-spacing: 0.075em;
+  transition: background-color 160ms ease, color 160ms ease, padding-left 160ms ease;
+}
+
+#menu li a:hover,
+#menu li a:focus-visible {
+  padding-left: 1.05em;
+  color: #fff0c8;
+  background: rgba(199, 166, 106, 0.12);
+  border-color: transparent;
+}
+
+#menu-core li[id|="menu-item"] a:before {
+  color: var(--dungeon-gold);
+}
+
+#passages button,
+#passages .macro-button,
+#passages .menubutton button,
+#passages .raidbutton button,
+#passages .titlebutton button,
+#passages .purplebutton button,
+#passages .transparent-button button,
+#passages .slaveoffbutton button,
+#passages .offbutton button {
+  min-height: 2.65rem;
+  padding: 0.62rem 1rem;
+  color: var(--dungeon-parchment);
+  font: 600 0.92rem/1.25 Georgia, "Palatino Linotype", "Book Antiqua", serif;
+  letter-spacing: 0.025em;
+  text-shadow: none;
+  background: linear-gradient(180deg, #293747, #1b2734);
+  border: 1px solid var(--dungeon-line);
+  border-radius: 0.3rem;
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.06), 0 0.25rem 0.7rem rgba(0, 0, 0, 0.16);
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+#passages button:hover:not(:disabled),
+#passages .macro-button:hover,
+#passages .menubutton button:hover:not(:disabled),
+#passages .purplebutton button:hover:not(:disabled),
+#passages .transparent-button:hover button:not(:disabled) {
+  color: #fff0c8;
+  background: linear-gradient(180deg, #34465a, #223142);
+  border-color: var(--dungeon-gold);
+  transform: translateY(-1px);
+}
+
+#passages button:focus-visible,
+#passages a:focus-visible,
+#ui-bar a:focus-visible,
+#ui-bar button:focus-visible {
+  outline: 2px solid var(--dungeon-gold-bright);
+  outline-offset: 3px;
+}
+
+#passages .raidbutton button,
+#passages .titlebutton button {
+  color: #fff0e8;
+  background: linear-gradient(180deg, #89505a, #603542);
+  border-color: rgba(194, 119, 123, 0.7);
+}
+
+#passages .raidbutton button:hover:not(:disabled),
+#passages .titlebutton button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #a15c66, #713e4b);
+  border-color: #d18b88;
+}
+
+#passages .offbutton button,
+#passages .slaveoffbutton button,
+#passages button:disabled {
+  color: #a6a29a;
+  background: #242a31;
+  border-color: rgba(199, 166, 106, 0.18);
+  box-shadow: none;
+  cursor: not-allowed;
+  opacity: 0.68;
+}
+
+.gold,
+.legendary {
+  color: var(--dungeon-gold-bright);
+}
+
+.sex,
+.libido,
+.sexual {
+  color: #d98ba3;
+}
+
+::-webkit-scrollbar {
+  width: 0.65rem;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(5, 8, 12, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #66523b;
+  border: 2px solid var(--dungeon-ink);
+  border-radius: 1rem;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--dungeon-gold);
+}
+
+/* Main hub */
+.wrapper {
+  height: auto;
+  min-height: calc(100vh - 10rem);
+  gap: 1.25rem;
+}
+
+.hints-main-menu {
+  min-height: 6.5rem;
+  height: clamp(6.5rem, 15vh, 9rem);
+  overflow: hidden;
+  border: 1px solid var(--dungeon-line);
+  border-radius: 0.35rem;
+  background:
+    linear-gradient(90deg, rgba(16, 23, 34, 0.15), rgba(16, 23, 34, 0.88)),
+    var(--dungeon-panel-raised);
+  box-shadow: inset 0 0 2rem rgba(199, 166, 106, 0.06);
+}
+
+.hints-picbox-main-menu {
+  width: 18%;
+  border-right: 1px solid var(--dungeon-line);
+}
+
+.hints-textbox-main-menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 82%;
+  color: var(--dungeon-parchment);
+  font-size: 0.95rem;
+}
+
+.bodybox-main-menu {
+  min-height: 26rem;
+  gap: 1.25rem;
+}
+
+.buttonholder-main-menu {
+  flex-basis: 31%;
+  gap: 0.55rem;
+  padding: 0;
+}
+
+.buttoncells-main-menu {
+  width: 100%;
+  margin: 0;
+}
+
+.menubutton button,
+.raidbutton button {
+  width: 100%;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.92rem;
+  text-align: left;
+}
+
+.infoholder-main-menu {
+  min-width: 0;
+  flex-basis: 69%;
+  gap: 1rem;
+  padding-top: 0;
+}
+
+.event-box-main-menu,
+.dungeon-box-main-menu {
+  width: 100%;
+  border: 1px solid var(--dungeon-line);
+  border-radius: 0.35rem;
+  background: rgba(10, 15, 22, 0.4);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.035);
+}
+
+.event-box-main-menu {
+  border-color: rgba(126, 158, 174, 0.45);
+}
+
+.dungeon-box-main-menu {
+  border-color: rgba(199, 166, 106, 0.48);
+}
+
+.event-title-main-menu,
+.dungeon-title-main-menu {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dungeon-gold-bright);
+  font-family: Georgia, "Palatino Linotype", "Book Antiqua", serif;
+  letter-spacing: 0.06em;
+  border-bottom: 1px solid rgba(199, 166, 106, 0.18);
+}
+
+.event-title-main-menu {
+  color: #b9d0d9;
+  border-bottom-color: rgba(126, 158, 174, 0.22);
+}
+
+.event-text-main-menu,
+.dungeon-text-main-menu {
+  color: var(--dungeon-parchment);
+  line-height: 1.6;
+}
+
+.dungeon-text-main-menu li,
+.event-text-main-menu li {
+  margin: 0.4rem 0;
+}
+
+/* Town destinations */
+.titlebox {
+  height: auto;
+  min-height: 2.5rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.55rem;
+  font-size: clamp(1.35rem, 2.5vw, 2rem);
+  border-bottom: 1px solid var(--dungeon-line);
+}
+
+.cardholder-town {
+  height: clamp(12rem, 26vh, 16rem);
+  padding: 0.45rem;
+}
+
+.cardborder-town {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--dungeon-line);
+  border-radius: 0.35rem;
+  background: linear-gradient(135deg, rgba(32, 45, 58, 0.85), rgba(13, 19, 28, 0.92));
+  box-shadow: 0 0.4rem 1rem rgba(0, 0, 0, 0.18);
+  transition: border-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.cardholder-town:hover .cardborder-town {
+  border-color: var(--dungeon-gold);
+  box-shadow: 0 0.7rem 1.4rem rgba(0, 0, 0, 0.28);
+  transform: translateY(-2px);
+}
+
+.textbox-town,
+.picbox-town {
+  float: none;
+  height: 100%;
+}
+
+.textbox-town {
+  display: flex;
+  flex: 0 0 47%;
+  flex-direction: column;
+  width: 47%;
+  padding: 0.8rem;
+}
+
+.textbox-title-town {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  min-height: 2.6rem;
+  padding: 0.15rem 0 0.5rem;
+  font-size: 1.05rem;
+  border-bottom: 1px solid rgba(199, 166, 106, 0.2);
+}
+
+.textbox-info-town {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+  padding: 0.5rem 0;
+  color: var(--dungeon-muted);
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.textbox-link-town {
+  height: auto;
+  min-height: 2.65rem;
+  padding: 0.25rem 0 0;
+}
+
+.textbox-link-town button {
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  font-size: 0.82rem;
+}
+
+.picbox-town {
+  flex: 1 1 53%;
+  width: 53%;
+  overflow: hidden;
+  background: #101722;
+}
+
+.picbox-town img {
+  display: block;
+  transition: transform 300ms ease, filter 300ms ease;
+  filter: saturate(0.78) brightness(0.83);
+}
+
+.cardholder-town:hover .picbox-town img {
+  filter: saturate(1) brightness(1);
+  transform: scale(1.04);
+}
+
+.exit-link-right {
+  padding: 0.5rem;
+}
+
+@media (max-width: 900px) {
+  .bodybox-main-menu {
+    gap: 0.8rem;
+  }
+
+  .buttonholder-main-menu {
+    flex-basis: 36%;
+  }
+
+  .infoholder-main-menu {
+    flex-basis: 64%;
+  }
+}
+
+@media (max-width: 767px) {
+  body {
+    font-size: 1rem;
+  }
+
+  #story {
+    padding: 0.75rem;
+  }
+
+  #passages {
+    max-width: 100%;
+  }
+
+  .passage {
+    padding: 1rem;
+  }
+
+  .wrapper {
+    min-height: 0;
+  }
+
+  .bodybox-main-menu {
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .buttonholder-main-menu {
+    display: grid;
+    flex-basis: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.5rem;
+  }
+
+  .buttoncells-main-menu {
+    width: 100%;
+  }
+
+  .infoholder-main-menu {
+    flex-basis: auto;
+  }
+
+  .dialogue-container {
+    height: auto;
+  }
+
+  .dialogue-box {
+    display: flex;
+    width: 100%;
+    min-height: 14rem;
+    height: auto;
+  }
+
+  .dialogue-pic,
+  .dialogue-text {
+    float: none;
+    min-height: 14rem;
+    height: auto;
+  }
+
+  .dialogue-pic {
+    flex: 0 0 27%;
+  }
+
+  .dialogue-text {
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  .dialogue-buttonbox {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    height: auto;
+    margin-top: 1rem;
+  }
+
+  .dialogue-3buttons,
+  .dialogue-4buttons {
+    float: none;
+    width: auto;
+    height: auto;
+  }
+
+  .dialogue-buttonholder {
+    width: 100%;
+    height: auto;
+  }
+
+  .event-holder-main-menu,
+  .dungeon-holder-main-menu {
+    flex-basis: auto;
+    min-height: 10rem;
+  }
+
+  .cardholder-town {
+    width: 100%;
+    height: clamp(11rem, 34vw, 14rem);
+    float: none;
+  }
+
+  .exit-link-right {
+    position: static;
+    clear: both;
+    margin-top: 0.75rem;
+    text-align: right;
+  }
+}
+
+@media (max-width: 420px) {
+  .dialogue-buttonbox {
+    grid-template-columns: 1fr;
+  }
+
+  .dialogue-buttonholder .titlebutton button {
+    font-size: 0.9rem;
+    text-align: center;
+  }
+
+  .hints-picbox-main-menu {
+    width: 25%;
+  }
+
+  .hints-textbox-main-menu {
+    width: 75%;
+    padding: 0.75rem;
+    font-size: 0.82rem;
+  }
+
+  .buttonholder-main-menu {
+    grid-template-columns: 1fr;
+  }
+
+  .cardholder-town {
+    height: 11rem;
+  }
+
+  .textbox-town {
+    flex-basis: 52%;
+    width: 52%;
+    padding: 0.55rem;
+  }
+
+  .picbox-town {
+    flex-basis: 48%;
+    width: 48%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *:before,
+  *:after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
