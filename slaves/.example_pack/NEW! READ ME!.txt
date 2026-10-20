@@ -1,0 +1,12 @@
+Each folder should contain at least one image, up to 100 images.
+
+Images MUST be named using numbers, starting from 0, 1, 2, ect with no gaps.
+
+The following image file types are supported: "jpg","jpeg","png","gif","webp","webm". No need to rename file types!
+
+Raider Folder: show the character as the class or classes you'd want them to represent during raids. For the best results, use a portrait 4:3 aspect ratio.
+Slave Folder: show the character as in casual attire or simply naked, however you'd want to represent them as a slave. For the best results, use a portrait 4:3 aspect ratio.
+Face Folder: show the character's face or upper profile. For the best results, use a square aspect ratio and a size of 600 x 600 or smaller.
+All other folders should display the character engaging in that particular sex position or sexual service act. For help with what each sex or service type is, ask google.
+
+To add Slave Packs to your game, go to the Slave Pack Menu in the player's quarters.
