@@ -5896,3 +5896,145 @@ body {
     animation-duration: 0.01ms !important;
   }
 }
+
+.dungeon-lord-rpg-panel {
+  position: relative;
+  z-index: 2;
+  margin: 1.25rem 0;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  color: var(--dungeon-parchment);
+  background:
+    radial-gradient(ellipse at 100% 0, rgba(199, 166, 106, 0.09), transparent 45%),
+    linear-gradient(135deg, rgba(32, 45, 58, 0.98), rgba(14, 20, 29, 0.98));
+  border: 1px solid var(--dungeon-line);
+  border-left: 3px solid var(--dungeon-gold);
+  border-radius: 0.35rem;
+  box-shadow: var(--dungeon-shadow);
+}
+
+.dungeon-lord-rpg-panel h2 {
+  margin: 0 0 0.65rem;
+  color: var(--dungeon-gold-bright);
+  font-size: 1.2rem;
+}
+
+.dungeon-lord-rpg-resources {
+  margin: 0.5rem 0;
+  color: var(--dungeon-muted);
+  font-size: 0.9rem;
+}
+
+.dungeon-lord-rpg-xp {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 1.5fr);
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0.75rem 0;
+  color: var(--dungeon-gold-bright);
+  font-size: 0.85rem;
+}
+
+.dungeon-lord-rpg-xp progress {
+  width: 100%;
+  height: 0.65rem;
+  accent-color: var(--dungeon-gold);
+}
+
+.dungeon-lord-rpg-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.dungeon-lord-rpg-stats > strong {
+  grid-column: 1 / -1;
+  color: var(--dungeon-gold-bright);
+}
+
+.dungeon-lord-rpg-stat {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 0.4rem 0.5rem;
+  color: var(--dungeon-parchment);
+  background: rgba(5, 8, 12, 0.28);
+  border: 1px solid rgba(199, 166, 106, 0.17);
+  border-radius: 0.25rem;
+  font-size: 0.82rem;
+}
+
+.dungeon-lord-rpg-allocate {
+  min-width: 1.8rem;
+  min-height: 1.8rem !important;
+  padding: 0.1rem 0.35rem !important;
+  color: var(--dungeon-gold-bright) !important;
+  font-size: 0.9rem !important;
+}
+
+.dungeon-lord-rpg-target-label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.75rem 0;
+  color: var(--dungeon-gold-bright);
+  font-size: 0.88rem;
+}
+
+.dungeon-lord-rpg-target {
+  min-width: min(100%, 16rem);
+  padding: 0.45rem 0.65rem;
+  color: var(--dungeon-parchment);
+  background: var(--dungeon-ink);
+  border: 1px solid var(--dungeon-line);
+  border-radius: 0.25rem;
+  font: inherit;
+}
+
+.dungeon-lord-rpg-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+}
+
+.dungeon-lord-rpg-actions .dungeon-lord-rpg-action {
+  min-height: 2.75rem;
+  text-align: left;
+}
+
+.dungeon-lord-rpg-feedback {
+  min-height: 1.5em;
+  margin: 0.65rem 0;
+  color: var(--dungeon-gold-bright);
+  font-size: 0.9rem;
+}
+
+.dungeon-lord-rpg-hint {
+  margin: 0.85rem 0 0;
+  color: var(--dungeon-muted);
+  font-size: 0.8rem;
+  font-style: italic;
+}
+
+@media (max-width: 767px) {
+  .dungeon-lord-rpg-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dungeon-lord-rpg-xp {
+    grid-template-columns: 1fr;
+    gap: 0.35rem;
+  }
+}
+
+@media (max-width: 420px) {
+  .dungeon-lord-rpg-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .dungeon-lord-rpg-stat {
+    font-size: 0.75rem;
+  }
+}
