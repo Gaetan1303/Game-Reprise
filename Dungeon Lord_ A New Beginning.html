@@ -33,7 +33,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 -->
 <script id="script-libraries" type="text/javascript" src="scripts/libraries.js"></script>
-<script src="scripts/dungeon-lord-rpg.js"></script>
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -42,7 +41,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 		<div id="init-lacking"><p>Browser lacks capabilities required to play.</p><p>Upgrade or switch to another browser.</p></div>
 		<div id="init-loading"><div>Loading&hellip;</div></div>
 	</div>
-	<tw-storydata name="Dungeon Lord: A New Beginning" startnode="1" creator="Twine" creator-version="2.3.16" ifid="BF08DF44-9602-40F2-97D9-67FFF5C09BB7" zoom="0.6" format="SugarCube" format-version="2.36.1" options="" hidden><script role="script" id="twine-user-script" type="text/twine-javascript"></script><script src="scripts/twine-user-script.js"></script><tw-tag name="DisableKeyLinks" color="red"></tw-tag>,<tw-tag name="Dungeon" color="blue"></tw-tag>,<tw-tag name="Format" color="purple"></tw-tag>,<tw-tag name="INFO" color="red"></tw-tag>,<tw-tag name="INFO_ONLY" color="red"></tw-tag>,<tw-tag name="Packs" color="yellow"></tw-tag>,<tw-tag name="Raid" color="green"></tw-tag>,<tw-tag name="Slave" color="purple"></tw-tag>,<tw-tag name="Title" color="orange"></tw-tag>,<tw-tag name="Unused" color="red"></tw-tag>,<tw-tag name="Variables" color="purple"></tw-tag>,<tw-tag name="Widget" color="green"></tw-tag>,<tw-tag name="autosave" color="gray"></tw-tag>,<tw-tag name="nobr" color="blue"></tw-tag>,<tw-tag name="widget" color="red"></tw-tag><tw-passagedata pid="1" name="Dungeon Lord Disclaimer" tags="Title" position="425,0" size="200,200">&lt;div class=&quot;disclaimer-textbox&quot;&gt;\
+	<tw-storydata name="Dungeon Lord: A New Beginning" startnode="1" creator="Twine" creator-version="2.3.16" ifid="BF08DF44-9602-40F2-97D9-67FFF5C09BB7" zoom="0.6" format="SugarCube" format-version="2.36.1" options="" hidden><script role="script" id="twine-user-script" type="text/twine-javascript"></script><script src="scripts/twine-user-script.js"></script><script src="scripts/dungeon-engine.js"></script><tw-tag name="DisableKeyLinks" color="red"></tw-tag>,<tw-tag name="Dungeon" color="blue"></tw-tag>,<tw-tag name="Format" color="purple"></tw-tag>,<tw-tag name="INFO" color="red"></tw-tag>,<tw-tag name="INFO_ONLY" color="red"></tw-tag>,<tw-tag name="Packs" color="yellow"></tw-tag>,<tw-tag name="Raid" color="green"></tw-tag>,<tw-tag name="Slave" color="purple"></tw-tag>,<tw-tag name="Title" color="orange"></tw-tag>,<tw-tag name="Unused" color="red"></tw-tag>,<tw-tag name="Variables" color="purple"></tw-tag>,<tw-tag name="Widget" color="green"></tw-tag>,<tw-tag name="autosave" color="gray"></tw-tag>,<tw-tag name="nobr" color="blue"></tw-tag>,<tw-tag name="widget" color="red"></tw-tag><tw-passagedata pid="1" name="Dungeon Lord Disclaimer" tags="Title" position="425,0" size="200,200">&lt;div class=&quot;disclaimer-textbox&quot;&gt;\
 	Dungeon Lord was made for adults only.
 	If you are not an adult, please exit the game.
 
@@ -1658,15 +1657,7 @@ Adds extra Raiders depending on the Dungeon Rank and set party size limit
 	&lt;&lt;button [[Begin the Night|Raiding Party]]&gt;&gt;&lt;&lt;/button&gt;&gt;
 &lt;/div&gt;\</tw-passagedata><tw-passagedata pid="12" name="Enter Dungeon" tags="Raid" position="2825,600" size="100,100">&lt;&lt;silently&gt;&gt;\
 
-&lt;&lt;set _dupArray to []&gt;&gt;
-&lt;&lt;for _z = 0; _z &lt; $dungeon_floor_list.length; _z++&gt;&gt;
-	&lt;&lt;if _dupArray.includes($dungeon_floor_list[_z].name) &amp;&amp; $dungeon_floor_list[_z].name !== &quot;Empty Room&quot;&gt;&gt; 
-		&lt;&lt;print &quot;&lt;&lt;script&gt;&gt;console.log(&#39;DUP FOUND:&quot;+$dungeon_floor_list[_z].name+&quot;&#39;)&lt;&lt;/script&gt;&gt;&quot;&gt;&gt;
-		&lt;&lt;script&gt;&gt;Save.slots.save(7, &quot;DUP ERROR!&quot;)&lt;&lt;/script&gt;&gt;
-	&lt;&lt;else&gt;&gt;
-		&lt;&lt;set _dupArray.push($dungeon_floor_list[_z].name)&gt;&gt;
-	&lt;&lt;/if&gt;&gt;
-&lt;&lt;/for&gt;&gt;
+&lt;&lt;run console.warn(&quot;Étage en double dans le donjon&quot;, $dungeon_floor_list.map(function (f) { return f.name; }).filter(function (name, i, a) { return name !== &quot;Empty Room&quot; &amp;&amp; a.indexOf(name) !== i; }))&gt;&gt;
 
 * SETUP FIRST DUNGEON ROOM *
 
@@ -2442,15 +2433,7 @@ Adds extra Raiders depending on the Dungeon Rank and set party size limit
 	&lt;&lt;/for&gt;&gt;\
 &lt;/div&gt;\</tw-passagedata><tw-passagedata pid="14" name="Between Rooms" tags="Raid" position="2950,600" size="100,100">&lt;&lt;silently&gt;&gt;\
 
-&lt;&lt;set _dupArray to []&gt;&gt;
-&lt;&lt;for _z = 0; _z &lt; $dungeon_floor_list.length; _z++&gt;&gt;
-	&lt;&lt;if _dupArray.includes($dungeon_floor_list[_z].name) &amp;&amp; $dungeon_floor_list[_z].name !== &quot;Empty Room&quot;&gt;&gt; 
-		&lt;&lt;print &quot;&lt;&lt;script&gt;&gt;console.log(&#39;DUP FOUND:&quot;+$dungeon_floor_list[_z].name+&quot;&#39;)&lt;&lt;/script&gt;&gt;&quot;&gt;&gt;
-		&lt;&lt;script&gt;&gt;Save.autosave.save(&quot;Dup Error&quot;)&lt;&lt;/script&gt;&gt;
-	&lt;&lt;else&gt;&gt;
-		&lt;&lt;set _dupArray.push($dungeon_floor_list[_z].name)&gt;&gt;
-	&lt;&lt;/if&gt;&gt;
-&lt;&lt;/for&gt;&gt;
+&lt;&lt;run console.warn(&quot;Étage en double dans le donjon&quot;, $dungeon_floor_list.map(function (f) { return f.name; }).filter(function (name, i, a) { return name !== &quot;Empty Room&quot; &amp;&amp; a.indexOf(name) !== i; }))&gt;&gt;
 
 * SET NEXT ROOM *
 
@@ -2729,7 +2712,7 @@ Adds extra Raiders depending on the Dungeon Rank and set party size limit
 			
 		--- GRIT POTION ---
 				
-			&lt;&lt;if $raiders[_r].status_names.includes(setup.numbing_potion.id)&gt;&gt;
+			&lt;&lt;if $raiders[_r].status_names.includes(setup.grit_potion.id)&gt;&gt;
 
 				&lt;&lt;for _z = 0; _z &lt; $raiders[_r].statuses.length; _z++&gt;&gt;
 
@@ -3706,17 +3689,17 @@ Adds extra Raiders depending on the Dungeon Rank and set party size limit
 			&lt;&lt;set _string_options to _string_options.concat(_strings)&gt;&gt;
 		&lt;&lt;/if&gt;&gt;
 
-		&lt;&lt;if $raiders[_r].trait_names.includes(&quot;Square&quot;) || _cur_girl.trait_names.includes(&quot;Prude&quot;)&gt;&gt;
+		&lt;&lt;if $raiders[_r].trait_names.includes(&quot;Square&quot;) || $raiders[_r].trait_names.includes(&quot;Prude&quot;)&gt;&gt;
 			&lt;&lt;set _strings to setup.square_strings&gt;&gt;
 			&lt;&lt;set _string_options to _string_options.concat(_strings)&gt;&gt;
 		&lt;&lt;/if&gt;&gt;
 
-		&lt;&lt;if $raiders[_r].trait_names.includes(&quot;Busty&quot;) || _cur_girl.trait_names.includes(&quot;Thicc&quot;)&gt;&gt;
+		&lt;&lt;if $raiders[_r].trait_names.includes(&quot;Busty&quot;) || $raiders[_r].trait_names.includes(&quot;Thicc&quot;)&gt;&gt;
 			&lt;&lt;set _strings to setup.busty_strings&gt;&gt;
 			&lt;&lt;set _string_options to _string_options.concat(_strings)&gt;&gt;
 		&lt;&lt;/if&gt;&gt;
 
-		&lt;&lt;if $raiders[_r].trait_names.includes(&quot;Petite&quot;) || _cur_girl.trait_names.includes(&quot;Flat&quot;)&gt;&gt;
+		&lt;&lt;if $raiders[_r].trait_names.includes(&quot;Petite&quot;) || $raiders[_r].trait_names.includes(&quot;Flat&quot;)&gt;&gt;
 			&lt;&lt;set _strings to setup.petite_strings&gt;&gt;
 			&lt;&lt;set _string_options to _string_options.concat(_strings)&gt;&gt;
 		&lt;&lt;/if&gt;&gt;
@@ -8001,7 +7984,7 @@ If any room is empty and unlocked, the player cannot start the raids
 
 * SLAVE PACK INFO *
 
-&lt;&lt;= loadSlavePackImageData()&gt;&gt;
+&lt;&lt;run loadSlavePackImageData()&gt;&gt;
 Loads and stores slaves in images in an array
 
 * GAME VERSION *
@@ -8679,7 +8662,7 @@ Dice Check: 0 is neutral, 1 means critical hit, and -1 means critical fail.
 
 &lt;&lt;set _url to &#39;images/misc/scouting_&#39;&gt;&gt;\
 &lt;&lt;set _arrName to &#39;scout_pic_list&#39;&gt;&gt;\
-&lt;&lt;= createImgArray(_url,_arrName)&gt;&gt;\
+&lt;&lt;run createImgArray(_url,_arrName)&gt;&gt;\
 
 &lt;&lt;set setup.slender_raider_pics to {
 
@@ -8700,15 +8683,15 @@ Dice Check: 0 is neutral, 1 means critical hit, and -1 means critical fail.
 &lt;&lt;for _i = 0; _i &lt; _class_list.length; _i++&gt;&gt;
 	&lt;&lt;set _url to &quot;images/classes/&quot;+_class_list[_i]+&quot;/busty/&quot;&gt;&gt;\
 	&lt;&lt;set _arrName to &quot;busty_raider_pics.&quot;+_class_listCap[_i]&gt;&gt;\
-	&lt;&lt;= createImgArray(_url,_arrName)&gt;&gt;\
+	&lt;&lt;run createImgArray(_url,_arrName)&gt;&gt;\
 	
 	&lt;&lt;set _url to &quot;images/classes/&quot;+_class_list[_i]+&quot;/average/&quot;&gt;&gt;\
 	&lt;&lt;set _arrName to &quot;average_raider_pics.&quot;+_class_listCap[_i]&gt;&gt;\
-	&lt;&lt;= createImgArray(_url,_arrName)&gt;&gt;\
+	&lt;&lt;run createImgArray(_url,_arrName)&gt;&gt;\
 
 	&lt;&lt;set _url to &quot;images/classes/&quot;+_class_list[_i]+&quot;/slender/&quot;&gt;&gt;\
 	&lt;&lt;set _arrName to &quot;slender_raider_pics.&quot;+_class_listCap[_i]&gt;&gt;\
-	&lt;&lt;= createImgArray(_url,_arrName)&gt;&gt;\
+	&lt;&lt;run createImgArray(_url,_arrName)&gt;&gt;\
 &lt;&lt;/for&gt;&gt;
 
 * RAIDER STAT DESCRIPTION *
@@ -37795,7 +37778,7 @@ Version 0.1.3 to 0.1.? Changes
 					}&gt;&gt;
 					
 					&lt;&lt;set $slave_pack_array.push(clone(_newPack))&gt;&gt;
-					&lt;&lt;= loadSlavePackImageData()&gt;&gt;
+					&lt;&lt;run loadSlavePackImageData()&gt;&gt;
 					
 				&lt;&lt;/silently&gt;&gt;\
 			&lt;&lt;/button&gt;&gt;
@@ -39013,15 +38996,7 @@ Version 0.1.3 to 0.1.? Changes
 	&lt;/div&gt;\
 &lt;/div&gt;\</tw-passagedata><tw-passagedata pid="125" name="Daily Summary" tags="Dungeon" position="2075,1175" size="200,100">&lt;&lt;silently&gt;&gt;\
 
-&lt;&lt;set _dupArray to []&gt;&gt;
-&lt;&lt;for _z = 0; _z &lt; $dungeon_floor_list.length; _z++&gt;&gt;
-	&lt;&lt;if _dupArray.includes($dungeon_floor_list[_z].name) &amp;&amp; $dungeon_floor_list[_z].name !== &quot;Empty Room&quot;&gt;&gt;  
-		&lt;&lt;print &quot;&lt;&lt;script&gt;&gt;console.log(&#39;DUP FOUND:&quot;+$dungeon_floor_list[_z].name+&quot;&#39;)&lt;&lt;/script&gt;&gt;&quot;&gt;&gt;
-		&lt;&lt;script&gt;&gt;Save.autosave.save(&quot;Dup Error&quot;)&lt;&lt;/script&gt;&gt;
-	&lt;&lt;else&gt;&gt;
-		&lt;&lt;set _dupArray.push($dungeon_floor_list[_z].name)&gt;&gt;
-	&lt;&lt;/if&gt;&gt;
-&lt;&lt;/for&gt;&gt;
+&lt;&lt;run console.warn(&quot;Étage en double dans le donjon&quot;, $dungeon_floor_list.map(function (f) { return f.name; }).filter(function (name, i, a) { return name !== &quot;Empty Room&quot; &amp;&amp; a.indexOf(name) !== i; }))&gt;&gt;
 
 &lt;&lt;if $previous_bool == null&gt;&gt;
 	&lt;&lt;set $previous_bool to false&gt;&gt;
@@ -75874,7 +75849,7 @@ _args[0].id is Spell being updated
 					Craft an Equipment that can be attached to one of your Creatures.
 				&lt;/div&gt;\
 				&lt;div class=&quot;infobox-link-townshops&quot;&gt;\
-					&lt;span id=&quot;1&quot;&gt;&lt;&lt;button &quot;Craft ^^1^^&quot; &quot;Rosemary Shop&quot;&gt;&gt;&lt;&lt;/button&gt;&gt;&lt;/span&gt;
+					&lt;span id=&quot;1&quot; style=&quot;opacity:.55;font-style:italic&quot;&gt;Coming soon&lt;/span&gt;
 				&lt;/div&gt;\
 			&lt;/div&gt;\
 		&lt;/div&gt;\
@@ -75887,7 +75862,7 @@ _args[0].id is Spell being updated
 					Improve one of your Equipments.
 				&lt;/div&gt;\
 				&lt;div class=&quot;infobox-link-townshops&quot;&gt;\
-					&lt;span id=&quot;2&quot;&gt;&lt;&lt;button &quot;Upgrade ^^2^^&quot; &quot;Upgrade Equipment&quot;&gt;&gt;&lt;&lt;/button&gt;&gt;&lt;/span&gt;
+					&lt;span id=&quot;2&quot; style=&quot;opacity:.55;font-style:italic&quot;&gt;Coming soon&lt;/span&gt;
 				&lt;/div&gt;\
 			&lt;/div&gt;\
 		&lt;/div&gt;\
@@ -75900,7 +75875,7 @@ _args[0].id is Spell being updated
 					Craft an Equipment that can be attached to one of your Traps.
 				&lt;/div&gt;\
 				&lt;div class=&quot;infobox-link-townshops&quot;&gt;\
-					&lt;span id=&quot;3&quot;&gt;&lt;&lt;button &quot;Craft ^^3^^&quot; &quot;Thyme Shop&quot;&gt;&gt;&lt;&lt;/button&gt;&gt;&lt;/span&gt;
+					&lt;span id=&quot;3&quot; style=&quot;opacity:.55;font-style:italic&quot;&gt;Coming soon&lt;/span&gt;
 				&lt;/div&gt;\
 			&lt;/div&gt;\
 		&lt;/div&gt;\
