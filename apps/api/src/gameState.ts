@@ -29,10 +29,8 @@ import type {
 import {
   createDungeon,
   type Dungeon,
-  type LedgerEntry,
   type Occupant,
   type Room,
-  type RoomTier,
   type Slave,
   type SlaveJob,
 } from '../../../packages/domain/src/models.js';
@@ -617,7 +615,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
     decoded = JSON.parse(serialized, decodeSaveValue) as unknown;
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof TypeError || error instanceof RangeError) {
-      throw new TypeError(`Save data is invalid: ${error.message}`);
+      throw new TypeError(`Save data is invalid: ${error.message}`, { cause: error });
     }
     throw error;
   }
@@ -2234,6 +2232,14 @@ function shadowStrike(state: GameState) {
 
 function startNightRaid(state: GameState): ActiveRaid {
   const id = `day-${state.day}-raid`;
+  for (const roomId of state.floorRoomIds) {
+    for (const occupant of getRoom(state, roomId).occupants) {
+      if (occupant.kind === 'trap') {
+        occupant.cooldownUntilTick = 0;
+        occupant.lastTriggeredRaiderId = null;
+      }
+    }
+  }
   const rng = new SeededRandom(state.day * 7919 + state.dungeon.version);
   const world = new World({ next: state.nextId });
   const dayEvent = state.dayEvent;
