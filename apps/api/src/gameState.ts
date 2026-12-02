@@ -101,7 +101,7 @@ const HERO_CLASSES: readonly HeroClassDef[] = [
 const FLOOR_SLOT_DEFINITIONS = [
   { id: 'floor-1', title: 'Floor One', cost: 0n, requiredRank: 1, builtAtStart: true },
   { id: 'floor-2', title: 'Floor Two', cost: 0n, requiredRank: 1, builtAtStart: true },
-  { id: 'floor-3', title: 'Floor Three', cost: 500n, requiredRank: 1, builtAtStart: false },
+  { id: 'floor-3', title: 'Floor Three', cost: 500n, requiredRank: 1, builtAtStart: true },
   { id: 'floor-4', title: 'Floor Four', cost: 1_000n, requiredRank: 2, builtAtStart: false },
   { id: 'floor-5', title: 'Floor Five', cost: 1_500n, requiredRank: 2, builtAtStart: false },
   { id: 'floor-6', title: 'Floor Six', cost: 2_000n, requiredRank: 2, builtAtStart: false },
@@ -178,11 +178,15 @@ const AMENITY_DEFINITIONS = [
   },
 ] as const;
 const TRAP_COSTS: Record<string, bigint> = {
+  snare: 100n,
+  'dart-wall': 300n,
   'crotch-bridge': 200n,
   dart: 400n,
   'fire-rune': 600n,
 };
 const MONSTER_COSTS: Record<string, bigint> = {
+  'goblin-guard': 250n,
+  'stone-sentinel': 600n,
   slime: 300n,
   wizard: 500n,
   spider: 800n,
@@ -434,8 +438,8 @@ export function createGameState(): GameState {
     rank: 1,
     difficulty: 'normal',
     dayEvent: null,
-    knownSpellIds: new Set(['ember-bolt', 'mending-light', 'siren-call', 'binding-word']),
-    preparedSpellIds: new Set(['ember-bolt', 'mending-light', 'siren-call', 'binding-word']),
+    knownSpellIds: new Set(['ember-bolt', 'mending-light']),
+    preparedSpellIds: new Set(['ember-bolt', 'mending-light']),
     slaveRooms,
     floorSlots,
     floorRoomIds,
@@ -850,7 +854,6 @@ function updateHero(state: GameState, payload: Readonly<Record<string, unknown>>
 export function dungeonDto(state: GameState) {
   const menuActions = [
     makeDungeonAction('open-dungeon-manager', 'Dungeon Manager', true, ''),
-    makeDungeonAction('open-hero', 'Character', true, ''),
     makeDungeonAction('open-slave-rooms', 'Slave Rooms', true, ''),
     makeDungeonAction('open-amenities', 'Amenities', true, ''),
     makeDungeonAction('open-town', 'Town', true, ''),
@@ -1287,7 +1290,15 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
     return [makeAction('remove-occupant', 'Choose Another Room', true, '')];
   }
   const selected = starter ? starterDefenses(state) : { trap: false, monster: false };
-  const placementActions: RoomAction[] = (!occupied && !(starter && selected.trap) ? traps : []).map((trap) => {
+  const hasTrap = room.occupants.some((occupant) => occupant.kind === 'trap');
+  const hasMonster = room.occupants.some((occupant) => occupant.kind === 'monster');
+  const availableTraps = starter
+    ? (!hasTrap && !selected.trap ? traps : [])
+    : (!hasTrap ? traps : []);
+  const availableMonsters = starter
+    ? (!hasMonster && !selected.monster ? monsters : [])
+    : (!hasMonster ? monsters : []);
+  const placementActions: RoomAction[] = availableTraps.map((trap) => {
     const cost = TRAP_COSTS[trap.id]!;
     return makeAction(
       'place-trap',
@@ -1297,7 +1308,7 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
       { occupantId: trap.id, image: trap.image },
     );
   });
-  for (const monster of !occupied && !(starter && selected.monster) ? monsters : []) {
+  for (const monster of availableMonsters) {
     const cost = MONSTER_COSTS[monster.id]!;
     placementActions.push(
       makeAction(
@@ -1800,18 +1811,18 @@ function finishCurrentRaider(state: GameState, active: ActiveRaid): void {
   if (active.raid.raider.hp <= 0) {
     const raider = active.raid.raider;
     active.defeated += 1;
-    active.defeatedRaiders.push({
+    active.pendingCapture = {
       id: raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
       name: raider.name ?? `Raider ${active.raiderIndex + 1}`,
       image: DEFEAT_IMAGE,
       status: 'defeat',
       roomId: active.raid.enteredRoomId,
-      captured: false,
+      captured: true,
       capturedRoomId: null,
       captureMethod: null,
       goldReward: '0',
       experienceReward: 0,
-    });
+    };
     if (!active.demonSummoned) {
       active.demonSummoned = true;
       active.demonAlly = {
@@ -1829,7 +1840,11 @@ function finishCurrentRaider(state: GameState, active: ActiveRaid): void {
         attack: active.demonAlly.attack,
       });
     }
-    advanceRaider(state, active);
+    state.activeView = 'capture-resolution';
+    emitRaidEvent(state, active, 'CAPTURE_DECISION_REQUIRED', {
+      capture: 'health',
+      roomId: active.raid.enteredRoomId ?? 'unknown',
+    });
     return;
   }
   const isCaptured =
@@ -2195,6 +2210,9 @@ function castRaidSpell(state: GameState, spellId: unknown) {
   if (active === null || active.complete) {
     throw new Error('There is no active raid to cast a spell in.');
   }
+  if (active.raid.playerActionUsed) {
+    throw new Error('You have already taken a bonus action this round.');
+  }
   if (typeof spellId !== 'string') {
     throw new TypeError('A spell id is required.');
   }
@@ -2216,6 +2234,9 @@ function shadowStrike(state: GameState) {
   const active = state.activeRaid;
   if (active === null || active.complete) {
     throw new Error('There is no active raid for a shadow strike.');
+  }
+  if (active.raid.playerActionUsed) {
+    throw new Error('You have already taken a bonus action this round.');
   }
   if (state.player.energy < 1) {
     throw new Error('Not enough Energy for a shadow strike.');

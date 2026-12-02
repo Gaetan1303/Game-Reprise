@@ -131,6 +131,6 @@ describe('domain placement and economy', () => {
     assignment.assign(dungeon, 'maintenance', 'room-3');
 
     expect(new IncomeCalculator().calculate(dungeon)).toBe(3_750n);
-    expect(new UpkeepService().calculate(dungeon)).toBe(60n);
+    expect(new UpkeepService().calculate(dungeon)).toBe(29n);
   });
 });

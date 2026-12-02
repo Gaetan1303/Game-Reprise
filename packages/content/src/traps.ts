@@ -13,6 +13,30 @@ export interface TrapDef {
 
 export const traps: readonly TrapDef[] = [
   {
+    id: 'snare',
+    title: 'Snare',
+    image: '/images/traps/crotch_bridge/pic.webp',
+    tags: ['physical', 'entry'],
+    trigger: 'room_entry',
+    delayTicks: 0,
+    cooldownTicks: 4,
+    effect: 'damage',
+    magnitude: 8,
+    durationTicks: 0,
+  },
+  {
+    id: 'dart-wall',
+    title: 'Dart Wall',
+    image: '/images/traps/dart/pic.webp',
+    tags: ['ranged', 'entry'],
+    trigger: 'room_entry',
+    delayTicks: 0,
+    cooldownTicks: 4,
+    effect: 'damage',
+    magnitude: 12,
+    durationTicks: 0,
+  },
+  {
     id: 'crotch-bridge',
     title: 'Crotch Bridge',
     image: '/images/traps/crotch_bridge/pic.webp',

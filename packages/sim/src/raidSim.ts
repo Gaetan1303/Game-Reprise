@@ -375,9 +375,6 @@ export class RaidSim {
     if (raid.complete || this.world.blocked !== null) {
       throw new Error('The raid is not accepting spells right now.');
     }
-    if (raid.playerActionUsed) {
-      throw new Error('You have already taken a bonus action this round.');
-    }
     const spell = raid.spells.find((item) => item.id === spellId);
     if (spell === undefined) {
       throw new Error(`Unknown raid spell "${spellId}".`);

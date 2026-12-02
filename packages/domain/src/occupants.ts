@@ -53,7 +53,7 @@ export function createOccupantPolicies(
     canPlace: (room, dungeon) =>
       room.dungeonId === dungeon.id &&
       room.kind !== 'slave_room' &&
-      room.occupants.length === 0,
+      !room.occupants.some((occupant) => occupant.kind === 'trap'),
     onRaidTick: (occupant, context) => {
       if (
         occupant.kind !== 'trap' ||
@@ -108,7 +108,7 @@ export function createOccupantPolicies(
     canPlace: (room, dungeon) =>
       room.dungeonId === dungeon.id &&
       room.kind !== 'slave_room' &&
-      room.occupants.length === 0,
+      !room.occupants.some((occupant) => occupant.kind === 'monster'),
     onRaidTick: (occupant, context) => {
       if (occupant.kind !== 'monster' || occupant.hp <= 0 || context.raider.hp <= 0) {
         return;

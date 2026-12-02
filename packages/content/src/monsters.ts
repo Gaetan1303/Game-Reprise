@@ -32,7 +32,38 @@ function steadyAttack(attackTicks: number): MonsterBehavior {
   };
 }
 
+function timedAttack(attackTicks: number, damage: number): MonsterBehavior {
+  return {
+    canAct: (hp, tick) => hp > 0 && tick % attackTicks === 0,
+    act: (attack, targetHp) => Math.max(0, targetHp - damage),
+  };
+}
+
 export const monsters: readonly MonsterDef[] = [
+  {
+    id: 'goblin-guard',
+    title: 'Goblin Guard',
+    image: '/images/creatures/slime/basic_slime/profile.webp',
+    combatStyle: 'physical',
+    evolutions: [],
+    tags: ['goblin', 'guard'],
+    initiative: 6,
+    hp: 45,
+    attackTicks: 2,
+    behavior: steadyAttack(2),
+  },
+  {
+    id: 'stone-sentinel',
+    title: 'Stone Sentinel',
+    image: '/images/creatures/slime/basic_slime/profile.webp',
+    combatStyle: 'physical',
+    evolutions: [],
+    tags: ['stone', 'guard'],
+    initiative: 4,
+    hp: 72,
+    attackTicks: 3,
+    behavior: timedAttack(3, 2),
+  },
   {
     id: 'slime',
     title: 'Slime',

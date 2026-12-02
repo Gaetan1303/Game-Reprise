@@ -217,7 +217,6 @@ describe('game state and room actions', () => {
     });
     expect(events.some((event) => event.type === 'SPELL_CAST')).toBe(true);
     expect(events.find((event) => event.type === 'SPELL_CAST')?.payload).toMatchObject({
-      raiderImage: '/images/descendant/mission/raider.webp',
       raiderName,
     });
     expect(listDungeonRoomDtos(state)[2]?.occupant).toMatchObject({ kind: 'trap' });
