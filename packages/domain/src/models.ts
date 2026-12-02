@@ -1,0 +1,161 @@
+export type RoomTier = 1 | 2 | 3;
+export type RoomKind = 'standard' | 'trap_room' | 'monster_den' | 'slave_room';
+export type OccupantKind = 'trap' | 'monster' | 'slave';
+export type SlaveJob = 'idle' | 'courtesan' | 'caretaker' | 'maintenance';
+
+export type Occupant =
+  | {
+      kind: 'trap';
+      id: string;
+      trapId: string;
+      armed: boolean;
+      damage: number;
+      trigger: 'room_entry' | 'enemy_action';
+      delayTicks: number;
+      cooldownTicks: number;
+      cooldownUntilTick: number;
+      effect: 'damage' | 'slow' | 'stun' | 'lust';
+      magnitude: number;
+      durationTicks: number;
+      lastTriggeredRaiderId: string | null;
+    }
+  | {
+      kind: 'monster';
+      id: string;
+      monsterId: string;
+      level: number;
+      experience: number;
+      evolutionId: string | null;
+      hp: number;
+      attack: number;
+      effects: RaidStatus[];
+    }
+  | {
+      kind: 'slave';
+      id: string;
+      slaveId: string;
+    };
+
+export interface Room {
+  id: string;
+  dungeonId: string;
+  kind: RoomKind;
+  title: string;
+  tier: RoomTier;
+  occupants: Occupant[];
+  mediaId: string | null;
+  x: number;
+  y: number;
+}
+
+export interface Slave {
+  id: string;
+  dungeonId: string;
+  roomId: string | null;
+  name: string;
+  charm: number;
+  obedience: number;
+  corruption: number;
+  fatigue: number;
+  job: SlaveJob;
+  assignedAt: number | null;
+  stats: Record<string, number>;
+}
+
+export interface LedgerEntry {
+  id: string;
+  dungeonId: string;
+  delta: bigint;
+  reason: string;
+  at: number;
+}
+
+export interface Dungeon {
+  id: string;
+  name: string;
+  gold: bigint;
+  reputation: number;
+  version: number;
+  rooms: Map<string, Room>;
+  slaves: Map<string, Slave>;
+  upgrades: Map<string, RoomTier>;
+  ledger: LedgerEntry[];
+}
+
+export interface RaidActor {
+  hp: number;
+  maxHp: number;
+  damage: number;
+  lust: number;
+  maxLust: number;
+  id?: string;
+  name?: string;
+  image?: string;
+  traits: string[];
+  resistances: {
+    damage: number;
+    lust: number;
+    control: number;
+  };
+  statuses: RaidStatus[];
+  exp: number;
+  gold: bigint;
+}
+
+export function resistanceAdjusted(magnitude: number, resistancePercent: number): number {
+  const resistance = Math.max(0, Math.min(100, resistancePercent));
+  return Math.floor(magnitude * (100 - resistance) / 100);
+}
+
+export interface RaidStatus {
+  id: 'slow' | 'stun' | 'poison' | 'hypnosis' | 'horny' | 'entangled' | 'buff' | 'debuff';
+  magnitude: number;
+  endsAt: number;
+}
+
+export interface RaidTickContext {
+  readonly room: Room;
+  readonly tick: number;
+  readonly roomEnteredAtTick: number;
+  readonly phase: 'room_entry' | 'enemy_action';
+  readonly raider: RaidActor;
+  emit(type: string, payload: Readonly<Record<string, string | number | boolean>>): void;
+}
+
+export function createDungeon(
+  id: string,
+  name: string,
+  initialGold: bigint,
+  rooms: readonly Room[],
+  slaves: readonly Slave[] = [],
+): Dungeon {
+  if (initialGold < 0n) {
+    throw new RangeError('Initial gold cannot be negative');
+  }
+
+  const dungeonRooms = new Map(rooms.map((room) => [room.id, room]));
+  const dungeonSlaves = new Map(slaves.map((slave) => [slave.id, slave]));
+  if (dungeonRooms.size !== rooms.length || dungeonSlaves.size !== slaves.length) {
+    throw new Error('Entity identifiers must be unique within a dungeon');
+  }
+
+  return {
+    id,
+    name,
+    gold: initialGold,
+    reputation: 0,
+    version: 1,
+    rooms: dungeonRooms,
+    slaves: dungeonSlaves,
+    upgrades: new Map(),
+    ledger: [
+      {
+        id: `opening-${id}`,
+        dungeonId: id,
+        delta: initialGold,
+        reason: 'opening-balance',
+        at: 0,
+      },
+    ],
+  };
+}

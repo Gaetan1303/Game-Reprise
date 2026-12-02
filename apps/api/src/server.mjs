@@ -1,0 +1,173 @@
+import { createServer } from 'node:http';
+import {
+  actionIdFrom,
+  applyGlobalAction,
+  applyRoomAction,
+  amenitiesDto,
+  amenityDetailDto,
+  createGameState,
+  dungeonDto,
+  exportSave,
+  getRaidEvents,
+  getRaidReport,
+  listRaidReports,
+  listDungeonRoomDtos,
+  listSlaveDtos,
+  listSlaveRoomDtos,
+  resolveEndDay,
+  restoreSave,
+  townDto,
+  townLocationDto,
+} from './gameState.ts';
+
+let state = createGameState();
+const server = createServer(async (request, response) => {
+  response.setHeader('Access-Control-Allow-Origin', '*');
+  response.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  response.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+  if (request.method === 'OPTIONS') {
+    response.writeHead(204).end();
+    return;
+  }
+
+  const url = new globalThis.URL(request.url ?? '/', 'http://localhost');
+  const segments = url.pathname.split('/').filter(Boolean);
+
+  try {
+    if (request.method === 'GET' && url.pathname === '/health') {
+      return sendJson(response, 200, { status: 'ok' });
+    }
+    if (
+      request.method === 'GET' &&
+      segments[0] === 'dungeons' &&
+      segments[1] === 'demo' &&
+      segments[2] === 'save' &&
+      segments.length === 3
+    ) {
+      return sendJson(response, 200, { save: exportSave(state) });
+    }
+    if (
+      request.method === 'POST' &&
+      segments[0] === 'dungeons' &&
+      segments[1] === 'demo' &&
+      segments[2] === 'save' &&
+      segments.length === 3
+    ) {
+      const payload = await readJson(request);
+      state = restoreSave(state, payload.save);
+      return sendJson(response, 200, { dungeon: dungeonDto(state) });
+    }
+    if (request.method === 'GET' && segments[0] === 'dungeons' && segments[1] === 'demo') {
+      if (segments.length === 2) {
+        return sendJson(response, 200, dungeonDto(state));
+      }
+      if (segments[2] === 'rooms' && segments.length === 3) {
+        return sendJson(
+          response,
+          200,
+          url.searchParams.get('category') === 'dungeon_floor'
+            ? listDungeonRoomDtos(state)
+            : listSlaveRoomDtos(state),
+        );
+      }
+      if (segments[2] === 'floors' && segments.length === 3) {
+        return sendJson(response, 200, listDungeonRoomDtos(state));
+      }
+      if (segments[2] === 'slaves' && segments.length === 3) {
+        return sendJson(response, 200, listSlaveDtos(state));
+      }
+      if (segments[2] === 'town' && segments.length === 3) {
+        return sendJson(response, 200, townDto(state));
+      }
+      if (segments[2] === 'town' && segments[3] === 'location' && segments.length === 4) {
+        return sendJson(response, 200, townLocationDto(state));
+      }
+      if (segments[2] === 'amenities' && segments.length === 3) {
+        return sendJson(response, 200, amenitiesDto(state));
+      }
+      if (segments[2] === 'amenities' && segments[3] === 'room' && segments.length === 4) {
+        return sendJson(response, 200, amenityDetailDto(state));
+      }
+      if (segments[2] === 'raids' && segments.length === 3) {
+        return sendJson(response, 200, listRaidReports(state));
+      }
+      if (segments[2] === 'raids' && segments[4] === 'events' && segments.length === 5) {
+        response.writeHead(200, {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache',
+          Connection: 'keep-alive',
+        });
+        for (const event of getRaidEvents(state, segments[3])) {
+          response.write(`id: ${event.id}\ndata: ${JSON.stringify(event)}\n\n`);
+        }
+        response.write(`event: journal-complete\ndata: ${JSON.stringify({ raidId: segments[3] })}\n\n`);
+        response.end();
+        return;
+      }
+      if (segments[2] === 'raids' && segments[4] === 'report' && segments.length === 5) {
+        return sendJson(response, 200, getRaidReport(state, segments[3]));
+      }
+    }
+    if (
+      request.method === 'POST' &&
+      segments[0] === 'rooms' &&
+      segments[2] === 'actions' &&
+      segments.length === 4
+    ) {
+      const payload = await readJson(request);
+      return sendJson(
+        response,
+        200,
+        applyRoomAction(state, segments[1], actionIdFrom(segments[3]), payload),
+      );
+    }
+    if (
+      request.method === 'POST' &&
+      segments[0] === 'dungeons' &&
+      segments[1] === 'demo' &&
+      segments[2] === 'actions' &&
+      segments.length === 4
+    ) {
+      const payload = await readJson(request);
+      return sendJson(response, 200, applyGlobalAction(state, segments[3], payload));
+    }
+    if (
+      request.method === 'POST' &&
+      segments[0] === 'dungeons' &&
+      segments[1] === 'demo' &&
+      segments[2] === 'day' &&
+      segments.length === 3
+    ) {
+      return sendJson(response, 200, resolveEndDay(state));
+    }
+    return sendJson(response, 404, { error: 'Route not found' });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unexpected server error';
+    const status = message.includes('not found') ? 404 : 400;
+    return sendJson(response, status, { error: message });
+  }
+});
+
+function sendJson(response, status, body) {
+  response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
+  response.end(JSON.stringify(body));
+}
+
+async function readJson(request) {
+  const chunks = [];
+  for await (const chunk of request) {
+    chunks.push(chunk);
+  }
+  const text = globalThis.Buffer.concat(chunks).toString('utf8');
+  if (text.length === 0) {
+    return {};
+  }
+  const value = JSON.parse(text);
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new TypeError('Request body must be an object');
+  }
+  return value;
+}
+
+server.listen(3001, '127.0.0.1');

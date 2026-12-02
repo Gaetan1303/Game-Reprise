@@ -1,0 +1,2594 @@
+import {
+  dayEvents,
+  monsters,
+  raiderProfiles,
+  rooms as roomDefinitions,
+  scenes,
+  spells,
+  traps,
+  type DayEventDef,
+} from '../../../packages/content/src/index.js';
+import { resolveMedia } from '../../../packages/content/src/imageResolver.js';
+import type {
+  AmenityDetailDto,
+  AmenityDto,
+  DungeonAction,
+  GameView,
+  HeroClassId,
+  RoomAction,
+  RoomActionId,
+  RoomDto,
+  RaidDefeatedRaiderDto,
+  RaidReportDto,
+  RaidViewDto,
+  SlaveDto,
+  TownDto,
+  TownLocationDetailDto,
+  TownOfferDto,
+} from '../../../packages/contracts/src/rooms.js';
+import {
+  createDungeon,
+  type Dungeon,
+  type LedgerEntry,
+  type Occupant,
+  type Room,
+  type RoomTier,
+  type Slave,
+  type SlaveJob,
+} from '../../../packages/domain/src/models.js';
+import { createOccupantPolicies } from '../../../packages/domain/src/occupants.js';
+import {
+  DayEconomyService,
+  IncomeCalculator,
+  LedgerService,
+  RoomPlacementService,
+  SlaveAssignmentService,
+  SlaveJobService,
+  TrainingService,
+  UpgradeService,
+  UpkeepService,
+} from '../../../packages/domain/src/services.js';
+import { RaidSim, createRaidState, SeededRandom, World } from '../../../packages/sim/src/index.js';
+import type { DomainEvent } from '../../../packages/sim/src/world.js';
+import type { DemonAlly, RaidState } from '../../../packages/sim/src/raidSim.js';
+
+const SLAVE_ROOM_COSTS = [0n, 200n, 400n, 400n, 600n, 600n, 800n, 800n, 1_000n, 1_000n] as const;
+const RAIDER_IMAGE = '/images/descendant/mission/raider.webp';
+const DEFEAT_IMAGE = '/images/misc/defeat.webp';
+export const MAX_PLAYER_LEVEL = 20;
+export const MAX_PREPARED_SPELLS = 4;
+const MONSTER_TRAINING_COST = 250n;
+const MAX_MONSTER_LEVEL = 5;
+const MONSTER_EXPERIENCE_PER_TRAINING = 50;
+const MONSTER_EXPERIENCE_TO_LEVEL = 100;
+interface HeroClassDef {
+  id: HeroClassId;
+  title: string;
+  passiveTitle: string;
+  passiveDescription: string;
+  upkeepDiscountPercent: number;
+  manaPerNight: number;
+  captureExperienceBonusPercent: number;
+}
+
+const HERO_CLASSES: readonly HeroClassDef[] = [
+  {
+    id: 'warden',
+    title: 'Warden',
+    passiveTitle: 'Steady Steward',
+    passiveDescription: 'Daily upkeep is reduced by 15%.',
+    upkeepDiscountPercent: 15,
+    manaPerNight: 0,
+    captureExperienceBonusPercent: 0,
+  },
+  {
+    id: 'arcanist',
+    title: 'Arcanist',
+    passiveTitle: 'Arcane Reserves',
+    passiveDescription: 'Restore 1 additional Mana after each night.',
+    upkeepDiscountPercent: 0,
+    manaPerNight: 1,
+    captureExperienceBonusPercent: 0,
+  },
+  {
+    id: 'tactician',
+    title: 'Tactician',
+    passiveTitle: 'Veteran’s Insight',
+    passiveDescription: 'Gain 50% more experience for each capture.',
+    upkeepDiscountPercent: 0,
+    manaPerNight: 0,
+    captureExperienceBonusPercent: 50,
+  },
+];
+const FLOOR_SLOT_DEFINITIONS = [
+  { id: 'floor-1', title: 'Floor One', cost: 0n, requiredRank: 1, builtAtStart: true },
+  { id: 'floor-2', title: 'Floor Two', cost: 0n, requiredRank: 1, builtAtStart: true },
+  { id: 'floor-3', title: 'Floor Three', cost: 500n, requiredRank: 1, builtAtStart: false },
+  { id: 'floor-4', title: 'Floor Four', cost: 1_000n, requiredRank: 2, builtAtStart: false },
+  { id: 'floor-5', title: 'Floor Five', cost: 1_500n, requiredRank: 2, builtAtStart: false },
+  { id: 'floor-6', title: 'Floor Six', cost: 2_000n, requiredRank: 2, builtAtStart: false },
+] as const;
+const SLAVE_ROOM_NAMES = [
+  'Room One',
+  'Room Two',
+  'Room Three',
+  'Room Four',
+  'Room Five',
+  'Room Six',
+  'Room Seven',
+  'Room Eight',
+  'Room Nine',
+  'Room Ten',
+] as const;
+const AMENITY_DEFINITIONS = [
+  {
+    id: 'player-quarters',
+    title: "Loki's Quarters",
+    description: 'View your history, inventory, blessings, spellbook and missions.',
+    image: '/images/rooms/study.webp',
+    builtAtStart: true,
+  },
+  {
+    id: 'ahris-quarters',
+    title: "Ahri's Quarters",
+    description: 'Visit Ahri in her private quarters.',
+    image: '/images/rooms/ahris_quarters.webp',
+    builtAtStart: true,
+  },
+  {
+    id: 'training-hall',
+    title: 'Training Hall',
+    description: 'Unlock additional training options for your slaves.',
+    image: '/images/rooms/unbuilt_other.webp',
+    cost: 500n,
+  },
+  {
+    id: 'enchanting-chamber',
+    title: 'Enchanting Chamber',
+    description: 'Spend Gold on enchantments and upgrades for the dungeon.',
+    image: '/images/rooms/unbuilt_other.webp',
+    cost: 1_000n,
+  },
+  {
+    id: 'onsen',
+    title: 'Onsen',
+    description: 'A restorative bath that improves daily slave recovery.',
+    image: '/images/rooms/unbuilt_other.webp',
+    cost: 750n,
+    locked: true,
+  },
+  {
+    id: 'armory',
+    title: 'Armory',
+    description: 'Manage equipment for the dungeon.',
+    image: '/images/rooms/unbuilt_other.webp',
+    locked: true,
+  },
+  {
+    id: 'monument',
+    title: 'Monument',
+    description: 'Choose a monument with a lasting dungeon effect.',
+    image: '/images/rooms/unbuilt_other.webp',
+    cost: 10_000n,
+  },
+  {
+    id: 'shrine',
+    title: 'Shrine',
+    description: 'Unlock communication with the Goddess and her tasks.',
+    image: '/images/rooms/unbuilt_other.webp',
+    cost: 5_000n,
+  },
+] as const;
+const TRAP_COSTS: Record<string, bigint> = {
+  'crotch-bridge': 200n,
+  dart: 400n,
+  'fire-rune': 600n,
+};
+const MONSTER_COSTS: Record<string, bigint> = {
+  slime: 300n,
+  wizard: 500n,
+  spider: 800n,
+};
+const SPELL_COSTS: Record<string, bigint> = {
+  'siren-call': 350n,
+  'binding-word': 400n,
+  'war-chant': 450n,
+  frailty: 500n,
+};
+const MANA_PHIAL_COST = 120n;
+const SLAVE_JOB_LABELS: Record<SlaveJob, string> = {
+  idle: 'Rest',
+  courtesan: 'Courtesan',
+  caretaker: 'Caretaker',
+  maintenance: 'Maintenance',
+};
+const SLAVE_JOBS: readonly SlaveJob[] = ['idle', 'courtesan', 'caretaker', 'maintenance'];
+
+interface RoomSlot {
+  id: string;
+  title: string;
+  roomId: string;
+  built: boolean;
+  cost: bigint;
+}
+
+interface DungeonFloorSlot {
+  id: string;
+  title: string;
+  roomId: string;
+  built: boolean;
+  cost: bigint;
+  requiredRank: number;
+}
+
+interface PlayerResources {
+  name: string;
+  classId: HeroClassId;
+  level: number;
+  experience: number;
+  le: number;
+  energy: number;
+  mana: number;
+}
+
+interface MarketSlaveOffer {
+  id: string;
+  name: string;
+  price: bigint;
+  charm: number;
+  obedience: number;
+  corruption: number;
+  fatigue: number;
+}
+
+export interface GameState {
+  dungeon: Dungeon;
+  player: PlayerResources;
+  day: number;
+  reputationGoal: number;
+  threat: number;
+  rank: number;
+  difficulty: 'casual' | 'normal' | 'brutal';
+  dayEvent: DayEventDef | null;
+  knownSpellIds: Set<string>;
+  preparedSpellIds: Set<string>;
+  slaveRooms: RoomSlot[];
+  floorSlots: DungeonFloorSlot[];
+  floorRoomIds: string[];
+  builtAmenities: Set<string>;
+  layoutEditing: boolean;
+  activeView: GameView;
+  activeTownLocationId: string | null;
+  activeAmenityId: string | null;
+  setupComplete: boolean;
+  activeRaid: ActiveRaid | null;
+  pendingDemon: DemonAlly | null;
+  marketStock: MarketSlaveOffer[];
+  raidEvents: Map<string, DomainEvent[]>;
+  raidReports: Map<string, RaidReportDto>;
+  services: GameServices;
+  nextId(): string;
+  idSequence(): number;
+  clockTick(): number;
+  now(): number;
+  advanceClock(): void;
+  restoreCounters(sequence: number, tick: number): void;
+}
+
+interface GameServices {
+  policies: ReturnType<typeof createOccupantPolicies>;
+  placement: RoomPlacementService;
+  ledger: LedgerService;
+  assignment: SlaveAssignmentService;
+  jobs: SlaveJobService;
+  training: TrainingService;
+  upgrade: UpgradeService;
+  economy: DayEconomyService;
+}
+
+export type RaidReport = RaidReportDto;
+
+interface ActiveRaid {
+  id: string;
+  day: number;
+  world: World;
+  sim: RaidSim;
+  rng: SeededRandom;
+  raid: RaidState;
+  raiderCount: number;
+  raiderIndex: number;
+  defeated: number;
+  captured: number;
+  kissed: number;
+  enslaved: number;
+  goldStolen: bigint;
+  goldEarned: bigint;
+  experienceEarned: number;
+  reputationChange: number;
+  defeatedRaiders: RaidDefeatedRaiderDto[];
+  pendingCapture: RaidDefeatedRaiderDto | null;
+  complete: boolean;
+  report: RaidReport | null;
+  raiderHealthPercent: number;
+  demonAlly: DemonAlly | null;
+  demonSummoned: boolean;
+}
+
+const DIFFICULTY_SETTINGS = {
+  casual: { raiderHealthPercent: 80, extraRaiders: 0 },
+  normal: { raiderHealthPercent: 100, extraRaiders: 0 },
+  brutal: { raiderHealthPercent: 120, extraRaiders: 1 },
+} as const;
+
+function createRoom(id: string, title: string, dungeonId: string, kind: Room['kind'], mediaId: string): Room {
+  return {
+    id,
+    dungeonId,
+    kind,
+    title,
+    tier: 1,
+    occupants: [],
+    mediaId,
+    x: 0,
+    y: 0,
+  };
+}
+
+export function createGameState(): GameState {
+  const dungeonId = 'demo';
+  const slaveRooms: RoomSlot[] = SLAVE_ROOM_NAMES.map((title, index) => ({
+    id: `cell-${index + 1}`,
+    title,
+    roomId: `cell-${index + 1}`,
+    built: index === 0,
+    cost: SLAVE_ROOM_COSTS[index]!,
+  }));
+  const floorSlots: DungeonFloorSlot[] = FLOOR_SLOT_DEFINITIONS.map((slot) => ({
+    id: slot.id,
+    title: slot.title,
+    roomId: slot.id,
+    built: slot.builtAtStart,
+    cost: slot.cost,
+    requiredRank: slot.requiredRank,
+  }));
+  const floorRoomIds = floorSlots.filter((slot) => slot.built).map((slot) => slot.roomId);
+  const roomEntities = [
+    createRoom('cell-1', 'Room One', dungeonId, 'slave_room', '/images/rooms/empty_cell.webp'),
+    ...floorSlots.filter((slot) => slot.built).map((slot) =>
+      createRoom(
+        slot.roomId,
+        slot.title,
+        dungeonId,
+        'standard',
+        '/images/rooms/empty_room.webp',
+      ),
+    ),
+  ];
+  const slaves: Slave[] = [
+    {
+      id: 'slave-1',
+      dungeonId,
+      roomId: null,
+      name: 'Mira',
+      charm: 62,
+      obedience: 71,
+      corruption: 18,
+      fatigue: 24,
+      job: 'idle',
+      assignedAt: null,
+      stats: { strength: 10, intelligence: 12 },
+    },
+    {
+      id: 'slave-2',
+      dungeonId,
+      roomId: null,
+      name: 'Sera',
+      charm: 48,
+      obedience: 64,
+      corruption: 12,
+      fatigue: 5,
+      job: 'idle',
+      assignedAt: null,
+      stats: { strength: 9, intelligence: 14 },
+    },
+  ];
+  const dungeon = createDungeon(dungeonId, 'Helliyard', 1_000n, roomEntities, slaves);
+  for (const room of dungeon.rooms.values()) {
+    dungeon.upgrades.set(`room:${room.id}`, room.tier);
+  }
+
+  let sequence = 0;
+  let clock = 0;
+  const ids = { next: () => `event-${sequence++}` };
+  const time = { now: () => clock };
+  const policies = createOccupantPolicies(
+    new Map(monsters.map((monster) => [monster.id, monster.behavior])),
+  );
+  const services: GameServices = {
+    policies,
+    placement: new RoomPlacementService(policies),
+    ledger: new LedgerService(ids, time),
+    assignment: new SlaveAssignmentService(policies, time),
+    jobs: new SlaveJobService(),
+    training: new TrainingService(new LedgerService(ids, time)),
+    upgrade: new UpgradeService(new LedgerService(ids, time)),
+    economy: new DayEconomyService(
+      new IncomeCalculator(),
+      new UpkeepService(),
+      new LedgerService(ids, time),
+    ),
+  };
+
+  return {
+    dungeon,
+    player: {
+      name: 'Loki',
+      classId: 'warden',
+      level: 1,
+      experience: 0,
+      le: 1,
+      energy: 1,
+      mana: 3,
+    },
+    day: 1,
+    reputationGoal: 200,
+    threat: 0,
+    rank: 1,
+    difficulty: 'normal',
+    dayEvent: null,
+    knownSpellIds: new Set(['ember-bolt', 'mending-light', 'siren-call', 'binding-word']),
+    preparedSpellIds: new Set(['ember-bolt', 'mending-light', 'siren-call', 'binding-word']),
+    slaveRooms,
+    floorSlots,
+    floorRoomIds,
+    builtAmenities: new Set(
+      AMENITY_DEFINITIONS.filter(
+        (amenity) => 'builtAtStart' in amenity && amenity.builtAtStart,
+      ).map((amenity) => amenity.id),
+    ),
+    layoutEditing: false,
+    activeView: 'starter-setup',
+    activeTownLocationId: null,
+    activeAmenityId: null,
+    setupComplete: false,
+    activeRaid: null,
+    pendingDemon: null,
+    marketStock: [
+      {
+        id: 'market-slave-1',
+        name: 'Nina',
+        price: 400n,
+        charm: 55,
+        obedience: 60,
+        corruption: 8,
+        fatigue: 0,
+      },
+      {
+        id: 'market-slave-2',
+        name: 'Luna',
+        price: 600n,
+        charm: 72,
+        obedience: 45,
+        corruption: 16,
+        fatigue: 10,
+      },
+    ],
+    raidEvents: new Map(),
+    raidReports: new Map(),
+    services,
+    nextId: ids.next,
+    idSequence: () => sequence,
+    clockTick: () => clock,
+    now: time.now,
+    advanceClock: () => {
+      clock += 1;
+    },
+    restoreCounters: (nextSequence, nextTick) => {
+      sequence = nextSequence;
+      clock = nextTick;
+    },
+  };
+}
+
+interface SaveSnapshot {
+  format: 'game-reprise-save';
+  version: 1;
+  dungeon: Dungeon;
+  player: PlayerResources;
+  day: number;
+  reputationGoal: number;
+  threat: number;
+  rank: number;
+  difficulty: GameState['difficulty'];
+  dayEvent: DayEventDef | null;
+  knownSpellIds: Set<string>;
+  preparedSpellIds: Set<string>;
+  slaveRooms: RoomSlot[];
+  floorSlots: DungeonFloorSlot[];
+  floorRoomIds: string[];
+  builtAmenities: Set<string>;
+  layoutEditing: boolean;
+  setupComplete: boolean;
+  marketStock: MarketSlaveOffer[];
+  raidEvents: Map<string, DomainEvent[]>;
+  raidReports: Map<string, RaidReportDto>;
+  pendingDemon?: DemonAlly | null;
+  idSequence: number;
+  clockTick: number;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isInteger(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value);
+}
+
+function isDemonAlly(value: unknown): value is DemonAlly {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    isInteger(value.hp) &&
+    isInteger(value.maxHp) &&
+    value.maxHp > 0 &&
+    value.hp > 0 &&
+    value.hp <= value.maxHp &&
+    isInteger(value.attack) &&
+    value.attack > 0 &&
+    isInteger(value.roomIndex) &&
+    value.roomIndex >= 0
+  );
+}
+
+function encodeSaveValue(_key: string, value: unknown): unknown {
+  if (typeof value === 'bigint') {
+    return { __gameRepriseType: 'bigint', value: value.toString() };
+  }
+  if (value instanceof Map) {
+    return { __gameRepriseType: 'map', value: [...value.entries()] };
+  }
+  if (value instanceof Set) {
+    return { __gameRepriseType: 'set', value: [...value.values()] };
+  }
+  return value;
+}
+
+function decodeSaveValue(_key: string, value: unknown): unknown {
+  if (!isRecord(value) || typeof value.__gameRepriseType !== 'string') {
+    return value;
+  }
+  if (value.__gameRepriseType === 'bigint' && typeof value.value === 'string') {
+    return BigInt(value.value);
+  }
+  if (value.__gameRepriseType === 'map' && Array.isArray(value.value)) {
+    return new Map<unknown, unknown>(value.value as Array<[unknown, unknown]>);
+  }
+  if (value.__gameRepriseType === 'set' && Array.isArray(value.value)) {
+    return new Set<unknown>(value.value as unknown[]);
+  }
+  throw new TypeError('Save data contains an invalid encoded value.');
+}
+
+export function exportSave(state: GameState): string {
+  if (state.activeRaid !== null) {
+    throw new Error('Save and load are only available between raids.');
+  }
+  const snapshot: SaveSnapshot = {
+    format: 'game-reprise-save',
+    version: 1,
+    dungeon: state.dungeon,
+    player: state.player,
+    day: state.day,
+    reputationGoal: state.reputationGoal,
+    threat: state.threat,
+    rank: state.rank,
+    difficulty: state.difficulty,
+    dayEvent: state.dayEvent,
+    knownSpellIds: state.knownSpellIds,
+    preparedSpellIds: state.preparedSpellIds,
+    slaveRooms: state.slaveRooms,
+    floorSlots: state.floorSlots,
+    floorRoomIds: state.floorRoomIds,
+    builtAmenities: state.builtAmenities,
+    layoutEditing: state.layoutEditing,
+    setupComplete: state.setupComplete,
+    marketStock: state.marketStock,
+    raidEvents: state.raidEvents,
+    raidReports: state.raidReports,
+    pendingDemon: state.pendingDemon,
+    idSequence: state.idSequence(),
+    clockTick: state.clockTick(),
+  };
+  return JSON.stringify(snapshot, encodeSaveValue);
+}
+
+export function restoreSave(currentState: GameState, serialized: unknown): GameState {
+  if (currentState.activeRaid !== null) {
+    throw new Error('Finish the active raid before loading a save.');
+  }
+  if (typeof serialized !== 'string' || serialized.length === 0 || serialized.length > 5_000_000) {
+    throw new TypeError('Save data must be a non-empty string under 5 MB.');
+  }
+
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(serialized, decodeSaveValue) as unknown;
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof TypeError || error instanceof RangeError) {
+      throw new TypeError(`Save data is invalid: ${error.message}`);
+    }
+    throw error;
+  }
+  if (!isRecord(decoded)) {
+    throw new TypeError('Save data must be an object.');
+  }
+  const value = decoded;
+  const dungeon = value.dungeon;
+  const player = value.player;
+  const validDungeon =
+    isRecord(dungeon) &&
+    typeof dungeon.id === 'string' &&
+    typeof dungeon.name === 'string' &&
+    typeof dungeon.gold === 'bigint' &&
+    isInteger(dungeon.reputation) &&
+    isInteger(dungeon.version) &&
+    dungeon.rooms instanceof Map &&
+    dungeon.slaves instanceof Map &&
+    dungeon.upgrades instanceof Map &&
+    Array.isArray(dungeon.ledger);
+  const validPlayer =
+    isRecord(player) &&
+    typeof player.name === 'string' &&
+    typeof player.classId === 'string' &&
+    HERO_CLASSES.some((heroClass) => heroClass.id === player.classId) &&
+    isInteger(player.level) &&
+    isInteger(player.experience) &&
+    isInteger(player.le) &&
+    isInteger(player.energy) &&
+    isInteger(player.mana);
+  if (
+    value.format !== 'game-reprise-save' ||
+    value.version !== 1 ||
+    !validDungeon ||
+    !validPlayer ||
+    !isInteger(value.day) ||
+    !isInteger(value.reputationGoal) ||
+    !isInteger(value.threat) ||
+    !isInteger(value.rank) ||
+    (value.difficulty !== 'casual' && value.difficulty !== 'normal' && value.difficulty !== 'brutal') ||
+    !(value.knownSpellIds instanceof Set) ||
+    !(value.preparedSpellIds instanceof Set) ||
+    !Array.isArray(value.slaveRooms) ||
+    !Array.isArray(value.floorSlots) ||
+    !Array.isArray(value.floorRoomIds) ||
+    !(value.builtAmenities instanceof Set) ||
+    typeof value.layoutEditing !== 'boolean' ||
+    value.setupComplete !== true ||
+    !Array.isArray(value.marketStock) ||
+    !(value.raidEvents instanceof Map) ||
+    !(value.raidReports instanceof Map) ||
+    (value.pendingDemon !== undefined &&
+      value.pendingDemon !== null &&
+      !isDemonAlly(value.pendingDemon)) ||
+    !isInteger(value.idSequence) ||
+    !isInteger(value.clockTick)
+  ) {
+    throw new TypeError('Save data has an unsupported format or invalid game state.');
+  }
+
+  const snapshot = value as unknown as SaveSnapshot;
+  const state = createGameState();
+  state.dungeon = snapshot.dungeon;
+  state.player = snapshot.player;
+  state.day = snapshot.day;
+  state.reputationGoal = snapshot.reputationGoal;
+  state.threat = snapshot.threat;
+  state.rank = snapshot.rank;
+  state.difficulty = snapshot.difficulty;
+  state.dayEvent = snapshot.dayEvent;
+  state.knownSpellIds = snapshot.knownSpellIds;
+  state.preparedSpellIds = snapshot.preparedSpellIds;
+  state.slaveRooms = snapshot.slaveRooms;
+  state.floorSlots = snapshot.floorSlots;
+  state.floorRoomIds = snapshot.floorRoomIds;
+  state.builtAmenities = snapshot.builtAmenities;
+  state.layoutEditing = snapshot.layoutEditing;
+  state.setupComplete = snapshot.setupComplete;
+  state.marketStock = snapshot.marketStock;
+  state.raidEvents = snapshot.raidEvents;
+  state.raidReports = snapshot.raidReports;
+  state.pendingDemon = snapshot.pendingDemon ?? null;
+  state.activeView = 'main-menu';
+  state.activeTownLocationId = null;
+  state.activeAmenityId = null;
+  state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
+  return state;
+}
+
+function makeAction(
+  id: RoomActionId,
+  label: string,
+  enabled: boolean,
+  disabledReason: string,
+  payload?: Readonly<Record<string, string | number | boolean>>,
+  confirm?: string,
+): RoomAction {
+  return {
+    id,
+    label,
+    enabled,
+    ...(enabled ? {} : { disabledReason }),
+    ...(payload === undefined ? {} : { payload }),
+    ...(confirm === undefined ? {} : { confirm }),
+  };
+}
+
+function makeDungeonAction(
+  id: DungeonAction['id'],
+  label: string,
+  enabled: boolean,
+  disabledReason: string,
+  payload?: Readonly<Record<string, string | number | boolean>>,
+): DungeonAction {
+  return {
+    id,
+    label,
+    enabled,
+    ...(enabled ? {} : { disabledReason }),
+    ...(payload === undefined ? {} : { payload }),
+  };
+}
+
+function getRoom(state: GameState, roomId: string): Room {
+  const room = state.dungeon.rooms.get(roomId);
+  if (room === undefined) {
+    throw new Error(`Room ${roomId} was not built.`);
+  }
+  return room;
+}
+
+function getAvailableSlave(state: GameState): Slave | undefined {
+  return [...state.dungeon.slaves.values()]
+    .filter((slave) => slave.roomId === null)
+    .sort((left, right) => left.id.localeCompare(right.id))[0];
+}
+
+function getAvailableSlaveRoom(state: GameState): RoomSlot | undefined {
+  return state.slaveRooms.find(
+    (slot) => slot.built && getRoom(state, slot.roomId).occupants.length === 0,
+  );
+}
+
+function roomOccupantDto(state: GameState, occupant: Occupant | null, roomTier = 1) {
+  if (occupant === null) {
+    return null;
+  }
+  if (occupant.kind === 'slave') {
+    const slave = state.dungeon.slaves.get(occupant.slaveId);
+    return { kind: 'slave' as const, icon: 'slave', label: slave?.name ?? occupant.slaveId };
+  }
+  if (occupant.kind === 'trap') {
+    const definition = traps.find((item) => item.id === occupant.trapId);
+    return {
+      kind: 'trap' as const,
+      icon: 'trap',
+      label: definition?.title ?? occupant.trapId,
+      ...(definition === undefined ? {} : { image: definition.image }),
+      level: roomTier,
+      effect: occupant.effect,
+      magnitude: occupant.magnitude,
+      armed: occupant.armed,
+    };
+  }
+  const definition = monsters.find((item) => item.id === occupant.monsterId);
+  const evolution = definition?.evolutions.find((item) => item.id === occupant.evolutionId);
+  return {
+    kind: 'monster' as const,
+    icon: 'monster',
+    label: evolution?.title ?? definition?.title ?? occupant.monsterId,
+    ...(evolution?.image === undefined
+      ? definition === undefined
+        ? {}
+        : { image: definition.image }
+      : { image: evolution.image }),
+    level: occupant.level,
+    experience: occupant.experience,
+    experienceToNextLevel: MONSTER_EXPERIENCE_TO_LEVEL,
+    hp: occupant.hp,
+    attack: occupant.attack,
+    ...(definition === undefined ? {} : { combatStyle: definition.combatStyle }),
+    evolution: evolution?.title ?? 'Base Form',
+    evolutions: definition === undefined || occupant.evolutionId !== null
+      ? []
+      : definition.evolutions
+          .filter((item) => occupant.level >= item.requiredLevel)
+          .map((item) => item.title),
+  };
+}
+
+function starterDefenses(state: GameState): { trap: boolean; monster: boolean } {
+  let trap = false;
+  let monster = false;
+  for (const roomId of state.floorRoomIds) {
+    const occupants = getRoom(state, roomId).occupants;
+    trap ||= occupants.some((occupant) => occupant.kind === 'trap');
+    monster ||= occupants.some((occupant) => occupant.kind === 'monster');
+  }
+  return { trap, monster };
+}
+
+function hasStarterDefenses(state: GameState): boolean {
+  const defenses = starterDefenses(state);
+  return defenses.trap && defenses.monster;
+}
+
+function heroClassFor(classId: HeroClassId): HeroClassDef {
+  const heroClass = HERO_CLASSES.find((candidate) => candidate.id === classId);
+  if (heroClass === undefined) {
+    throw new Error(`Unknown hero class "${classId}".`);
+  }
+  return heroClass;
+}
+
+function updateHero(state: GameState, payload: Readonly<Record<string, unknown>>): void {
+  const name = payload.name;
+  const classId = payload.classId;
+  if (typeof name !== 'string' || name.trim().length === 0 || name.trim().length > 24) {
+    throw new TypeError('Enter a hero name between 1 and 24 characters.');
+  }
+  if (
+    typeof classId !== 'string' ||
+    !HERO_CLASSES.some((heroClass) => heroClass.id === classId)
+  ) {
+    throw new TypeError('Choose a valid hero class.');
+  }
+  state.player.name = name.trim();
+  state.player.classId = classId as HeroClassId;
+  state.dungeon.version += 1;
+}
+
+export function dungeonDto(state: GameState) {
+  const menuActions = [
+    makeDungeonAction('open-dungeon-manager', 'Dungeon Manager', true, ''),
+    makeDungeonAction('open-hero', 'Character', true, ''),
+    makeDungeonAction('open-slave-rooms', 'Slave Rooms', true, ''),
+    makeDungeonAction('open-amenities', 'Amenities', true, ''),
+    makeDungeonAction('open-town', 'Town', true, ''),
+    makeDungeonAction('open-guidebook', 'Guidebook', true, ''),
+    makeDungeonAction('open-slave-packs', 'Slave Packs', true, ''),
+    makeDungeonAction('save-load', 'Save / Load', true, ''),
+    makeDungeonAction('end-day', 'End Day', true, ''),
+  ];
+  const actions = !state.setupComplete
+    ? [
+        ...(['casual', 'normal', 'brutal'] as const).map((difficulty) =>
+          makeDungeonAction(
+            'set-difficulty',
+            `${difficulty[0]!.toUpperCase()}${difficulty.slice(1)}${state.difficulty === difficulty ? ' · Selected' : ''}`,
+            true,
+            '',
+            { difficulty },
+          ),
+        ),
+        makeDungeonAction(
+          'start-game',
+          'Begin Game',
+          hasStarterDefenses(state),
+          'Choose one trap and one monster in two different rooms first.',
+        ),
+      ]
+    : state.activeRaid !== null
+      ? raidActions(state)
+      : state.activeView === 'main-menu'
+        ? menuActions
+        : state.activeView === 'quick-menu'
+          ? [
+              ...menuActions.slice(0, 4),
+              makeDungeonAction('main-menu', 'Main Menu', true, ''),
+            ]
+          : state.activeView === 'hero'
+            ? [
+                makeDungeonAction('main-menu', 'Main Menu', true, ''),
+                makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+              ]
+            : state.activeView === 'amenities'
+              ? [
+                  makeDungeonAction('main-menu', 'Main Menu', true, ''),
+                  makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+                ]
+              : state.activeView === 'amenity-room'
+                ? [
+                    makeDungeonAction('back-to-amenities', 'Back to Amenities', true, ''),
+                    makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+                  ]
+                : state.activeView === 'town'
+                  ? [
+                      makeDungeonAction('main-menu', 'Main Menu', true, ''),
+                      makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+                    ]
+                  : state.activeView === 'town-location'
+                    ? [
+                        makeDungeonAction('back-to-town', 'Back to Town', true, ''),
+                        makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+                      ]
+                    : [
+                        ...(state.activeView === 'dungeon-manager' || state.activeView === 'slave-room-manager'
+                          ? [makeDungeonAction('edit-layout', state.layoutEditing ? 'Finish Layout' : 'Edit Layout', true, '')]
+                          : []),
+                        makeDungeonAction('main-menu', 'Main Menu', true, ''),
+                        makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+                        makeDungeonAction('end-day', 'End Day', true, ''),
+                      ];
+  const navigation = !state.setupComplete || state.activeRaid !== null
+    ? []
+    : [
+        makeDungeonAction('main-menu', 'Main Menu', true, ''),
+        makeDungeonAction('open-dungeon-manager', 'Dungeon', true, ''),
+          makeDungeonAction('open-hero', 'Character', true, ''),
+        makeDungeonAction('open-slave-rooms', 'Slave Rooms', true, ''),
+        makeDungeonAction('open-amenities', 'Amenities', true, ''),
+        makeDungeonAction('open-town', 'Town', true, ''),
+        makeDungeonAction('open-raid-diary', 'Raid Diary', true, ''),
+      ];
+  return {
+    id: state.dungeon.id,
+    name: state.dungeon.name,
+    gold: state.dungeon.gold.toString(),
+    reputation: state.dungeon.reputation,
+    version: state.dungeon.version,
+    level: state.player.level,
+    experience: state.player.experience,
+    le: state.player.le,
+    energy: state.player.energy,
+    mana: state.player.mana,
+    hero: (() => {
+      const selectedClass = HERO_CLASSES.find((heroClass) => heroClass.id === state.player.classId);
+      if (selectedClass === undefined) {
+        throw new Error(`Unknown hero class "${state.player.classId}".`);
+      }
+      return {
+        name: state.player.name,
+        classId: selectedClass.id,
+        classTitle: selectedClass.title,
+        passiveTitle: selectedClass.passiveTitle,
+        passiveDescription: selectedClass.passiveDescription,
+        classes: HERO_CLASSES.map(({ id, title, passiveTitle, passiveDescription }) => ({
+          id,
+          title,
+          passiveTitle,
+          passiveDescription,
+        })),
+      };
+    })(),
+    day: state.day,
+    threat: state.threat,
+    rank: state.rank,
+    difficulty: state.difficulty,
+    event: state.dayEvent === null
+      ? { id: 'none', title: 'No Events', description: '' }
+      : {
+          id: state.dayEvent.id,
+          title: state.dayEvent.title,
+          description: state.dayEvent.description,
+        },
+    reputationGoal: state.reputationGoal,
+    view: state.activeView,
+    raid: state.activeRaid === null ? null : raidView(state),
+    capturePending: state.activeRaid?.pendingCapture ?? null,
+    news: [
+      'The Slave Market has new slaves and classes available.',
+      'The Quest Board in the Adventurers’ Guild has new postings.',
+    ],
+    actions,
+    navigation,
+  };
+}
+
+const TOWN_LOCATIONS = [
+  {
+    id: 'slave-market',
+    title: 'Slave Market',
+    description: 'Meet the market manager and see the slaves and classes available today.',
+    image: '/images/town/slave_market.webp',
+    enabled: true,
+  },
+  {
+    id: 'treasure-shop',
+    title: 'Treasure Shop',
+    description: 'Browse the treasures brought in by traders and adventurers.',
+    image: '/images/town/treasure_shop.webp',
+    enabled: true,
+  },
+  {
+    id: 'arcane-emporium',
+    title: 'Arcane Emporium',
+    description: 'Explore the magical books and wares lining the shelves.',
+    image: '/images/town/arcane_emporium.webp',
+    enabled: true,
+  },
+  {
+    id: 'adventurers-guild',
+    title: "Adventurer's Guild",
+    description: 'Visit the meeting hall and check the adventurers and quest board.',
+    image: '/images/town/adventurers_guild.webp',
+    enabled: true,
+  },
+  {
+    id: 'dragonscale-forge',
+    title: 'Dragonscale Forge',
+    description: 'Craft and improve equipment once the forge is unlocked.',
+    image: '/images/town/dragonscale_forge.webp',
+    enabled: false,
+  },
+  {
+    id: 'unknown-6',
+    title: 'Under Construction',
+    description: 'This part of town has not opened yet.',
+    image: '/images/misc/unknown.webp',
+    enabled: false,
+  },
+  {
+    id: 'unknown-7',
+    title: 'Under Construction',
+    description: 'This part of town has not opened yet.',
+    image: '/images/misc/unknown.webp',
+    enabled: false,
+  },
+] as const;
+
+export function townDto(state: GameState): TownDto {
+  return {
+    locations: TOWN_LOCATIONS.map((location) => {
+      const unlocked = location.id !== 'dragonscale-forge' || state.rank >= 100;
+      const enabled = location.enabled && unlocked;
+      return {
+        ...location,
+        enabled,
+        ...(!enabled ? { disabledReason: 'Currently unavailable.' } : {}),
+        action: makeDungeonAction(
+          'enter-town-location',
+          'Enter',
+          enabled,
+          'Currently unavailable.',
+          { locationId: location.id },
+        ),
+      };
+    }),
+  };
+}
+
+export function townLocationDto(state: GameState): TownLocationDetailDto {
+  const location = TOWN_LOCATIONS.find((item) => item.id === state.activeTownLocationId);
+  if (location === undefined || !townDto(state).locations.find((item) => item.id === location.id)?.enabled) {
+    throw new Error('Town location not found.');
+  }
+  const hasAvailableSlaveRoom = getAvailableSlaveRoom(state) !== undefined;
+  let offers: TownOfferDto[] = [];
+  if (location.id === 'slave-market') {
+    offers = state.marketStock.map((offer) => {
+      const enabled = hasAvailableSlaveRoom && state.dungeon.gold >= offer.price;
+      return {
+        id: offer.id,
+        title: offer.name,
+        description: `Charm ${offer.charm} · Obedience ${offer.obedience} · Corruption ${offer.corruption}`,
+        cost: offer.price.toString(),
+        action: makeDungeonAction(
+          'purchase-market-slave',
+          `Buy · ${offer.price} Gold`,
+          enabled,
+          !hasAvailableSlaveRoom ? 'Build or empty a slave room first.' : 'Not enough Gold.',
+          { offerId: offer.id },
+        ),
+      };
+    });
+  } else if (location.id === 'treasure-shop') {
+    const enabled = state.player.mana < 10 && state.dungeon.gold >= MANA_PHIAL_COST;
+    offers = [{
+      id: 'mana-phial',
+      title: 'Mana Phial',
+      description: 'Restore 2 Mana immediately.',
+      cost: MANA_PHIAL_COST.toString(),
+      action: makeDungeonAction(
+        'purchase-treasure',
+        `Buy · ${MANA_PHIAL_COST} Gold`,
+        enabled,
+        state.player.mana >= 10 ? 'Mana is already full.' : 'Not enough Gold.',
+        { itemId: 'mana-phial' },
+      ),
+    }];
+  } else if (location.id === 'arcane-emporium') {
+    offers = spells
+      .filter((spell) => SPELL_COSTS[spell.id] !== undefined)
+      .map((spell) => {
+        const cost = SPELL_COSTS[spell.id]!;
+        const known = state.knownSpellIds.has(spell.id);
+        const enabled = !known && state.dungeon.gold >= cost;
+        return {
+          id: spell.id,
+          title: spell.title,
+          description: `${spell.effect} · ${spell.manaCost} Mana · ${spell.cooldownTicks}-tick cooldown`,
+          cost: cost.toString(),
+          action: makeDungeonAction(
+            'purchase-spell',
+            known ? 'Learned' : `Learn · ${cost} Gold`,
+            enabled,
+            known ? 'Already learned.' : 'Not enough Gold.',
+            { spellId: spell.id },
+          ),
+        };
+      });
+  }
+  return {
+    id: location.id,
+    title: location.title,
+    description: location.description,
+    image: location.image,
+    available: true,
+    message:
+      location.id === 'slave-market'
+        ? 'Browse the available slaves. You need an empty slave room and enough Gold to buy one.'
+        : location.id === 'adventurers-guild'
+          ? 'The guild is open. Check back for quests and new adventurers.'
+          : location.id === 'arcane-emporium'
+            ? 'Buy spells here, then prepare up to four from Loki’s Quarters.'
+            : 'Purchase a Mana Phial to restore Mana before the next raid.',
+    ...(offers.length === 0 ? {} : { offers }),
+  };
+}
+
+export function amenitiesDto(state: GameState): AmenityDto[] {
+  return AMENITY_DEFINITIONS.map((amenity) => {
+    const built = state.builtAmenities.has(amenity.id);
+    const locked = 'locked' in amenity && amenity.locked === true;
+    const cost = 'cost' in amenity ? amenity.cost : undefined;
+    const enabled = built || (!locked && cost !== undefined && state.dungeon.gold >= cost);
+    const actionId = built ? 'enter-amenity' : 'build-amenity';
+    const reason = locked
+      ? 'Complete the related mission to unlock this room.'
+      : cost !== undefined && state.dungeon.gold < cost
+        ? 'Not enough Gold.'
+        : '';
+    return {
+      id: amenity.id,
+      title: amenity.title,
+      description: amenity.description,
+      image: amenity.image,
+      built,
+      ...(cost === undefined ? {} : { cost: cost.toString() }),
+      action: makeDungeonAction(
+        actionId,
+        built ? 'Enter' : cost === undefined ? 'Locked' : `Build · ${cost} Gold`,
+        enabled,
+        reason,
+        { amenityId: amenity.id },
+      ),
+    };
+  });
+}
+
+export function amenityDetailDto(state: GameState): AmenityDetailDto {
+  const amenity = AMENITY_DEFINITIONS.find((item) => item.id === state.activeAmenityId);
+  if (amenity === undefined || !state.builtAmenities.has(amenity.id)) {
+    throw new Error('Amenity not found.');
+  }
+  return {
+    id: amenity.id,
+    title: amenity.title,
+    description: amenity.description,
+    image: amenity.image,
+    ...(amenity.id !== 'player-quarters'
+      ? {}
+      : {
+          spellbook: spells.map((spell) => {
+            const known = state.knownSpellIds.has(spell.id);
+            const prepared = state.preparedSpellIds.has(spell.id);
+            const enabled = known &&
+              (prepared
+                ? state.preparedSpellIds.size > 1
+                : state.preparedSpellIds.size < MAX_PREPARED_SPELLS);
+            return {
+              id: spell.id,
+              title: spell.title,
+              known,
+              prepared,
+              action: makeDungeonAction(
+                'toggle-prepared-spell',
+                !known ? 'Not Learned' : prepared ? 'Unprepare' : 'Prepare',
+                enabled,
+                !known
+                  ? 'Learn this spell at the Arcane Emporium.'
+                  : prepared
+                    ? 'Keep at least one spell prepared.'
+                    : `Prepare no more than ${MAX_PREPARED_SPELLS} spells.`,
+                { spellId: spell.id },
+              ),
+            };
+          }),
+        }),
+  };
+}
+
+function mediaForRoom(room: Room) {
+  return resolveMedia(room.mediaId ?? '/images/rooms/empty_room.webp');
+}
+
+function floorSlotActions(state: GameState, slot: DungeonFloorSlot, index: number): RoomAction[] {
+  const previousBuilt = index === 0 || state.floorSlots[index - 1]!.built;
+  const rankUnlocked = state.rank >= slot.requiredRank;
+  const canAfford = state.dungeon.gold >= slot.cost;
+  const reason = !rankUnlocked
+    ? `Available at Rank ${slot.requiredRank}.`
+    : !previousBuilt
+      ? 'Build the previous floor first.'
+      : !canAfford
+        ? 'Not enough Gold.'
+        : '';
+  return [
+    makeAction(
+      'build-room',
+      `${slot.cost} Gold`,
+      rankUnlocked && previousBuilt && canAfford,
+      reason,
+    ),
+  ];
+}
+
+function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): RoomAction[] {
+  if (!slot.built) {
+    const previousBuilt = index === 0 || state.slaveRooms[index - 1]!.built;
+    const canAfford = state.dungeon.gold >= slot.cost;
+    const reason = !previousBuilt
+      ? 'Build the previous room first.'
+      : !canAfford
+        ? 'Not enough Gold.'
+        : '';
+    return [makeAction('build-room', `${slot.cost} Gold`, previousBuilt && canAfford, reason)];
+  }
+
+  const room = getRoom(state, slot.roomId);
+  const availableSlave = getAvailableSlave(state);
+  const actions = [
+    makeAction('open-room', 'Open Room', true, ''),
+    makeAction(
+      'assign-slave',
+      'Assign Slave',
+      room.occupants.length === 0 && availableSlave !== undefined,
+      room.occupants.length > 0 ? 'This room is occupied.' : 'No available slaves.',
+      availableSlave === undefined ? undefined : { slaveId: availableSlave.id },
+    ),
+    makeAction(
+      'unassign-slave',
+      'Unassign',
+      room.occupants.some((occupant) => occupant.kind === 'slave'),
+      'This room has no assigned slave.',
+    ),
+    makeAction(
+      'train-slave',
+      'Train Charm',
+      room.occupants.some((occupant) => occupant.kind === 'slave') && state.dungeon.gold >= 500n,
+      !room.occupants.some((occupant) => occupant.kind === 'slave') ? 'Assign a slave first.' : 'Not enough Gold.',
+      { stat: 'charm' },
+    ),
+    makeAction('move-room-up', 'Move Up', state.layoutEditing && index > 0, 'Enable Edit Layout first.'),
+    makeAction(
+      'move-room-down',
+      'Move Down',
+      state.layoutEditing && index < state.slaveRooms.length - 1,
+      'Enable Edit Layout first.',
+    ),
+  ];
+  return actions;
+}
+
+function floorRoomActions(state: GameState, room: Room): RoomAction[] {
+  const starter = !state.setupComplete;
+  const occupied = room.occupants.length > 0;
+  if (starter && occupied) {
+    return [makeAction('remove-occupant', 'Choose Another Room', true, '')];
+  }
+  const selected = starter ? starterDefenses(state) : { trap: false, monster: false };
+  const placementActions: RoomAction[] = (!occupied && !(starter && selected.trap) ? traps : []).map((trap) => {
+    const cost = TRAP_COSTS[trap.id]!;
+    return makeAction(
+      'place-trap',
+      starter ? `Free · ${trap.title}` : `${trap.title} · ${cost} Gold`,
+      starter || state.dungeon.gold >= cost,
+      starter ? '' : 'Not enough Gold.',
+      { occupantId: trap.id, image: trap.image },
+    );
+  });
+  for (const monster of !occupied && !(starter && selected.monster) ? monsters : []) {
+    const cost = MONSTER_COSTS[monster.id]!;
+    placementActions.push(
+      makeAction(
+        'place-monster',
+        starter ? `Free · ${monster.title}` : `${monster.title} · ${cost} Gold`,
+        starter || state.dungeon.gold >= cost,
+        starter ? '' : 'Not enough Gold.',
+        { occupantId: monster.id, image: monster.image },
+      ),
+    );
+  }
+  if (starter) {
+    return placementActions.length === 0
+      ? [makeAction('remove-occupant', 'Choose Another Room', true, '')]
+      : placementActions;
+  }
+
+  const actions: RoomAction[] = [
+    makeAction(
+      'remove-occupant',
+      'Remove Occupant',
+      occupied,
+      'This room is empty.',
+      undefined,
+      'Remove this occupant?',
+    ),
+    makeAction(
+      'upgrade-room',
+      `Upgrade Room (${room.tier}/3)`,
+      room.tier < 3 && state.dungeon.gold >= BigInt((room.tier + 1) ** 2 * 1_000),
+      room.tier >= 3 ? 'Maximum tier reached.' : 'Not enough Gold.',
+    ),
+  ];
+  const trap = room.occupants.find((occupant) => occupant.kind === 'trap');
+  if (trap?.kind === 'trap') {
+    actions.push(
+      makeAction(
+        trap.armed ? 'disarm-trap' : 'arm-trap',
+        trap.armed ? 'Disarm Trap' : 'Arm Trap',
+        true,
+        '',
+      ),
+    );
+  }
+  const monster = room.occupants.find((occupant) => occupant.kind === 'monster');
+  if (monster?.kind === 'monster') {
+    const definition = monsters.find((item) => item.id === monster.monsterId);
+    actions.push(
+      makeAction(
+        'train-monster',
+        `Train Monster · ${MONSTER_TRAINING_COST} Gold`,
+        monster.level < MAX_MONSTER_LEVEL && state.dungeon.gold >= MONSTER_TRAINING_COST,
+        monster.level >= MAX_MONSTER_LEVEL ? 'Maximum level reached.' : 'Not enough Gold.',
+      ),
+    );
+    if (definition !== undefined && monster.evolutionId === null) {
+      for (const evolution of definition.evolutions) {
+        actions.push(
+          makeAction(
+            'evolve-monster',
+            `Evolve · ${evolution.title} (+${evolution.hpBonus} HP, +${evolution.attackBonus} Attack)`,
+            monster.level >= evolution.requiredLevel,
+            `Requires level ${evolution.requiredLevel}.`,
+            { evolutionId: evolution.id, image: evolution.image },
+          ),
+        );
+      }
+    }
+  }
+  return [...placementActions, ...actions];
+}
+
+function toRoomDto(
+  state: GameState,
+  room: Room,
+  category: 'slave_room' | 'dungeon_floor',
+  actions: RoomAction[],
+  built = true,
+  cost?: bigint,
+): RoomDto {
+  return {
+    id: room.id,
+    title: room.title,
+    category,
+    built,
+    ...(cost === undefined ? {} : { cost: cost.toString() }),
+    tier: room.tier,
+    occupant: roomOccupantDto(state, room.occupants[0] ?? null, room.tier),
+    occupants: room.occupants.map((occupant) => roomOccupantDto(state, occupant, room.tier)!),
+    media: mediaForRoom(room),
+    actions,
+  };
+}
+
+export function listSlaveRoomDtos(state: GameState): RoomDto[] {
+  return state.slaveRooms.map((slot, index) => {
+    if (!slot.built) {
+      return {
+        id: slot.id,
+        title: slot.title,
+        category: 'slave_room',
+        built: false,
+        cost: slot.cost.toString(),
+        occupant: null,
+        occupants: [],
+        media: resolveMedia('/images/rooms/unbuilt_other.webp'),
+        actions: slaveRoomActions(state, slot, index),
+      };
+    }
+    const room = getRoom(state, slot.roomId);
+    return toRoomDto(
+      state,
+      room,
+      'slave_room',
+      slaveRoomActions(state, slot, index),
+      true,
+      slot.cost,
+    );
+  });
+}
+
+export function listDungeonRoomDtos(state: GameState): RoomDto[] {
+  const builtRooms = state.floorRoomIds.map((id, index) => {
+    const room = getRoom(state, id);
+    return toRoomDto(
+      state,
+      room,
+      'dungeon_floor',
+      [
+        ...floorRoomActions(state, room),
+        makeAction('move-room-up', 'Move Up', state.layoutEditing && index > 0, 'Enable Edit Layout first.'),
+        makeAction(
+          'move-room-down',
+          'Move Down',
+          state.layoutEditing && index < state.floorRoomIds.length - 1,
+          'Enable Edit Layout first.',
+        ),
+      ],
+    );
+  });
+  const unbuiltRooms = state.floorSlots
+    .map((slot, index) => ({ slot, index }))
+    .filter(({ slot }) => !slot.built)
+    .map(({ slot, index }) => ({
+      id: slot.roomId,
+      title: slot.title,
+      category: 'dungeon_floor' as const,
+      built: false,
+      cost: slot.cost.toString(),
+      occupant: null,
+      occupants: [],
+      media: resolveMedia('/images/rooms/unbuilt_room.webp'),
+      actions: floorSlotActions(state, slot, index),
+    }));
+  return [...builtRooms, ...unbuiltRooms];
+}
+
+export function listSlaveDtos(state: GameState): SlaveDto[] {
+  return [...state.dungeon.slaves.values()]
+    .sort((left, right) => left.id.localeCompare(right.id))
+    .map((slave) => ({
+      id: slave.id,
+      name: slave.name,
+      roomId: slave.roomId,
+      job: slave.job,
+      charm: slave.charm,
+      obedience: slave.obedience,
+      corruption: slave.corruption,
+      fatigue: slave.fatigue,
+      actions: SLAVE_JOBS.map((job) =>
+        makeDungeonAction(
+          'assign-slave-job',
+          `${SLAVE_JOB_LABELS[job]}${slave.job === job ? ' · Assigned' : ''}`,
+          state.activeRaid === null && slave.job !== job,
+          state.activeRaid !== null
+            ? 'Duties cannot change during a raid.'
+            : 'This duty is already assigned.',
+          { slaveId: slave.id, job },
+        ),
+      ),
+    }));
+}
+
+function ensureActionEnabled(actions: readonly RoomAction[], actionId: string): RoomAction {
+  const action = actions.find((candidate) => candidate.id === actionId);
+  if (action === undefined || !action.enabled) {
+    throw new Error(action?.disabledReason ?? 'Action is not available.');
+  }
+  return action;
+}
+
+export function applyRoomAction(
+  state: GameState,
+  roomId: string,
+  actionId: string,
+  payload: Readonly<Record<string, unknown>> = {},
+): { room?: RoomDto; dungeon: ReturnType<typeof dungeonDto> } {
+  if (state.activeRaid !== null) {
+    throw new Error('Room defenses cannot be changed during a raid.');
+  }
+  const slotIndex = state.slaveRooms.findIndex((slot) => slot.id === roomId);
+  if (slotIndex >= 0) {
+    const slot = state.slaveRooms[slotIndex]!;
+    const currentDto = listSlaveRoomDtos(state)[slotIndex]!;
+    const action = ensureActionEnabled(currentDto.actions, actionId);
+    if (actionId === 'open-room') {
+      return { room: currentDto, dungeon: dungeonDto(state) };
+    }
+    if (actionId === 'build-room') {
+      const room = createRoom(
+        slot.roomId,
+        slot.title,
+        state.dungeon.id,
+        'slave_room',
+        '/images/rooms/empty_cell.webp',
+      );
+      state.services.ledger.apply(state.dungeon, -slot.cost, `build:${slot.id}`);
+      state.dungeon.rooms.set(room.id, room);
+      state.dungeon.upgrades.set(`room:${room.id}`, room.tier);
+      slot.built = true;
+      state.dungeon.version += 1;
+    } else if (actionId === 'assign-slave') {
+      const slaveId = payload.slaveId ?? action.payload?.slaveId;
+      if (typeof slaveId !== 'string') {
+        throw new TypeError('An available slave id is required.');
+      }
+      state.services.assignment.assign(state.dungeon, slaveId, slot.roomId);
+    } else if (actionId === 'unassign-slave') {
+      const room = getRoom(state, slot.roomId);
+      const occupant = room.occupants.find((item) => item.kind === 'slave');
+      if (occupant?.kind !== 'slave') {
+        throw new Error('This room has no assigned slave.');
+      }
+      state.services.assignment.unassign(state.dungeon, occupant.slaveId);
+    } else if (actionId === 'train-slave') {
+      const room = getRoom(state, slot.roomId);
+      const occupant = room.occupants.find((item) => item.kind === 'slave');
+      if (occupant?.kind !== 'slave') {
+        throw new Error('Assign a slave before training.');
+      }
+      const stat = payload.stat ?? action.payload?.stat;
+      if (stat !== 'charm' && stat !== 'obedience' && stat !== 'corruption') {
+        throw new TypeError('Unknown training stat.');
+      }
+      state.services.training.train(state.dungeon, occupant.slaveId, stat);
+    } else if (actionId === 'move-room-up' || actionId === 'move-room-down') {
+      const targetIndex = actionId === 'move-room-up' ? slotIndex - 1 : slotIndex + 1;
+      [state.slaveRooms[slotIndex], state.slaveRooms[targetIndex]] = [
+        state.slaveRooms[targetIndex]!,
+        state.slaveRooms[slotIndex]!,
+      ];
+      state.dungeon.version += 1;
+    } else {
+      throw new Error(`Action ${actionId} is not valid for a slave room.`);
+    }
+    const updatedIndex = state.slaveRooms.findIndex((item) => item.id === roomId);
+    return { room: listSlaveRoomDtos(state)[updatedIndex], dungeon: dungeonDto(state) };
+  }
+
+  const floorSlotIndex = state.floorSlots.findIndex((slot) => slot.roomId === roomId);
+  const floorSlot = state.floorSlots[floorSlotIndex];
+  if (floorSlot !== undefined && !floorSlot.built) {
+    const currentDto = listDungeonRoomDtos(state).find((item) => item.id === roomId);
+    if (currentDto === undefined) {
+      throw new Error(`Room ${roomId} was not found.`);
+    }
+    ensureActionEnabled(currentDto.actions, actionId);
+    if (actionId !== 'build-room') {
+      throw new Error(`Action ${actionId} is not valid for an unbuilt floor.`);
+    }
+    state.services.ledger.apply(state.dungeon, -floorSlot.cost, `build:${floorSlot.id}`);
+    const room = createRoom(
+      floorSlot.roomId,
+      floorSlot.title,
+      state.dungeon.id,
+      'standard',
+      '/images/rooms/empty_room.webp',
+    );
+    state.dungeon.rooms.set(room.id, room);
+    state.dungeon.upgrades.set(`room:${room.id}`, room.tier);
+    floorSlot.built = true;
+    state.floorRoomIds.push(floorSlot.roomId);
+    state.dungeon.version += 1;
+    return {
+      room: listDungeonRoomDtos(state).find((item) => item.id === roomId),
+      dungeon: dungeonDto(state),
+    };
+  }
+
+  const room = getRoom(state, roomId);
+  const roomDto = listDungeonRoomDtos(state).find((item) => item.id === roomId);
+  if (roomDto === undefined) {
+    throw new Error(`Room ${roomId} was not found.`);
+  }
+  const action = ensureActionEnabled(roomDto.actions, actionId);
+  if (actionId === 'place-trap') {
+    const trapId = payload.occupantId ?? action.payload?.occupantId;
+    const definition = traps.find((item) => item.id === trapId);
+    if (definition === undefined) {
+      throw new Error('Unknown trap.');
+    }
+    if (state.setupComplete) {
+      state.services.ledger.apply(
+        state.dungeon,
+        -TRAP_COSTS[definition.id]!,
+        `purchase-trap:${definition.id}`,
+      );
+    }
+    const occupant: Occupant = {
+      kind: 'trap',
+      id: state.nextId(),
+      trapId: definition.id,
+      armed: true,
+      damage: definition.effect === 'damage' ? Math.round(definition.magnitude) : 6,
+      trigger: definition.trigger,
+      delayTicks: definition.delayTicks,
+      cooldownTicks: definition.cooldownTicks,
+      cooldownUntilTick: 0,
+      effect: definition.effect,
+      magnitude: definition.magnitude,
+      durationTicks: definition.durationTicks,
+      lastTriggeredRaiderId: null,
+    };
+    state.services.placement.place(state.dungeon, roomId, occupant);
+    room.kind = 'trap_room';
+  } else if (actionId === 'place-monster') {
+    const monsterId = payload.occupantId ?? action.payload?.occupantId;
+    const definition = monsters.find((item) => item.id === monsterId);
+    if (definition === undefined) {
+      throw new Error('Unknown monster.');
+    }
+    if (state.setupComplete) {
+      state.services.ledger.apply(
+        state.dungeon,
+        -MONSTER_COSTS[definition.id]!,
+        `purchase-monster:${definition.id}`,
+      );
+    }
+    const occupant: Occupant = {
+      kind: 'monster',
+      id: state.nextId(),
+      monsterId: definition.id,
+      level: 1,
+      experience: 0,
+      evolutionId: null,
+      hp: definition.hp,
+      attack: Math.max(1, definition.initiative),
+      effects: [],
+    };
+    state.services.placement.place(state.dungeon, roomId, occupant);
+    if (!room.occupants.some((item) => item.kind === 'trap')) {
+      room.kind = 'monster_den';
+    }
+  } else if (actionId === 'remove-occupant') {
+    state.services.placement.remove(state.dungeon, roomId);
+    if (room.kind !== 'slave_room') {
+      room.kind = 'standard';
+    }
+  } else if (actionId === 'arm-trap' || actionId === 'disarm-trap') {
+    const trap = room.occupants.find((occupant) => occupant.kind === 'trap');
+    if (trap?.kind !== 'trap') {
+      throw new Error('This room has no trap.');
+    }
+    trap.armed = actionId === 'arm-trap';
+    state.dungeon.version += 1;
+  } else if (actionId === 'train-monster') {
+    const monster = room.occupants.find((occupant) => occupant.kind === 'monster');
+    if (monster?.kind !== 'monster') {
+      throw new Error('This room has no monster to train.');
+    }
+    state.services.ledger.apply(state.dungeon, -MONSTER_TRAINING_COST, 'train-monster');
+    monster.experience += MONSTER_EXPERIENCE_PER_TRAINING;
+    if (monster.experience >= MONSTER_EXPERIENCE_TO_LEVEL && monster.level < MAX_MONSTER_LEVEL) {
+      monster.level += 1;
+      monster.experience -= MONSTER_EXPERIENCE_TO_LEVEL;
+      monster.hp += 5;
+      monster.attack += 1;
+    }
+    state.dungeon.version += 1;
+  } else if (actionId === 'evolve-monster') {
+    const monster = room.occupants.find((occupant) => occupant.kind === 'monster');
+    if (monster?.kind !== 'monster') {
+      throw new Error('This room has no monster to evolve.');
+    }
+    const definition = monsters.find((item) => item.id === monster.monsterId);
+    const evolutionId = payload.evolutionId ?? action.payload?.evolutionId;
+    const evolution = definition?.evolutions.find((item) => item.id === evolutionId);
+    if (evolution === undefined || monster.level < evolution.requiredLevel) {
+      throw new Error('This evolution is not available yet.');
+    }
+    if (monster.evolutionId !== null) {
+      throw new Error('This monster has already evolved.');
+    }
+    monster.evolutionId = evolution.id;
+    monster.hp += evolution.hpBonus;
+    monster.attack += evolution.attackBonus;
+    state.dungeon.version += 1;
+  } else if (actionId === 'upgrade-room') {
+    room.tier = state.services.upgrade.upgrade(state.dungeon, `room:${room.id}`);
+  } else if (actionId === 'move-room-up' || actionId === 'move-room-down') {
+    const index = state.floorRoomIds.indexOf(roomId);
+    const targetIndex = actionId === 'move-room-up' ? index - 1 : index + 1;
+    [state.floorRoomIds[index], state.floorRoomIds[targetIndex]] = [
+      state.floorRoomIds[targetIndex]!,
+      state.floorRoomIds[index]!,
+    ];
+    state.dungeon.version += 1;
+  } else {
+    throw new Error(`Action ${actionId} is not valid for a dungeon floor.`);
+  }
+
+  return {
+    room: listDungeonRoomDtos(state).find((item) => item.id === roomId),
+    dungeon: dungeonDto(state),
+  };
+}
+
+function createCapturedSlave(state: GameState, index: number): Slave {
+  return {
+    id: state.nextId(),
+    dungeonId: state.dungeon.id,
+    roomId: null,
+    name: `Captured Raider ${index + 1}`,
+    charm: 40,
+    obedience: 30,
+    corruption: 0,
+    fatigue: 35,
+    job: 'idle',
+    assignedAt: null,
+    stats: {},
+  };
+}
+
+function emitRaidEvent(
+  state: GameState,
+  active: ActiveRaid,
+  eventType: string,
+  payload: Readonly<Record<string, string | number | boolean>>,
+): void {
+  const raider = active.raid.raider;
+  active.world.dispatch({
+    type: 'EMIT_EVENT',
+    eventType,
+    payload: {
+      ...payload,
+      ...(raider.id === undefined ? {} : { raiderId: raider.id }),
+      ...(raider.name === undefined ? {} : { raiderName: raider.name }),
+      ...(raider.image === undefined ? {} : { raiderImage: raider.image }),
+    },
+  });
+  state.raidEvents.set(active.id, [...active.world.events]);
+}
+
+function identifyRaider(active: ActiveRaid, profileIndex: number): void {
+  const number = active.raiderIndex + 1;
+  const profile = raiderProfiles[profileIndex];
+  if (profile === undefined) {
+    throw new Error(`Unknown raider profile at index ${profileIndex}.`);
+  }
+  active.raid.raider.id = `${active.id}-raider-${number}`;
+  active.raid.raider.name = `${profile.title} ${number}`;
+  active.raid.raider.image = profile.image;
+  active.raid.raider.damage = profile.damage;
+  active.raid.raider.traits = [...profile.traits];
+  active.raid.raider.resistances = { ...profile.resistances };
+}
+
+function createRaider(state: GameState, active: ActiveRaid): void {
+  const profileIndex = Math.floor(active.rng.next() * raiderProfiles.length);
+  const profile = raiderProfiles[profileIndex];
+  if (profile === undefined) {
+    throw new Error('No raider profiles are available.');
+  }
+  const healthVariancePercent = 90 + Math.floor(active.rng.next() * 21);
+  const hp = Math.floor(
+    profile.hp * healthVariancePercent * active.raiderHealthPercent / 10_000,
+  );
+  active.raid = createRaidState(state.floorRoomIds, hp);
+  active.raid.demonAlly = active.demonAlly;
+  identifyRaider(active, profileIndex);
+  active.raid.spells = spells.filter((spell) => state.preparedSpellIds.has(spell.id));
+}
+
+function announceRaider(state: GameState, active: ActiveRaid): void {
+  emitRaidEvent(state, active, 'RAIDER_APPROACHES', {
+    raider: active.raiderIndex + 1,
+    raiderCount: active.raiderCount,
+    hp: active.raid.raider.hp,
+    traits: active.raid.raider.traits.join(', '),
+    damageResistance: active.raid.raider.resistances.damage,
+    lustResistance: active.raid.raider.resistances.lust,
+    controlResistance: active.raid.raider.resistances.control,
+  });
+}
+
+function finishCurrentRaider(state: GameState, active: ActiveRaid): void {
+  if (active.pendingCapture !== null) {
+    return;
+  }
+  if (active.raid.raider.hp <= 0) {
+    const raider = active.raid.raider;
+    active.defeated += 1;
+    active.defeatedRaiders.push({
+      id: raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
+      name: raider.name ?? `Raider ${active.raiderIndex + 1}`,
+      image: DEFEAT_IMAGE,
+      status: 'defeat',
+      roomId: active.raid.enteredRoomId,
+      captured: false,
+      capturedRoomId: null,
+      captureMethod: null,
+      goldReward: '0',
+      experienceReward: 0,
+    });
+    if (!active.demonSummoned) {
+      active.demonSummoned = true;
+      active.demonAlly = {
+        id: `${active.id}-shadow-demon`,
+        name: 'Shadow Demon',
+        hp: 42,
+        maxHp: 42,
+        attack: 14,
+        roomIndex: 0,
+      };
+      state.pendingDemon = active.demonAlly;
+      emitRaidEvent(state, active, 'DEMON_SUMMONED', {
+        name: active.demonAlly.name,
+        hp: active.demonAlly.hp,
+        attack: active.demonAlly.attack,
+      });
+    }
+    advanceRaider(state, active);
+    return;
+  }
+  const isCaptured =
+    active.raid.captured ||
+    active.raid.raider.lust >= active.raid.raider.maxLust;
+  if (isCaptured) {
+    active.defeated += 1;
+    const raider = active.raid.raider;
+    active.pendingCapture = {
+      id: raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
+      name: raider.name ?? `Raider ${active.raiderIndex + 1}`,
+      image: raider.image ?? RAIDER_IMAGE,
+      status: 'defeat',
+      roomId: active.raid.enteredRoomId ?? null,
+      captured: true,
+      capturedRoomId: null,
+      captureMethod: null,
+      goldReward: '0',
+      experienceReward: 0,
+    };
+    state.activeView = 'capture-resolution';
+    emitRaidEvent(state, active, 'CAPTURE_DECISION_REQUIRED', {
+      capture: raider.lust >= raider.maxLust ? 'lust' : 'health',
+      roomId: active.raid.enteredRoomId ?? 'unknown',
+    });
+    return;
+  } else if (active.raid.reachedVault) {
+    const stolen = state.dungeon.gold < 50n ? state.dungeon.gold : 50n;
+    if (stolen > 0n) {
+      state.services.ledger.apply(state.dungeon, -stolen, 'raid-gold-stolen');
+      active.goldStolen += stolen;
+    }
+    emitRaidEvent(state, active, 'RAID_ESCAPED', {
+      raider: active.raiderIndex + 1,
+      goldStolen: stolen.toString(),
+    });
+  } else {
+    emitRaidEvent(state, active, 'RAID_ABORTED', {
+      raider: active.raiderIndex + 1,
+      roomId: active.raid.enteredRoomId ?? 'unknown',
+    });
+  }
+
+  advanceRaider(state, active);
+}
+
+function advanceRaider(state: GameState, active: ActiveRaid): void {
+  active.raiderIndex += 1;
+  if (active.raiderIndex < active.raiderCount) {
+    createRaider(state, active);
+    state.activeView = 'raid';
+    announceRaider(state, active);
+    return;
+  }
+
+  state.activeView = 'raid';
+  active.complete = true;
+  const reputationChange = active.captured * 10 - (active.raiderCount - active.defeated) * 5;
+  active.reputationChange = reputationChange;
+  active.report = {
+    id: active.id,
+    day: active.day,
+    raiders: active.raiderCount,
+    defeated: active.defeated,
+    captured: active.captured,
+    kissed: active.kissed,
+    enslaved: active.enslaved,
+    goldStolen: active.goldStolen.toString(),
+    goldEarned: active.goldEarned.toString(),
+    experienceEarned: active.experienceEarned,
+    reputationChange,
+    roomIds: [...state.floorRoomIds],
+    defeatedRaiders: [...active.defeatedRaiders],
+  };
+  state.raidReports.set(active.id, active.report);
+  state.day += 1;
+  state.player.energy = Math.min(10, state.player.energy + 1);
+  state.player.mana = Math.min(
+    10,
+    state.player.mana + 1 + heroClassFor(state.player.classId).manaPerNight,
+  );
+  state.threat = Math.max(0, Math.min(100, state.threat + active.raiderCount - active.defeated));
+  state.dungeon.reputation = Math.max(0, Math.min(500, state.dungeon.reputation + reputationChange));
+  state.rank = state.dungeon.reputation >= 200 ? 2 : 1;
+  state.reputationGoal = state.rank === 1 ? 200 : 500;
+  state.dungeon.version += 1;
+  state.raidEvents.set(active.id, [...active.world.events]);
+}
+
+function addPlayerExperience(state: GameState, amount: number): void {
+  state.player.experience += amount;
+  for (let levelsGained = 0; levelsGained < MAX_PLAYER_LEVEL; levelsGained += 1) {
+    if (state.player.level >= MAX_PLAYER_LEVEL) {
+      state.player.experience = 0;
+      return;
+    }
+    const threshold = state.player.level * 100;
+    if (state.player.experience < threshold) {
+      return;
+    }
+    state.player.experience -= threshold;
+    state.player.level += 1;
+  }
+}
+
+function resolveCapture(state: GameState, choice: unknown) {
+  const active = state.activeRaid;
+  const pending = active?.pendingCapture;
+  if (active === null || pending === null || (choice !== 'kiss' && choice !== 'enslave')) {
+    throw new Error('Choose a valid resolution for the captured raider.');
+  }
+  const baseExperienceReward = choice === 'kiss' ? 20 : 30;
+  const experienceReward = Math.floor(
+    baseExperienceReward *
+      (100 + heroClassFor(state.player.classId).captureExperienceBonusPercent) /
+      100,
+  );
+  const goldReward = choice === 'kiss' ? 75n : 0n;
+  let capturedRoomId: string | null = null;
+  if (choice === 'enslave') {
+    const slave = createCapturedSlave(state, active.raiderIndex);
+    state.dungeon.slaves.set(slave.id, slave);
+    const room = getAvailableSlaveRoom(state);
+    if (room !== undefined) {
+      state.services.assignment.assign(state.dungeon, slave.id, room.roomId);
+      capturedRoomId = room.roomId;
+    }
+    active.enslaved += 1;
+  } else {
+    active.kissed += 1;
+  }
+  if (goldReward > 0n) {
+    state.services.ledger.apply(state.dungeon, goldReward, 'raid-capture-reward');
+    active.goldEarned += goldReward;
+  }
+  active.captured += 1;
+  active.experienceEarned += experienceReward;
+  addPlayerExperience(state, experienceReward);
+  const resolvedCapture: RaidDefeatedRaiderDto = {
+    ...pending,
+    image: DEFEAT_IMAGE,
+    status: 'defeat',
+    capturedRoomId,
+    captureMethod: choice,
+    goldReward: goldReward.toString(),
+    experienceReward,
+  };
+  active.defeatedRaiders.push(resolvedCapture);
+  active.pendingCapture = null;
+  emitRaidEvent(state, active, 'CAPTURE_RESOLVED', {
+    choice,
+    gold: goldReward.toString(),
+    experience: experienceReward,
+    capturedRoomId: capturedRoomId ?? 'unassigned',
+  });
+  advanceRaider(state, active);
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
+}
+
+function raidView(state: GameState): RaidViewDto {
+  const active = state.activeRaid;
+  if (active === null) {
+    throw new Error('There is no active raid to display.');
+  }
+  const roomId = active.raid.enteredRoomId;
+  const room = roomId === undefined ? undefined : state.dungeon.rooms.get(roomId);
+  return {
+    id: active.id,
+    day: active.day,
+    raiderNumber: Math.min(active.raiderIndex + 1, active.raiderCount),
+    raiderCount: active.raiderCount,
+    currentRaider: {
+      id: active.raid.raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
+      name: active.raid.raider.name ?? `Raider ${active.raiderIndex + 1}`,
+      image: active.raid.raider.image ?? RAIDER_IMAGE,
+      damage: active.raid.raider.damage,
+      traits: [...active.raid.raider.traits],
+      resistances: { ...active.raid.raider.resistances },
+    },
+    raiderHp: active.raid.raider.hp,
+    maxRaiderHp: active.raid.maxRaiderHp,
+    round: active.raid.round,
+    playerActionUsed: active.raid.playerActionUsed,
+    raiderLust: active.raid.raider.lust,
+    maxRaiderLust: active.raid.raider.maxLust,
+    raiderStatuses: active.raid.raider.statuses
+      .filter((status) => status.endsAt > active.world.tick)
+      .map((status) => ({
+        id: status.id,
+        magnitude: status.magnitude,
+        remainingTicks: status.endsAt - active.world.tick,
+      })),
+    steps: active.raid.steps,
+    currentRoom:
+      room === undefined
+        ? null
+        : {
+            id: room.id,
+            title: room.title,
+            occupant: roomOccupantDto(state, room.occupants[0] ?? null, room.tier),
+            occupants: room.occupants.map((occupant) => roomOccupantDto(state, occupant, room.tier)!),
+            ...(room.occupants.find((occupant) => occupant.kind === 'monster')?.kind === 'monster'
+              ? { monsterHp: room.occupants.find((occupant) => occupant.kind === 'monster')!.hp }
+              : {}),
+          },
+    demonAlly:
+      active.raid.demonAlly === null
+        ? null
+        : {
+            name: active.raid.demonAlly.name,
+            hp: active.raid.demonAlly.hp,
+            maxHp: active.raid.demonAlly.maxHp,
+            attack: active.raid.demonAlly.attack,
+          },
+    blockedReason: active.world.blocked?.reason ?? null,
+    complete: active.complete,
+    report:
+      active.report === null
+        ? null
+        : {
+            defeated: active.report.defeated,
+            captured: active.report.captured,
+            goldStolen: active.report.goldStolen,
+          },
+    defeatedRaiders: [...active.defeatedRaiders],
+    events: [...active.world.events],
+  };
+}
+
+function raidActions(state: GameState): DungeonAction[] {
+  const active = state.activeRaid;
+  if (active === null) {
+    return [];
+  }
+  if (active.pendingCapture !== null) {
+    return [
+      makeDungeonAction('resolve-capture', 'Kiss · +75 Gold, +20 XP', true, '', { choice: 'kiss' }),
+      makeDungeonAction('resolve-capture', 'Enslave · +30 XP', true, '', { choice: 'enslave' }),
+    ];
+  }
+  if (active.complete) {
+    return [makeDungeonAction('return-to-dungeon', 'Return to Dungeon', true, '')];
+  }
+  if (active.world.blocked !== null) {
+    return [makeDungeonAction('continue-raid', 'Continue Raid', true, '')];
+  }
+
+  const startsAtEntrance =
+    active.raiderIndex === 0 &&
+    active.raid.enteredRoomId === null &&
+    active.raid.steps === 0;
+  const roomId = active.raid.enteredRoomId;
+  const room = roomId === null ? undefined : state.dungeon.rooms.get(roomId);
+  const actions = [
+    makeDungeonAction(
+      'advance-raid',
+      startsAtEntrance ? 'Start Raid' : 'Advance Raiders',
+      true,
+      '',
+    ),
+  ];
+  const canTakeBonusAction = !active.raid.playerActionUsed;
+  const hasRoom = room !== undefined;
+  const shadowEnabled = hasRoom && canTakeBonusAction && state.player.energy >= 1;
+  actions.push(
+    makeDungeonAction(
+      'shadow-strike',
+      'Shadow Strike · 1 Energy',
+      shadowEnabled,
+      !hasRoom
+        ? 'Advance the raider into a room first.'
+        : !canTakeBonusAction
+          ? 'Your bonus action is already spent this round.'
+          : 'Not enough Energy.',
+    ),
+  );
+  for (const spell of active.raid.spells) {
+    const lastCastAt = active.raid.lastSpellAt.get(spell.id) ?? -spell.cooldownTicks;
+    const coolingDown = active.world.tick - lastCastAt < spell.cooldownTicks;
+    const monster = room?.occupants.find((occupant) => occupant.kind === 'monster');
+    const needsMonster =
+      (spell.effect === 'heal' || spell.effect === 'buff') &&
+      (monster?.kind !== 'monster' ||
+        (spell.effect === 'heal' &&
+          monster.hp >= (monsters.find((definition) => definition.id === monster.monsterId)?.hp ?? 0)));
+    const enabled =
+      room !== undefined &&
+      state.player.mana >= spell.manaCost &&
+      !coolingDown &&
+      canTakeBonusAction &&
+      !needsMonster;
+    const disabledReason =
+      room === undefined
+        ? 'Advance the raiders into a room first.'
+        : state.player.mana < spell.manaCost
+          ? 'Not enough Mana.'
+          : coolingDown
+            ? 'This spell is still on cooldown.'
+            : !canTakeBonusAction
+              ? 'Your bonus action is already spent this round.'
+            : needsMonster
+              ? 'This spell needs an injured monster in the current room.'
+              : '';
+    actions.push(
+      makeDungeonAction(
+        'cast-spell',
+        `${spell.title} · ${spell.manaCost} Mana`,
+        enabled,
+        disabledReason,
+        { spellId: spell.id },
+      ),
+    );
+  }
+  return actions;
+}
+
+function resolveCurrentRaidStep(state: GameState): void {
+  const active = state.activeRaid;
+  if (
+    active !== null &&
+    active.pendingCapture === null &&
+    active.raid.complete &&
+    active.world.blocked === null
+  ) {
+    finishCurrentRaider(state, active);
+  }
+}
+
+function advanceRaid(state: GameState) {
+  const active = state.activeRaid;
+  if (active === null || active.complete) {
+    throw new Error('There is no active raid to advance.');
+  }
+  if (active.pendingCapture !== null) {
+    throw new Error('Resolve the captured raider before advancing the raid.');
+  }
+  if (active.world.blocked !== null) {
+    throw new Error('Continue the paused raid before advancing.');
+  }
+  active.sim.step(state.dungeon, active.raid);
+  active.demonAlly = active.raid.demonAlly;
+  state.pendingDemon = active.demonAlly;
+  state.raidEvents.set(active.id, [...active.world.events]);
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { dungeon: dungeonDto(state) };
+}
+
+function continueRaid(state: GameState) {
+  const active = state.activeRaid;
+  if (active === null || active.world.blocked === null) {
+    throw new Error('The raid is not paused.');
+  }
+  active.world.dispatch({ type: 'CLEAR_BLOCKED' });
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { dungeon: dungeonDto(state) };
+}
+
+function castRaidSpell(state: GameState, spellId: unknown) {
+  const active = state.activeRaid;
+  if (active === null || active.complete) {
+    throw new Error('There is no active raid to cast a spell in.');
+  }
+  if (typeof spellId !== 'string') {
+    throw new TypeError('A spell id is required.');
+  }
+  const spell = active.raid.spells.find((item) => item.id === spellId);
+  if (spell === undefined) {
+    throw new Error(`Unknown raid spell "${spellId}".`);
+  }
+  if (state.player.mana < spell.manaCost) {
+    throw new Error('Not enough Mana.');
+  }
+  active.sim.castSpell(state.dungeon, active.raid, spellId);
+  state.player.mana -= spell.manaCost;
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { dungeon: dungeonDto(state) };
+}
+
+function shadowStrike(state: GameState) {
+  const active = state.activeRaid;
+  if (active === null || active.complete) {
+    throw new Error('There is no active raid for a shadow strike.');
+  }
+  if (state.player.energy < 1) {
+    throw new Error('Not enough Energy for a shadow strike.');
+  }
+  active.sim.shadowStrike(active.raid, 16);
+  state.player.energy -= 1;
+  active.demonAlly = active.raid.demonAlly;
+  state.pendingDemon = active.demonAlly;
+  state.raidEvents.set(active.id, [...active.world.events]);
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { dungeon: dungeonDto(state) };
+}
+
+function startNightRaid(state: GameState): ActiveRaid {
+  const id = `day-${state.day}-raid`;
+  const rng = new SeededRandom(state.day * 7919 + state.dungeon.version);
+  const world = new World({ next: state.nextId });
+  const dayEvent = state.dayEvent;
+  if (dayEvent === null) {
+    throw new Error('A daily event must be selected before the night raid starts.');
+  }
+  const difficulty = DIFFICULTY_SETTINGS[state.difficulty];
+  const raiderCount = Math.max(
+    1,
+    Math.min(
+      3,
+      1 +
+        Math.floor(state.dungeon.reputation / 100) +
+        Math.floor(state.threat / 35) +
+        difficulty.extraRaiders,
+    ),
+  );
+  const raiderHealthPercent = difficulty.raiderHealthPercent * dayEvent.raiderHealthPercent / 100;
+  const raid = createRaidState(state.floorRoomIds);
+  raid.spells = spells.filter((spell) => state.preparedSpellIds.has(spell.id));
+  const active: ActiveRaid = {
+    id,
+    day: state.day,
+    world,
+    sim: new RaidSim(world, state.services.policies, rng, scenes),
+    rng,
+    raid,
+    raiderCount,
+    raiderIndex: 0,
+    defeated: 0,
+    captured: 0,
+    kissed: 0,
+    enslaved: 0,
+    goldStolen: 0n,
+    goldEarned: 0n,
+    experienceEarned: 0,
+    reputationChange: 0,
+    defeatedRaiders: [],
+    pendingCapture: null,
+    complete: false,
+    report: null,
+    raiderHealthPercent,
+    demonAlly: state.pendingDemon,
+    demonSummoned: state.pendingDemon !== null,
+  };
+  createRaider(state, active);
+  state.activeRaid = active;
+  state.activeView = 'raid';
+  emitRaidEvent(state, active, 'RAID_STARTED', {
+    day: active.day,
+    raiders: raiderCount,
+    difficulty: state.difficulty,
+    dayEvent: dayEvent.id,
+  });
+  announceRaider(state, active);
+  return active;
+}
+
+export function resolveEndDay(state: GameState) {
+  if (!state.setupComplete) {
+    throw new Error('Choose one trap and one monster before ending the day.');
+  }
+  if (state.activeRaid !== null) {
+    throw new Error('Finish the active raid before ending another day.');
+  }
+  const eventRng = new SeededRandom(state.day * 104_729 + state.dungeon.version);
+  state.dayEvent = dayEvents[Math.floor(eventRng.next() * dayEvents.length)]!;
+  const heroClass = heroClassFor(state.player.classId);
+  const economy = state.services.economy.resolve(
+    state.dungeon,
+    heroClass.upkeepDiscountPercent,
+  );
+  const eventIncome =
+    (economy.income * BigInt(state.dayEvent.incomeBonusPercent)) / 100n;
+  if (eventIncome > 0n) {
+    state.services.ledger.apply(state.dungeon, eventIncome, `daily-event:${state.dayEvent.id}`);
+  }
+  state.player.mana = Math.min(10, state.player.mana + state.dayEvent.manaBonus);
+  state.advanceClock();
+  const active = startNightRaid(state);
+  state.dungeon.version += 1;
+  return {
+    day: active.day,
+    economy: {
+      income: (economy.income + eventIncome).toString(),
+      upkeep: economy.upkeep.toString(),
+      upkeepPaid: economy.upkeepPaid.toString(),
+      upkeepShortfall: economy.upkeepShortfall.toString(),
+      balance: state.dungeon.gold.toString(),
+    },
+    raidId: active.id,
+    report: null,
+    dungeon: dungeonDto(state),
+  };
+}
+
+export function applyGlobalAction(
+  state: GameState,
+  actionId: string,
+  payload: Readonly<Record<string, unknown>> = {},
+) {
+  if (actionId === 'set-difficulty') {
+    const difficulty = payload.difficulty;
+    if (state.setupComplete || (difficulty !== 'casual' && difficulty !== 'normal' && difficulty !== 'brutal')) {
+      throw new Error('Choose a valid difficulty before beginning the game.');
+    }
+    state.difficulty = difficulty;
+    return { dungeon: dungeonDto(state) };
+  }
+  if (actionId === 'end-day') {
+    return resolveEndDay(state);
+  }
+  if (actionId === 'start-game') {
+    if (state.setupComplete || !hasStarterDefenses(state)) {
+      throw new Error('Choose one trap and one monster in different rooms first.');
+    }
+    if (payload.name !== undefined || payload.classId !== undefined) {
+      updateHero(state, payload);
+    }
+    state.setupComplete = true;
+    state.activeView = 'main-menu';
+  } else if (actionId === 'advance-raid') {
+    return advanceRaid(state);
+  } else if (actionId === 'continue-raid') {
+    return continueRaid(state);
+  } else if (actionId === 'cast-spell') {
+    return castRaidSpell(state, payload.spellId);
+  } else if (actionId === 'shadow-strike') {
+    return shadowStrike(state);
+  } else if (actionId === 'resolve-capture') {
+    return resolveCapture(state, payload.choice);
+  } else if (actionId === 'return-to-dungeon') {
+    if (state.activeRaid === null || !state.activeRaid.complete) {
+      throw new Error('The active raid must finish before returning to the dungeon.');
+    }
+    state.activeRaid = null;
+    state.activeView = 'main-menu';
+  } else if (state.activeRaid !== null) {
+    throw new Error('Finish the active raid before using other dungeon actions.');
+  } else if (!state.setupComplete) {
+    throw new Error('Choose your starting trap and monster first.');
+  } else if (actionId === 'edit-layout') {
+    state.layoutEditing = !state.layoutEditing;
+  } else if (actionId === 'set-hero') {
+    updateHero(state, payload);
+  } else if (actionId === 'open-hero') {
+    state.activeView = 'hero';
+  } else if (
+    actionId === 'open-dungeon-manager' ||
+    actionId === 'open-slave-rooms' ||
+    actionId === 'open-amenities' ||
+    actionId === 'open-town' ||
+    actionId === 'open-guidebook' ||
+    actionId === 'open-slave-packs' ||
+    actionId === 'save-load'
+  ) {
+    const views: Record<string, GameView> = {
+      'open-dungeon-manager': 'dungeon-manager',
+      'open-hero': 'hero',
+      'open-slave-rooms': 'slave-room-manager',
+      'open-amenities': 'amenities',
+      'open-town': 'town',
+      'open-guidebook': 'guidebook',
+      'open-slave-packs': 'slave-packs',
+      'save-load': 'save-load',
+    };
+    state.activeView = views[actionId]!;
+    state.activeTownLocationId = null;
+  } else if (actionId === 'enter-town-location') {
+    const locationId = payload.locationId;
+    if (typeof locationId !== 'string') {
+      throw new TypeError('A town location id is required.');
+    }
+    const location = townDto(state).locations.find((item) => item.id === locationId);
+    if (location === undefined || !location.enabled) {
+      throw new Error(location?.disabledReason ?? 'Town location not found.');
+    }
+    state.activeView = 'town-location';
+    state.activeTownLocationId = locationId;
+  } else if (actionId === 'back-to-town') {
+    state.activeView = 'town';
+    state.activeTownLocationId = null;
+  } else if (actionId === 'purchase-market-slave') {
+    const offerId = payload.offerId;
+    if (state.activeView !== 'town-location' || state.activeTownLocationId !== 'slave-market') {
+      throw new Error('The Slave Market is not open.');
+    }
+    if (typeof offerId !== 'string') {
+      throw new TypeError('A market offer id is required.');
+    }
+    const offer = state.marketStock.find((item) => item.id === offerId);
+    if (offer === undefined) {
+      throw new Error('Market offer not found.');
+    }
+    const availableRoom = getAvailableSlaveRoom(state);
+    if (availableRoom === undefined) {
+      throw new Error('Build or empty a slave room before purchasing a slave.');
+    }
+    state.services.ledger.apply(state.dungeon, -offer.price, `market-purchase:${offer.id}`);
+    state.dungeon.slaves.set(offer.id, {
+      id: offer.id,
+      dungeonId: state.dungeon.id,
+      roomId: null,
+      name: offer.name,
+      charm: offer.charm,
+      obedience: offer.obedience,
+      corruption: offer.corruption,
+      fatigue: offer.fatigue,
+      job: 'idle',
+      assignedAt: null,
+      stats: {},
+    });
+    state.services.assignment.assign(state.dungeon, offer.id, availableRoom.roomId);
+    state.marketStock = state.marketStock.filter((item) => item.id !== offer.id);
+  } else if (actionId === 'purchase-spell') {
+    const spellId = payload.spellId;
+    if (state.activeView !== 'town-location' || state.activeTownLocationId !== 'arcane-emporium') {
+      throw new Error('The Arcane Emporium is not open.');
+    }
+    if (typeof spellId !== 'string' || state.knownSpellIds.has(spellId)) {
+      throw new Error('Choose an unlearned spell from the Arcane Emporium.');
+    }
+    const cost = SPELL_COSTS[spellId];
+    if (cost === undefined || !spells.some((spell) => spell.id === spellId)) {
+      throw new Error('Spell offer not found.');
+    }
+    if (state.dungeon.gold < cost) {
+      throw new Error('Not enough Gold.');
+    }
+    state.services.ledger.apply(state.dungeon, -cost, `learn-spell:${spellId}`);
+    state.knownSpellIds.add(spellId);
+  } else if (actionId === 'purchase-treasure') {
+    const itemId = payload.itemId;
+    if (state.activeView !== 'town-location' || state.activeTownLocationId !== 'treasure-shop') {
+      throw new Error('The Treasure Shop is not open.');
+    }
+    if (itemId !== 'mana-phial') {
+      throw new Error('Treasure offer not found.');
+    }
+    if (state.dungeon.gold < MANA_PHIAL_COST) {
+      throw new Error('Not enough Gold.');
+    }
+    if (state.player.mana >= 10) {
+      throw new Error('Mana is already full.');
+    }
+    state.services.ledger.apply(state.dungeon, -MANA_PHIAL_COST, 'purchase:mana-phial');
+    state.player.mana = Math.min(10, state.player.mana + 2);
+  } else if (actionId === 'toggle-prepared-spell') {
+    const spellId = payload.spellId;
+    if (state.activeView !== 'amenity-room' || state.activeAmenityId !== 'player-quarters') {
+      throw new Error('Open Loki’s Quarters to prepare spells.');
+    }
+    if (typeof spellId !== 'string' || !state.knownSpellIds.has(spellId)) {
+      throw new Error('Only learned spells can be prepared.');
+    }
+    if (state.preparedSpellIds.has(spellId)) {
+      if (state.preparedSpellIds.size <= 1) {
+        throw new Error('Keep at least one spell prepared.');
+      }
+      state.preparedSpellIds.delete(spellId);
+    } else {
+      if (state.preparedSpellIds.size >= MAX_PREPARED_SPELLS) {
+        throw new Error(`Prepare no more than ${MAX_PREPARED_SPELLS} spells.`);
+      }
+      state.preparedSpellIds.add(spellId);
+    }
+  } else if (actionId === 'assign-slave-job') {
+    const slaveId = payload.slaveId;
+    const job = payload.job;
+    if (
+      typeof slaveId !== 'string' ||
+      (job !== 'idle' && job !== 'courtesan' && job !== 'caretaker' && job !== 'maintenance')
+    ) {
+      throw new TypeError('A valid slave and duty are required.');
+    }
+    state.services.jobs.assign(state.dungeon, slaveId, job);
+  } else if (actionId === 'build-amenity' || actionId === 'enter-amenity') {
+    const amenityId = payload.amenityId;
+    if (typeof amenityId !== 'string') {
+      throw new TypeError('An amenity id is required.');
+    }
+    const amenity = amenitiesDto(state).find((item) => item.id === amenityId);
+    if (amenity === undefined || !amenity.action.enabled || amenity.action.id !== actionId) {
+      throw new Error(amenity?.action.disabledReason ?? 'Amenity action is not available.');
+    }
+    if (actionId === 'build-amenity') {
+      const definition = AMENITY_DEFINITIONS.find((item) => item.id === amenityId);
+      if (definition === undefined || !('cost' in definition)) {
+        throw new Error('Amenity cannot be built.');
+      }
+      state.services.ledger.apply(state.dungeon, -definition.cost, `build-amenity:${amenityId}`);
+      state.builtAmenities.add(amenityId);
+    } else {
+      state.activeView = 'amenity-room';
+      state.activeAmenityId = amenityId;
+    }
+  } else if (actionId === 'back-to-amenities') {
+    state.activeView = 'amenities';
+    state.activeAmenityId = null;
+  } else if (actionId === 'open-raid-diary') {
+    state.activeView = 'raid-diary';
+  } else if (actionId === 'main-menu') {
+    state.activeView = 'main-menu';
+    state.activeTownLocationId = null;
+    state.activeAmenityId = null;
+  } else if (actionId === 'quick-menu') {
+    state.activeView = 'quick-menu';
+  } else {
+    throw new Error('Unknown dungeon action.');
+  }
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
+}
+
+export function getRaidEvents(state: GameState, raidId: string) {
+  const events = state.raidEvents.get(raidId);
+  if (events === undefined) {
+    throw new Error('Raid not found.');
+  }
+  return events;
+}
+
+export function getRaidReport(state: GameState, raidId: string): RaidReportDto {
+  const report = state.raidReports.get(raidId);
+  if (report === undefined) {
+    throw new Error('Raid report not found.');
+  }
+  return report;
+}
+
+export function listRaidReports(state: GameState): RaidReportDto[] {
+  return [...state.raidReports.values()].sort((left, right) => right.day - left.day);
+}
+
+export function actionIdFrom(value: string): RoomActionId {
+  switch (value) {
+    case 'arm-trap':
+    case 'disarm-trap':
+    case 'remove-occupant':
+    case 'upgrade-room':
+    case 'assign-slave':
+    case 'unassign-slave':
+    case 'build-room':
+    case 'open-room':
+    case 'move-room-up':
+    case 'move-room-down':
+    case 'place-trap':
+    case 'place-monster':
+    case 'train-slave':
+      return value;
+    default:
+      throw new Error(`Unknown room action "${value}".`);
+  }
+}
+
+export function contentRoomIds(): readonly string[] {
+  return roomDefinitions.map((room) => room.id);
+}

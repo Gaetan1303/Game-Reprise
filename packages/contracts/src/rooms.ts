@@ -1,0 +1,460 @@
+export type RoomActionId =
+  | 'arm-trap'
+  | 'disarm-trap'
+  | 'remove-occupant'
+  | 'upgrade-room'
+  | 'assign-slave'
+  | 'unassign-slave'
+  | 'build-room'
+  | 'open-room'
+  | 'move-room-up'
+  | 'move-room-down'
+  | 'place-trap'
+  | 'place-monster'
+  | 'train-slave'
+  | 'train-monster'
+  | 'evolve-monster';
+
+export interface RoomAction {
+  id: RoomActionId;
+  label: string;
+  enabled: boolean;
+  disabledReason?: string;
+  confirm?: string;
+  payload?: Readonly<Record<string, string | number | boolean>>;
+}
+
+export interface RoomOccupantDto {
+  kind: 'trap' | 'monster' | 'slave';
+  icon: string;
+  label: string;
+  image?: string;
+  level?: number;
+  experience?: number;
+  experienceToNextLevel?: number;
+  hp?: number;
+  attack?: number;
+  effect?: string;
+  combatStyle?: 'physical' | 'arcane' | 'control';
+  magnitude?: number;
+  evolution?: string;
+  evolutions?: string[];
+  armed?: boolean;
+}
+
+export interface RoomMediaDto {
+  kind: 'image' | 'webm';
+  url: string;
+  poster?: string;
+}
+
+export interface RoomDto {
+  id: string;
+  title: string;
+  category?: 'slave_room' | 'dungeon_floor';
+  built?: boolean;
+  cost?: string;
+  tier?: number;
+  occupant: RoomOccupantDto | null;
+  occupants: RoomOccupantDto[];
+  media: RoomMediaDto | null;
+  actions: RoomAction[];
+}
+
+export interface SlaveDto {
+  id: string;
+  name: string;
+  roomId: string | null;
+  job: 'idle' | 'courtesan' | 'caretaker' | 'maintenance';
+  charm: number;
+  obedience: number;
+  corruption: number;
+  fatigue: number;
+  actions: DungeonAction[];
+}
+
+export type GameView =
+  | 'starter-setup'
+  | 'main-menu'
+  | 'hero'
+  | 'raid'
+  | 'capture-resolution'
+  | 'raid-diary'
+  | 'dungeon-manager'
+  | 'slave-room-manager'
+  | 'amenities'
+  | 'amenity-room'
+  | 'town'
+  | 'town-location'
+  | 'guidebook'
+  | 'slave-packs'
+  | 'save-load'
+  | 'quick-menu';
+
+export type DungeonActionId =
+  | 'end-day'
+  | 'start-game'
+  | 'set-difficulty'
+  | 'open-raid-diary'
+  | 'resolve-capture'
+  | 'advance-raid'
+  | 'cast-spell'
+  | 'shadow-strike'
+  | 'continue-raid'
+  | 'return-to-dungeon'
+  | 'open-dungeon-manager'
+  | 'open-hero'
+  | 'set-hero'
+  | 'open-slave-rooms'
+  | 'open-amenities'
+  | 'open-town'
+  | 'open-guidebook'
+  | 'open-slave-packs'
+  | 'save-load'
+  | 'edit-layout'
+  | 'main-menu'
+  | 'quick-menu'
+  | 'back-to-town'
+  | 'enter-town-location'
+  | 'purchase-market-slave'
+  | 'assign-slave-job'
+  | 'purchase-spell'
+  | 'purchase-treasure'
+  | 'toggle-prepared-spell'
+  | 'build-amenity'
+  | 'enter-amenity'
+  | 'back-to-amenities';
+
+export interface DungeonAction {
+  id: DungeonActionId;
+  label: string;
+  enabled: boolean;
+  disabledReason?: string;
+  payload?: Readonly<Record<string, string | number | boolean>>;
+}
+
+export interface TownLocationDto {
+  id: string;
+  title: string;
+  description: string;
+  image: string;
+  enabled: boolean;
+  disabledReason?: string;
+  action: DungeonAction;
+}
+
+export interface TownLocationDetailDto {
+  id: string;
+  title: string;
+  description: string;
+  image: string;
+  available: boolean;
+  message: string;
+  offers?: TownOfferDto[];
+}
+
+export interface TownOfferDto {
+  id: string;
+  title: string;
+  description: string;
+  cost: string;
+  action: DungeonAction;
+}
+
+export interface TownDto {
+  locations: TownLocationDto[];
+}
+
+export interface AmenityDto {
+  id: string;
+  title: string;
+  description: string;
+  image: string;
+  built: boolean;
+  cost?: string;
+  action: DungeonAction;
+}
+
+export interface AmenityDetailDto {
+  id: string;
+  title: string;
+  description: string;
+  image: string;
+  spellbook?: Array<{
+    id: string;
+    title: string;
+    known: boolean;
+    prepared: boolean;
+    action: DungeonAction;
+  }>;
+}
+
+export interface DungeonSummaryDto {
+  id: string;
+  name: string;
+  gold: string;
+  reputation: number;
+  version: number;
+  view?: GameView;
+  level?: number;
+  experience?: number;
+  le?: number;
+  energy?: number;
+  mana?: number;
+  day?: number;
+  threat?: number;
+  difficulty?: 'casual' | 'normal' | 'brutal';
+  reputationGoal?: number;
+  rank?: number;
+  hero?: {
+    name: string;
+    classId: HeroClassId;
+    classTitle: string;
+    passiveTitle: string;
+    passiveDescription: string;
+    classes: Array<{
+      id: HeroClassId;
+      title: string;
+      passiveTitle: string;
+      passiveDescription: string;
+    }>;
+  };
+  actions?: DungeonAction[];
+  navigation?: DungeonAction[];
+  raid?: RaidViewDto | null;
+  capturePending?: RaidDefeatedRaiderDto | null;
+  event?: {
+    id: string;
+    title: string;
+    description: string;
+  };
+}
+
+export type HeroClassId = 'warden' | 'arcanist' | 'tactician';
+
+export interface RaidDefeatedRaiderDto {
+  id: string;
+  name: string;
+  image: string;
+  status: 'defeat';
+  roomId: string | null;
+  captured: boolean;
+  capturedRoomId: string | null;
+  captureMethod: 'kiss' | 'enslave' | null;
+  goldReward: string;
+  experienceReward: number;
+}
+
+export interface RaidReportDto {
+  id: string;
+  day: number;
+  raiders: number;
+  defeated: number;
+  captured: number;
+  kissed: number;
+  enslaved: number;
+  goldStolen: string;
+  goldEarned: string;
+  experienceEarned: number;
+  reputationChange: number;
+  roomIds: string[];
+  defeatedRaiders: RaidDefeatedRaiderDto[];
+}
+
+export interface RaidEventDto {
+  id: string;
+  tick: number;
+  sequence: number;
+  type: string;
+  payload: unknown;
+}
+
+export interface RaidStatusDto {
+  id: string;
+  magnitude: number;
+  remainingTicks: number;
+}
+
+export interface RaidViewDto {
+  id: string;
+  day: number;
+  raiderNumber: number;
+  raiderCount: number;
+  currentRaider: {
+    id: string;
+    name: string;
+    image: string;
+    damage: number;
+    traits: string[];
+    resistances: {
+      damage: number;
+      lust: number;
+      control: number;
+    };
+  };
+  raiderHp: number;
+  maxRaiderHp: number;
+  round: number;
+  playerActionUsed: boolean;
+  raiderLust: number;
+  maxRaiderLust: number;
+  raiderStatuses: RaidStatusDto[];
+  steps: number;
+  currentRoom: {
+    id: string;
+    title: string;
+    occupant: RoomOccupantDto | null;
+    occupants: RoomOccupantDto[];
+    monsterHp?: number;
+  } | null;
+  demonAlly: {
+    name: string;
+    hp: number;
+    maxHp: number;
+    attack: number;
+  } | null;
+  blockedReason: string | null;
+  complete: boolean;
+  report: {
+    defeated: number;
+    captured: number;
+    goldStolen: string;
+  } | null;
+  defeatedRaiders: RaidDefeatedRaiderDto[];
+  events: RaidEventDto[];
+}
+
+export function parseRoomDto(input: unknown): RoomDto {
+  if (!isRecord(input) || typeof input.id !== 'string' || typeof input.title !== 'string') {
+    throw new TypeError('Invalid room response');
+  }
+  const occupant = input.occupant;
+  const occupants = input.occupants;
+  const media = input.media;
+  const actions = input.actions;
+  const category = input.category;
+  const built = input.built;
+  const cost = input.cost;
+  const tier = input.tier;
+  if (occupant !== null && !isOccupant(occupant)) {
+    throw new TypeError('Invalid room occupant');
+  }
+  if (!Array.isArray(occupants) || !occupants.every(isOccupant)) {
+    throw new TypeError('Invalid room occupants');
+  }
+  if (media !== null && !isMedia(media)) {
+    throw new TypeError('Invalid room media');
+  }
+  if (!isRoomActions(actions)) {
+    throw new TypeError('Invalid room actions');
+  }
+  if (category !== undefined && category !== 'slave_room' && category !== 'dungeon_floor') {
+    throw new TypeError('Invalid room category');
+  }
+  if (built !== undefined && typeof built !== 'boolean') {
+    throw new TypeError('Invalid room build state');
+  }
+  if (cost !== undefined && typeof cost !== 'string') {
+    throw new TypeError('Invalid room cost');
+  }
+  if (tier !== undefined && (typeof tier !== 'number' || tier < 1 || tier > 3)) {
+    throw new TypeError('Invalid room tier');
+  }
+  return {
+    id: input.id,
+    title: input.title,
+    ...(category === undefined ? {} : { category }),
+    ...(built === undefined ? {} : { built }),
+    ...(cost === undefined ? {} : { cost }),
+    ...(tier === undefined ? {} : { tier }),
+    occupant,
+    occupants,
+    media,
+    actions,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+function isOccupant(value: unknown): value is RoomOccupantDto {
+  return (
+    isRecord(value) &&
+    (value.kind === 'trap' || value.kind === 'monster' || value.kind === 'slave') &&
+    typeof value.icon === 'string' &&
+    typeof value.label === 'string' &&
+    (value.image === undefined || typeof value.image === 'string') &&
+    (value.level === undefined || (typeof value.level === 'number' && value.level >= 1)) &&
+    (value.experience === undefined ||
+      (typeof value.experience === 'number' && value.experience >= 0)) &&
+    (value.experienceToNextLevel === undefined ||
+      (typeof value.experienceToNextLevel === 'number' && value.experienceToNextLevel > 0)) &&
+    (value.hp === undefined || (typeof value.hp === 'number' && value.hp >= 0)) &&
+    (value.attack === undefined || (typeof value.attack === 'number' && value.attack >= 0)) &&
+    (value.effect === undefined || typeof value.effect === 'string') &&
+    (value.magnitude === undefined ||
+      (typeof value.magnitude === 'number' && value.magnitude >= 0)) &&
+    (value.evolution === undefined || typeof value.evolution === 'string') &&
+    (value.evolutions === undefined ||
+      (Array.isArray(value.evolutions) && value.evolutions.every((item) => typeof item === 'string'))) &&
+    (value.armed === undefined || typeof value.armed === 'boolean')
+  );
+}
+
+function isMedia(value: unknown): value is RoomMediaDto {
+  return (
+    isRecord(value) &&
+    (value.kind === 'image' || value.kind === 'webm') &&
+    typeof value.url === 'string' &&
+    (value.poster === undefined || typeof value.poster === 'string')
+  );
+}
+
+function isRoomAction(value: unknown): value is RoomAction {
+  return (
+    isRecord(value) &&
+    isRoomActionId(value.id) &&
+    typeof value.label === 'string' &&
+    typeof value.enabled === 'boolean' &&
+    (value.disabledReason === undefined ||
+      (typeof value.disabledReason === 'string' && value.disabledReason.length > 0)) &&
+    (value.enabled || typeof value.disabledReason === 'string') &&
+    (value.confirm === undefined || typeof value.confirm === 'string') &&
+    (value.payload === undefined || isActionPayload(value.payload))
+  );
+}
+
+function isActionPayload(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Object.values(value).every(
+      (item) =>
+        typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean',
+    )
+  );
+}
+
+function isRoomActions(value: unknown): value is RoomAction[] {
+  return Array.isArray(value) && value.every(isRoomAction);
+}
+
+function isRoomActionId(value: unknown): value is RoomActionId {
+  return (
+    value === 'arm-trap' ||
+    value === 'disarm-trap' ||
+    value === 'remove-occupant' ||
+    value === 'upgrade-room' ||
+    value === 'assign-slave' ||
+    value === 'unassign-slave' ||
+    value === 'build-room' ||
+    value === 'open-room' ||
+    value === 'move-room-up' ||
+    value === 'move-room-down' ||
+    value === 'place-trap' ||
+    value === 'place-monster' ||
+    value === 'train-slave' ||
+    value === 'train-monster' ||
+    value === 'evolve-monster'
+  );
+}
