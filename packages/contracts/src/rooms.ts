@@ -92,6 +92,13 @@ export type GameView =
   | 'quick-menu';
 
 export type DungeonActionId =
+  | 'allocate-stat'
+  | 'unlock-skill'
+  | 'upgrade-skill'
+  | 'equip-skill'
+  | 'unequip-skill'
+  | 'set-portrait'
+  | 'upgrade-spell'
   | 'end-day'
   | 'start-game'
   | 'set-difficulty'
@@ -185,7 +192,11 @@ export interface AmenityDetailDto {
     title: string;
     known: boolean;
     prepared: boolean;
+    rank: number;
+    maxRank: number;
+    requiredLevel: number;
     action: DungeonAction;
+    upgradeAction: DungeonAction;
   }>;
 }
 
@@ -218,6 +229,18 @@ export interface DungeonSummaryDto {
       passiveTitle: string;
       passiveDescription: string;
     }>;
+    level: number;
+    experience: number;
+    experienceToNextLevel: number;
+    statPoints: number;
+    skillPoints: number;
+    stats: HeroStatDto[];
+    skills: HeroSkillDto[];
+    portrait: {
+      id: string | null;
+      url: string | null;
+    };
+    portraits: HeroPortraitDto[];
   };
   actions?: DungeonAction[];
   navigation?: DungeonAction[];
@@ -231,6 +254,37 @@ export interface DungeonSummaryDto {
 }
 
 export type HeroClassId = 'warden' | 'arcanist' | 'tactician';
+
+export type HeroStatId = 'might' | 'cunning' | 'arcane';
+
+export interface HeroStatDto {
+  id: HeroStatId;
+  label: string;
+  value: number;
+  description: string;
+  action: DungeonAction;
+}
+
+export interface HeroSkillDto {
+  id: string;
+  title: string;
+  description: string;
+  classId: HeroClassId | 'any';
+  requiredLevel: number;
+  rank: number;
+  maxRank: number;
+  unlocked: boolean;
+  equipped: boolean;
+  actions: DungeonAction[];
+}
+
+export interface HeroPortraitDto {
+  id: string;
+  title: string;
+  url: string;
+  selected: boolean;
+  action: DungeonAction;
+}
 
 export interface RaidDefeatedRaiderDto {
   id: string;

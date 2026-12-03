@@ -72,6 +72,13 @@ const DUNGEON_ACTION_HANDLERS = Object.freeze({
   'purchase-market-slave': (action) => postDungeonAction(action),
   'assign-slave-job': (action) => postDungeonAction(action),
   'purchase-spell': (action) => postDungeonAction(action),
+  'upgrade-spell': (action) => postDungeonAction(action),
+  'allocate-stat': (action) => postDungeonAction(action),
+  'unlock-skill': (action) => postDungeonAction(action),
+  'upgrade-skill': (action) => postDungeonAction(action),
+  'equip-skill': (action) => postDungeonAction(action),
+  'unequip-skill': (action) => postDungeonAction(action),
+  'set-portrait': (action) => postDungeonAction(action),
   'purchase-treasure': (action) => postDungeonAction(action),
   'toggle-prepared-spell': (action) => postDungeonAction(action),
   'build-amenity': (action) => postDungeonAction(action),
@@ -449,28 +456,35 @@ function renderDashboard(dungeon, title = 'Main Menu') {
 }
 
 function renderHeroPage(dungeon) {
+  const hero = dungeon.hero;
   const section = createElement('section', 'game-section');
   section.append(createHeading('Character', `Level ${dungeon.level}`));
   const card = createElement('article', 'hero-profile-card');
+  if (hero.portrait.url !== null) {
+    const portrait = createElement('img', 'hero-portrait-preview');
+    portrait.src = hero.portrait.url;
+    portrait.alt = `${hero.name} portrait`;
+    card.append(portrait);
+  }
   const nameLabel = createElement('label', 'field-label', 'Hero name');
   const nameInput = createElement('input', 'text-input');
   nameInput.maxLength = 24;
-  nameInput.value = dungeon.hero.name;
+  nameInput.value = hero.name;
   nameInput.required = true;
   nameLabel.append(nameInput);
   card.append(nameLabel);
   const classLabel = createElement('label', 'field-label', 'Class');
   const classSelect = createElement('select', 'text-input');
-  for (const heroClass of dungeon.hero.classes) {
+  for (const heroClass of hero.classes) {
     const option = createElement('option', undefined, heroClass.title);
     option.value = heroClass.id;
-    option.selected = heroClass.id === dungeon.hero.classId;
+    option.selected = heroClass.id === hero.classId;
     classSelect.append(option);
   }
   classLabel.append(classSelect);
   card.append(classLabel);
-  const passiveTitle = createElement('h3', undefined, dungeon.hero.passiveTitle);
-  const passiveDescription = createElement('p', 'hero-passive-description', dungeon.hero.passiveDescription);
+  const passiveTitle = createElement('h3', undefined, hero.passiveTitle);
+  const passiveDescription = createElement('p', 'hero-passive-description', hero.passiveDescription);
   const saveButton = createElement('button', 'primary-button', 'Save Character');
   saveButton.type = 'button';
   saveButton.addEventListener('click', async () => {
@@ -489,7 +503,7 @@ function renderHeroPage(dungeon) {
     }
   });
   classSelect.addEventListener('change', () => {
-    const heroClass = dungeon.hero.classes.find((candidate) => candidate.id === classSelect.value);
+    const heroClass = hero.classes.find((candidate) => candidate.id === classSelect.value);
     if (heroClass !== undefined) {
       passiveTitle.textContent = heroClass.passiveTitle;
       passiveDescription.textContent = heroClass.passiveDescription;
@@ -497,7 +511,75 @@ function renderHeroPage(dungeon) {
   });
   card.append(passiveTitle, passiveDescription, saveButton);
   section.append(card);
+
+  const progression = createElement('p', 'hero-progression');
+  progression.textContent = hero.experienceToNextLevel > 0
+    ? `Experience: ${hero.experience} · ${hero.experienceToNextLevel} to next level · ${hero.statPoints} Stat Points · ${hero.skillPoints} Skill Points`
+    : `Experience: ${hero.experience} · Maximum level · ${hero.statPoints} Stat Points · ${hero.skillPoints} Skill Points`;
+  section.append(progression);
+
+  const statsSection = createElement('section', 'hero-stats');
+  statsSection.append(createHeading(
+    'Statistics',
+    hero.statPoints > 0 ? `${hero.statPoints} Stat Points available` : 'No Stat Points available',
+  ));
+  const statList = createElement('div', 'hero-stat-list');
+  for (const stat of hero.stats) {
+    const row = createElement('article', 'hero-stat-row');
+    const info = createElement('div', 'hero-stat-info');
+    info.append(createElement('h3', undefined, `${stat.label} · ${stat.value}`));
+    info.append(createElement('p', undefined, stat.description));
+    row.append(info, createDungeonAction(stat.action));
+    statList.append(row);
+  }
+  statsSection.append(statList);
+  section.append(statsSection);
+
+  const skillsSection = createElement('section', 'hero-skills');
+  skillsSection.append(createHeading(
+    'Skills',
+    hero.skillPoints > 0 ? `${hero.skillPoints} Skill Points available` : 'No Skill Points available',
+  ));
+  const skillGrid = createElement('div', 'spellbook-grid');
+  for (const skill of hero.skills) {
+    const skillCard = createElement('article', 'spell-card skill-card');
+    skillCard.append(createElement('h3', undefined, skill.title));
+    skillCard.append(createElement('p', undefined, skill.description));
+    skillCard.append(createElement(
+      'p',
+      'skill-status',
+      skill.unlocked
+        ? `Rank ${skill.rank}/${skill.maxRank} · ${skill.equipped ? 'Equipped' : 'Not equipped'}`
+        : `Locked · Requires level ${skill.requiredLevel}${skill.classId === 'any' ? '' : ` and the ${classTitleFor(hero, skill.classId)} class`}`,
+    ));
+    const actions = createElement('div', 'skill-actions');
+    for (const action of skill.actions) {
+      actions.append(createDungeonAction(action));
+    }
+    skillCard.append(actions);
+    skillGrid.append(skillCard);
+  }
+  skillsSection.append(skillGrid);
+  section.append(skillsSection);
+
+  const portraitSection = createElement('section', 'hero-portraits');
+  portraitSection.append(createHeading('Portrait', 'Choose your appearance'));
+  const portraitGrid = createElement('div', 'portrait-grid');
+  for (const portrait of hero.portraits) {
+    const option = createElement('article', `portrait-option${portrait.selected ? ' is-selected' : ''}`);
+    const image = createElement('img');
+    image.src = portrait.url;
+    image.alt = portrait.title;
+    option.append(image, createElement('p', undefined, portrait.title), createDungeonAction(portrait.action));
+    portraitGrid.append(option);
+  }
+  portraitSection.append(portraitGrid);
+  section.append(portraitSection);
   return section;
+}
+
+function classTitleFor(hero, classId) {
+  return hero.classes.find((candidate) => candidate.id === classId)?.title ?? classId;
 }
 
 function renderSaveLoadPage() {
@@ -1246,7 +1328,17 @@ function renderAmenityDetail(amenity) {
         undefined,
         spell.known ? (spell.prepared ? 'Prepared' : 'Learned') : 'Not learned',
       ));
+      if (spell.known) {
+        spellCard.append(createElement(
+          'p',
+          'skill-status',
+          `Rank ${spell.rank}/${spell.maxRank} · Requires level ${spell.requiredLevel}`,
+        ));
+      }
       spellCard.append(createDungeonAction(spell.action));
+      if (spell.known) {
+        spellCard.append(createDungeonAction(spell.upgradeAction));
+      }
       grid.append(spellCard);
     }
     spellbook.append(grid);

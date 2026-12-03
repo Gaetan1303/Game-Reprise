@@ -1,9 +1,13 @@
 import {
   dayEvents,
   monsters,
+  portraits,
+  portraitById,
   raiderProfiles,
   rooms as roomDefinitions,
   scenes,
+  skills,
+  skillById,
   spells,
   traps,
   type DayEventDef,
@@ -15,6 +19,7 @@ import type {
   DungeonAction,
   GameView,
   HeroClassId,
+  HeroSkillDto,
   RoomAction,
   RoomActionId,
   RoomDto,
@@ -55,6 +60,18 @@ const RAIDER_IMAGE = '/images/descendant/mission/raider.webp';
 const DEFEAT_IMAGE = '/images/misc/defeat.webp';
 export const MAX_PLAYER_LEVEL = 20;
 export const MAX_PREPARED_SPELLS = 4;
+export const MAX_EQUIPPED_SKILLS = 3;
+export const MAX_SPELL_RANK = 3;
+export const BASE_STAT_VALUE = 2;
+export const STAT_POINTS_PER_LEVEL = 2;
+export const SKILL_POINTS_PER_LEVEL = 1;
+const SPELL_UPGRADE_COST = 250n;
+const SPELL_RANK_MAGNITUDE_BONUS_PERCENT = 25;
+const SHADOW_STRIKE_BASE_DAMAGE = 16;
+const MIGHT_SHADOW_STRIKE_BONUS = 2;
+const CUNNING_CAPTURE_EXPERIENCE_BONUS_PERCENT = 2;
+const ARCANE_SPELL_MAGNITUDE_BONUS_PERCENT = 3;
+const MAX_UPKEEP_DISCOUNT_PERCENT = 80;
 const MONSTER_TRAINING_COST = 250n;
 const MAX_MONSTER_LEVEL = 5;
 const MONSTER_EXPERIENCE_PER_TRAINING = 50;
@@ -223,6 +240,23 @@ interface DungeonFloorSlot {
   requiredRank: number;
 }
 
+type HeroStatId = 'might' | 'cunning' | 'arcane';
+
+interface PlayerStats {
+  might: number;
+  cunning: number;
+  arcane: number;
+}
+
+interface HeroBonus {
+  upkeepDiscountPercent: number;
+  manaPerNight: number;
+  energyPerNight: number;
+  captureExperienceBonusPercent: number;
+  spellMagnitudePercent: number;
+  preparedSpellSlots: number;
+}
+
 interface PlayerResources {
   name: string;
   classId: HeroClassId;
@@ -231,7 +265,32 @@ interface PlayerResources {
   le: number;
   energy: number;
   mana: number;
+  stats: PlayerStats;
+  statPoints: number;
+  skillPoints: number;
+  skills: Record<string, number>;
+  equippedSkillIds: string[];
+  portraitId: string | null;
+  spellRanks: Record<string, number>;
 }
+
+const STAT_DEFINITIONS: ReadonlyArray<{ id: HeroStatId; label: string; description: string }> = [
+  {
+    id: 'might',
+    label: 'Might',
+    description: `Shadow Strike deals ${MIGHT_SHADOW_STRIKE_BONUS} more damage per point above ${BASE_STAT_VALUE}.`,
+  },
+  {
+    id: 'cunning',
+    label: 'Cunning',
+    description: `Captures grant ${CUNNING_CAPTURE_EXPERIENCE_BONUS_PERCENT}% more experience per point above ${BASE_STAT_VALUE}.`,
+  },
+  {
+    id: 'arcane',
+    label: 'Arcane',
+    description: `Spells are ${ARCANE_SPELL_MAGNITUDE_BONUS_PERCENT}% stronger per point above ${BASE_STAT_VALUE}.`,
+  },
+];
 
 interface MarketSlaveOffer {
   id: string;
@@ -431,6 +490,13 @@ export function createGameState(): GameState {
       le: 1,
       energy: 1,
       mana: 3,
+      stats: { might: BASE_STAT_VALUE, cunning: BASE_STAT_VALUE, arcane: BASE_STAT_VALUE },
+      statPoints: 0,
+      skillPoints: 0,
+      skills: {},
+      equippedSkillIds: [],
+      portraitId: null,
+      spellRanks: {},
     },
     day: 1,
     reputationGoal: 200,
@@ -525,6 +591,41 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value);
+}
+
+function isPlayerStats(value: unknown): value is PlayerStats {
+  return (
+    isRecord(value) &&
+    isInteger(value.might) &&
+    isInteger(value.cunning) &&
+    isInteger(value.arcane)
+  );
+}
+
+function isRankRecord(value: unknown): value is Record<string, number> {
+  return (
+    isRecord(value) &&
+    Object.entries(value).every(([key, rank]) => key.length > 0 && isInteger(rank) && rank >= 1)
+  );
+}
+
+function normalizePlayer(value: PlayerResources): PlayerResources {
+  return {
+    ...value,
+    stats: isPlayerStats(value.stats)
+      ? value.stats
+      : { might: BASE_STAT_VALUE, cunning: BASE_STAT_VALUE, arcane: BASE_STAT_VALUE },
+    statPoints: isInteger(value.statPoints) && value.statPoints >= 0 ? value.statPoints : 0,
+    skillPoints: isInteger(value.skillPoints) && value.skillPoints >= 0 ? value.skillPoints : 0,
+    skills: isRankRecord(value.skills) ? value.skills : {},
+    spellRanks: isRankRecord(value.spellRanks) ? value.spellRanks : {},
+    equippedSkillIds: Array.isArray(value.equippedSkillIds)
+      ? value.equippedSkillIds.filter(
+          (skillId) => typeof skillId === 'string' && (value.skills[skillId] ?? 0) >= 1,
+        )
+      : [],
+    portraitId: typeof value.portraitId === 'string' ? value.portraitId : null,
+  };
 }
 
 function isDemonAlly(value: unknown): value is DemonAlly {
@@ -683,7 +784,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   const snapshot = value as unknown as SaveSnapshot;
   const state = createGameState();
   state.dungeon = snapshot.dungeon;
-  state.player = snapshot.player;
+  state.player = normalizePlayer(snapshot.player);
   state.day = snapshot.day;
   state.reputationGoal = snapshot.reputationGoal;
   state.threat = snapshot.threat;
@@ -834,6 +935,85 @@ function heroClassFor(classId: HeroClassId): HeroClassDef {
   return heroClass;
 }
 
+function skillAvailableForHero(state: GameState, skillId: string): boolean {
+  const skill = skillById(skillId);
+  return (
+    skill !== undefined &&
+    (skill.classId === 'any' || skill.classId === state.player.classId) &&
+    state.player.level >= skill.requiredLevel
+  );
+}
+
+function heroBonus(state: GameState): HeroBonus {
+  const bonus: HeroBonus = {
+    upkeepDiscountPercent: 0,
+    manaPerNight: 0,
+    energyPerNight: 0,
+    captureExperienceBonusPercent: 0,
+    spellMagnitudePercent: 0,
+    preparedSpellSlots: 0,
+  };
+  for (const skillId of state.player.equippedSkillIds) {
+    const rank = state.player.skills[skillId] ?? 0;
+    const skill = skillById(skillId);
+    if (skill === undefined || rank < 1) {
+      continue;
+    }
+    bonus.upkeepDiscountPercent += (skill.effects.upkeepDiscountPercent ?? 0) * rank;
+    bonus.manaPerNight += (skill.effects.manaPerNight ?? 0) * rank;
+    bonus.energyPerNight += (skill.effects.energyPerNight ?? 0) * rank;
+    bonus.captureExperienceBonusPercent +=
+      (skill.effects.captureExperienceBonusPercent ?? 0) * rank;
+    bonus.spellMagnitudePercent += (skill.effects.spellMagnitudePercent ?? 0) * rank;
+    bonus.preparedSpellSlots += (skill.effects.preparedSpellSlots ?? 0) * rank;
+  }
+  return bonus;
+}
+
+function heroUpkeepDiscountPercent(state: GameState): number {
+  const classDiscount = heroClassFor(state.player.classId).upkeepDiscountPercent;
+  return Math.min(MAX_UPKEEP_DISCOUNT_PERCENT, classDiscount + heroBonus(state).upkeepDiscountPercent);
+}
+
+function heroCaptureExperienceBonusPercent(state: GameState): number {
+  const classBonus = heroClassFor(state.player.classId).captureExperienceBonusPercent;
+  const cunningBonus =
+    Math.max(0, state.player.stats.cunning - BASE_STAT_VALUE) *
+    CUNNING_CAPTURE_EXPERIENCE_BONUS_PERCENT;
+  return classBonus + cunningBonus + heroBonus(state).captureExperienceBonusPercent;
+}
+
+function heroManaPerNight(state: GameState): number {
+  return heroClassFor(state.player.classId).manaPerNight + heroBonus(state).manaPerNight;
+}
+
+function heroEnergyPerNight(state: GameState): number {
+  return 1 + heroBonus(state).energyPerNight;
+}
+
+function heroPreparedSpellLimit(state: GameState): number {
+  return MAX_PREPARED_SPELLS + heroBonus(state).preparedSpellSlots;
+}
+
+function spellRankFor(state: GameState, spellId: string): number {
+  return Math.max(1, Math.min(MAX_SPELL_RANK, state.player.spellRanks[spellId] ?? 1));
+}
+
+function spellMagnitudeBonusPercent(state: GameState, spellId: string): number {
+  const rankBonus = (spellRankFor(state, spellId) - 1) * SPELL_RANK_MAGNITUDE_BONUS_PERCENT;
+  const arcaneBonus =
+    Math.max(0, state.player.stats.arcane - BASE_STAT_VALUE) *
+    ARCANE_SPELL_MAGNITUDE_BONUS_PERCENT;
+  const skillBonus = heroBonus(state).spellMagnitudePercent;
+  return rankBonus + arcaneBonus + skillBonus;
+}
+
+function shadowStrikeDamage(state: GameState): number {
+  const mightBonus =
+    Math.max(0, state.player.stats.might - BASE_STAT_VALUE) * MIGHT_SHADOW_STRIKE_BONUS;
+  return SHADOW_STRIKE_BASE_DAMAGE + mightBonus;
+}
+
 function updateHero(state: GameState, payload: Readonly<Record<string, unknown>>): void {
   const name = payload.name;
   const classId = payload.classId;
@@ -849,6 +1029,132 @@ function updateHero(state: GameState, payload: Readonly<Record<string, unknown>>
   state.player.name = name.trim();
   state.player.classId = classId as HeroClassId;
   state.dungeon.version += 1;
+}
+
+function heroSkillDto(state: GameState, skillId: string): HeroSkillDto {
+  const skill = skillById(skillId);
+  if (skill === undefined) {
+    throw new Error(`Unknown skill "${skillId}".`);
+  }
+  const rank = state.player.skills[skill.id] ?? 0;
+  const unlocked = rank >= 1;
+  const equipped = state.player.equippedSkillIds.includes(skill.id);
+  const levelOk = state.player.level >= skill.requiredLevel;
+  const classOk = skill.classId === 'any' || skill.classId === state.player.classId;
+  const points = state.player.skillPoints;
+  const lockReason = !levelOk
+    ? `Requires level ${skill.requiredLevel}.`
+    : !classOk
+      ? `Requires the ${heroClassFor(skill.classId as HeroClassId).title} class.`
+      : '';
+  const actions: DungeonAction[] = [];
+  if (!unlocked) {
+    actions.push(
+      makeDungeonAction(
+        'unlock-skill',
+        'Unlock · 1 Skill Point',
+        levelOk && classOk && points >= 1,
+        lockReason !== '' ? lockReason : 'No Skill Points available.',
+        { skillId: skill.id },
+      ),
+    );
+  } else {
+    actions.push(
+      makeDungeonAction(
+        'upgrade-skill',
+        rank >= skill.maxRank ? 'Rank Maximum' : `Improve to Rank ${rank + 1} · 1 Skill Point`,
+        rank < skill.maxRank && points >= 1,
+        rank >= skill.maxRank
+          ? 'This skill already reached its maximum rank.'
+          : 'No Skill Points available.',
+        { skillId: skill.id },
+      ),
+    );
+    actions.push(
+      equipped
+        ? makeDungeonAction('unequip-skill', 'Unequip', true, '', { skillId: skill.id })
+        : makeDungeonAction(
+            'equip-skill',
+            'Equip',
+            state.player.equippedSkillIds.length < MAX_EQUIPPED_SKILLS,
+            `Equip no more than ${MAX_EQUIPPED_SKILLS} skills.`,
+            { skillId: skill.id },
+          ),
+    );
+  }
+  return {
+    id: skill.id,
+    title: skill.title,
+    description: skill.description,
+    classId: skill.classId,
+    requiredLevel: skill.requiredLevel,
+    rank,
+    maxRank: skill.maxRank,
+    unlocked,
+    equipped,
+    actions,
+  };
+}
+
+function heroDto(state: GameState) {
+  const selectedClass = HERO_CLASSES.find((heroClass) => heroClass.id === state.player.classId);
+  if (selectedClass === undefined) {
+    throw new Error(`Unknown hero class "${state.player.classId}".`);
+  }
+  const selectedPortrait =
+    state.player.portraitId !== null ? portraitById(state.player.portraitId) : undefined;
+  return {
+    name: state.player.name,
+    classId: selectedClass.id,
+    classTitle: selectedClass.title,
+    passiveTitle: selectedClass.passiveTitle,
+    passiveDescription: selectedClass.passiveDescription,
+    classes: HERO_CLASSES.map(({ id, title, passiveTitle, passiveDescription }) => ({
+      id,
+      title,
+      passiveTitle,
+      passiveDescription,
+    })),
+    level: state.player.level,
+    experience: state.player.experience,
+    experienceToNextLevel:
+      state.player.level >= MAX_PLAYER_LEVEL
+        ? 0
+        : state.player.level * 100 - state.player.experience,
+    statPoints: state.player.statPoints,
+    skillPoints: state.player.skillPoints,
+    stats: STAT_DEFINITIONS.map((definition) => ({
+      id: definition.id,
+      label: definition.label,
+      value: state.player.stats[definition.id],
+      description: definition.description,
+      action: makeDungeonAction(
+        'allocate-stat',
+        `+1 ${definition.label}`,
+        state.player.statPoints >= 1,
+        'No Stat Points available.',
+        { stat: definition.id },
+      ),
+    })),
+    skills: skills.map((skill) => heroSkillDto(state, skill.id)),
+    portrait: {
+      id: state.player.portraitId,
+      url: selectedPortrait?.url ?? null,
+    },
+    portraits: portraits.map((portrait) => ({
+      id: portrait.id,
+      title: portrait.title,
+      url: portrait.url,
+      selected: portrait.id === state.player.portraitId,
+      action: makeDungeonAction(
+        'set-portrait',
+        portrait.id === state.player.portraitId ? 'Selected' : 'Set Portrait',
+        portrait.id !== state.player.portraitId,
+        '',
+        { portraitId: portrait.id },
+      ),
+    })),
+  };
 }
 
 export function dungeonDto(state: GameState) {
@@ -944,25 +1250,7 @@ export function dungeonDto(state: GameState) {
     le: state.player.le,
     energy: state.player.energy,
     mana: state.player.mana,
-    hero: (() => {
-      const selectedClass = HERO_CLASSES.find((heroClass) => heroClass.id === state.player.classId);
-      if (selectedClass === undefined) {
-        throw new Error(`Unknown hero class "${state.player.classId}".`);
-      }
-      return {
-        name: state.player.name,
-        classId: selectedClass.id,
-        classTitle: selectedClass.title,
-        passiveTitle: selectedClass.passiveTitle,
-        passiveDescription: selectedClass.passiveDescription,
-        classes: HERO_CLASSES.map(({ id, title, passiveTitle, passiveDescription }) => ({
-          id,
-          title,
-          passiveTitle,
-          passiveDescription,
-        })),
-      };
-    })(),
+    hero: heroDto(state),
     day: state.day,
     threat: state.threat,
     rank: state.rank,
@@ -1105,7 +1393,8 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
       .map((spell) => {
         const cost = SPELL_COSTS[spell.id]!;
         const known = state.knownSpellIds.has(spell.id);
-        const enabled = !known && state.dungeon.gold >= cost;
+        const levelOk = state.player.level >= spell.requiredLevel;
+        const enabled = !known && levelOk && state.dungeon.gold >= cost;
         return {
           id: spell.id,
           title: spell.title,
@@ -1115,7 +1404,11 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
             'purchase-spell',
             known ? 'Learned' : `Learn · ${cost} Gold`,
             enabled,
-            known ? 'Already learned.' : 'Not enough Gold.',
+            known
+              ? 'Already learned.'
+              : !levelOk
+                ? `Requires level ${spell.requiredLevel}.`
+                : 'Not enough Gold.',
             { spellId: spell.id },
           ),
         };
@@ -1185,15 +1478,24 @@ export function amenityDetailDto(state: GameState): AmenityDetailDto {
           spellbook: spells.map((spell) => {
             const known = state.knownSpellIds.has(spell.id);
             const prepared = state.preparedSpellIds.has(spell.id);
+            const rank = spellRankFor(state, spell.id);
             const enabled = known &&
               (prepared
                 ? state.preparedSpellIds.size > 1
-                : state.preparedSpellIds.size < MAX_PREPARED_SPELLS);
+                : state.preparedSpellIds.size < heroPreparedSpellLimit(state));
+            const upgradeEnabled =
+              known &&
+              rank < MAX_SPELL_RANK &&
+              state.player.level >= spell.requiredLevel &&
+              state.dungeon.gold >= SPELL_UPGRADE_COST;
             return {
               id: spell.id,
               title: spell.title,
               known,
               prepared,
+              rank,
+              maxRank: MAX_SPELL_RANK,
+              requiredLevel: spell.requiredLevel,
               action: makeDungeonAction(
                 'toggle-prepared-spell',
                 !known ? 'Not Learned' : prepared ? 'Unprepare' : 'Prepare',
@@ -1202,7 +1504,22 @@ export function amenityDetailDto(state: GameState): AmenityDetailDto {
                   ? 'Learn this spell at the Arcane Emporium.'
                   : prepared
                     ? 'Keep at least one spell prepared.'
-                    : `Prepare no more than ${MAX_PREPARED_SPELLS} spells.`,
+                    : `Prepare no more than ${heroPreparedSpellLimit(state)} spells.`,
+                { spellId: spell.id },
+              ),
+              upgradeAction: makeDungeonAction(
+                'upgrade-spell',
+                rank >= MAX_SPELL_RANK
+                  ? 'Rank Maximum'
+                  : `Improve to Rank ${rank + 1} · ${SPELL_UPGRADE_COST} Gold`,
+                upgradeEnabled,
+                !known
+                  ? 'Learn this spell first.'
+                  : rank >= MAX_SPELL_RANK
+                    ? 'This spell already reached its maximum rank.'
+                    : state.player.level < spell.requiredLevel
+                      ? `Requires level ${spell.requiredLevel}.`
+                      : 'Not enough Gold.',
                 { spellId: spell.id },
               ),
             };
@@ -1921,11 +2238,8 @@ function advanceRaider(state: GameState, active: ActiveRaid): void {
   };
   state.raidReports.set(active.id, active.report);
   state.day += 1;
-  state.player.energy = Math.min(10, state.player.energy + 1);
-  state.player.mana = Math.min(
-    10,
-    state.player.mana + 1 + heroClassFor(state.player.classId).manaPerNight,
-  );
+  state.player.energy = Math.min(10, state.player.energy + heroEnergyPerNight(state));
+  state.player.mana = Math.min(10, state.player.mana + 1 + heroManaPerNight(state));
   state.threat = Math.max(0, Math.min(100, state.threat + active.raiderCount - active.defeated));
   state.dungeon.reputation = Math.max(0, Math.min(500, state.dungeon.reputation + reputationChange));
   state.rank = state.dungeon.reputation >= 200 ? 2 : 1;
@@ -1947,6 +2261,8 @@ function addPlayerExperience(state: GameState, amount: number): void {
     }
     state.player.experience -= threshold;
     state.player.level += 1;
+    state.player.statPoints += STAT_POINTS_PER_LEVEL;
+    state.player.skillPoints += SKILL_POINTS_PER_LEVEL;
   }
 }
 
@@ -1958,9 +2274,7 @@ function resolveCapture(state: GameState, choice: unknown) {
   }
   const baseExperienceReward = choice === 'kiss' ? 20 : 30;
   const experienceReward = Math.floor(
-    baseExperienceReward *
-      (100 + heroClassFor(state.player.classId).captureExperienceBonusPercent) /
-      100,
+    baseExperienceReward * (100 + heroCaptureExperienceBonusPercent(state)) / 100,
   );
   const goldReward = choice === 'kiss' ? 75n : 0n;
   let capturedRoomId: string | null = null;
@@ -2223,7 +2537,9 @@ function castRaidSpell(state: GameState, spellId: unknown) {
   if (state.player.mana < spell.manaCost) {
     throw new Error('Not enough Mana.');
   }
-  active.sim.castSpell(state.dungeon, active.raid, spellId);
+  active.sim.castSpell(state.dungeon, active.raid, spellId, {
+    magnitudeBonusPercent: spellMagnitudeBonusPercent(state, spellId),
+  });
   state.player.mana -= spell.manaCost;
   state.dungeon.version += 1;
   resolveCurrentRaidStep(state);
@@ -2241,7 +2557,7 @@ function shadowStrike(state: GameState) {
   if (state.player.energy < 1) {
     throw new Error('Not enough Energy for a shadow strike.');
   }
-  active.sim.shadowStrike(active.raid, 16);
+  active.sim.shadowStrike(active.raid, shadowStrikeDamage(state));
   state.player.energy -= 1;
   active.demonAlly = active.raid.demonAlly;
   state.pendingDemon = active.demonAlly;
@@ -2328,10 +2644,9 @@ export function resolveEndDay(state: GameState) {
   }
   const eventRng = new SeededRandom(state.day * 104_729 + state.dungeon.version);
   state.dayEvent = dayEvents[Math.floor(eventRng.next() * dayEvents.length)]!;
-  const heroClass = heroClassFor(state.player.classId);
   const economy = state.services.economy.resolve(
     state.dungeon,
-    heroClass.upkeepDiscountPercent,
+    heroUpkeepDiscountPercent(state),
   );
   const eventIncome =
     (economy.income * BigInt(state.dayEvent.incomeBonusPercent)) / 100n;
@@ -2484,8 +2799,12 @@ export function applyGlobalAction(
       throw new Error('Choose an unlearned spell from the Arcane Emporium.');
     }
     const cost = SPELL_COSTS[spellId];
-    if (cost === undefined || !spells.some((spell) => spell.id === spellId)) {
+    const spell = spells.find((item) => item.id === spellId);
+    if (cost === undefined || spell === undefined) {
       throw new Error('Spell offer not found.');
+    }
+    if (state.player.level < spell.requiredLevel) {
+      throw new Error(`Learning this spell requires level ${spell.requiredLevel}.`);
     }
     if (state.dungeon.gold < cost) {
       throw new Error('Not enough Gold.');
@@ -2522,11 +2841,100 @@ export function applyGlobalAction(
       }
       state.preparedSpellIds.delete(spellId);
     } else {
-      if (state.preparedSpellIds.size >= MAX_PREPARED_SPELLS) {
-        throw new Error(`Prepare no more than ${MAX_PREPARED_SPELLS} spells.`);
+      if (state.preparedSpellIds.size >= heroPreparedSpellLimit(state)) {
+        throw new Error(`Prepare no more than ${heroPreparedSpellLimit(state)} spells.`);
       }
       state.preparedSpellIds.add(spellId);
     }
+  } else if (actionId === 'allocate-stat') {
+    const stat = payload.stat;
+    if (stat !== 'might' && stat !== 'cunning' && stat !== 'arcane') {
+      throw new TypeError('Choose a valid stat to improve.');
+    }
+    if (state.player.statPoints < 1) {
+      throw new Error('No Stat Points are available. Level up to gain more.');
+    }
+    state.player.stats[stat] += 1;
+    state.player.statPoints -= 1;
+  } else if (actionId === 'unlock-skill' || actionId === 'upgrade-skill') {
+    const skillId = payload.skillId;
+    if (typeof skillId !== 'string' || skillById(skillId) === undefined) {
+      throw new TypeError('Choose a valid skill.');
+    }
+    const skill = skillById(skillId)!;
+    const rank = state.player.skills[skillId] ?? 0;
+    if (actionId === 'unlock-skill') {
+      if (rank >= 1) {
+        throw new Error('This skill is already unlocked.');
+      }
+      if (!skillAvailableForHero(state, skillId)) {
+        throw new Error(
+          skill.classId !== 'any' && skill.classId !== state.player.classId
+            ? `Requires the ${heroClassFor(skill.classId as HeroClassId).title} class.`
+            : `Requires level ${skill.requiredLevel}.`,
+        );
+      }
+      if (state.player.skillPoints < 1) {
+        throw new Error('No Skill Points are available. Level up to gain more.');
+      }
+      state.player.skills[skillId] = 1;
+      state.player.skillPoints -= 1;
+    } else {
+      if (rank < 1) {
+        throw new Error('Unlock this skill before improving it.');
+      }
+      if (rank >= skill.maxRank) {
+        throw new Error('This skill already reached its maximum rank.');
+      }
+      if (state.player.skillPoints < 1) {
+        throw new Error('No Skill Points are available. Level up to gain more.');
+      }
+      state.player.skills[skillId] = rank + 1;
+      state.player.skillPoints -= 1;
+    }
+  } else if (actionId === 'equip-skill' || actionId === 'unequip-skill') {
+    const skillId = payload.skillId;
+    if (typeof skillId !== 'string' || (state.player.skills[skillId] ?? 0) < 1) {
+      throw new Error('Only unlocked skills can be equipped.');
+    }
+    if (actionId === 'equip-skill') {
+      if (state.player.equippedSkillIds.includes(skillId)) {
+        throw new Error('This skill is already equipped.');
+      }
+      if (state.player.equippedSkillIds.length >= MAX_EQUIPPED_SKILLS) {
+        throw new Error(`Equip no more than ${MAX_EQUIPPED_SKILLS} skills.`);
+      }
+      state.player.equippedSkillIds.push(skillId);
+    } else {
+      state.player.equippedSkillIds = state.player.equippedSkillIds.filter((id) => id !== skillId);
+    }
+  } else if (actionId === 'set-portrait') {
+    const portraitId = payload.portraitId;
+    if (typeof portraitId !== 'string' || portraitById(portraitId) === undefined) {
+      throw new TypeError('Choose a valid portrait.');
+    }
+    state.player.portraitId = portraitId;
+  } else if (actionId === 'upgrade-spell') {
+    const spellId = payload.spellId;
+    if (typeof spellId !== 'string' || !state.knownSpellIds.has(spellId)) {
+      throw new Error('Only learned spells can be improved.');
+    }
+    const spell = spells.find((item) => item.id === spellId);
+    if (spell === undefined) {
+      throw new Error('Spell offer not found.');
+    }
+    const rank = spellRankFor(state, spellId);
+    if (rank >= MAX_SPELL_RANK) {
+      throw new Error('This spell already reached its maximum rank.');
+    }
+    if (state.player.level < spell.requiredLevel) {
+      throw new Error(`Improving this spell requires level ${spell.requiredLevel}.`);
+    }
+    if (state.dungeon.gold < SPELL_UPGRADE_COST) {
+      throw new Error('Not enough Gold.');
+    }
+    state.services.ledger.apply(state.dungeon, -SPELL_UPGRADE_COST, `upgrade-spell:${spellId}`);
+    state.player.spellRanks[spellId] = rank + 1;
   } else if (actionId === 'assign-slave-job') {
     const slaveId = payload.slaveId;
     const job = payload.job;

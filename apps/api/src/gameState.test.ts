@@ -6,12 +6,14 @@ import {
   applyRoomAction,
   createGameState,
   dungeonDto,
+  exportSave,
   getRaidReport,
   listDungeonRoomDtos,
   listRaidReports,
   listSlaveDtos,
   listSlaveRoomDtos,
   resolveEndDay,
+  restoreSave,
   townDto,
   townLocationDto,
 } from './gameState.js';
@@ -307,6 +309,18 @@ describe('game state and room actions', () => {
     const state = createGameState();
     startReadyGame(state);
     applyGlobalAction(state, 'open-town');
+    const lockedEmporium = requireValue(townDto(state).locations.find(
+      (location) => location.id === 'arcane-emporium',
+    ));
+    applyGlobalAction(state, lockedEmporium.action.id, lockedEmporium.action.payload);
+    const lockedOffer = requireValue(townLocationDto(state).offers?.find(
+      (offer) => offer.id === 'siren-call',
+    ));
+    expect(lockedOffer.action.enabled).toBe(false);
+    expect(lockedOffer.action.disabledReason).toBe('Requires level 2.');
+    applyGlobalAction(state, 'main-menu');
+    state.player.level = 2;
+    applyGlobalAction(state, 'open-town');
     const arcaneEmporium = requireValue(townDto(state).locations.find(
       (location) => location.id === 'arcane-emporium',
     ));
@@ -390,5 +404,284 @@ describe('game state and room actions', () => {
 
     applyGlobalAction(state, 'back-to-amenities');
     expect(dungeonDto(state).view).toBe('amenities');
+  });
+});
+
+describe('character management', () => {
+  function enterPlayerQuarters(state: ReturnType<typeof createGameState>): void {
+    applyGlobalAction(state, 'open-amenities');
+    const quarters = requireValue(amenitiesDto(state).find(
+      (amenity) => amenity.id === 'player-quarters',
+    ));
+    applyGlobalAction(state, quarters.action.id, quarters.action.payload);
+  }
+
+  it('exposes stats, portraits, skills and progression points in the hero view', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const hero = requireValue(dungeonDto(state).hero);
+
+    expect(hero).toMatchObject({
+      name: 'Loki',
+      classId: 'warden',
+      level: 1,
+      experience: 0,
+      experienceToNextLevel: 100,
+      statPoints: 0,
+      skillPoints: 0,
+      portrait: { id: null, url: null },
+    });
+    expect(hero.stats.map((stat) => stat.id)).toEqual(['might', 'cunning', 'arcane']);
+    expect(hero.stats.every((stat) => stat.value === 2)).toBe(true);
+    expect(hero.portraits.find((portrait) => portrait.id === 'knight')).toMatchObject({
+      url: '/images/classes/knight/average/0.webp',
+      selected: false,
+      action: expect.objectContaining({ id: 'set-portrait', enabled: true }),
+    });
+    const lockedSkill = requireValue(hero.skills.find((skill) => skill.id === 'iron-logistics'));
+    expect(lockedSkill).toMatchObject({
+      unlocked: false,
+      equipped: false,
+      rank: 0,
+      maxRank: 3,
+      requiredLevel: 2,
+    });
+    expect(lockedSkill.actions[0]).toMatchObject({
+      id: 'unlock-skill',
+      enabled: false,
+      disabledReason: 'Requires level 2.',
+    });
+  });
+
+  it('grants stat and skill points on level up and allocates them to stats', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    expect(() => applyGlobalAction(state, 'allocate-stat', { stat: 'might' })).toThrow(
+      'No Stat Points are available. Level up to gain more.',
+    );
+
+    state.player.experience = 90;
+    resolveEndDay(state);
+    state.activeRaid!.raid.raider.hp = 0;
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
+    applyGlobalAction(state, 'return-to-dungeon');
+
+    expect(dungeonDto(state).hero).toMatchObject({
+      level: 2,
+      statPoints: 2,
+      skillPoints: 1,
+    });
+    const mightAction = requireValue(
+      dungeonDto(state).hero?.stats.find((stat) => stat.id === 'might'),
+    ).action;
+    applyGlobalAction(state, mightAction.id, mightAction.payload);
+    expect(state.player.stats.might).toBe(3);
+    expect(state.player.statPoints).toBe(1);
+    expect(() => applyGlobalAction(state, 'allocate-stat', { stat: 'charisma' })).toThrow(
+      'Choose a valid stat to improve.',
+    );
+  });
+
+  it('unlocks, improves and equips class-gated skills with skill points', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    expect(() => applyGlobalAction(state, 'unlock-skill', { skillId: 'mana-wellspring' })).toThrow(
+      'Requires the Arcanist class.',
+    );
+    expect(() => applyGlobalAction(state, 'unlock-skill', { skillId: 'iron-logistics' })).toThrow(
+      'Requires level 2.',
+    );
+
+    state.player.classId = 'arcanist';
+    state.player.level = 5;
+    state.player.skillPoints = 5;
+    applyGlobalAction(state, 'unlock-skill', { skillId: 'mana-wellspring' });
+    expect(state.player.skills['mana-wellspring']).toBe(1);
+    applyGlobalAction(state, 'upgrade-skill', { skillId: 'mana-wellspring' });
+    expect(state.player.skills['mana-wellspring']).toBe(2);
+    expect(state.player.skillPoints).toBe(3);
+    expect(() => applyGlobalAction(state, 'upgrade-skill', { skillId: 'mana-wellspring' })).toThrow(
+      'This skill already reached its maximum rank.',
+    );
+
+    applyGlobalAction(state, 'unlock-skill', { skillId: 'arcane-breadth' });
+    applyGlobalAction(state, 'unlock-skill', { skillId: 'shadow-resonance' });
+    applyGlobalAction(state, 'unlock-skill', { skillId: 'iron-logistics' });
+    applyGlobalAction(state, 'equip-skill', { skillId: 'mana-wellspring' });
+    applyGlobalAction(state, 'equip-skill', { skillId: 'arcane-breadth' });
+    applyGlobalAction(state, 'equip-skill', { skillId: 'shadow-resonance' });
+    expect(state.player.equippedSkillIds).toHaveLength(3);
+    expect(() => applyGlobalAction(state, 'equip-skill', { skillId: 'iron-logistics' })).toThrow(
+      'Equip no more than 3 skills.',
+    );
+
+    applyGlobalAction(state, 'unequip-skill', { skillId: 'arcane-breadth' });
+    expect(state.player.equippedSkillIds).toEqual(['mana-wellspring', 'shadow-resonance']);
+    applyGlobalAction(state, 'equip-skill', { skillId: 'arcane-breadth' });
+    expect(() => applyGlobalAction(state, 'equip-skill', { skillId: 'stern-command' })).toThrow(
+      'Only unlocked skills can be equipped.',
+    );
+  });
+
+  it('applies equipped skill effects and stat bonuses after the night raid', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.player.classId = 'tactician';
+    state.player.level = 3;
+    state.player.skillPoints = 3;
+    applyGlobalAction(state, 'unlock-skill', { skillId: 'deep-focus' });
+    applyGlobalAction(state, 'upgrade-skill', { skillId: 'deep-focus' });
+    applyGlobalAction(state, 'equip-skill', { skillId: 'deep-focus' });
+
+    resolveEndDay(state);
+    finishActiveRaid(state);
+    expect(state.player.energy).toBe(4);
+
+    const captureState = createGameState();
+    startReadyGame(captureState);
+    captureState.player.level = 2;
+    captureState.player.stats.cunning = 4;
+    captureState.player.skillPoints = 3;
+    applyGlobalAction(captureState, 'unlock-skill', { skillId: 'hunters-instinct' });
+    applyGlobalAction(captureState, 'upgrade-skill', { skillId: 'hunters-instinct' });
+    applyGlobalAction(captureState, 'upgrade-skill', { skillId: 'hunters-instinct' });
+    applyGlobalAction(captureState, 'equip-skill', { skillId: 'hunters-instinct' });
+    resolveEndDay(captureState);
+    captureState.activeRaid!.raid.raider.hp = 0;
+    applyGlobalAction(captureState, 'advance-raid');
+    applyGlobalAction(captureState, 'resolve-capture', { choice: 'enslave' });
+    expect(captureState.activeRaid!.defeatedRaiders[0]?.experienceReward).toBe(40);
+  });
+
+  it('sets and validates the hero portrait', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyGlobalAction(state, 'set-portrait', { portraitId: 'knight' });
+    expect(state.player.portraitId).toBe('knight');
+    expect(dungeonDto(state).hero?.portrait).toEqual({
+      id: 'knight',
+      url: '/images/classes/knight/average/0.webp',
+    });
+    expect(() => applyGlobalAction(state, 'set-portrait', { portraitId: 'unknown' })).toThrow(
+      'Choose a valid portrait.',
+    );
+  });
+
+  it('improves learned spells with gold up to their maximum rank', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.player.level = 2;
+    applyGlobalAction(state, 'open-town');
+    const emporium = requireValue(townDto(state).locations.find(
+      (location) => location.id === 'arcane-emporium',
+    ));
+    applyGlobalAction(state, emporium.action.id, emporium.action.payload);
+    const offer = requireValue(townLocationDto(state).offers?.find(
+      (item) => item.id === 'siren-call',
+    ));
+    applyGlobalAction(state, offer.action.id, offer.action.payload);
+
+    enterPlayerQuarters(state);
+    const entry = requireValue(
+      amenityDetailDto(state).spellbook?.find((spell) => spell.id === 'siren-call'),
+    );
+    expect(entry).toMatchObject({ known: true, rank: 1, maxRank: 3, requiredLevel: 2 });
+    expect(entry.upgradeAction).toMatchObject({ id: 'upgrade-spell', enabled: true });
+    const goldBefore = state.dungeon.gold;
+    applyGlobalAction(state, 'upgrade-spell', { spellId: 'siren-call' });
+    expect(state.player.spellRanks['siren-call']).toBe(2);
+    expect(state.dungeon.gold).toBe(goldBefore - 250n);
+
+    state.player.spellRanks['siren-call'] = 3;
+    const maxed = requireValue(
+      amenityDetailDto(state).spellbook?.find((spell) => spell.id === 'siren-call'),
+    );
+    expect(maxed.upgradeAction.enabled).toBe(false);
+    expect(() => applyGlobalAction(state, 'upgrade-spell', { spellId: 'siren-call' })).toThrow(
+      'This spell already reached its maximum rank.',
+    );
+    expect(() => applyGlobalAction(state, 'upgrade-spell', { spellId: 'frailty' })).toThrow(
+      'Only learned spells can be improved.',
+    );
+  });
+
+  it('extends prepared spell slots with the arcane-breadth skill', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.player.classId = 'arcanist';
+    state.player.level = 4;
+    state.player.skillPoints = 1;
+    state.knownSpellIds = new Set([
+      'ember-bolt',
+      'mending-light',
+      'siren-call',
+      'binding-word',
+      'war-chant',
+      'frailty',
+    ]);
+    applyGlobalAction(state, 'unlock-skill', { skillId: 'arcane-breadth' });
+    applyGlobalAction(state, 'equip-skill', { skillId: 'arcane-breadth' });
+    enterPlayerQuarters(state);
+
+    for (const spellId of ['siren-call', 'binding-word', 'war-chant']) {
+      const entry = requireValue(
+        amenityDetailDto(state).spellbook?.find((spell) => spell.id === spellId),
+      );
+      applyGlobalAction(state, entry.action.id, entry.action.payload);
+    }
+    expect(state.preparedSpellIds.size).toBe(5);
+    const frailty = requireValue(
+      amenityDetailDto(state).spellbook?.find((spell) => spell.id === 'frailty'),
+    );
+    expect(frailty.action.enabled).toBe(false);
+    expect(frailty.action.disabledReason).toBe('Prepare no more than 5 spells.');
+  });
+
+  it('keeps character progression through a save round trip', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.player.level = 5;
+    state.player.stats = { might: 4, cunning: 3, arcane: 5 };
+    state.player.statPoints = 2;
+    state.player.skillPoints = 1;
+    state.player.skills = { 'iron-logistics': 2 };
+    state.player.equippedSkillIds = ['iron-logistics'];
+    state.player.portraitId = 'knight';
+    state.player.spellRanks = { 'ember-bolt': 2 };
+
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(restored.player).toMatchObject({
+      level: 5,
+      statPoints: 2,
+      skillPoints: 1,
+      skills: { 'iron-logistics': 2 },
+      equippedSkillIds: ['iron-logistics'],
+      portraitId: 'knight',
+      spellRanks: { 'ember-bolt': 2 },
+    });
+    expect(restored.player.stats).toEqual({ might: 4, cunning: 3, arcane: 5 });
+
+    const legacy = JSON.parse(exportSave(state)) as Record<string, unknown>;
+    const legacyPlayer = legacy.player as Record<string, unknown>;
+    for (const field of [
+      'stats',
+      'statPoints',
+      'skillPoints',
+      'skills',
+      'equippedSkillIds',
+      'portraitId',
+      'spellRanks',
+    ]) {
+      delete legacyPlayer[field];
+    }
+    const migrated = restoreSave(createGameState(), JSON.stringify(legacy));
+    expect(migrated.player.stats).toEqual({ might: 2, cunning: 2, arcane: 2 });
+    expect(migrated.player.statPoints).toBe(0);
+    expect(migrated.player.skillPoints).toBe(0);
+    expect(migrated.player.skills).toEqual({});
+    expect(migrated.player.equippedSkillIds).toEqual([]);
+    expect(migrated.player.portraitId).toBeNull();
+    expect(migrated.player.spellRanks).toEqual({});
   });
 });
