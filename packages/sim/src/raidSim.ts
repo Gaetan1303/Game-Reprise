@@ -371,7 +371,12 @@ export class RaidSim {
     }
   }
 
-  castSpell(dungeon: Dungeon, raid: RaidState, spellId: string): void {
+  castSpell(
+    dungeon: Dungeon,
+    raid: RaidState,
+    spellId: string,
+    options: Readonly<{ magnitudeBonusPercent?: number }> = {},
+  ): void {
     if (raid.complete || this.world.blocked !== null) {
       throw new Error('The raid is not accepting spells right now.');
     }
@@ -390,6 +395,7 @@ export class RaidSim {
     if (room === undefined) {
       throw new Error(`Raid references unknown room ${raid.enteredRoomId}`);
     }
+    const magnitude = spell.magnitude * (100 + (options.magnitudeBonusPercent ?? 0)) / 100;
     const monster = room.occupants.find((occupant) => occupant.kind === 'monster');
     if (spell.effect === 'heal' || spell.effect === 'buff') {
       if (monster?.kind !== 'monster' || monster.hp <= 0) {
@@ -405,7 +411,7 @@ export class RaidSim {
       if (spell.effect === 'buff') {
         monster.effects.push({
           id: 'buff',
-          magnitude: spell.magnitude,
+          magnitude,
           endsAt: this.world.tick + spell.durationTicks,
         });
       }
@@ -417,7 +423,7 @@ export class RaidSim {
       const target = monster!;
       const definition = monsters.find((item) => item.id === target.monsterId)!;
       const previousHp = target.hp;
-      target.hp = Math.min(definition.hp, previousHp + spell.magnitude);
+      target.hp = Math.min(definition.hp, previousHp + magnitude);
       this.emit('SPELL_CAST', {
         spellId: spell.id,
         effect: spell.effect,
@@ -429,7 +435,7 @@ export class RaidSim {
 
     if (spell.effect === 'damage') {
       const previousHp = raid.raider.hp;
-      const damage = resistanceAdjusted(spell.magnitude, raid.raider.resistances.damage);
+      const damage = resistanceAdjusted(magnitude, raid.raider.resistances.damage);
       raid.raider.hp = Math.max(0, previousHp - damage);
       this.emit('SPELL_CAST', {
         spellId: spell.id,
@@ -439,7 +445,7 @@ export class RaidSim {
       }, raid.raider);
     } else if (spell.effect === 'lust') {
       const previousLust = raid.raider.lust;
-      const lust = resistanceAdjusted(spell.magnitude, raid.raider.resistances.lust);
+      const lust = resistanceAdjusted(magnitude, raid.raider.resistances.lust);
       raid.raider.lust = Math.min(raid.raider.maxLust, previousLust + lust);
       this.emit('SPELL_CAST', {
         spellId: spell.id,
@@ -448,7 +454,7 @@ export class RaidSim {
         lust: raid.raider.lust - previousLust,
       }, raid.raider);
     } else if (spell.effect === 'control') {
-      const control = spell.magnitude * (100 - raid.raider.resistances.control) / 100;
+      const control = magnitude * (100 - raid.raider.resistances.control) / 100;
       if (control > 0) {
         raid.raider.statuses.push({
           id: 'stun',
@@ -469,13 +475,13 @@ export class RaidSim {
           spellId: spell.id,
           effect: spell.effect,
           target: monster!.monsterId,
-          magnitude: spell.magnitude,
+          magnitude,
           durationTicks: spell.durationTicks,
         },
         raid.raider,
       );
     } else {
-      const debuff = spell.magnitude * (100 - raid.raider.resistances.control) / 100;
+      const debuff = magnitude * (100 - raid.raider.resistances.control) / 100;
       if (debuff > 0) {
         raid.raider.statuses.push({
           id: 'debuff',

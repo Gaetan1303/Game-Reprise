@@ -185,6 +185,89 @@ h2 {
   margin: 0;
 }
 
+.hero-portrait-preview {
+  border: 1px solid #49414e;
+  border-radius: 10px;
+  height: 180px;
+  object-fit: cover;
+  width: 100%;
+}
+
+.hero-progression {
+  color: #d7cbd7;
+  font-size: 0.95rem;
+  margin-top: 18px;
+}
+
+.hero-stat-list {
+  display: grid;
+  gap: 12px;
+}
+
+.hero-stat-row {
+  align-items: center;
+  background: #1b1b24;
+  border: 1px solid #49414e;
+  border-radius: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 14px 16px;
+}
+
+.hero-stat-info h3 {
+  margin-bottom: 4px;
+}
+
+.hero-stat-info p {
+  color: #c7c1ce;
+  margin: 0;
+}
+
+.skill-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.skill-status {
+  color: #a99fb4;
+  font-size: 0.9rem;
+}
+
+.portrait-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+}
+
+.portrait-option {
+  background: #1b1b24;
+  border: 1px solid #49414e;
+  border-radius: 10px;
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  text-align: center;
+}
+
+.portrait-option.is-selected {
+  border-color: #b08ad1;
+}
+
+.portrait-option img {
+  border-radius: 8px;
+  height: 140px;
+  object-fit: cover;
+  width: 100%;
+}
+
+.portrait-option p {
+  color: #d7cbd7;
+  margin: 0;
+}
+
 .save-load-controls {
   display: flex;
   flex-wrap: wrap;

@@ -191,6 +191,46 @@ describe('RaidSim', () => {
     expect(() => sim.castSpell(dungeon, raid, 'ember-bolt')).toThrow('cooldown');
   });
 
+  it('scales spell magnitude with a bonus percentage', () => {
+    const goblin = monsters.find((monster) => monster.id === 'goblin-guard')!;
+    const room: Room = {
+      id: 'guard',
+      dungeonId: 'd1',
+      kind: 'monster_den',
+      title: 'Guard Room',
+      tier: 1,
+      occupants: [{
+        kind: 'monster',
+        id: 'goblin-1',
+        monsterId: goblin.id,
+        hp: 100,
+        attack: goblin.initiative,
+        effects: [],
+      }],
+      mediaId: null,
+      x: 0,
+      y: 0,
+    };
+    const dungeon = createDungeon('d1', 'Test', 1_000n, [room]);
+    const world = new World({ next: (() => { let id = 0; return () => `event-${id++}`; })() });
+    const sim = new RaidSim(
+      world,
+      createOccupantPolicies(new Map(monsters.map((monster) => [monster.id, monster.behavior]))),
+      { next: () => 0 },
+      [],
+    );
+    const raid = createRaidState(['guard'], 40);
+    raid.spells = spells;
+
+    sim.step(dungeon, raid);
+    sim.castSpell(dungeon, raid, 'ember-bolt', { magnitudeBonusPercent: 50 });
+
+    expect(world.events.find((event) => event.type === 'SPELL_CAST')?.payload).toMatchObject({
+      spellId: 'ember-bolt',
+      damage: 21,
+    });
+  });
+
   it('applies raider resistances to damage and lust spells', () => {
     const goblin = monsters.find((monster) => monster.id === 'goblin-guard')!;
     const room: Room = {
