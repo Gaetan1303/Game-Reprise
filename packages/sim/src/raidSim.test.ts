@@ -70,8 +70,13 @@ describe('RaidSim', () => {
         kind: 'monster',
         id: 'sentinel-1',
         monsterId: sentinel.id,
+        level: 1,
+        experience: 0,
+        evolutionId: null,
         hp: sentinel.hp,
-        attack: sentinel.initiative,
+        attack: 12,
+        combatStyle: sentinel.combatStyle,
+        lustAttack: sentinel.lustAttack,
         effects: [],
       }],
       mediaId: null,
@@ -84,17 +89,65 @@ describe('RaidSim', () => {
       new Map(monsters.map((monster) => [monster.id, monster.behavior])),
     );
     const sim = new RaidSim(world, policies, { next: () => 0 }, []);
-    const raid = createRaidState(['guard'], 5);
+    const raid = createRaidState(['guard'], 40);
 
     const events = sim.run(dungeon, raid);
 
     expect(raid.complete).toBe(true);
+    expect(raid.captured).toBe(true);
+    expect(raid.round).toBe(4);
     expect(events.filter((event) => event.type === 'MONSTER_ATTACKED').map((event) => event.tick)).toEqual([
+      1,
+      2,
       3,
-      6,
-      9,
+      4,
     ]);
     expect(events.at(-1)?.type).toBe('RAID_DEFEATED');
+  });
+
+  it('gates the raider damage with the monster behavior cadence', () => {
+    const goblin = monsters.find((monster) => monster.id === 'goblin-guard')!;
+    const rooms: Room[] = ['first', 'second'].map((id) => ({
+      id,
+      dungeonId: 'd1',
+      kind: 'monster_den',
+      title: 'Guard Room',
+      tier: 1,
+      occupants: [{
+        kind: 'monster',
+        id: `goblin-${id}`,
+        monsterId: goblin.id,
+        level: 1,
+        experience: 0,
+        evolutionId: null,
+        hp: goblin.hp,
+        attack: 3,
+        combatStyle: goblin.combatStyle,
+        lustAttack: goblin.lustAttack,
+        effects: [],
+      }],
+      mediaId: null,
+      x: 0,
+      y: 0,
+    }));
+    const dungeon = createDungeon('d1', 'Test', 1_000n, rooms);
+    const world = new World({ next: (() => { let id = 0; return () => `event-${id++}`; })() });
+    const sim = new RaidSim(
+      world,
+      createOccupantPolicies(new Map(monsters.map((monster) => [monster.id, monster.behavior]))),
+      { next: () => 0 },
+      [],
+    );
+    const raid = createRaidState(['first', 'second']);
+
+    const events = sim.run(dungeon, raid);
+
+    const wins = events.filter((event) => event.type === 'RAIDER_WINS_ROUND');
+    expect(wins).toHaveLength(1);
+    expect(wins[0]?.tick).toBe(2);
+    expect(wins[0]?.payload).toMatchObject({ monsterId: 'goblin-guard', damage: 8 });
+    expect(raid.complete).toBe(true);
+    expect(events.some((event) => event.type === 'MONSTER_DEFEATED')).toBe(false);
   });
 
   it('triggers an entry trap before the room monster attacks', () => {
@@ -125,8 +178,13 @@ describe('RaidSim', () => {
           kind: 'monster',
           id: 'goblin-1',
           monsterId: monster.id,
+          level: 1,
+          experience: 0,
+          evolutionId: null,
           hp: 100,
-          attack: monster.initiative,
+          attack: 12,
+          combatStyle: monster.combatStyle,
+          lustAttack: monster.lustAttack,
           effects: [],
         },
       ],
@@ -161,8 +219,13 @@ describe('RaidSim', () => {
         kind: 'monster',
         id: 'goblin-1',
         monsterId: goblin.id,
-        hp: goblin.hp,
-        attack: goblin.initiative,
+        level: 1,
+        experience: 0,
+        evolutionId: null,
+        hp: 40,
+        attack: 12,
+        combatStyle: goblin.combatStyle,
+        lustAttack: goblin.lustAttack,
         effects: [],
       }],
       mediaId: null,
@@ -175,20 +238,36 @@ describe('RaidSim', () => {
       new Map(monsters.map((monster) => [monster.id, monster.behavior])),
     );
     const sim = new RaidSim(world, policies, { next: () => 0 }, []);
-    const raid = createRaidState(['guard'], 40);
+    const raid = createRaidState(['guard'], 60);
     raid.spells = spells;
 
     sim.step(dungeon, raid);
-    expect(room.occupants[0]?.kind === 'monster' && room.occupants[0].hp).toBe(37);
+    expect(raid.raider.hp).toBe(48);
+    expect(room.occupants[0]?.kind === 'monster' && room.occupants[0].hp).toBe(40);
+    expect(raid.enteredRoomId).toBe('guard');
 
+    sim.castSpell(dungeon, raid, 'ember-bolt');
+    expect(raid.raider.hp).toBe(34);
+    expect(() => sim.castSpell(dungeon, raid, 'ember-bolt')).toThrow('bonus action');
+
+    sim.step(dungeon, raid);
+    expect(raid.raider.hp).toBe(22);
     sim.castSpell(dungeon, raid, 'mending-light');
     expect(room.occupants[0]?.kind === 'monster' && room.occupants[0].hp).toBe(45);
+
+    sim.step(dungeon, raid);
+    expect(raid.raider.hp).toBe(10);
     sim.castSpell(dungeon, raid, 'ember-bolt');
 
-    expect(raid.raider.hp).toBe(26);
-    expect(world.events.filter((event) => event.type === 'SPELL_CAST')).toHaveLength(2);
-    expect(world.events.some((event) => event.type === 'RAIDER_ATTACKED')).toBe(true);
-    expect(() => sim.castSpell(dungeon, raid, 'ember-bolt')).toThrow('cooldown');
+    expect(raid.complete).toBe(true);
+    expect(raid.captured).toBe(true);
+    expect(world.events.filter((event) => event.type === 'SPELL_CAST')).toHaveLength(3);
+    expect(world.events.filter((event) => event.type === 'MONSTER_ATTACKED').map((event) => event.tick)).toEqual([
+      1,
+      2,
+      3,
+    ]);
+    expect(world.events.at(-1)?.type).toBe('RAID_DEFEATED');
   });
 
   it('scales spell magnitude with a bonus percentage', () => {
@@ -203,8 +282,13 @@ describe('RaidSim', () => {
         kind: 'monster',
         id: 'goblin-1',
         monsterId: goblin.id,
+        level: 1,
+        experience: 0,
+        evolutionId: null,
         hp: 100,
-        attack: goblin.initiative,
+        attack: 12,
+        combatStyle: goblin.combatStyle,
+        lustAttack: goblin.lustAttack,
         effects: [],
       }],
       mediaId: null,
@@ -219,12 +303,14 @@ describe('RaidSim', () => {
       { next: () => 0 },
       [],
     );
-    const raid = createRaidState(['guard'], 40);
+    const raid = createRaidState(['guard'], 60);
     raid.spells = spells;
 
     sim.step(dungeon, raid);
+    expect(raid.raider.hp).toBe(48);
     sim.castSpell(dungeon, raid, 'ember-bolt', { magnitudeBonusPercent: 50 });
 
+    expect(raid.raider.hp).toBe(27);
     expect(world.events.find((event) => event.type === 'SPELL_CAST')?.payload).toMatchObject({
       spellId: 'ember-bolt',
       damage: 21,
@@ -243,8 +329,13 @@ describe('RaidSim', () => {
         kind: 'monster',
         id: 'goblin-1',
         monsterId: goblin.id,
+        level: 1,
+        experience: 0,
+        evolutionId: null,
         hp: 100,
-        attack: goblin.initiative,
+        attack: 12,
+        combatStyle: goblin.combatStyle,
+        lustAttack: goblin.lustAttack,
         effects: [],
       }],
       mediaId: null,
@@ -262,14 +353,21 @@ describe('RaidSim', () => {
     raid.spells = spells;
     sim.step(dungeon, raid);
 
+    expect(world.events.find((event) => event.type === 'MONSTER_ATTACKED')?.payload).toMatchObject({
+      amount: 6,
+    });
     const hpBefore = raid.raider.hp;
     sim.castSpell(dungeon, raid, 'ember-bolt');
+    expect(hpBefore - raid.raider.hp).toBe(7);
+
+    sim.step(dungeon, raid);
     const lustBefore = raid.raider.lust;
     sim.castSpell(dungeon, raid, 'siren-call');
+    expect(raid.raider.lust - lustBefore).toBe(11);
+
+    sim.step(dungeon, raid);
     sim.castSpell(dungeon, raid, 'binding-word');
 
-    expect(hpBefore - raid.raider.hp).toBe(7);
-    expect(raid.raider.lust - lustBefore).toBe(11);
     expect(raid.raider.statuses.some((status) => status.id === 'stun')).toBe(false);
     expect(world.events.at(-1)?.payload).toMatchObject({ status: 'resisted' });
   });
