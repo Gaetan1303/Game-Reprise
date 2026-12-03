@@ -15,6 +15,7 @@ export interface OccupantPolicy {
 }
 
 export interface MonsterCombatBehavior {
+  readonly style: 'physical' | 'lust' | 'arcane' | 'control';
   canAct(hp: number, tick: number): boolean;
   act(attack: number, targetHp: number): number;
 }
@@ -110,33 +111,13 @@ export function createOccupantPolicies(
       room.kind !== 'slave_room' &&
       !room.occupants.some((occupant) => occupant.kind === 'monster'),
     onRaidTick: (occupant, context) => {
-      if (occupant.kind !== 'monster' || occupant.hp <= 0 || context.raider.hp <= 0) {
+      if (occupant.kind !== 'monster') {
         return;
       }
-
-      const behavior = monsterBehaviors.get(occupant.monsterId);
-      if (behavior === undefined) {
+      if (!monsterBehaviors.has(occupant.monsterId)) {
         throw new Error(`No combat behavior is registered for monster ${occupant.monsterId}`);
       }
-      if (!behavior.canAct(occupant.hp, context.tick)) {
-        return;
-      }
-      const attackBonus = occupant.effects.reduce(
-        (bonus, effect) =>
-          effect.id === 'buff' && effect.endsAt > context.tick ? bonus + effect.magnitude : bonus,
-        0,
-      );
-      const previousHp = context.raider.hp;
-      const damage = resistanceAdjusted(
-        previousHp - behavior.act(occupant.attack + attackBonus, previousHp),
-        context.raider.resistances.damage,
-      );
-      context.raider.hp = Math.max(0, previousHp - damage);
-      context.emit('MONSTER_ATTACKED', {
-        roomId: context.room.id,
-        monsterId: occupant.monsterId,
-        damage,
-      });
+      occupant.effects = occupant.effects.filter((effect) => effect.endsAt > context.tick);
     },
     describe: (occupant) =>
       occupant.kind === 'monster' ? `${occupant.monsterId} (${occupant.hp} hp)` : '',

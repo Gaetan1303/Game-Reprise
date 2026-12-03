@@ -1,3 +1,5 @@
+export type CombatStyle = 'physical' | 'lust' | 'arcane' | 'control';
+
 export type RoomActionId =
   | 'arm-trap'
   | 'disarm-trap'
@@ -35,7 +37,8 @@ export interface RoomOccupantDto {
   hp?: number;
   attack?: number;
   effect?: string;
-  combatStyle?: 'physical' | 'arcane' | 'control';
+  combatStyle?: CombatStyle;
+  lustAttack?: number;
   magnitude?: number;
   evolution?: string;
   evolutions?: string[];
@@ -70,6 +73,7 @@ export interface SlaveDto {
   obedience: number;
   corruption: number;
   fatigue: number;
+  charmed?: boolean;
   actions: DungeonAction[];
 }
 
@@ -104,6 +108,7 @@ export type DungeonActionId =
   | 'set-difficulty'
   | 'open-raid-diary'
   | 'resolve-capture'
+  | 'raise-demon'
   | 'advance-raid'
   | 'cast-spell'
   | 'shadow-strike'
@@ -294,7 +299,8 @@ export interface RaidDefeatedRaiderDto {
   roomId: string | null;
   captured: boolean;
   capturedRoomId: string | null;
-  captureMethod: 'kiss' | 'enslave' | null;
+  captureMethod: 'kiss' | 'enslave' | 'charm' | 'demon' | null;
+  captureCause: 'lust' | 'health' | null;
   goldReward: string;
   experienceReward: number;
 }
@@ -352,6 +358,9 @@ export interface RaidViewDto {
   playerActionUsed: boolean;
   raiderLust: number;
   maxRaiderLust: number;
+  roundWinner: 'monster' | 'raider' | null;
+  violation: { monsterId: string; style: string; amount: number; text: string } | null;
+  captureCause: 'lust' | 'health' | null;
   raiderStatuses: RaidStatusDto[];
   steps: number;
   currentRoom: {
@@ -366,6 +375,7 @@ export interface RaidViewDto {
     hp: number;
     maxHp: number;
     attack: number;
+    lustAttack: number;
   } | null;
   blockedReason: string | null;
   complete: boolean;
@@ -446,6 +456,8 @@ function isOccupant(value: unknown): value is RoomOccupantDto {
       (typeof value.experienceToNextLevel === 'number' && value.experienceToNextLevel > 0)) &&
     (value.hp === undefined || (typeof value.hp === 'number' && value.hp >= 0)) &&
     (value.attack === undefined || (typeof value.attack === 'number' && value.attack >= 0)) &&
+    (value.lustAttack === undefined ||
+      (typeof value.lustAttack === 'number' && value.lustAttack >= 0)) &&
     (value.effect === undefined || typeof value.effect === 'string') &&
     (value.magnitude === undefined ||
       (typeof value.magnitude === 'number' && value.magnitude >= 0)) &&

@@ -1,7 +1,15 @@
+import type { MonsterDef } from '../../content/src/monsters.js';
 import type { SpellDef } from '../../content/src/spells.js';
 import { monsters } from '../../content/src/monsters.js';
 import type { DomainEvent } from './world.js';
-import { resistanceAdjusted, type Dungeon, type RaidActor, type Room } from '../../domain/src/models.js';
+import {
+  lustAdjusted,
+  resistanceAdjusted,
+  type Dungeon,
+  type Occupant,
+  type RaidActor,
+  type Room,
+} from '../../domain/src/models.js';
 import type { Rng } from '../../domain/src/ports.js';
 import { OccupantPolicyRegistry } from '../../domain/src/occupants.js';
 import type { SceneRule } from '../../content/src/scenes.js';
@@ -16,6 +24,7 @@ export interface DemonAlly {
   hp: number;
   maxHp: number;
   attack: number;
+  lustAttack: number;
   roomIndex: number;
 }
 
@@ -31,6 +40,9 @@ export interface RaidState {
   roomIndex: number;
   steps: number;
   round: number;
+  roundWinner: 'monster' | 'raider' | null;
+  violation: { monsterId: string; style: string; amount: number; text: string } | null;
+  captureCause: 'lust' | 'health' | null;
   playerActionUsed: boolean;
   raider: RaidActor;
   maxRaiderHp: number;
@@ -55,6 +67,9 @@ export function createRaidState(roomIds: readonly string[], hp = 100): RaidState
     roomIndex: 0,
     steps: 0,
     round: 0,
+    roundWinner: null,
+    violation: null,
+    captureCause: null,
     playerActionUsed: false,
     raider: {
       id: 'raider-1',
@@ -142,6 +157,44 @@ export class RaidSim {
     }
 
     raid.raider.statuses = raid.raider.statuses.filter((status) => status.endsAt > this.world.tick);
+
+    const demon = raid.demonAlly;
+    if (
+      demon !== null &&
+      demon.roomIndex === raid.roomIndex &&
+      raid.raider.hp > 0 &&
+      raid.raider.lust < raid.raider.maxLust
+    ) {
+      for (let exchange = 0; exchange < 32; exchange += 1) {
+        const lust = lustAdjusted(demon.lustAttack, raid.raider);
+        raid.raider.lust = Math.min(raid.raider.maxLust, raid.raider.lust + lust);
+        this.emit('DEMON_VIOLATES', {
+          roomId: room.id,
+          demonId: demon.id,
+          lust,
+        }, raid.raider);
+        if (raid.raider.lust >= raid.raider.maxLust) {
+          this.checkCapture(room, raid);
+          return;
+        }
+        const retaliation = Math.min(demon.hp, raid.raider.damage);
+        demon.hp -= retaliation;
+        this.emit('RAIDER_ATTACKED_DEMON', {
+          roomId: room.id,
+          demonId: demon.id,
+          damage: retaliation,
+        }, raid.raider);
+        if (demon.hp <= 0) {
+          raid.demonAlly = null;
+          this.emit('DEMON_DEFEATED', { roomId: room.id, demonId: demon.id }, raid.raider);
+          break;
+        }
+      }
+      if (raid.demonAlly !== null) {
+        return;
+      }
+    }
+
     const occupants = [...room.occupants].sort((left, right) => {
       const priority = (kind: typeof left.kind): number => kind === 'trap' ? 0 : kind === 'monster' ? 1 : 2;
       return priority(left.kind) - priority(right.kind) || left.id.localeCompare(right.id);
@@ -170,54 +223,23 @@ export class RaidSim {
           }
         }
       } else if (occupant.kind === 'monster') {
-        const previousHp = occupant.hp;
-        this.policies.get('monster').onRaidTick(occupant, {
-          room,
-          tick: this.world.tick,
-          roomEnteredAtTick: raid.roomEnteredAtTick,
-          phase: 'enemy_action',
-          raider: raid.raider,
-          emit: (type, payload) => this.emit(type, payload, raid.raider),
-        });
-        if (
-          previousHp > 0 &&
-          occupant.hp === 0
-        ) {
-          this.emit('MONSTER_DEFEATED', { roomId: room.id, monsterId: occupant.monsterId }, raid.raider);
-          tryTrigger(
-            this.world,
-            this.triggerContext(raid, room, 'monster_defeated'),
-            this.rng,
-            this.sceneRules,
-          );
-          if (this.world.blocked !== null) {
+        if (raid.raider.hp <= 0 || raid.raider.lust >= raid.raider.maxLust) {
+          continue;
+        }
+        const definition = monsters.find((item) => item.id === occupant.monsterId);
+        if (definition === undefined) {
+          throw new Error(`Unknown monster "${occupant.monsterId}".`);
+        }
+        const outcome = this.resolveRound(room, raid, occupant, definition);
+        if (outcome === 'blocked') {
+          this.checkCapture(room, raid);
+          if (raid.complete) {
             return;
           }
+          continue;
         }
-        if (raid.raider.hp > 0 && occupant.hp > 0 && !this.hasStatus(raid.raider, 'stun')) {
-          const weakness = raid.raider.statuses
-            .filter((status) => status.id === 'debuff' && status.endsAt > this.world.tick)
-            .reduce((total, status) => total + status.magnitude, 0);
-          const damage = Math.min(Math.max(1, raid.raider.damage * (1 - weakness)), occupant.hp);
-          occupant.hp -= damage;
-          this.emit('RAIDER_ATTACKED', {
-            roomId: room.id,
-            monsterId: occupant.monsterId,
-            damage,
-          }, raid.raider);
-          if (occupant.hp === 0) {
-            this.emit('MONSTER_DEFEATED', { roomId: room.id, monsterId: occupant.monsterId }, raid.raider);
-            tryTrigger(
-              this.world,
-              this.triggerContext(raid, room, 'monster_defeated'),
-              this.rng,
-              this.sceneRules,
-            );
-            if (this.world.blocked !== null) {
-              return;
-            }
-          }
-        }
+        this.advanceRoom(raid);
+        return;
       }
     }
 
@@ -261,65 +283,12 @@ export class RaidSim {
       }
     }
 
-    const demon = raid.demonAlly;
-    if (
-      demon !== null &&
-      demon.roomIndex === raid.roomIndex &&
-      raid.raider.hp > 0 &&
-      raid.raider.lust < raid.raider.maxLust
-    ) {
-      const demonDamage = resistanceAdjusted(demon.attack, raid.raider.resistances.damage);
-      raid.raider.hp = Math.max(0, raid.raider.hp - demonDamage);
-      this.emit('DEMON_ATTACKED', {
-        roomId: room.id,
-        demonId: demon.id,
-        damage: demonDamage,
-      }, raid.raider);
-      if (raid.raider.hp <= 0) {
-        raid.complete = true;
-        raid.captured = true;
-        this.emit('RAID_DEFEATED', { roomId: room.id, cause: 'demon' }, raid.raider);
-        return;
-      }
-      if (!this.hasStatus(raid.raider, 'stun')) {
-        const retaliation = Math.min(demon.hp, raid.raider.damage);
-        demon.hp -= retaliation;
-        this.emit('RAIDER_ATTACKED_DEMON', {
-          roomId: room.id,
-          demonId: demon.id,
-          damage: retaliation,
-        }, raid.raider);
-        if (demon.hp <= 0) {
-          raid.demonAlly = null;
-          this.emit('DEMON_DEFEATED', { roomId: room.id, demonId: demon.id }, raid.raider);
-        }
-      }
-      if (raid.demonAlly !== null) {
-        return;
-      }
-    }
-
-    if (raid.raider.hp <= 0 || raid.raider.lust >= raid.raider.maxLust) {
-      raid.complete = true;
-      raid.captured = true;
-      const capturedByLust = raid.raider.hp > 0 && raid.raider.lust >= raid.raider.maxLust;
-      this.emit(
-        raid.raider.hp <= 0 ? 'RAID_DEFEATED' : 'RAID_CAPTURED',
-        { roomId: room.id, capture: raid.raider.lust >= raid.raider.maxLust ? 'lust' : 'health' },
-        raid.raider,
-      );
-      if (capturedByLust) {
-        tryTrigger(
-          this.world,
-          this.triggerContext(raid, room, 'lust_capture'),
-          this.rng,
-          this.sceneRules,
-        );
-      }
+    this.checkCapture(room, raid);
+    if (raid.complete) {
       return;
     }
 
-    if (room.occupants.some((occupant) => occupant.kind === 'monster' && occupant.hp > 0)) {
+    if (raid.roundWinner === 'monster') {
       return;
     }
     if (this.hasStatus(raid.raider, 'stun')) {
@@ -342,13 +311,7 @@ export class RaidSim {
       return;
     }
 
-    raid.roomIndex += 1;
-    raid.enteredRoomId = null;
-    if (raid.roomIndex === raid.roomIds.length) {
-      raid.reachedVault = true;
-      raid.complete = true;
-      this.emit('RAID_COMPLETE', { roomCount: raid.roomIndex }, raid.raider);
-    }
+    this.advanceRoom(raid);
   }
 
   run(dungeon: Dungeon, raid: RaidState): readonly DomainEvent[] {
@@ -379,6 +342,9 @@ export class RaidSim {
   ): void {
     if (raid.complete || this.world.blocked !== null) {
       throw new Error('The raid is not accepting spells right now.');
+    }
+    if (raid.playerActionUsed) {
+      throw new Error('You have already taken a bonus action this round.');
     }
     const spell = raid.spells.find((item) => item.id === spellId);
     if (spell === undefined) {
@@ -427,8 +393,8 @@ export class RaidSim {
       this.emit('SPELL_CAST', {
         spellId: spell.id,
         effect: spell.effect,
-        target: monster.monsterId,
-        restored: monster.hp - previousHp,
+        target: target.monsterId,
+        restored: target.hp - previousHp,
       }, raid.raider);
       return;
     }
@@ -474,7 +440,6 @@ export class RaidSim {
         {
           spellId: spell.id,
           effect: spell.effect,
-          target: monster!.monsterId,
           magnitude,
           durationTicks: spell.durationTicks,
         },
@@ -496,24 +461,7 @@ export class RaidSim {
         status: debuff > 0 ? 'debuff' : 'resisted',
       }, raid.raider);
     }
-    if (raid.raider.hp === 0 || raid.raider.lust >= raid.raider.maxLust) {
-      raid.complete = true;
-      raid.captured = true;
-      const capturedByLust = raid.raider.hp > 0 && raid.raider.lust >= raid.raider.maxLust;
-      this.emit(
-        raid.raider.hp === 0 ? 'RAID_DEFEATED' : 'RAID_CAPTURED',
-        { roomId: room.id, cause: 'spell' },
-        raid.raider,
-      );
-      if (capturedByLust) {
-        tryTrigger(
-          this.world,
-          this.triggerContext(raid, room, 'lust_capture'),
-          this.rng,
-          this.sceneRules,
-        );
-      }
-    }
+    this.checkCapture(room, raid);
   }
 
   shadowStrike(raid: RaidState, magnitude: number): void {
@@ -536,10 +484,134 @@ export class RaidSim {
     if (raid.raider.hp === 0) {
       raid.complete = true;
       raid.captured = true;
+      raid.captureCause = 'health';
       this.emit('RAID_DEFEATED', {
         roomId: raid.enteredRoomId,
         cause: 'shadow-strike',
       }, raid.raider);
+    }
+  }
+
+  private resolveRound(
+    room: Room,
+    raid: RaidState,
+    monster: Extract<Occupant, { kind: 'monster' }>,
+    definition: MonsterDef,
+  ): 'blocked' | 'dead' | 'advance' {
+    const weakness = this.raiderWeakness(raid.raider);
+    const raiderPower = Math.max(1, Math.floor(raid.raider.damage * (1 - weakness)));
+    const monsterPower = Math.max(1, monster.attack);
+    const stunned = this.hasStatus(raid.raider, 'stun');
+
+    if (stunned || monsterPower + this.rng.next() * 8 > raiderPower + this.rng.next() * 8) {
+      raid.roundWinner = 'monster';
+      const lust = definition.combatStyle === 'lust' || definition.combatStyle === 'control';
+      const raw = lust ? definition.lustAttack : monster.attack;
+      const amount = lust
+        ? lustAdjusted(raw, raid.raider)
+        : resistanceAdjusted(raw, raid.raider.resistances.damage);
+      if (lust) {
+        raid.raider.lust = Math.min(raid.raider.maxLust, raid.raider.lust + amount);
+        raid.raider.statuses.push({ id: 'horny', magnitude: 50, endsAt: this.world.tick + 3 });
+        if (definition.combatStyle === 'control') {
+          raid.raider.statuses.push({ id: 'entangled', magnitude: 1, endsAt: this.world.tick + 2 });
+        }
+      } else {
+        raid.raider.hp = Math.max(0, raid.raider.hp - amount);
+      }
+      const lines = definition.violationLines;
+      raid.violation = {
+        monsterId: definition.id,
+        style: definition.combatStyle,
+        amount,
+        text: lines[(this.world.tick + raid.raider.lust) % lines.length]!.replaceAll(
+          '{raider}',
+          raid.raider.name ?? 'the raider',
+        ),
+      };
+      this.emit('MONSTER_ATTACKED', {
+        roomId: room.id,
+        monsterId: definition.id,
+        style: definition.combatStyle,
+        amount,
+      }, raid.raider);
+      this.emit('MONSTER_VIOLATES', {
+        roomId: room.id,
+        monsterId: definition.id,
+        style: definition.combatStyle,
+        amount,
+      }, raid.raider);
+      tryTrigger(
+        this.world,
+        this.triggerContext(raid, room, 'round_lost' as SceneRule['hook']),
+        this.rng,
+        this.sceneRules,
+      );
+      return 'blocked';
+    }
+
+    raid.roundWinner = 'raider';
+    raid.violation = null;
+    if (!definition.behavior.canAct(monster.hp, this.world.tick)) {
+      return 'advance';
+    }
+    const damage = Math.min(monster.hp, raiderPower);
+    monster.hp -= damage;
+    this.emit('RAIDER_WINS_ROUND', {
+      roomId: room.id,
+      monsterId: definition.id,
+      damage,
+    }, raid.raider);
+    if (monster.hp === 0) {
+      this.emit('MONSTER_DEFEATED', { roomId: room.id, monsterId: definition.id }, raid.raider);
+      tryTrigger(
+        this.world,
+        this.triggerContext(raid, room, 'monster_defeated'),
+        this.rng,
+        this.sceneRules,
+      );
+      return 'dead';
+    }
+    return 'advance';
+  }
+
+  private raiderWeakness(raider: RaidActor): number {
+    const debuff = raider.statuses
+      .filter((status) => status.id === 'debuff' && status.endsAt > this.world.tick)
+      .reduce((total, status) => total + status.magnitude, 0);
+    return Math.min(0.85, debuff + (this.hasStatus(raider, 'entangled') ? 0.4 : 0));
+  }
+
+  private checkCapture(room: Room, raid: RaidState): void {
+    if (raid.raider.hp <= 0) {
+      raid.complete = true;
+      raid.captured = true;
+      raid.captureCause = 'health';
+      this.emit('RAID_DEFEATED', { roomId: room.id, capture: 'health' }, raid.raider);
+      return;
+    }
+    if (raid.raider.lust >= raid.raider.maxLust) {
+      raid.complete = true;
+      raid.captured = true;
+      raid.captureCause = 'lust';
+      this.emit('RAID_CAPTURED', { roomId: room.id, capture: 'lust' }, raid.raider);
+      tryTrigger(
+        this.world,
+        this.triggerContext(raid, room, 'lust_capture'),
+        this.rng,
+        this.sceneRules,
+      );
+    }
+  }
+
+  private advanceRoom(raid: RaidState): void {
+    raid.roomIndex += 1;
+    raid.enteredRoomId = null;
+    raid.roundWinner = null;
+    if (raid.roomIndex === raid.roomIds.length) {
+      raid.reachedVault = true;
+      raid.complete = true;
+      this.emit('RAID_COMPLETE', { roomCount: raid.roomIndex }, raid.raider);
     }
   }
 

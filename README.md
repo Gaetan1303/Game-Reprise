@@ -1,52 +1,62 @@
 # Game-Reprise
 
-Reprise jouable de **Dungeon Lord: A New Beginning**. Le jeu web sépare l'interface et l'état de jeu : le navigateur affiche les données de l'API et lui envoie les actions du joueur.
+**Game-Reprise** est une reprise jouable, en cours de développement, inspirée de **Dungeon Lord: A New Beginning**. L'application navigateur repose sur une API locale qui contient les règles et l'état de la partie.
 
-Le fichier `Dungeon Lord_ A New Beginning.html` est conservé comme référence historique. L'application actuelle se trouve dans `apps/`.
+## Fonctionnalités actuelles
 
-## Fonctionnalités
-
-- Préparer le donjon et choisir sa difficulté.
-- Construire et gérer les salles, puis y placer des pièges ou des monstres.
-- Faire progresser les salles et les monstres, notamment par entraînement et évolution.
-- Gérer les esclaves, leurs salles et leur entraînement.
-- Visiter la ville et ses services.
-- Terminer la journée pour résoudre l'économie et lancer le raid nocturne.
-- Intervenir pendant le raid avec des sorts, résoudre les captures et consulter le journal des raideuses vaincues.
+- Création du héros et choix de la difficulté.
+- Construction et amélioration des salles du donjon.
+- Placement, désarmement et retrait de pièges.
+- Placement, entraînement et évolution des monstres.
+- Gestion des esclaves, de leurs affectations et de leur entraînement.
+- Visite de la ville, achats et construction d'équipements.
+- Résolution de la journée et déroulement des raids nocturnes.
+- Sorts de combat, captures, rapports et journal des raids.
+- Sauvegarde et restauration locales entre deux raids.
 
 ## Prérequis
 
-- Node.js 24 ou une version compatible avec l'exécution des fichiers TypeScript utilisés par l'API.
-- pnpm 12.25.1.
-- Python 3, pour servir les fichiers web localement.
+- Node.js 24
+- pnpm 12.25.1
+- Python 3 pour servir l'interface web statique en développement
 
-## Installation et lancement
+## Installation
 
-À la racine du dépôt, installez les dépendances :
+Depuis la racine du dépôt :
 
 ```sh
 pnpm install --frozen-lockfile
 ```
 
-Lancez l'API dans un premier terminal :
+## Lancer le jeu
+
+Dans un premier terminal, démarrez l'API avec `tsx` pour résoudre les imports TypeScript du projet :
 
 ```sh
-node --experimental-strip-types apps/api/src/server.mjs
+pnpm dlx tsx apps/api/src/server.mjs
 ```
 
-Elle écoute sur `http://127.0.0.1:3001`.
+L'API écoute sur `http://127.0.0.1:3001`. L'état de santé est disponible via `GET /health`.
 
-Dans un deuxième terminal, servez les fichiers du dépôt :
+Dans un second terminal, servez l'interface depuis la racine du dépôt :
 
 ```sh
 python -m http.server 8000
 ```
 
-Ouvrez ensuite l'application à l'adresse <http://127.0.0.1:8000/apps/web/>. La page HTML de référence est disponible séparément à la racine du serveur.
+Ouvrez ensuite <http://127.0.0.1:8000/apps/web/>.
 
-L'API expose également `GET http://127.0.0.1:3001/health`, qui renvoie son état de disponibilité.
+L'interface charge ses données depuis `http://127.0.0.1:3001` : les deux serveurs doivent rester actifs pendant le jeu.
 
-## Commandes de développement
+## Sauvegarde
+
+La page **Save / Load** permet d'enregistrer la partie dans le `localStorage` du navigateur ou de la restaurer depuis celui-ci. Les sauvegardes sont disponibles uniquement entre deux raids.
+
+Redémarrer l'API réinitialise son état interne, mais une sauvegarde enregistrée dans le navigateur peut être restaurée après un nouveau démarrage.
+
+## Vérifications
+
+Les mêmes vérifications que la CI peuvent être exécutées localement :
 
 ```sh
 pnpm run typecheck
@@ -54,27 +64,31 @@ pnpm run lint
 pnpm test
 ```
 
-La CI exécute ces trois vérifications après l'installation verrouillée des dépendances.
-
-## Structure
+## Structure du dépôt
 
 ```text
 apps/
-  api/          Serveur HTTP et état de jeu
-  web/          Interface navigateur (HTML, CSS et JavaScript)
+  api/          API HTTP et logique d'état du jeu
+  web/          Interface navigateur
 packages/
-  content/      Définitions des salles, pièges, monstres, sorts et raideuses
-  contracts/    Types des actions et données échangées
-  domain/       Modèle de jeu, règles et services
-  sim/          Horloge et moteur de simulation du raid
-  ui/           Package partagé d'interface
-images/         Illustrations et médias du jeu
-gifs/           Animations du jeu
-slaves/         Médias associés aux esclaves
+  content/      Contenu : salles, pièges, monstres, sorts et personnages
+  contracts/    Contrats et types échangés
+  domain/       Modèle du domaine
+  sim/          Simulation des raids
+  ui/           Composants et structures d'interface partagés
+src/
+  engine/       Portes et état du moteur
+  infra/        Services d'infrastructure
+images/         Images du jeu
+gifs/           Animations
+slaves/         Médias associés aux personnages esclaves
+scripts/        Ressources d'une ancienne version
+data/           Données auxiliaires
 ```
 
-## État et limites actuelles
+## État actuel
 
-L'API conserve l'état du donjon uniquement en mémoire. Le jeu utilise un donjon de démonstration (`demo`) ; redémarrer l'API réinitialise la partie. Il n'y a pas de base de données ni de sauvegarde persistante.
-
-L'interface web est servie comme fichiers statiques et communique avec l'API à `127.0.0.1:3001`. Pour le développement local, gardez les deux serveurs actifs.
+- L'API utilise une partie fixe nommée `demo`.
+- L'état est conservé en mémoire côté serveur.
+- Les sauvegardes sont stockées dans le navigateur, pas sur un serveur ou une base de données.
+- L'interface est un ensemble de fichiers statiques ; elle n'utilise pas actuellement de bundler.

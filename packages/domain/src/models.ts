@@ -2,6 +2,7 @@ export type RoomTier = 1 | 2 | 3;
 export type RoomKind = 'standard' | 'trap_room' | 'monster_den' | 'slave_room';
 export type OccupantKind = 'trap' | 'monster' | 'slave';
 export type SlaveJob = 'idle' | 'courtesan' | 'caretaker' | 'maintenance';
+export type CombatStyle = 'physical' | 'lust' | 'arcane' | 'control';
 
 export type Occupant =
   | {
@@ -28,6 +29,8 @@ export type Occupant =
       evolutionId: string | null;
       hp: number;
       attack: number;
+      combatStyle: CombatStyle;
+      lustAttack: number;
       effects: RaidStatus[];
     }
   | {
@@ -60,6 +63,8 @@ export interface Slave {
   job: SlaveJob;
   assignedAt: number | null;
   stats: Record<string, number>;
+  charmed?: boolean;
+  originRaiderId?: string;
 }
 
 export interface LedgerEntry {
@@ -111,6 +116,11 @@ export interface RaidStatus {
   id: 'slow' | 'stun' | 'poison' | 'hypnosis' | 'horny' | 'entangled' | 'buff' | 'debuff';
   magnitude: number;
   endsAt: number;
+}
+
+export function lustAdjusted(magnitude: number, raider: RaidActor): number {
+  const horny = raider.statuses.some((status) => status.id === 'horny');
+  return Math.floor(resistanceAdjusted(magnitude, raider.resistances.lust) * (horny ? 1.5 : 1));
 }
 
 export interface RaidTickContext {
