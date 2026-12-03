@@ -1,16 +1,32 @@
 import {
+  aggregateCharacterSkillEffects,
+  aggregateTraitEffects,
+  archetypes,
+  characterExperienceToNextLevel,
+  characterScenes,
+  characterSkillFor,
+  characterSkills,
   dayEvents,
+  describeEffects,
+  MAX_CHARACTER_LEVEL,
   monsters,
-  portraits,
+  physicalTraits,
   portraitById,
+  portraits,
+  preferences,
   raiderProfiles,
+  raiderSheetFor,
   rooms as roomDefinitions,
+  sceneReactionFor,
   scenes,
   skills,
   skillById,
   spells,
   traps,
+  type CharacterTraitEffects,
   type DayEventDef,
+  type PreferenceDef,
+  type RaiderSheetDef,
 } from '../../../packages/content/src/index.js';
 import { resolveMedia } from '../../../packages/content/src/imageResolver.js';
 import type {
@@ -76,6 +92,14 @@ const MONSTER_TRAINING_COST = 250n;
 const MAX_MONSTER_LEVEL = 5;
 const MONSTER_EXPERIENCE_PER_TRAINING = 50;
 const MONSTER_EXPERIENCE_TO_LEVEL = 100;
+const TRAINING_POINTS_PER_LEVEL = 1;
+const SLAVE_SKILL_TRAIN_COST = 150n;
+const SCENE_FATIGUE_COST = 8;
+const SCENE_CHARM_BASE = 4;
+const SCENE_OBEDIENCE_BASE = 2;
+const SCENE_CORRUPTION_BASE = 3;
+const SCENE_EXPERIENCE = 15;
+const SCENE_MAX_FATIGUE = 100;
 interface HeroClassDef {
   id: HeroClassId;
   title: string;
@@ -373,6 +397,7 @@ interface ActiveRaid {
   raiderHealthPercent: number;
   demonAlly: DemonAlly | null;
   demonSummoned: boolean;
+  raiderProfileId: string;
 }
 
 const DIFFICULTY_SETTINGS = {
@@ -437,7 +462,16 @@ export function createGameState(): GameState {
       fatigue: 24,
       job: 'idle',
       assignedAt: null,
-      stats: { strength: 10, intelligence: 12 },
+      stats: { might: 5, agility: 6, wits: 7, will: 6, charm: 8, presence: 7 },
+      portrait: '/images/classes/dancer/average/0.webp',
+      archetypeId: 'performer',
+      level: 2,
+      experience: 40,
+      trainingPoints: 1,
+      physicalTraits: ['velvet-voice', 'lithe-frame'],
+      kinks: ['praise', 'teasing'],
+      turnOffs: ['humiliation'],
+      skills: { 'erotic-dance': 1 },
     },
     {
       id: 'slave-2',
@@ -450,7 +484,16 @@ export function createGameState(): GameState {
       fatigue: 5,
       job: 'idle',
       assignedAt: null,
-      stats: { strength: 9, intelligence: 14 },
+      stats: { might: 4, agility: 5, wits: 8, will: 7, charm: 6, presence: 5 },
+      portrait: '/images/classes/priestess/average/0.webp',
+      archetypeId: 'devout',
+      level: 1,
+      experience: 0,
+      trainingPoints: 0,
+      physicalTraits: ['alabaster-skin'],
+      kinks: ['ritual'],
+      turnOffs: ['filth'],
+      skills: { 'soothing-touch': 1 },
     },
   ];
   const dungeon = createDungeon(dungeonId, 'Helliyard', 1_000n, roomEntities, slaves);
@@ -1790,11 +1833,16 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       id: slave.id,
       name: slave.name,
       roomId: slave.roomId,
+      portrait: slave.portrait ?? null,
       job: slave.job,
       charm: slave.charm,
       obedience: slave.obedience,
       corruption: slave.corruption,
       fatigue: slave.fatigue,
+      ...(slave.charmed === undefined ? {} : { charmed: slave.charmed }),
+      ...(slave.originRaiderId === undefined ? {} : { originRaiderId: slave.originRaiderId }),
+      ...characterSheetDto(state, slave),
+      scenes: slaveSceneDtos(state, slave),
       actions: SLAVE_JOBS.map((job) =>
         makeDungeonAction(
           'assign-slave-job',
@@ -2043,19 +2091,263 @@ export function applyRoomAction(
   };
 }
 
-function createCapturedSlave(state: GameState, index: number): Slave {
+function slaveLevel(slave: Slave): number {
+  return slave.level ?? 1;
+}
+
+function slaveExperience(slave: Slave): number {
+  return slave.experience ?? 0;
+}
+
+function slaveTrainingPoints(slave: Slave): number {
+  return slave.trainingPoints ?? 0;
+}
+
+function slaveTraitEffects(slave: Slave): CharacterTraitEffects {
+  return aggregateTraitEffects(slave.physicalTraits ?? []);
+}
+
+function slaveSkillEffects(slave: Slave) {
+  return aggregateCharacterSkillEffects(slave.skills ?? {});
+}
+
+function slaveTrainingCharmPercent(slave: Slave): number {
+  return slaveTraitEffects(slave).charmTrainingPercent + slaveSkillEffects(slave).charmTrainingPercent;
+}
+
+function slaveTrainingObediencePercent(slave: Slave): number {
+  return (
+    slaveTraitEffects(slave).obedienceTrainingPercent +
+    slaveSkillEffects(slave).obedienceTrainingPercent
+  );
+}
+
+function slaveIncomePercent(slave: Slave): number {
+  return slaveTraitEffects(slave).incomePercent + slaveSkillEffects(slave).incomePercent;
+}
+
+function slaveFatigueRecoveryPercent(slave: Slave): number {
+  return (
+    slaveTraitEffects(slave).fatigueRecoveryPercent +
+    slaveSkillEffects(slave).fatigueRecoveryPercent
+  );
+}
+
+function addSlaveExperience(slave: Slave, amount: number): number {
+  let levelsGained = 0;
+  slave.experience = slaveExperience(slave) + amount;
+  while (
+    slaveLevel(slave) < MAX_CHARACTER_LEVEL &&
+    slave.experience >= characterExperienceToNextLevel(slaveLevel(slave))
+  ) {
+    slave.experience -= characterExperienceToNextLevel(slaveLevel(slave));
+    slave.level = slaveLevel(slave) + 1;
+    slave.trainingPoints = slaveTrainingPoints(slave) + TRAINING_POINTS_PER_LEVEL;
+    levelsGained += 1;
+  }
+  return levelsGained;
+}
+
+function characterTraitDto(traitId: string) {
+  const definition = physicalTraits.find((trait) => trait.id === traitId);
+  if (definition === undefined) {
+    return null;
+  }
+  return {
+    id: definition.id,
+    label: definition.label,
+    description: definition.description,
+    effectSummary: describeEffects(definition.effects),
+  };
+}
+
+function characterPreferenceDto(preferenceId: string, kind: PreferenceDef['kind']) {
+  const definition = preferences.find(
+    (preference) => preference.id === preferenceId && preference.kind === kind,
+  );
+  if (definition === undefined) {
+    return null;
+  }
+  return {
+    id: definition.id,
+    label: definition.label,
+    description: definition.description,
+    kind: definition.kind,
+  };
+}
+
+function characterSkillDtos(state: GameState, slave: Slave) {
+  return characterSkills.map((definition) => {
+    const rank = slave.skills?.[definition.id] ?? 0;
+    const level = slaveLevel(slave);
+    const nextRank = rank + 1;
+    const trainable =
+      state.activeRaid === null &&
+      rank < definition.maxRank &&
+      level >= definition.requiredLevel &&
+      slaveTrainingPoints(slave) >= nextRank &&
+      state.dungeon.gold >= SLAVE_SKILL_TRAIN_COST * BigInt(nextRank);
+    return {
+      id: definition.id,
+      title: definition.title,
+      description: definition.description,
+      kind: definition.kind,
+      rank,
+      maxRank: definition.maxRank,
+      requiredLevel: definition.requiredLevel,
+      effectSummary: describeEffects(definition.effects),
+      trainAction: trainable
+        ? makeDungeonAction(
+            'train-slave-skill',
+            rank === 0 ? `Train · ${definition.title}` : `Upgrade · Rank ${nextRank}`,
+            true,
+            '',
+            { slaveId: slave.id, skillId: definition.id },
+          )
+        : makeDungeonAction(
+            'train-slave-skill',
+            rank === 0 ? `Train · ${definition.title}` : `Upgrade · Rank ${nextRank}`,
+            false,
+            state.activeRaid !== null
+              ? 'Training is unavailable during a raid.'
+              : rank >= definition.maxRank
+                ? 'This skill is already mastered.'
+                : level < definition.requiredLevel
+                  ? `Requires slave level ${definition.requiredLevel}.`
+                  : slaveTrainingPoints(slave) < nextRank
+                    ? `Requires ${nextRank} Training Points.`
+                    : 'Not enough Gold.',
+            { slaveId: slave.id, skillId: definition.id },
+          ),
+    };
+  });
+}
+
+function slaveSceneDtos(state: GameState, slave: Slave) {
+  return characterScenes.map((scene) => {
+    const enabled =
+      state.activeRaid === null && slave.fatigue + SCENE_FATIGUE_COST <= SCENE_MAX_FATIGUE;
+    return {
+      id: scene.id,
+      title: scene.title,
+      description: scene.description,
+      tags: [...scene.tags],
+      image: scene.image,
+      action: makeDungeonAction(
+        'hold-scene',
+        `Hold · ${scene.title}`,
+        enabled,
+        state.activeRaid !== null
+          ? 'Scenes cannot be held during a raid.'
+          : 'She is too exhausted for a scene right now.',
+        { slaveId: slave.id, sceneId: scene.id },
+      ),
+    };
+  });
+}
+
+function characterSheetDto(state: GameState, slave: Slave) {
+  const archetype = archetypes.find((item) => item.id === slave.archetypeId);
+  return {
+    archetype: archetype?.title ?? null,
+    level: slaveLevel(slave),
+    experience: slaveExperience(slave),
+    experienceToNextLevel: characterExperienceToNextLevel(slaveLevel(slave)),
+    trainingPoints: slaveTrainingPoints(slave),
+    stats: { ...slave.stats },
+    physicalTraits: (slave.physicalTraits ?? []).flatMap((traitId) => {
+      const dto = characterTraitDto(traitId);
+      return dto === null ? [] : [dto];
+    }),
+    kinks: (slave.kinks ?? []).flatMap((preferenceId) => {
+      const dto = characterPreferenceDto(preferenceId, 'kink');
+      return dto === null ? [] : [dto];
+    }),
+    turnOffs: (slave.turnOffs ?? []).flatMap((preferenceId) => {
+      const dto = characterPreferenceDto(preferenceId, 'turn-off');
+      return dto === null ? [] : [dto];
+    }),
+    skills: characterSkillDtos(state, slave),
+  };
+}
+
+function raiderCharacterSheetDto(profileId: string) {
+  const sheet = raiderSheetFor(profileId);
+  if (sheet === undefined) {
+    throw new Error(`No character sheet is defined for raider profile ${profileId}.`);
+  }
+  const archetype = archetypes.find((item) => item.id === sheet.archetypeId);
+  return {
+    archetype: archetype?.title ?? null,
+    level: sheet.level,
+    experience: sheet.experience,
+    experienceToNextLevel: characterExperienceToNextLevel(sheet.level),
+    trainingPoints: 0,
+    stats: { ...sheet.stats },
+    physicalTraits: sheet.physicalTraits.flatMap((traitId) => {
+      const dto = characterTraitDto(traitId);
+      return dto === null ? [] : [dto];
+    }),
+    kinks: sheet.kinks.flatMap((preferenceId) => {
+      const dto = characterPreferenceDto(preferenceId, 'kink');
+      return dto === null ? [] : [dto];
+    }),
+    turnOffs: sheet.turnOffs.flatMap((preferenceId) => {
+      const dto = characterPreferenceDto(preferenceId, 'turn-off');
+      return dto === null ? [] : [dto];
+    }),
+    skills: Object.entries(sheet.skills).flatMap(([skillId, rank]) => {
+      const definition = characterSkillFor(skillId);
+      if (definition === undefined) {
+        return [];
+      }
+      return [
+        {
+          id: definition.id,
+          title: definition.title,
+          description: definition.description,
+          kind: definition.kind,
+          rank,
+          maxRank: definition.maxRank,
+          requiredLevel: definition.requiredLevel,
+          effectSummary: describeEffects(definition.effects),
+          trainAction: null,
+        },
+      ];
+    }),
+  };
+}
+
+function createCapturedSlave(state: GameState, active: ActiveRaid): Slave {
+  const sheet: RaiderSheetDef | undefined = raiderSheetFor(active.raiderProfileId);
+  if (sheet === undefined) {
+    throw new Error(`No character sheet is defined for raider profile ${active.raiderProfileId}.`);
+  }
+  const profile = raiderProfiles.find((item) => item.id === active.raiderProfileId);
+  const raider = active.raid.raider;
   return {
     id: state.nextId(),
     dungeonId: state.dungeon.id,
     roomId: null,
-    name: `Captured Raider ${index + 1}`,
+    name: raider.name ?? `Captured Raider ${active.raiderIndex + 1}`,
     charm: 40,
     obedience: 30,
     corruption: 0,
     fatigue: 35,
     job: 'idle',
     assignedAt: null,
-    stats: {},
+    stats: { ...sheet.stats },
+    charmed: raider.lust >= raider.maxLust,
+    originRaiderId: raider.id ?? active.pendingCapture?.id,
+    portrait: profile?.image ?? null,
+    archetypeId: sheet.archetypeId,
+    level: sheet.level,
+    experience: sheet.experience,
+    trainingPoints: 0,
+    physicalTraits: [...sheet.physicalTraits],
+    kinks: [...sheet.kinks],
+    turnOffs: [...sheet.turnOffs],
+    skills: { ...sheet.skills },
   };
 }
 
@@ -2085,6 +2377,7 @@ function identifyRaider(active: ActiveRaid, profileIndex: number): void {
   if (profile === undefined) {
     throw new Error(`Unknown raider profile at index ${profileIndex}.`);
   }
+  active.raiderProfileId = profile.id;
   active.raid.raider.id = `${active.id}-raider-${number}`;
   active.raid.raider.name = `${profile.title} ${number}`;
   active.raid.raider.image = profile.image;
@@ -2279,7 +2572,7 @@ function resolveCapture(state: GameState, choice: unknown) {
   const goldReward = choice === 'kiss' ? 75n : 0n;
   let capturedRoomId: string | null = null;
   if (choice === 'enslave') {
-    const slave = createCapturedSlave(state, active.raiderIndex);
+    const slave = createCapturedSlave(state, active);
     state.dungeon.slaves.set(slave.id, slave);
     const room = getAvailableSlaveRoom(state);
     if (room !== undefined) {
@@ -2338,6 +2631,7 @@ function raidView(state: GameState): RaidViewDto {
       damage: active.raid.raider.damage,
       traits: [...active.raid.raider.traits],
       resistances: { ...active.raid.raider.resistances },
+      sheet: raiderCharacterSheetDto(active.raiderProfileId),
     },
     raiderHp: active.raid.raider.hp,
     maxRaiderHp: active.raid.maxRaiderHp,
@@ -2621,6 +2915,7 @@ function startNightRaid(state: GameState): ActiveRaid {
     raiderHealthPercent,
     demonAlly: state.pendingDemon,
     demonSummoned: state.pendingDemon !== null,
+    raiderProfileId: '',
   };
   createRaider(state, active);
   state.activeRaid = active;
@@ -2648,6 +2943,26 @@ export function resolveEndDay(state: GameState) {
     state.dungeon,
     heroUpkeepDiscountPercent(state),
   );
+  for (const slave of state.dungeon.slaves.values()) {
+    const extraRecovery = Math.round((10 * slaveFatigueRecoveryPercent(slave)) / 100);
+    if (extraRecovery > 0) {
+      slave.fatigue = Math.max(0, slave.fatigue - extraRecovery);
+    }
+  }
+  const slaveIncomeBonusPercent = [...state.dungeon.slaves.values()].reduce(
+    (total, slave) => {
+      const room = slave.roomId === null ? undefined : state.dungeon.rooms.get(slave.roomId);
+      const assigned =
+        room?.kind === 'slave_room' &&
+        room.occupants.some((occupant) => occupant.kind === 'slave' && occupant.slaveId === slave.id);
+      return assigned ? total + Math.max(0, slaveIncomePercent(slave)) : total;
+    },
+    0,
+  );
+  const slaveBonusIncome = (economy.income * BigInt(slaveIncomeBonusPercent)) / 100n;
+  if (slaveBonusIncome > 0n) {
+    state.services.ledger.apply(state.dungeon, slaveBonusIncome, 'slave-training-income');
+  }
   const eventIncome =
     (economy.income * BigInt(state.dayEvent.incomeBonusPercent)) / 100n;
   if (eventIncome > 0n) {
@@ -2787,6 +3102,13 @@ export function applyGlobalAction(
       job: 'idle',
       assignedAt: null,
       stats: {},
+      level: 1,
+      experience: 0,
+      trainingPoints: 0,
+      physicalTraits: [],
+      kinks: [],
+      turnOffs: [],
+      skills: {},
     });
     state.services.assignment.assign(state.dungeon, offer.id, availableRoom.roomId);
     state.marketStock = state.marketStock.filter((item) => item.id !== offer.id);
@@ -2945,6 +3267,95 @@ export function applyGlobalAction(
       throw new TypeError('A valid slave and duty are required.');
     }
     state.services.jobs.assign(state.dungeon, slaveId, job);
+  } else if (actionId === 'hold-scene') {
+    const slaveId = payload.slaveId;
+    const sceneId = payload.sceneId;
+    if (typeof slaveId !== 'string' || typeof sceneId !== 'string') {
+      throw new TypeError('A slave and a scene are required.');
+    }
+    if (state.activeRaid !== null) {
+      throw new Error('Scenes cannot be held during a raid.');
+    }
+    const slave = state.dungeon.slaves.get(slaveId);
+    if (slave === undefined) {
+      throw new Error('Slave not found.');
+    }
+    const scene = characterScenes.find((item) => item.id === sceneId);
+    if (scene === undefined) {
+      throw new Error('Scene not found.');
+    }
+    if (slave.fatigue + SCENE_FATIGUE_COST > SCENE_MAX_FATIGUE) {
+      throw new Error('She is too exhausted for a scene right now.');
+    }
+    const reaction = sceneReactionFor(
+      { kinks: slave.kinks ?? [], turnOffs: slave.turnOffs ?? [] },
+      scene.tags,
+    );
+    const charmPercent = reaction.charmPercent + slaveTrainingCharmPercent(slave);
+    const obediencePercent = reaction.obediencePercent + slaveTrainingObediencePercent(slave);
+    const corruptionPercent =
+      reaction.corruptionPercent +
+      slaveTraitEffects(slave).corruptionPercent +
+      slaveSkillEffects(slave).corruptionPercent;
+    const charmDelta = Math.max(1, Math.round((SCENE_CHARM_BASE * (100 + charmPercent)) / 100));
+    const obedienceDelta = Math.max(
+      0,
+      Math.round((SCENE_OBEDIENCE_BASE * (100 + obediencePercent)) / 100),
+    );
+    const corruptionDelta = Math.max(
+      0,
+      Math.round((SCENE_CORRUPTION_BASE * (100 + corruptionPercent)) / 100),
+    );
+    const experiencePercent =
+      reaction.experiencePercent + slaveSkillEffects(slave).sceneExperiencePercent;
+    const experienceDelta = Math.max(
+      1,
+      Math.round((SCENE_EXPERIENCE * (100 + experiencePercent)) / 100),
+    );
+    slave.charm = Math.min(100, slave.charm + charmDelta);
+    slave.obedience = Math.min(100, slave.obedience + obedienceDelta);
+    slave.corruption = Math.min(100, slave.corruption + corruptionDelta);
+    slave.fatigue = Math.min(SCENE_MAX_FATIGUE, slave.fatigue + SCENE_FATIGUE_COST);
+    addSlaveExperience(slave, experienceDelta);
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  } else if (actionId === 'train-slave-skill') {
+    const slaveId = payload.slaveId;
+    const skillId = payload.skillId;
+    if (typeof slaveId !== 'string' || typeof skillId !== 'string') {
+      throw new TypeError('A slave and a skill are required.');
+    }
+    if (state.activeRaid !== null) {
+      throw new Error('Training is unavailable during a raid.');
+    }
+    const slave = state.dungeon.slaves.get(slaveId);
+    if (slave === undefined) {
+      throw new Error('Slave not found.');
+    }
+    const definition = characterSkillFor(skillId);
+    if (definition === undefined) {
+      throw new Error('Skill not found.');
+    }
+    const rank = slave.skills?.[skillId] ?? 0;
+    if (rank >= definition.maxRank) {
+      throw new Error('This skill is already mastered.');
+    }
+    if (slaveLevel(slave) < definition.requiredLevel) {
+      throw new Error(`Training this skill requires slave level ${definition.requiredLevel}.`);
+    }
+    const nextRank = rank + 1;
+    const cost = SLAVE_SKILL_TRAIN_COST * BigInt(nextRank);
+    if (slaveTrainingPoints(slave) < nextRank) {
+      throw new Error(`Training this skill requires ${nextRank} Training Points.`);
+    }
+    if (state.dungeon.gold < cost) {
+      throw new Error('Not enough Gold.');
+    }
+    state.services.ledger.apply(state.dungeon, -cost, `slave-skill-training:${slaveId}:${skillId}`);
+    slave.skills = { ...(slave.skills ?? {}), [skillId]: nextRank };
+    slave.trainingPoints = slaveTrainingPoints(slave) - nextRank;
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
   } else if (actionId === 'build-amenity' || actionId === 'enter-amenity') {
     const amenityId = payload.amenityId;
     if (typeof amenityId !== 'string') {

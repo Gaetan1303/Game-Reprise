@@ -64,16 +64,67 @@ export interface RoomDto {
   actions: RoomAction[];
 }
 
-export interface SlaveDto {
+export interface CharacterTraitDto {
+  id: string;
+  label: string;
+  description: string;
+  effectSummary: string;
+}
+
+export interface CharacterPreferenceDto {
+  id: string;
+  label: string;
+  description: string;
+  kind: 'kink' | 'turn-off';
+}
+
+export interface CharacterSkillDto {
+  id: string;
+  title: string;
+  description: string;
+  kind: 'active' | 'passive';
+  rank: number;
+  maxRank: number;
+  requiredLevel: number;
+  effectSummary: string;
+  trainAction: DungeonAction | null;
+}
+
+export interface SlaveSceneDto {
+  id: string;
+  title: string;
+  description: string;
+  tags: string[];
+  image: string;
+  action: DungeonAction;
+}
+
+export interface CharacterSheetDto {
+  archetype: string | null;
+  level: number;
+  experience: number;
+  experienceToNextLevel: number;
+  trainingPoints: number;
+  stats: Record<string, number>;
+  physicalTraits: CharacterTraitDto[];
+  kinks: CharacterPreferenceDto[];
+  turnOffs: CharacterPreferenceDto[];
+  skills: CharacterSkillDto[];
+}
+
+export interface SlaveDto extends CharacterSheetDto {
   id: string;
   name: string;
   roomId: string | null;
+  portrait: string | null;
   job: 'idle' | 'courtesan' | 'caretaker' | 'maintenance';
   charm: number;
   obedience: number;
   corruption: number;
   fatigue: number;
   charmed?: boolean;
+  originRaiderId?: string;
+  scenes: SlaveSceneDto[];
   actions: DungeonAction[];
 }
 
@@ -103,6 +154,8 @@ export type DungeonActionId =
   | 'unequip-skill'
   | 'set-portrait'
   | 'upgrade-spell'
+  | 'train-slave-skill'
+  | 'hold-scene'
   | 'end-day'
   | 'start-game'
   | 'set-difficulty'
@@ -351,6 +404,7 @@ export interface RaidViewDto {
       lust: number;
       control: number;
     };
+    sheet: CharacterSheetDto;
   };
   raiderHp: number;
   maxRaiderHp: number;

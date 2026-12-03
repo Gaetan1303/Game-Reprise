@@ -2,6 +2,7 @@ export * from './monsters.js';
 export * from './dayEvents.js';
 export * from './rooms.js';
 export * from './raiders.js';
+export * from './characters.js';
 export * from './scenes.js';
 export * from './skills.js';
 export * from './portraits.js';

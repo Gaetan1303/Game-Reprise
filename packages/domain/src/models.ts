@@ -65,6 +65,15 @@ export interface Slave {
   stats: Record<string, number>;
   charmed?: boolean;
   originRaiderId?: string;
+  portrait?: string;
+  archetypeId?: string;
+  level?: number;
+  experience?: number;
+  trainingPoints?: number;
+  physicalTraits?: string[];
+  kinks?: string[];
+  turnOffs?: string[];
+  skills?: Record<string, number>;
 }
 
 export interface LedgerEntry {

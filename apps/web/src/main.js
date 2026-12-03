@@ -71,6 +71,8 @@ const DUNGEON_ACTION_HANDLERS = Object.freeze({
   'enter-town-location': (action) => postDungeonAction(action),
   'purchase-market-slave': (action) => postDungeonAction(action),
   'assign-slave-job': (action) => postDungeonAction(action),
+  'train-slave-skill': (action) => postDungeonAction(action),
+  'hold-scene': (action) => postDungeonAction(action),
   'purchase-spell': (action) => postDungeonAction(action),
   'upgrade-spell': (action) => postDungeonAction(action),
   'allocate-stat': (action) => postDungeonAction(action),
@@ -970,6 +972,53 @@ function renderRaidScene(scene, raiderImage) {
   return card;
 }
 
+function renderRaiderSheet(raider) {
+  const sheet = raider.sheet;
+  if (!sheet) {
+    return createElement('div', 'raider-sheet');
+  }
+  const section = createElement('details', 'raider-sheet');
+  section.append(createElement(
+    'summary',
+    undefined,
+    `Character Sheet · ${sheet.archetype ?? 'Unknown Archetype'} · Level ${sheet.level}`,
+  ));
+  const body = createElement('div', 'raider-sheet-body');
+  const statLine = Object.entries(sheet.stats)
+    .map(([id, value]) => `${id} ${value}`)
+    .join(' · ');
+  if (statLine) {
+    body.append(createElement('p', 'slave-stats-line', statLine));
+  }
+  const traits = createElement('div', 'slave-sheet-row');
+  traits.append(createElement('span', 'slave-sheet-label', 'Traits'));
+  traits.append(renderChips(sheet.physicalTraits, 'tag-list'));
+  body.append(traits);
+  const kinks = createElement('div', 'slave-sheet-row');
+  kinks.append(createElement('span', 'slave-sheet-label', 'Kinks'));
+  kinks.append(renderChips(sheet.kinks, 'tag-list'));
+  body.append(kinks);
+  const turnOffs = createElement('div', 'slave-sheet-row');
+  turnOffs.append(createElement('span', 'slave-sheet-label', 'Turn-offs'));
+  turnOffs.append(renderChips(sheet.turnOffs, 'tag-list tag-list-off'));
+  body.append(turnOffs);
+  const skills = createElement('div', 'slave-sheet-row');
+  skills.append(createElement('span', 'slave-sheet-label', 'Skills'));
+  const skillList = createElement('div', 'tag-list');
+  for (const skill of sheet.skills) {
+    const chip = createElement('span', 'tag-chip', `${skill.title} · Rank ${skill.rank}/${skill.maxRank}`);
+    chip.title = skill.effectSummary;
+    skillList.append(chip);
+  }
+  if (sheet.skills.length === 0) {
+    skillList.append(createElement('span', 'tag-chip tag-chip-empty', 'None'));
+  }
+  skills.append(skillList);
+  body.append(skills);
+  section.append(body);
+  return section;
+}
+
 function renderRaid(raid, event) {
   const section = createElement('section', 'game-section raid-screen');
   const atEntrance = raid.currentRoom === null && raid.steps === 0;
@@ -1020,6 +1069,7 @@ function renderRaid(raid, event) {
     identity.append(raiderPortrait, createElement('h3', undefined, raid.currentRaider.name), traits);
   }
   battle.append(identity);
+  battle.append(renderRaiderSheet(raid.currentRaider));
   if (!atEntrance && !raid.complete) {
     battle.append(createElement(
       'p',
@@ -1347,6 +1397,107 @@ function renderAmenityDetail(amenity) {
   return section;
 }
 
+function renderChips(items, className) {
+  const wrap = createElement('div', className);
+  for (const item of items) {
+    const chip = createElement('span', 'tag-chip');
+    chip.title = `${item.description}${item.effectSummary ? ` (${item.effectSummary})` : ''}`;
+    chip.append(createElement('strong', undefined, item.label));
+    if (item.effectSummary && item.effectSummary !== 'No mechanical effect') {
+      chip.append(createElement('em', undefined, ` ${item.effectSummary}`));
+    }
+    wrap.append(chip);
+  }
+  if (items.length === 0) {
+    wrap.append(createElement('span', 'tag-chip tag-chip-empty', 'None'));
+  }
+  return wrap;
+}
+
+function renderSlaveSheet(slave) {
+  const sheet = createElement('div', 'slave-sheet');
+  const head = createElement('div', 'slave-sheet-head');
+  if (slave.portrait) {
+    const portrait = createElement('img', 'slave-portrait');
+    portrait.src = slave.portrait;
+    portrait.alt = `${slave.name} portrait`;
+    head.append(portrait);
+  }
+  const identity = createElement('div', 'slave-sheet-identity');
+  identity.append(createElement('h4', undefined, slave.archetype ?? 'Unknown Archetype'));
+  identity.append(createElement(
+    'p',
+    'slave-progression',
+    `Level ${slave.level} · Experience ${slave.experience}/${slave.experienceToNextLevel} · ${slave.trainingPoints} Training Point${slave.trainingPoints === 1 ? '' : 's'}`,
+  ));
+  if (slave.originRaiderId) {
+    identity.append(createElement(
+      'p',
+      'slave-origin',
+      `Captured raider · ${slave.charmed ? 'charmed by lust' : 'taken by force'}`,
+    ));
+  }
+  head.append(identity);
+  sheet.append(head);
+
+  const statsLine = Object.entries(slave.stats)
+    .map(([id, value]) => `${id} ${value}`)
+    .join(' · ');
+  if (statsLine) {
+    sheet.append(createElement('p', 'slave-stats-line', statsLine));
+  }
+
+  const traits = createElement('div', 'slave-sheet-row');
+  traits.append(createElement('span', 'slave-sheet-label', 'Traits'));
+  traits.append(renderChips(slave.physicalTraits, 'tag-list'));
+  sheet.append(traits);
+
+  const kinks = createElement('div', 'slave-sheet-row');
+  kinks.append(createElement('span', 'slave-sheet-label', 'Kinks'));
+  kinks.append(renderChips(slave.kinks, 'tag-list'));
+  sheet.append(kinks);
+
+  const turnOffs = createElement('div', 'slave-sheet-row');
+  turnOffs.append(createElement('span', 'slave-sheet-label', 'Turn-offs'));
+  turnOffs.append(renderChips(slave.turnOffs, 'tag-list tag-list-off'));
+  sheet.append(turnOffs);
+
+  const skills = createElement('div', 'slave-sheet-row');
+  skills.append(createElement('span', 'slave-sheet-label', 'Skills'));
+  const skillList = createElement('div', 'slave-skill-list');
+  for (const skill of slave.skills) {
+    const skillCard = createElement('article', 'slave-skill-card');
+    skillCard.append(createElement('h5', undefined, skill.title));
+    skillCard.append(createElement(
+      'p',
+      'skill-status',
+      skill.rank > 0
+        ? `Rank ${skill.rank}/${skill.maxRank} · ${skill.effectSummary}`
+        : `Not trained · Requires level ${skill.requiredLevel} · ${skill.effectSummary}`,
+    ));
+    if (skill.trainAction) {
+      skillCard.append(createDungeonAction(skill.trainAction));
+    }
+    skillList.append(skillCard);
+  }
+  skills.append(skillList);
+  sheet.append(skills);
+
+  const scenes = createElement('div', 'slave-sheet-row');
+  scenes.append(createElement('span', 'slave-sheet-label', 'Scenes'));
+  const sceneList = createElement('div', 'slave-scene-list');
+  for (const scene of slave.scenes) {
+    const sceneCard = createElement('article', 'slave-scene-card');
+    sceneCard.append(createElement('h5', undefined, scene.title));
+    sceneCard.append(createElement('p', 'tag-hint', `Tags: ${scene.tags.join(', ')}`));
+    sceneCard.append(createDungeonAction(scene.action));
+    sceneList.append(sceneCard);
+  }
+  scenes.append(sceneList);
+  sheet.append(scenes);
+  return sheet;
+}
+
 function renderSlaves(slaves) {
   const section = createElement('section', 'game-section');
   section.append(createHeading('Slave Roster', 'Residents and assignments'));
@@ -1361,6 +1512,7 @@ function renderSlaves(slaves) {
       undefined,
       `Charm ${slave.charm} · Obedience ${slave.obedience} · Corruption ${slave.corruption} · Fatigue ${slave.fatigue}`,
     ));
+    card.append(renderSlaveSheet(slave));
     const actions = createElement('div', 'slave-actions');
     for (const action of slave.actions) {
       actions.append(createDungeonAction(action));
