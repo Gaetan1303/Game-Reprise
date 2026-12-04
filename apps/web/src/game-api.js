@@ -1,0 +1,123 @@
+const API_BASE = 'http://127.0.0.1:3001';
+
+export const DUNGEON_ID = 'demo';
+
+export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId }) {
+  async function request(path, options = {}) {
+    const response = await globalThis.fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: { 'Content-Type': 'application/json', ...options.headers },
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error ?? `Request failed with ${response.status}`);
+    }
+    return result;
+  }
+
+  function post(path, body) {
+    return request(path, {
+      method: 'POST',
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  }
+
+  function postDungeonAction(action) {
+    return post(
+      `/dungeons/${DUNGEON_ID}/actions/${action.id}`,
+      action.payload,
+    );
+  }
+
+  const roomActionHandlers = Object.freeze({
+    'arm-trap': (roomId) => post(`/rooms/${roomId}/actions/arm-trap`),
+    'disarm-trap': (roomId) => post(`/rooms/${roomId}/actions/disarm-trap`),
+    'remove-occupant': (roomId) => post(`/rooms/${roomId}/actions/remove-occupant`),
+    'upgrade-room': (roomId) => post(`/rooms/${roomId}/actions/upgrade-room`),
+    'assign-slave': (roomId, action) =>
+      post(`/rooms/${roomId}/actions/assign-slave`, action.payload),
+    'unassign-slave': (roomId) => post(`/rooms/${roomId}/actions/unassign-slave`),
+    'build-room': async (roomId) => {
+      const result = await post(`/rooms/${roomId}/actions/build-room`);
+      if (roomId.startsWith('floor-')) {
+        setSelectedDungeonRoomId(roomId);
+      }
+      return result;
+    },
+    'open-room': (roomId) => {
+      if (roomId.startsWith('floor-')) {
+        setSelectedDungeonRoomId(roomId);
+      }
+      return post(`/rooms/${roomId}/actions/open-room`);
+    },
+    'move-room-up': (roomId) => post(`/rooms/${roomId}/actions/move-room-up`),
+    'move-room-down': (roomId) => post(`/rooms/${roomId}/actions/move-room-down`),
+    'place-trap': (roomId, action) =>
+      post(`/rooms/${roomId}/actions/place-trap`, action.payload),
+    'place-monster': (roomId, action) =>
+      post(`/rooms/${roomId}/actions/place-monster`, action.payload),
+    'train-slave': (roomId, action) =>
+      post(`/rooms/${roomId}/actions/train-slave`, action.payload),
+    'train-monster': (roomId) => post(`/rooms/${roomId}/actions/train-monster`),
+    'recover-slave': (roomId, action) =>
+      post(`/rooms/${roomId}/actions/recover-slave`, action.payload),
+    'evolve-monster': (roomId, action) =>
+      post(`/rooms/${roomId}/actions/evolve-monster`, action.payload),
+  });
+
+  const dungeonActionHandlers = Object.freeze({
+    'end-day': (action) => postDungeonAction(action),
+    'start-game': (action) =>
+      postDungeonAction({ ...action, payload: getStartGamePayload() }),
+    'set-difficulty': (action) => postDungeonAction(action),
+    'advance-raid': (action) => postDungeonAction(action),
+    'resolve-capture': (action) => postDungeonAction(action),
+    'cast-spell': (action) => postDungeonAction(action),
+    'shadow-strike': (action) => postDungeonAction(action),
+    'end-battle-turn': (action) => postDungeonAction(action),
+    'battle-command': (action) => postDungeonAction(action),
+    'continue-raid': (action) => postDungeonAction(action),
+    'return-to-dungeon': (action) => postDungeonAction(action),
+    'toggle-slave-raid': (action) => postDungeonAction(action),
+    'recover-slave': (action) => postDungeonAction(action),
+    'open-dungeon-manager': (action) => postDungeonAction(action),
+    'open-hero': (action) => postDungeonAction(action),
+    'open-slave-rooms': (action) => postDungeonAction(action),
+    'open-amenities': (action) => postDungeonAction(action),
+    'open-town': (action) => postDungeonAction(action),
+    'open-guidebook': (action) => postDungeonAction(action),
+    'open-slave-packs': (action) => postDungeonAction(action),
+    'save-load': (action) => postDungeonAction(action),
+    'edit-layout': (action) => postDungeonAction(action),
+    'main-menu': (action) => postDungeonAction(action),
+    'quick-menu': (action) => postDungeonAction(action),
+    'back-to-town': (action) => postDungeonAction(action),
+    'enter-town-location': (action) => postDungeonAction(action),
+    'purchase-market-slave': (action) => postDungeonAction(action),
+    'assign-slave-job': (action) => postDungeonAction(action),
+    'train-slave-skill': (action) => postDungeonAction(action),
+    'hold-scene': (action) => postDungeonAction(action),
+    'purchase-spell': (action) => postDungeonAction(action),
+    'upgrade-spell': (action) => postDungeonAction(action),
+    'allocate-stat': (action) => postDungeonAction(action),
+    'unlock-skill': (action) => postDungeonAction(action),
+    'upgrade-skill': (action) => postDungeonAction(action),
+    'equip-skill': (action) => postDungeonAction(action),
+    'unequip-skill': (action) => postDungeonAction(action),
+    'set-portrait': (action) => postDungeonAction(action),
+    'purchase-treasure': (action) => postDungeonAction(action),
+    'toggle-prepared-spell': (action) => postDungeonAction(action),
+    'build-amenity': (action) => postDungeonAction(action),
+    'enter-amenity': (action) => postDungeonAction(action),
+    'back-to-amenities': (action) => postDungeonAction(action),
+    'open-raid-diary': (action) => postDungeonAction(action),
+  });
+
+  return {
+    request,
+    post,
+    postDungeonAction,
+    roomActionHandlers,
+    dungeonActionHandlers,
+  };
+}

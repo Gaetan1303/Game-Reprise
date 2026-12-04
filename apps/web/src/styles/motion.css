@@ -1,0 +1,30 @@
+@media (prefers-reduced-motion: no-preference) {
+  .battle-actor,
+  .battle-action-category button,
+  .battle-end-turn button {
+    transition:
+      transform 160ms ease,
+      border-color 180ms ease,
+      box-shadow 180ms ease;
+  }
+
+  .battle-actor:hover:not(.battle-actor-down) {
+    transform: translateY(-2px);
+  }
+
+  .battle-action-category button:hover:not(:disabled),
+  .battle-end-turn button:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

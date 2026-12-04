@@ -1,98 +1,28 @@
-const API_BASE = 'http://127.0.0.1:3001';
-const DUNGEON_ID = 'demo';
-const ICON_PATHS = {
-  trap: 'M4 20 12 4l8 16H4Zm8-11v5m0 3h.01',
-  monster: 'M5 8 3 5l5 1 4-2 4 2 5-1-2 3v8l-7 4-7-4V8Zm3 4h.01M16 12h.01',
-  slave: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 9a7 7 0 0 1 14 0',
-};
+import {
+  createArtwork,
+  createElement,
+  createHeading,
+  createMedia,
+  createOccupantIcon,
+} from './ui/dom.js';
+import { createActionControls } from './ui/action-controls.js';
+import { createGameApi, DUNGEON_ID } from './game-api.js';
+import { createCombatRenderer } from './ui/combat.js';
+
 let selectedDungeonRoomId = null;
-const ROOM_ACTION_HANDLERS = Object.freeze({
-  'arm-trap': (roomId) => post(`/rooms/${roomId}/actions/arm-trap`),
-  'disarm-trap': (roomId) => post(`/rooms/${roomId}/actions/disarm-trap`),
-  'remove-occupant': (roomId) => post(`/rooms/${roomId}/actions/remove-occupant`),
-  'upgrade-room': (roomId) => post(`/rooms/${roomId}/actions/upgrade-room`),
-  'assign-slave': (roomId, action) =>
-    post(`/rooms/${roomId}/actions/assign-slave`, action.payload),
-  'unassign-slave': (roomId) => post(`/rooms/${roomId}/actions/unassign-slave`),
-  'build-room': async (roomId) => {
-    const result = await post(`/rooms/${roomId}/actions/build-room`);
-    if (roomId.startsWith('floor-')) {
-      selectedDungeonRoomId = roomId;
-    }
-    return result;
+const {
+  request,
+  post,
+  roomActionHandlers: ROOM_ACTION_HANDLERS,
+  dungeonActionHandlers: DUNGEON_ACTION_HANDLERS,
+} = createGameApi({
+  getStartGamePayload: () => ({
+    name: globalThis.document.querySelector('#hero-name').value,
+    classId: globalThis.document.querySelector('#hero-class').value,
+  }),
+  setSelectedDungeonRoomId: (roomId) => {
+    selectedDungeonRoomId = roomId;
   },
-  'open-room': (roomId) => {
-    if (roomId.startsWith('floor-')) {
-      selectedDungeonRoomId = roomId;
-    }
-    return post(`/rooms/${roomId}/actions/open-room`);
-  },
-  'move-room-up': (roomId) => post(`/rooms/${roomId}/actions/move-room-up`),
-  'move-room-down': (roomId) => post(`/rooms/${roomId}/actions/move-room-down`),
-  'place-trap': (roomId, action) =>
-    post(`/rooms/${roomId}/actions/place-trap`, action.payload),
-  'place-monster': (roomId, action) =>
-    post(`/rooms/${roomId}/actions/place-monster`, action.payload),
-  'train-slave': (roomId, action) =>
-    post(`/rooms/${roomId}/actions/train-slave`, action.payload),
-  'train-monster': (roomId) => post(`/rooms/${roomId}/actions/train-monster`),
-  'recover-slave': (roomId, action) =>
-    post(`/rooms/${roomId}/actions/recover-slave`, action.payload),
-  'evolve-monster': (roomId, action) =>
-    post(`/rooms/${roomId}/actions/evolve-monster`, action.payload),
-});
-const DUNGEON_ACTION_HANDLERS = Object.freeze({
-  'end-day': (action) => postDungeonAction(action),
-  'start-game': (action) =>
-    postDungeonAction({
-      ...action,
-      payload: {
-        name: globalThis.document.querySelector('#hero-name').value,
-        classId: globalThis.document.querySelector('#hero-class').value,
-      },
-    }),
-  'set-difficulty': (action) => postDungeonAction(action),
-  'advance-raid': (action) => postDungeonAction(action),
-  'resolve-capture': (action) => postDungeonAction(action),
-  'cast-spell': (action) => postDungeonAction(action),
-  'shadow-strike': (action) => postDungeonAction(action),
-  'end-battle-turn': (action) => postDungeonAction(action),
-  'battle-command': (action) => postDungeonAction(action),
-  'continue-raid': (action) => postDungeonAction(action),
-  'return-to-dungeon': (action) => postDungeonAction(action),
-  'toggle-slave-raid': (action) => postDungeonAction(action),
-  'recover-slave': (action) => postDungeonAction(action),
-  'open-dungeon-manager': (action) => postDungeonAction(action),
-  'open-hero': (action) => postDungeonAction(action),
-  'open-slave-rooms': (action) => postDungeonAction(action),
-  'open-amenities': (action) => postDungeonAction(action),
-  'open-town': (action) => postDungeonAction(action),
-  'open-guidebook': (action) => postDungeonAction(action),
-  'open-slave-packs': (action) => postDungeonAction(action),
-  'save-load': (action) => postDungeonAction(action),
-  'edit-layout': (action) => postDungeonAction(action),
-  'main-menu': (action) => postDungeonAction(action),
-  'quick-menu': (action) => postDungeonAction(action),
-  'back-to-town': (action) => postDungeonAction(action),
-  'enter-town-location': (action) => postDungeonAction(action),
-  'purchase-market-slave': (action) => postDungeonAction(action),
-  'assign-slave-job': (action) => postDungeonAction(action),
-  'train-slave-skill': (action) => postDungeonAction(action),
-  'hold-scene': (action) => postDungeonAction(action),
-  'purchase-spell': (action) => postDungeonAction(action),
-  'upgrade-spell': (action) => postDungeonAction(action),
-  'allocate-stat': (action) => postDungeonAction(action),
-  'unlock-skill': (action) => postDungeonAction(action),
-  'upgrade-skill': (action) => postDungeonAction(action),
-  'equip-skill': (action) => postDungeonAction(action),
-  'unequip-skill': (action) => postDungeonAction(action),
-  'set-portrait': (action) => postDungeonAction(action),
-  'purchase-treasure': (action) => postDungeonAction(action),
-  'toggle-prepared-spell': (action) => postDungeonAction(action),
-  'build-amenity': (action) => postDungeonAction(action),
-  'enter-amenity': (action) => postDungeonAction(action),
-  'back-to-amenities': (action) => postDungeonAction(action),
-  'open-raid-diary': (action) => postDungeonAction(action),
 });
 
 const screen = globalThis.document.querySelector('#screen');
@@ -115,212 +45,27 @@ function showToast(message, kind = 'success') {
   }, kind === 'error' ? 6000 : 3500);
 }
 
-async function request(path, options = {}) {
-  const response = await globalThis.fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: { 'Content-Type': 'application/json', ...options.headers },
-  });
-  const result = await response.json();
-  if (!response.ok) {
-    throw new Error(result.error ?? `Request failed with ${response.status}`);
-  }
-  return result;
-}
-
-function post(path, body) {
-  return request(path, {
-    method: 'POST',
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  });
-}
-
-function postDungeonAction(action) {
-  return post(
-    `/dungeons/${DUNGEON_ID}/actions/${action.id}`,
-    action.payload,
-  );
-}
-
-function createElement(tag, className, text) {
-  const element = globalThis.document.createElement(tag);
-  if (className !== undefined) {
-    element.className = className;
-  }
-  if (text !== undefined) {
-    element.textContent = text;
-  }
-  return element;
-}
-
-function createHeading(title, subtitle) {
-  const header = createElement('header', 'screen-heading');
-  if (subtitle !== undefined) {
-    header.append(createElement('p', 'eyebrow', subtitle));
-  }
-  header.append(createElement('h2', undefined, title));
-  return header;
-}
-
-function createOccupantIcon(occupant) {
-  const svg = globalThis.document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '1.8');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
-  svg.setAttribute('aria-label', occupant.label);
-  svg.setAttribute('role', 'img');
-  const path = globalThis.document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', ICON_PATHS[occupant.icon] ?? ICON_PATHS.monster);
-  svg.append(path);
-  return svg;
-}
-
-function createArtwork(source, alt, className, fallback) {
-  const image = createElement('img', className);
-  image.src = source;
-  image.alt = alt;
-  image.loading = 'lazy';
-  if (fallback !== undefined) {
-    image.dataset.fallback = fallback;
-  }
-  image.addEventListener('error', () => {
-    const currentSource = image.getAttribute('src');
-    if (image.dataset.fallback !== undefined && currentSource !== image.dataset.fallback) {
-      image.src = image.dataset.fallback;
-    } else {
-      image.replaceWith(createElement('span', 'artwork-missing', `${alt} artwork unavailable`));
-    }
-  });
-  return image;
-}
-
-function createMedia(media) {
-  const box = createElement('div', 'media-box');
-  if (media === null) {
-    box.append(createElement('div', 'media-empty', 'No media'));
-    return box;
-  }
-
-  if (media.kind === 'image') {
-    const image = createElement('img');
-    image.src = media.url;
-    image.alt = '';
-    image.loading = 'lazy';
-    box.append(image);
-  } else {
-    const video = createElement('video');
-    video.src = media.url;
-    video.autoplay = true;
-    video.muted = true;
-    video.loop = true;
-    video.playsInline = true;
-    if (media.poster !== undefined) {
-      video.poster = media.poster;
-    }
-    box.append(video);
-  }
-  return box;
-}
-
-function createActionButton(action, handler, className = 'action-button') {
-  const wrapper = createElement('div', 'action-wrap');
-  const button = createElement('button', className, action.label);
-  button.disabled = !action.enabled;
-  if (action.confirm !== undefined) {
-    button.dataset.confirm = action.confirm;
-  }
-  button.addEventListener('click', async () => {
-    if (button.dataset.confirm && !globalThis.confirm(button.dataset.confirm)) {
-      return;
-    }
-    button.disabled = true;
-    status.classList.remove('is-visible');
-    try {
-      const result = await handler(action);
-      if (action.id === 'end-day') {
-        const unpaidUpkeep = BigInt(result.economy.upkeepShortfall);
-        showToast(
-          `Day ${result.day} ended · +${result.economy.income} Gold · ` +
-            `${result.economy.upkeepPaid}/${result.economy.upkeep} upkeep paid · Raiders incoming` +
-            (unpaidUpkeep > 0n ? ` · ${unpaidUpkeep} upkeep unpaid` : ''),
-        );
-      } else if (action.id === 'start-game') {
-        showToast('Your character and first defenses are ready.');
-      } else if (action.id === 'cast-spell') {
-        showToast('Spell cast.');
-      } else if (action.id === 'shadow-strike') {
-        showToast('Shadow Strike dealt damage.');
-      } else if (action.id === 'advance-raid') {
-        showToast('The raiders advance.');
-      } else if (action.id === 'end-battle-turn') {
-        showToast('The turn resolves.');
-      } else if (action.id === 'battle-command') {
-        showToast('Your troop received its orders.');
-      } else if (action.id === 'return-to-dungeon') {
-        showToast('Raid report recorded.');
-      } else if (action.id === 'resolve-capture') {
-        showToast('Capture resolution recorded.');
-      } else if (action.id === 'enter-town-location') {
-        showToast('Entering town location…');
-      } else if (action.id === 'enter-amenity') {
-        showToast('Opening room…');
-      } else if (action.id === 'build-amenity') {
-        showToast('Amenity built.');
-      }
-      if (
-        action.id === 'open-room' &&
-        result.room !== undefined &&
-        selectedDungeonRoomId === null
-      ) {
-        showRoomDialog(result.room);
-      } else if (
-        roomDialog.open &&
-        result.room !== undefined &&
-        selectedDungeonRoomId === null
-      ) {
-        showRoomDialog(result.room);
-      }
-      await refresh();
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Action failed.', 'error');
-      await refresh();
-    }
-  });
-  wrapper.append(button);
-  if (!action.enabled) {
-    wrapper.append(createElement('span', 'disabled-reason', action.disabledReason));
-  }
-  return wrapper;
-}
-
-function createDungeonAction(action) {
-  const handler = DUNGEON_ACTION_HANDLERS[action.id];
-  if (handler === undefined) {
-    throw new Error(`No frontend handler is registered for action "${action.id}".`);
-  }
-  const style = action.id === 'end-day' ? 'primary-button' : 'action-button';
-  return createActionButton(action, handler, style);
-}
-
-function createRoomAction(action, roomId) {
-  const handler = ROOM_ACTION_HANDLERS[action.id];
-  if (handler === undefined) {
-    throw new Error(`No frontend handler is registered for action "${action.id}".`);
-  }
-  const control = createActionButton(action, () => handler(roomId, action));
-  if (typeof action.payload?.image !== 'string') {
-    return control;
-  }
-  const imageFallback = action.id === 'place-trap'
-    ? '/images/icons/trap_icon.webp'
-    : '/images/icons/creature_icon.webp';
-  const card = createElement('div', 'room-action-card');
-  card.append(createArtwork(action.payload.image, action.label, 'occupant-art', imageFallback));
-  card.append(control);
-  return card;
-}
+const {
+  createActionButton,
+  createDungeonAction,
+  createRoomAction,
+} = createActionControls({
+  createElement,
+  createArtwork,
+  status,
+  showToast,
+  refresh,
+  roomDialog,
+  showRoomDialog,
+  getSelectedDungeonRoomId: () => selectedDungeonRoomId,
+  dungeonActionHandlers: DUNGEON_ACTION_HANDLERS,
+  roomActionHandlers: ROOM_ACTION_HANDLERS,
+});
+const { renderBattle } = createCombatRenderer({
+  createElement,
+  createArtwork,
+  createDungeonAction,
+});
 
 function createRoomCard(room, detailed = false) {
   const card = createElement('article', 'room-card');
@@ -329,7 +74,10 @@ function createRoomCard(room, detailed = false) {
 
   const occupants = createElement('div', 'room-occupants');
   for (const occupant of room.occupants ?? (room.occupant === null ? [] : [room.occupant])) {
-    const item = createElement('div', 'occupant');
+    const item = createElement(
+      'div',
+      `occupant${occupant.image === undefined ? '' : ' occupant-with-art'}`,
+    );
     item.append(createOccupantIcon(occupant));
     if (occupant.image !== undefined) {
       const fallback = occupant.kind === 'trap'
@@ -697,8 +445,12 @@ function renderStarterSetup(floors, hero) {
         'setup-choice-image',
         kind === 'trap' ? '/images/icons/trap_icon.webp' : '/images/icons/creature_icon.webp',
       ));
-      card.append(createElement('h4', undefined, selected.occupant.label));
-      card.append(createElement('p', 'setup-choice-assignment', `Assigned to ${selected.room.title}`));
+      card.append(createElement('h4', 'setup-choice-selected-title', selected.occupant.label));
+      card.append(createElement(
+        'p',
+        'setup-choice-assignment',
+        `Assigned to ${selected.room.title}`,
+      ));
       const removeAction = selected.room.actions.find((action) => action.id === 'remove-occupant');
       if (removeAction !== undefined) {
         card.append(createActionButton(
@@ -1029,132 +781,7 @@ function renderRaiderSheet(raider) {
   return section;
 }
 
-function battleOutcomeLabel(outcome) {
-  if (outcome.type === 'room-cleared') {
-    return 'The room is cleared: the raider pushes deeper into your dungeon.';
-  }
-  if (outcome.type === 'raider-down') {
-    return 'The raider is down: capture her, enslave her, or resurrect her as a dungeon ally.';
-  }
-  if (outcome.type === 'raider-captured') {
-    return 'The raider reached full LUST: she can be captured and led through LUST scenes.';
-  }
-  return 'The battle drags on: the raider withdraws from your dungeon.';
-}
-
-function renderBattleActor(actor) {
-  const card = createElement(
-    'div',
-    `battle-actor battle-actor-${actor.side}${actor.hp <= 0 ? ' battle-actor-down' : ''}`,
-  );
-  if (actor.image !== null) {
-    card.append(createArtwork(
-      actor.image,
-      actor.name,
-      'battle-actor-art',
-      actor.side === 'invader'
-        ? '/images/descendant/mission/raider.webp'
-        : '/images/icons/creature_icon.webp',
-    ));
-  }
-  const details = createElement('div', 'battle-actor-details');
-  details.append(createElement('span', 'battle-actor-name', actor.name));
-  details.append(createElement(
-    'span',
-    'battle-actor-meta',
-    `${actor.combatStyle} · ATK ${actor.attack} · Initiative ${actor.initiative}`,
-  ));
-  for (const [label, value, max, kind] of [
-    ['HP', actor.hp, actor.maxHp, 'health'],
-    ['Lust', actor.lust, actor.maxLust, 'lust'],
-  ]) {
-    const meter = createElement('div', `raid-meter raid-meter-${kind}`);
-    meter.append(createElement(
-      'div',
-      'raid-meter-label',
-      `${label}: ${Math.max(0, Math.ceil(value))} / ${Math.ceil(max)}`,
-    ));
-    const progress = createElement('progress');
-    progress.max = max;
-    progress.value = value;
-    progress.setAttribute('aria-label', `${label} ${value} of ${max}`);
-    meter.append(progress);
-    details.append(meter);
-  }
-  if (actor.statuses.length > 0) {
-    const statuses = createElement('div', 'raid-statuses');
-    for (const status of actor.statuses) {
-      statuses.append(createElement(
-        'span',
-        'raid-status',
-        `${status.id} · ${status.remainingTicks} ticks`,
-      ));
-    }
-    details.append(statuses);
-  }
-  card.append(details);
-  return card;
-}
-
-function renderBattle(battle) {
-  const panel = createElement('div', 'battle-panel');
-  panel.append(createElement(
-    'h3',
-    'battle-title',
-    `Battle · Round ${battle.round} · ${battle.playerActionUsed ? 'Action used' : 'Action available'}`,
-  ));
-  const order = createElement('div', 'battle-turn-order');
-  order.append(createElement('span', 'battle-order-label', 'Initiative'));
-  for (const actorId of battle.turnOrder) {
-    const isActive = actorId === battle.activeActorId;
-    if (battle.lord !== null && actorId === battle.lord.id) {
-      order.append(createElement(
-        'span',
-        `battle-order-chip battle-order-dungeon${isActive ? ' battle-order-active' : ''}`,
-        `${battle.lord.name}${isActive ? ' · active' : ''}`,
-      ));
-      continue;
-    }
-    const actor = battle.actors.find((item) => item.id === actorId);
-    if (actor === undefined || actor.hp <= 0) {
-      continue;
-    }
-    order.append(createElement(
-      'span',
-      `battle-order-chip battle-order-${actor.side}${isActive ? ' battle-order-active' : ''}`,
-      `${actor.name} · ${actor.initiative}${isActive ? ' · active' : ''}`,
-    ));
-  }
-  panel.append(order);
-  const grid = createElement('div', 'battle-actors');
-  for (const actor of battle.actors) {
-    grid.append(renderBattleActor(actor));
-  }
-  if (battle.lord !== null) {
-    grid.append(createElement(
-      'span',
-      'battle-lord-chip',
-      `${battle.lord.name} observes from the shadows · the raiders cannot touch you`,
-    ));
-  }
-  panel.append(grid);
-  if (battle.violation !== null && battle.violation.text !== '') {
-    panel.append(createElement('p', 'battle-violation', battle.violation.text));
-  }
-  if (battle.outcome !== null) {
-    panel.append(createElement('p', 'battle-outcome', battleOutcomeLabel(battle.outcome)));
-  }
-  if (battle.outcome === null) {
-    const actions = createElement('div', 'battle-actions');
-    for (const action of battle.actions) {
-      actions.append(createDungeonAction(action));
-    }
-    panel.append(actions);
-  }
-  return panel;
-}
-
-function renderRaid(raid, event) {
+function renderRaid(raid, event, hero, slaves) {
   const section = createElement('section', 'game-section raid-screen');
   const atEntrance = raid.currentRoom === null && raid.steps === 0;
   const scene = currentRaidScene(raid);
@@ -1165,6 +792,23 @@ function renderRaid(raid, event) {
     atEntrance && raid.raiderNumber === 1 ? 'Dungeon Entrance' : `Night Raid · Day ${raid.day}`,
     `Raider ${raid.raiderNumber} of ${raid.raiderCount}`,
   ));
+  const progress = createElement('div', 'raid-progress');
+  progress.append(createElement(
+    'p',
+    'raid-progress-label',
+    raid.complete ? 'Raid complete' : `Invasion progress · Raider ${raid.raiderNumber} / ${raid.raiderCount}`,
+  ));
+  const progressBar = createElement('progress');
+  progressBar.max = raid.raiderCount;
+  progressBar.value = raid.complete ? raid.raiderCount : raid.raiderNumber;
+  progressBar.setAttribute(
+    'aria-label',
+    raid.complete
+      ? `Raid complete · ${raid.raiderCount} raiders`
+      : `Raider ${raid.raiderNumber} of ${raid.raiderCount}`,
+  );
+  progress.append(progressBar);
+  section.append(progress);
   if (event !== undefined && event.id !== 'none') {
     const eventCard = createElement('article', 'raid-event-card');
     eventCard.append(createElement('h3', undefined, 'Night Modifier'));
@@ -1175,82 +819,85 @@ function renderRaid(raid, event) {
     section.append(renderRaidScene(scene, raid.currentRaider.image));
   }
 
-  const battle = createElement('article', 'raid-battle-card');
-  const raiderPortrait = createArtwork(
-    raid.currentRaider.image,
-    raid.currentRaider.name,
-    'raider-portrait',
-    '/images/descendant/mission/raider.webp',
+  const battle = createElement(
+    'article',
+    `raid-battle-card${raid.battle !== null ? ' raid-tactical-card' : ''}`,
   );
-  const raiderTitle = raid.currentRaider.name.replace(/\s+\d+$/, '');
-  const identity = createElement('div', 'raid-identity');
-  const traits = createElement(
-    'p',
-    'raider-traits',
-    `Attack: ${raid.currentRaider.damage} · Traits: ${raid.currentRaider.traits.join(', ')} · Resistances: damage ${raid.currentRaider.resistances.damage}%, lust ${raid.currentRaider.resistances.lust}%, control ${raid.currentRaider.resistances.control}%`,
-  );
-  if (atEntrance) {
-    identity.classList.add('raid-arrival-identity');
-    const copy = createElement('div', 'raid-arrival-copy');
-    copy.append(createElement('h3', undefined, raid.currentRaider.name));
-    copy.append(createElement(
-      'p',
-      undefined,
-      `The ${raiderTitle} can't wait to find some gold and treasure.`,
-    ));
-    copy.append(traits);
-    identity.append(raiderPortrait, copy);
+  if (raid.battle !== null) {
+    battle.append(renderBattle(raid.battle, hero, slaves));
   } else {
-    identity.append(raiderPortrait, createElement('h3', undefined, raid.currentRaider.name), traits);
-  }
-  battle.append(identity);
-  battle.append(renderRaiderSheet(raid.currentRaider));
-  if (!atEntrance && !raid.complete) {
-    battle.append(createElement(
-      'p',
-      'combat-round-label',
-      `Round ${raid.round} · ${raid.playerActionUsed ? 'Bonus action used' : 'Bonus action available'}`,
-    ));
-  }
-  for (const [label, value, max, kind] of [
-    ['Health', raid.raiderHp, raid.maxRaiderHp, 'health'],
-    ['Lust', raid.raiderLust, raid.maxRaiderLust, 'lust'],
-  ]) {
-    const meter = createElement('div', `raid-meter raid-meter-${kind}`);
-    const details = createElement(
-      'div',
-      'raid-meter-label',
-      `${label}: ${Math.max(0, Math.ceil(value))} / ${Math.ceil(max)}`,
+    const raiderPortrait = createArtwork(
+      raid.currentRaider.image,
+      raid.currentRaider.name,
+      'raider-portrait',
+      '/images/descendant/mission/raider.webp',
     );
-    const progress = createElement('progress');
-    progress.max = max;
-    progress.value = value;
-    progress.setAttribute('aria-label', `${label} ${value} of ${max}`);
-    meter.append(details, progress);
-    battle.append(meter);
-  }
-  if (raid.raiderStatuses.length > 0) {
-    const statuses = createElement('div', 'raid-statuses');
-    for (const effect of raid.raiderStatuses) {
-      statuses.append(createElement(
-        'span',
-        'raid-status',
-        `${effect.id} · ${effect.remainingTicks} ticks`,
+    const raiderTitle = raid.currentRaider.name.replace(/\s+\d+$/, '');
+    const identity = createElement('div', 'raid-identity');
+    const traits = createElement(
+      'p',
+      'raider-traits',
+      `Attack: ${raid.currentRaider.damage} · Traits: ${raid.currentRaider.traits.join(', ')} · Resistances: damage ${raid.currentRaider.resistances.damage}%, lust ${raid.currentRaider.resistances.lust}%, control ${raid.currentRaider.resistances.control}%`,
+    );
+    if (atEntrance) {
+      identity.classList.add('raid-arrival-identity');
+      const copy = createElement('div', 'raid-arrival-copy');
+      copy.append(createElement('h3', undefined, raid.currentRaider.name));
+      copy.append(createElement(
+        'p',
+        undefined,
+        `The ${raiderTitle} can't wait to find some gold and treasure.`,
+      ));
+      copy.append(traits);
+      identity.append(raiderPortrait, copy);
+    } else {
+      identity.append(raiderPortrait, createElement('h3', undefined, raid.currentRaider.name), traits);
+    }
+    battle.append(identity, renderRaiderSheet(raid.currentRaider));
+    if (!atEntrance && !raid.complete) {
+      battle.append(createElement(
+        'p',
+        'combat-round-label',
+        `Round ${raid.round} · ${raid.playerActionUsed ? 'Bonus action used' : 'Bonus action available'}`,
       ));
     }
-    battle.append(statuses);
+    for (const [label, value, max, kind] of [
+      ['Health', raid.raiderHp, raid.maxRaiderHp, 'health'],
+      ['Lust', raid.raiderLust, raid.maxRaiderLust, 'lust'],
+    ]) {
+      const meter = createElement('div', `raid-meter raid-meter-${kind}`);
+      const details = createElement(
+        'div',
+        'raid-meter-label',
+        `${label}: ${Math.max(0, Math.ceil(value))} / ${Math.ceil(max)}`,
+      );
+      const progress = createElement('progress');
+      progress.max = max;
+      progress.value = value;
+      progress.setAttribute('aria-label', `${label} ${value} of ${max}`);
+      meter.append(details, progress);
+      battle.append(meter);
+    }
+    if (raid.raiderStatuses.length > 0) {
+      const statuses = createElement('div', 'raid-statuses');
+      for (const effect of raid.raiderStatuses) {
+        statuses.append(createElement(
+          'span',
+          'raid-status',
+          `${effect.id} · ${effect.remainingTicks} ticks`,
+        ));
+      }
+      battle.append(statuses);
+    }
+    if (raid.trapEncounter !== null) {
+      battle.append(createElement(
+        'p',
+        'raid-trap-encounter',
+        'Trap encounter: the trap applies its effect against the raider. You have one action this turn before she slips into the corridors.',
+      ));
+    }
   }
-  if (raid.trapEncounter !== null) {
-    battle.append(createElement(
-      'p',
-      'raid-trap-encounter',
-      'Trap encounter: the trap applies its effect against the raider. You have one action this turn before she slips into the corridors.',
-    ));
-  }
-  if (raid.battle !== null) {
-    battle.append(renderBattle(raid.battle));
-  }
-  if (raid.currentRoom !== null) {
+  if (raid.currentRoom !== null && raid.battle === null) {
     battle.append(createElement(
       'h3',
       undefined,
@@ -1258,7 +905,10 @@ function renderRaid(raid, event) {
     ));
     const occupants = createElement('div', 'room-occupants');
     for (const occupant of raid.currentRoom.occupants) {
-      const item = createElement('div', 'occupant');
+      const item = createElement(
+        'div',
+        `occupant${occupant.image === undefined ? '' : ' occupant-with-art'}`,
+      );
       item.append(createOccupantIcon(occupant));
       if (occupant.image !== undefined) {
         const fallback = occupant.kind === 'trap'
@@ -1294,10 +944,15 @@ function renderRaid(raid, event) {
       occupants.append(createElement('div', 'occupant', 'Unoccupied'));
     }
     battle.append(occupants);
-  } else if (!raid.complete && !atEntrance) {
+  } else if (
+    raid.battle === null &&
+    raid.currentRoom === null &&
+    !raid.complete &&
+    !atEntrance
+  ) {
     battle.append(createElement('p', 'raid-paused', 'The raider is moving between rooms.'));
   }
-  if (raid.demonAlly !== null) {
+  if (raid.demonAlly !== null && raid.battle === null) {
     battle.append(createElement(
       'p',
       'room-meta',
@@ -1730,7 +1385,7 @@ function renderScreen(dungeon, data) {
     if (dungeon.raid === null) {
       throw new Error('The active raid view is missing its raid state.');
     }
-    screen.append(renderRaid(dungeon.raid, dungeon.event));
+    screen.append(renderRaid(dungeon.raid, dungeon.event, dungeon.hero, data.slaves));
   } else if (dungeon.view === 'raid-diary') {
     screen.append(renderRaidDiary(data.raidReports));
   } else if (dungeon.view === 'capture-resolution') {
@@ -1770,11 +1425,17 @@ function renderScreen(dungeon, data) {
   }
 }
 
-function renderScreenActions(actions, view) {
+function renderScreenActions(actions, view, hideDuringBattle = false) {
   screenActions.replaceChildren();
+  screenActions.hidden = true;
   screenActions.classList.toggle('setup-action-bar', view === 'starter-setup');
   screenActions.classList.toggle('raid-action-bar', view === 'raid');
-  if (actions.length === 0 || view === 'main-menu' || view === 'quick-menu') {
+  if (
+    hideDuringBattle ||
+    actions.length === 0 ||
+    view === 'main-menu' ||
+    view === 'quick-menu'
+  ) {
     return;
   }
   const contextualActions = actions.filter((action) => !['main-menu', 'quick-menu'].includes(action.id));
@@ -1784,6 +1445,7 @@ function renderScreenActions(actions, view) {
   const menu = createElement('div', 'screen-action-menu');
   menu.append(...contextualActions.map(createDungeonAction));
   screenActions.append(menu);
+  screenActions.hidden = false;
 }
 
 function setText(selector, value) {
@@ -1792,6 +1454,11 @@ function setText(selector, value) {
 
 async function refresh() {
   const dungeon = await request(`/dungeons/${DUNGEON_ID}`);
+  const tacticalEncounter =
+    dungeon.view === 'raid' &&
+    dungeon.raid?.battle !== null &&
+    dungeon.raid?.battle !== undefined;
+  globalThis.document.body.classList.toggle('tactical-encounter-active', tacticalEncounter);
   const [rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports] = await Promise.all([
     request(`/dungeons/${DUNGEON_ID}/rooms`),
     request(`/dungeons/${DUNGEON_ID}/floors`),
@@ -1822,7 +1489,13 @@ async function refresh() {
   globalThis.document.querySelector('.topbar').hidden = dungeon.view === 'starter-setup';
   renderNavigation(dungeon.navigation ?? [], dungeon.view);
   renderScreen(dungeon, { rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports });
-  renderScreenActions(dungeon.actions, dungeon.view);
+  renderScreenActions(
+    dungeon.actions,
+    dungeon.view,
+    dungeon.view === 'raid' &&
+      dungeon.raid?.battle !== null &&
+      dungeon.raid?.battle !== undefined,
+  );
 }
 
 globalThis.document.querySelector('#close-room-dialog').addEventListener('click', () => {
