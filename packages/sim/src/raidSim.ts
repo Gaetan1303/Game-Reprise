@@ -548,7 +548,7 @@ export class RaidSim {
         side: 'dungeon',
         image: definition.image,
         hp: occupant.hp,
-        maxHp: definition.hp,
+        maxHp: occupant.maxHp ?? definition.hp,
         attack: occupant.attack,
         combatStyle: occupant.combatStyle ?? definition.combatStyle,
         lustAttack: occupant.lustAttack ?? definition.lustAttack,

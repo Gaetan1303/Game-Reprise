@@ -1116,4 +1116,52 @@ describe('turn-based invasion battles', () => {
       state.activeRaid?.raid.battle?.actors.some((actor) => actor.kind === 'ally'),
     ).toBe(true);
   });
+
+  it('persists monster maxHp on placement and heals monsters at the end of the evening', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const room = requireValue(state.dungeon.rooms.get('floor-2'));
+    const monster = requireValue(room.occupants.find((occupant) => occupant.kind === 'monster'));
+    if (monster.kind !== 'monster') {
+      throw new Error('Expected a monster occupant.');
+    }
+    expect(monster.maxHp).toBe(monster.hp);
+
+    monster.hp = 10;
+    monster.effects = [{ id: 'horny', magnitude: 50, endsAt: 99 }];
+    resolveEndDay(state);
+
+    expect(monster.hp).toBe(monster.maxHp);
+    expect(monster.effects).toEqual([]);
+  });
+
+  it('recovers an equipped defense slave through the recover-slave action and debits gold', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyGlobalAction(state, 'toggle-slave-raid', { slaveId: 'slave-2' });
+    const slave = requireValue(state.dungeon.slaves.get('slave-2'));
+    expect(slave.raidEquipped).toBe(true);
+    const maxHp = requireValue(slave.raidMaxHp);
+    slave.raidHp = 10;
+    const goldBefore = state.dungeon.gold;
+
+    applyGlobalAction(state, 'recover-slave', { slaveId: 'slave-2' });
+
+    expect(slave.raidHp).toBe(maxHp);
+    expect(state.dungeon.gold).toBe(goldBefore - 150n);
+
+    expect(() => applyGlobalAction(state, 'recover-slave', { slaveId: 'slave-2' })).toThrow(
+      'This slave does not need recovery.',
+    );
+    expect(() => applyGlobalAction(state, 'recover-slave', { slaveId: 'slave-1' })).toThrow(
+      'Equip this slave for defense before caring for her.',
+    );
+
+    const equipped = requireValue(state.dungeon.slaves.get('slave-2'));
+    equipped.raidHp = 10;
+    resolveEndDay(state);
+    expect(() => applyGlobalAction(state, 'recover-slave', { slaveId: 'slave-2' })).toThrow(
+      'Finish the active raid before using other dungeon actions.',
+    );
+  });
 });

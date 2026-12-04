@@ -126,6 +126,28 @@ describe('BattleSim', () => {
     expect(battle.actors.every((actor) => actor.side === 'invader' || actor.hp > 0)).toBe(true);
   });
 
+  it('heals a wounded lust monster for the lust dealt, capped at maxHp, and never heals allies', () => {
+    const { world, sim, battle } = setup([
+      raiderSeed(),
+      monsterSeed({ combatStyle: 'lust', lustAttack: 10, hp: 30 }),
+      allySeed({ hp: 10, maxHp: 20 }),
+    ]);
+
+    sim.endTurn(battle);
+
+    const monster = battle.actors.find((actor) => actor.kind === 'monster')!;
+    const ally = battle.actors.find((actor) => actor.kind === 'ally')!;
+    expect(monster.hp).toBe(32);
+    expect(world.events.some((event) => event.type === 'MONSTER_HEALED')).toBe(true);
+    expect(world.events.some(
+      (event) => event.type === 'MONSTER_HEALED' && event.payload?.actorId === 'ally-1',
+    )).toBe(false);
+    expect(ally.hp).toBe(10);
+
+    const healed = world.events.find((event) => event.type === 'MONSTER_HEALED');
+    expect(healed?.payload).toMatchObject({ actorId: 'monster-1', targetId: 'raider-1', amount: 10 });
+  });
+
   it('applies lust attacks with resistances, the horny multiplier and violation lines', () => {
     const { world, sim, battle } = setup([
       raiderSeed(),

@@ -15,7 +15,8 @@ export type RoomActionId =
   | 'place-monster'
   | 'train-slave'
   | 'train-monster'
-  | 'evolve-monster';
+  | 'evolve-monster'
+  | 'recover-slave';
 
 export interface RoomAction {
   id: RoomActionId;
@@ -159,6 +160,7 @@ export type DungeonActionId =
   | 'upgrade-spell'
   | 'train-slave-skill'
   | 'toggle-slave-raid'
+  | 'recover-slave'
   | 'hold-scene'
   | 'end-battle-turn'
   | 'battle-command'
@@ -621,6 +623,7 @@ function isRoomActionId(value: unknown): value is RoomActionId {
     value === 'place-monster' ||
     value === 'train-slave' ||
     value === 'train-monster' ||
-    value === 'evolve-monster'
+    value === 'evolve-monster' ||
+    value === 'recover-slave'
   );
 }

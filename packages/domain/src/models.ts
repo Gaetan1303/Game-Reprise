@@ -28,6 +28,7 @@ export type Occupant =
       experience: number;
       evolutionId: string | null;
       hp: number;
+      maxHp?: number;
       attack: number;
       combatStyle: CombatStyle;
       lustAttack: number;

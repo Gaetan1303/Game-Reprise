@@ -212,6 +212,17 @@ const lustStrategy: CombatStyleStrategy = {
     ) {
       invader.statuses.push({ id: 'horny', magnitude: 50, endsAt: context.tick + 3 });
     }
+    if (defender.kind === 'monster') {
+      const healed = Math.min(defender.maxHp - defender.hp, amount);
+      if (healed > 0) {
+        defender.hp += healed;
+        context.emit('MONSTER_HEALED', {
+          actorId: defender.id,
+          targetId: invader.id,
+          amount: healed,
+        });
+      }
+    }
     context.emit('MONSTER_ATTACKED', {
       actorId: defender.id,
       targetId: invader.id,
