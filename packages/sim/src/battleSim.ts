@@ -134,6 +134,96 @@ function lustContext(invader: BattleActor): RaidActor {
   };
 }
 
+export interface CombatStyleContext {
+  readonly tick: number;
+  readonly lustContextOf: (invader: BattleActor) => RaidActor;
+  readonly violationTextOf: (defender: BattleActor, invader: BattleActor) => string;
+  readonly emit: (
+    type: string,
+    payload: Readonly<Record<string, string | number | boolean>>,
+  ) => void;
+}
+
+export interface CombatStyleStrategy {
+  readonly style: CombatStyle;
+  strike(
+    battle: BattleState,
+    defender: BattleActor,
+    invader: BattleActor,
+    context: CombatStyleContext,
+  ): void;
+}
+
+function applyViolation(
+  battle: BattleState,
+  defender: BattleActor,
+  invader: BattleActor,
+  amount: number,
+  context: CombatStyleContext,
+): void {
+  const text = context.violationTextOf(defender, invader);
+  battle.violation = { actorId: defender.id, style: defender.combatStyle, amount, text };
+  context.emit('MONSTER_VIOLATES', {
+    actorId: defender.id,
+    targetId: invader.id,
+    style: defender.combatStyle,
+    amount,
+    text,
+  });
+}
+
+function damageStrategy(style: CombatStyle): CombatStyleStrategy {
+  return {
+    style,
+    strike(battle, defender, invader, context) {
+      const amount = resistanceAdjusted(defender.attack, invader.resistances.damage);
+      invader.hp = Math.max(0, invader.hp - amount);
+      context.emit('MONSTER_ATTACKED', {
+        actorId: defender.id,
+        targetId: invader.id,
+        style: defender.combatStyle,
+        amount,
+      });
+    },
+  };
+}
+
+const lustStrategy: CombatStyleStrategy = {
+  style: 'lust',
+  strike(battle, defender, invader, context) {
+    const amount = lustAdjusted(defender.lustAttack, context.lustContextOf(invader));
+    invader.lust = Math.min(invader.maxLust, invader.lust + amount);
+    if (
+      !invader.statuses.some((status) => status.id === 'horny' && status.endsAt > context.tick)
+    ) {
+      invader.statuses.push({ id: 'horny', magnitude: 50, endsAt: context.tick + 3 });
+    }
+    context.emit('MONSTER_ATTACKED', {
+      actorId: defender.id,
+      targetId: invader.id,
+      style: defender.combatStyle,
+      amount,
+    });
+    applyViolation(battle, defender, invader, amount, context);
+  },
+};
+
+const controlStrategy: CombatStyleStrategy = {
+  style: 'control',
+  strike(battle, defender, invader, context) {
+    lustStrategy.strike(battle, defender, invader, context);
+    invader.statuses.push({ id: 'entangled', magnitude: 1, endsAt: context.tick + 2 });
+  },
+};
+
+export const COMBAT_STYLE_STRATEGIES: Readonly<Record<CombatStyle, CombatStyleStrategy>> =
+  Object.freeze({
+    physical: damageStrategy('physical'),
+    arcane: damageStrategy('arcane'),
+    lust: lustStrategy,
+    control: controlStrategy,
+  });
+
 export class BattleSim {
   constructor(
     private readonly world: World,
@@ -402,41 +492,22 @@ export class BattleSim {
       battle.outcome = { type: 'room-cleared', raiderId: null };
       return;
     }
-    if (defender.combatStyle === 'lust' || defender.combatStyle === 'control') {
-      const amount = lustAdjusted(defender.lustAttack, lustContext(invader));
-      invader.lust = Math.min(invader.maxLust, invader.lust + amount);
-      if (!invader.statuses.some((status) => status.id === 'horny' && status.endsAt > this.world.tick)) {
-        invader.statuses.push({ id: 'horny', magnitude: 50, endsAt: this.world.tick + 3 });
-      }
-      if (defender.combatStyle === 'control') {
-        invader.statuses.push({ id: 'entangled', magnitude: 1, endsAt: this.world.tick + 2 });
-      }
-      this.emit('MONSTER_ATTACKED', {
-        actorId: defender.id,
-        targetId: invader.id,
-        style: defender.combatStyle,
-        amount,
-      });
-      const text = this.violationText(defender, invader);
-      battle.violation = { actorId: defender.id, style: defender.combatStyle, amount, text };
-      this.emit('MONSTER_VIOLATES', {
-        actorId: defender.id,
-        targetId: invader.id,
-        style: defender.combatStyle,
-        amount,
-        text,
-      });
-    } else {
-      const amount = resistanceAdjusted(defender.attack, invader.resistances.damage);
-      invader.hp = Math.max(0, invader.hp - amount);
-      this.emit('MONSTER_ATTACKED', {
-        actorId: defender.id,
-        targetId: invader.id,
-        style: defender.combatStyle,
-        amount,
-      });
-    }
+    COMBAT_STYLE_STRATEGIES[defender.combatStyle].strike(
+      battle,
+      defender,
+      invader,
+      this.combatStyleContext(),
+    );
     this.evaluate(battle);
+  }
+
+  private combatStyleContext(): CombatStyleContext {
+    return {
+      tick: this.world.tick,
+      lustContextOf: (invader) => lustContext(invader),
+      violationTextOf: (defender, invader) => this.violationText(defender, invader),
+      emit: (type, payload) => this.emit(type, payload),
+    };
   }
 
   private violationText(defender: BattleActor, invader: BattleActor): string {

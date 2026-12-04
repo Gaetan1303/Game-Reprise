@@ -3169,6 +3169,29 @@ export function resolveEndDay(state: GameState) {
   };
 }
 
+type RaidCommand = (
+  state: GameState,
+  payload: Readonly<Record<string, unknown>>,
+) => ReturnType<typeof advanceRaid> | ReturnType<typeof resolveBattleEndTurn> | undefined;
+
+const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
+  'advance-raid': (state) => advanceRaid(state),
+  'continue-raid': (state) => continueRaid(state),
+  'cast-spell': (state, payload) => castRaidSpell(state, payload.spellId),
+  'shadow-strike': (state) => shadowStrike(state),
+  'end-battle-turn': (state) => resolveBattleEndTurn(state),
+  'battle-command': (state, payload) => applyBattleCommand(state, payload),
+  'resolve-capture': (state, payload) => resolveCapture(state, payload.choice),
+  'return-to-dungeon': (state) => {
+    if (state.activeRaid === null || !state.activeRaid.complete) {
+      throw new Error('The active raid must finish before returning to the dungeon.');
+    }
+    state.activeRaid = null;
+    state.activeView = 'main-menu';
+    return undefined;
+  },
+});
+
 export function applyGlobalAction(
   state: GameState,
   actionId: string,
@@ -3194,26 +3217,8 @@ export function applyGlobalAction(
     }
     state.setupComplete = true;
     state.activeView = 'main-menu';
-  } else if (actionId === 'advance-raid') {
-    return advanceRaid(state);
-  } else if (actionId === 'continue-raid') {
-    return continueRaid(state);
-  } else if (actionId === 'cast-spell') {
-    return castRaidSpell(state, payload.spellId);
-  } else if (actionId === 'shadow-strike') {
-    return shadowStrike(state);
-  } else if (actionId === 'end-battle-turn') {
-    return resolveBattleEndTurn(state);
-  } else if (actionId === 'battle-command') {
-    return applyBattleCommand(state, payload);
-  } else if (actionId === 'resolve-capture') {
-    return resolveCapture(state, payload.choice);
-  } else if (actionId === 'return-to-dungeon') {
-    if (state.activeRaid === null || !state.activeRaid.complete) {
-      throw new Error('The active raid must finish before returning to the dungeon.');
-    }
-    state.activeRaid = null;
-    state.activeView = 'main-menu';
+  } else if (RAID_COMMANDS[actionId] !== undefined) {
+    return RAID_COMMANDS[actionId]!(state, payload);
   } else if (state.activeRaid !== null) {
     throw new Error('Finish the active raid before using other dungeon actions.');
   } else if (!state.setupComplete) {

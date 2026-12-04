@@ -21,6 +21,7 @@ import {
   type BattleSeedActor,
   type BattleState,
 } from './battleSim.js';
+import { EncounterController } from './encounterState.js';
 
 export const MAX_RAID_STEPS = 256;
 
@@ -135,17 +136,16 @@ export class RaidSim {
     if (raid.complete || this.world.blocked !== null) {
       return;
     }
-    if (raid.battle !== null || raid.trapEncounter !== null) {
+    if (this.encounter(raid).isActive()) {
       return;
     }
     if (raid.steps >= MAX_RAID_STEPS) {
-      raid.complete = true;
+      this.encounter(raid).completeInvasion();
       this.emit('RAID_ABORTED', { reason: 'step-limit' }, raid.raider);
       return;
     }
 
-    if (raid.inCorridor) {
-      raid.inCorridor = false;
+    if (this.encounter(raid).state === 'corridor') {
       this.advanceRoom(raid);
       if (raid.complete) {
         return;
@@ -258,7 +258,7 @@ export class RaidSim {
         raider: raid.raider,
         emit: (type, payload) => this.emit(type, payload, raid.raider),
       });
-      raid.trapEncounter = room.id;
+      this.encounter(raid).enterTrap(room.id);
       const updatedTrap = room.occupants.find((item) => item.id === trap.id);
       if (updatedTrap?.kind === 'trap' && updatedTrap.cooldownUntilTick !== previousTriggerTick) {
         tryTrigger(
@@ -288,7 +288,7 @@ export class RaidSim {
     }
 
     if (room.kind === 'slave_room') {
-      raid.complete = true;
+      this.encounter(raid).completeInvasion();
       this.emit('RAID_CAPTURED', { roomId: room.id, capture: 'room' }, raid.raider);
       tryTrigger(
         this.world,
@@ -304,7 +304,7 @@ export class RaidSim {
 
   run(dungeon: Dungeon, raid: RaidState): readonly DomainEvent[] {
     for (let step = 0; step < MAX_RAID_STEPS && !raid.complete; step += 1) {
-      if (this.world.blocked !== null || raid.battle !== null || raid.trapEncounter !== null) {
+      if (this.world.blocked !== null || this.encounter(raid).isActive()) {
         break;
       }
       this.step(dungeon, raid);
@@ -317,7 +317,7 @@ export class RaidSim {
 
   finishAtStepLimit(raid: RaidState): void {
     if (!raid.complete && raid.steps >= MAX_RAID_STEPS) {
-      raid.complete = true;
+      this.encounter(raid).completeInvasion();
       this.emit('RAID_ABORTED', { reason: 'step-limit' }, raid.raider);
     }
   }
@@ -488,8 +488,8 @@ export class RaidSim {
         hp: occupant.hp,
         maxHp: definition.hp,
         attack: occupant.attack,
-        combatStyle: occupant.combatStyle,
-        lustAttack: occupant.lustAttack,
+        combatStyle: occupant.combatStyle ?? definition.combatStyle,
+        lustAttack: occupant.lustAttack ?? definition.lustAttack,
         violationLines: definition.violationLines,
       };
     });
@@ -516,11 +516,13 @@ export class RaidSim {
       combatStyle: 'physical',
       lustAttack: 0,
     };
-    raid.battle = createBattle(
-      `${raid.raider.id ?? 'raider'}-battle-${room.id}`,
-      room.id,
-      [raiderSeed, ...monsterSeeds, ...allySeeds, lordSeed],
-      this.rng,
+    this.encounter(raid).enterBattle(
+      createBattle(
+        `${raid.raider.id ?? 'raider'}-battle-${room.id}`,
+        room.id,
+        [raiderSeed, ...monsterSeeds, ...allySeeds, lordSeed],
+        this.rng,
+      ),
     );
     this.emit('BATTLE_STARTED', {
       roomId: room.id,
@@ -539,7 +541,7 @@ export class RaidSim {
     if (outcome.type === 'room-cleared') {
       this.emit('BATTLE_WON', { roomId: battle.roomId }, raid.raider);
       this.syncAllies(raid);
-      raid.battle = null;
+      this.encounter(raid).clearBattle();
       raid.violation = null;
       if (room !== undefined) {
         tryTrigger(
@@ -556,8 +558,8 @@ export class RaidSim {
       return;
     }
     if (outcome.type === 'stalemate') {
-      raid.battle = null;
-      raid.complete = true;
+      this.encounter(raid).clearBattle();
+      this.encounter(raid).completeInvasion();
       this.emit('RAID_ABORTED', { roomId: battle.roomId, reason: 'stalemate' }, raid.raider);
       return;
     }
@@ -660,14 +662,14 @@ export class RaidSim {
 
   private checkCapture(room: Room, raid: RaidState): void {
     if (raid.raider.hp <= 0) {
-      raid.complete = true;
+      this.encounter(raid).completeInvasion();
       raid.captured = true;
       raid.captureCause = 'health';
       this.emit('RAID_DEFEATED', { roomId: room.id, capture: 'health' }, raid.raider);
       return;
     }
     if (raid.raider.lust >= raid.raider.maxLust) {
-      raid.complete = true;
+      this.encounter(raid).completeInvasion();
       raid.captured = true;
       raid.captureCause = 'lust';
       this.emit('RAID_CAPTURED', { roomId: room.id, capture: 'lust' }, raid.raider);
@@ -681,21 +683,27 @@ export class RaidSim {
   }
 
   private enterCorridor(raid: RaidState): void {
-    raid.inCorridor = true;
+    this.encounter(raid).enterCorridor();
     raid.roundWinner = null;
     raid.violation = null;
     this.emit('CORRIDOR_ENTERED', { roomId: raid.enteredRoomId ?? 'unknown' }, raid.raider);
   }
 
   private advanceRoom(raid: RaidState): void {
+    const encounter = this.encounter(raid);
+    encounter.backToRoom();
     raid.roomIndex += 1;
     raid.enteredRoomId = null;
     raid.roundWinner = null;
     if (raid.roomIndex === raid.roomIds.length) {
       raid.reachedVault = true;
-      raid.complete = true;
+      encounter.completeInvasion();
       this.emit('RAID_COMPLETE', { roomCount: raid.roomIndex }, raid.raider);
     }
+  }
+
+  private encounter(raid: RaidState): EncounterController {
+    return new EncounterController(raid);
   }
 
   private hasStatus(raider: RaidActor, statusId: RaidActor['statuses'][number]['id']): boolean {
