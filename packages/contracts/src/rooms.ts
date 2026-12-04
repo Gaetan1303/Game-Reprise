@@ -156,6 +156,8 @@ export type DungeonActionId =
   | 'upgrade-spell'
   | 'train-slave-skill'
   | 'hold-scene'
+  | 'end-battle-turn'
+  | 'battle-command'
   | 'end-day'
   | 'start-game'
   | 'set-difficulty'
@@ -352,7 +354,7 @@ export interface RaidDefeatedRaiderDto {
   roomId: string | null;
   captured: boolean;
   capturedRoomId: string | null;
-  captureMethod: 'kiss' | 'enslave' | 'charm' | 'demon' | null;
+  captureMethod: 'kiss' | 'enslave' | 'charm' | 'demon' | 'resurrect' | null;
   captureCause: 'lust' | 'health' | null;
   goldReward: string;
   experienceReward: number;
@@ -388,6 +390,41 @@ export interface RaidStatusDto {
   remainingTicks: number;
 }
 
+export interface BattleActorDto {
+  id: string;
+  name: string;
+  kind: 'raider' | 'monster' | 'ally' | 'lord';
+  side: 'invader' | 'dungeon';
+  image: string | null;
+  hp: number;
+  maxHp: number;
+  attack: number;
+  combatStyle: string;
+  lust: number;
+  maxLust: number;
+  resistances: { damage: number; lust: number; control: number };
+  statuses: RaidStatusDto[];
+  initiative: number;
+}
+
+export interface BattleOutcomeDto {
+  type: 'room-cleared' | 'raider-down' | 'raider-captured' | 'stalemate';
+  raiderId: string | null;
+}
+
+export interface BattleDto {
+  id: string;
+  roomId: string;
+  roomTitle: string;
+  round: number;
+  turnOrder: string[];
+  actors: BattleActorDto[];
+  playerActionUsed: boolean;
+  violation: { actorId: string; style: string; amount: number; text: string } | null;
+  outcome: BattleOutcomeDto | null;
+  actions: DungeonAction[];
+}
+
 export interface RaidViewDto {
   id: string;
   day: number;
@@ -416,6 +453,8 @@ export interface RaidViewDto {
   violation: { monsterId: string; style: string; amount: number; text: string } | null;
   captureCause: 'lust' | 'health' | null;
   raiderStatuses: RaidStatusDto[];
+  battle: BattleDto | null;
+  trapEncounter: string | null;
   steps: number;
   currentRoom: {
     id: string;

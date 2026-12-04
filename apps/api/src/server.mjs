@@ -4,6 +4,7 @@ import {
   applyGlobalAction,
   applyRoomAction,
   amenitiesDto,
+  battleDto,
   amenityDetailDto,
   createGameState,
   dungeonDto,
@@ -92,6 +93,13 @@ const server = createServer(async (request, response) => {
       if (segments[2] === 'raids' && segments.length === 3) {
         return sendJson(response, 200, listRaidReports(state));
       }
+      if (segments[2] === 'battle' && segments.length === 3) {
+        const battle = battleDto(state);
+        if (battle === null) {
+          return sendJson(response, 404, { error: 'No active battle found' });
+        }
+        return sendJson(response, 200, battle);
+      }
       if (segments[2] === 'raids' && segments[4] === 'events' && segments.length === 5) {
         response.writeHead(200, {
           'Content-Type': 'text/event-stream; charset=utf-8',
@@ -140,6 +148,28 @@ const server = createServer(async (request, response) => {
       segments.length === 3
     ) {
       return sendJson(response, 200, resolveEndDay(state));
+    }
+    if (
+      request.method === 'POST' &&
+      segments[0] === 'dungeons' &&
+      segments[1] === 'demo' &&
+      segments[2] === 'battle' &&
+      segments[3] === 'actions' &&
+      segments.length === 4
+    ) {
+      const payload = await readJson(request);
+      const allowedBattleActions = new Set([
+        'cast-spell',
+        'shadow-strike',
+        'end-battle-turn',
+        'battle-command',
+        'resolve-capture',
+      ]);
+      const actionId = typeof payload.actionId === 'string' ? payload.actionId : '';
+      if (!allowedBattleActions.has(actionId)) {
+        return sendJson(response, 400, { error: `Unknown battle action "${actionId}".` });
+      }
+      return sendJson(response, 200, applyGlobalAction(state, actionId, payload));
     }
     return sendJson(response, 404, { error: 'Route not found' });
   } catch (error) {

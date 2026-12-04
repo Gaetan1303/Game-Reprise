@@ -32,6 +32,8 @@ import { resolveMedia } from '../../../packages/content/src/imageResolver.js';
 import type {
   AmenityDetailDto,
   AmenityDto,
+  BattleActorDto,
+  BattleDto,
   DungeonAction,
   GameView,
   HeroClassId,
@@ -51,6 +53,7 @@ import {
   createDungeon,
   type Dungeon,
   type Occupant,
+  type RaidActor,
   type Room,
   type Slave,
   type SlaveJob,
@@ -398,6 +401,7 @@ interface ActiveRaid {
   demonAlly: DemonAlly | null;
   demonSummoned: boolean;
   raiderProfileId: string;
+  allies: RaidActor[];
 }
 
 const DIFFICULTY_SETTINGS = {
@@ -2396,8 +2400,9 @@ function createRaider(state: GameState, active: ActiveRaid): void {
   const hp = Math.floor(
     profile.hp * healthVariancePercent * active.raiderHealthPercent / 10_000,
   );
-  active.raid = createRaidState(state.floorRoomIds, hp);
+  active.raid = createRaidState(state.floorRoomIds, hp, state.player.name);
   active.raid.demonAlly = active.demonAlly;
+  active.raid.allies = active.allies;
   identifyRaider(active, profileIndex);
   active.raid.spells = spells.filter((spell) => state.preparedSpellIds.has(spell.id));
 }
@@ -2562,10 +2567,14 @@ function addPlayerExperience(state: GameState, amount: number): void {
 function resolveCapture(state: GameState, choice: unknown) {
   const active = state.activeRaid;
   const pending = active?.pendingCapture;
-  if (active === null || pending === null || (choice !== 'kiss' && choice !== 'enslave')) {
+  if (
+    active === null ||
+    pending === null ||
+    (choice !== 'kiss' && choice !== 'enslave' && choice !== 'resurrect')
+  ) {
     throw new Error('Choose a valid resolution for the captured raider.');
   }
-  const baseExperienceReward = choice === 'kiss' ? 20 : 30;
+  const baseExperienceReward = choice === 'kiss' ? 20 : choice === 'resurrect' ? 15 : 30;
   const experienceReward = Math.floor(
     baseExperienceReward * (100 + heroCaptureExperienceBonusPercent(state)) / 100,
   );
@@ -2580,6 +2589,14 @@ function resolveCapture(state: GameState, choice: unknown) {
       capturedRoomId = room.roomId;
     }
     active.enslaved += 1;
+  } else if (choice === 'resurrect') {
+    const raider = active.raid.raider;
+    active.allies.push({
+      ...raider,
+      hp: raider.maxHp,
+      lust: 0,
+      statuses: [],
+    });
   } else {
     active.kissed += 1;
   }
@@ -2646,6 +2663,8 @@ function raidView(state: GameState): RaidViewDto {
         magnitude: status.magnitude,
         remainingTicks: status.endsAt - active.world.tick,
       })),
+    battle: battleDto(state),
+    trapEncounter: active.raid.trapEncounter,
     steps: active.raid.steps,
     currentRoom:
       room === undefined
@@ -2689,10 +2708,22 @@ function raidActions(state: GameState): DungeonAction[] {
     return [];
   }
   if (active.pendingCapture !== null) {
-    return [
+    const captureActions = [
       makeDungeonAction('resolve-capture', 'Kiss · +75 Gold, +20 XP', true, '', { choice: 'kiss' }),
       makeDungeonAction('resolve-capture', 'Enslave · +30 XP', true, '', { choice: 'enslave' }),
     ];
+    if (active.raid.captureCause === 'health') {
+      captureActions.push(
+        makeDungeonAction(
+          'resolve-capture',
+          'Resurrect · +15 XP, joins your troops',
+          true,
+          '',
+          { choice: 'resurrect' },
+        ),
+      );
+    }
+    return captureActions;
   }
   if (active.complete) {
     return [makeDungeonAction('return-to-dungeon', 'Return to Dungeon', true, '')];
@@ -2707,16 +2738,17 @@ function raidActions(state: GameState): DungeonAction[] {
     active.raid.steps === 0;
   const roomId = active.raid.enteredRoomId;
   const room = roomId === null ? undefined : state.dungeon.rooms.get(roomId);
+  const canTakeBonusAction = !active.raid.playerActionUsed;
+  const hasRoom = room !== undefined;
+  const encounterActive = active.raid.battle !== null || active.raid.trapEncounter !== null;
   const actions = [
     makeDungeonAction(
       'advance-raid',
       startsAtEntrance ? 'Start Raid' : 'Advance Raiders',
-      true,
-      '',
+      !encounterActive,
+      'Resolve the current encounter before advancing.',
     ),
   ];
-  const canTakeBonusAction = !active.raid.playerActionUsed;
-  const hasRoom = room !== undefined;
   const shadowEnabled = hasRoom && canTakeBonusAction && state.player.energy >= 1;
   actions.push(
     makeDungeonAction(
@@ -2733,12 +2765,17 @@ function raidActions(state: GameState): DungeonAction[] {
   for (const spell of active.raid.spells) {
     const lastCastAt = active.raid.lastSpellAt.get(spell.id) ?? -spell.cooldownTicks;
     const coolingDown = active.world.tick - lastCastAt < spell.cooldownTicks;
+    const battleDefender = active.raid.battle?.actors.find(
+      (actor) => actor.side === 'dungeon' && actor.kind !== 'lord' && actor.hp > 0,
+    );
     const monster = room?.occupants.find((occupant) => occupant.kind === 'monster');
     const needsMonster =
       (spell.effect === 'heal' || spell.effect === 'buff') &&
-      (monster?.kind !== 'monster' ||
-        (spell.effect === 'heal' &&
-          monster.hp >= (monsters.find((definition) => definition.id === monster.monsterId)?.hp ?? 0)));
+      (battleDefender !== undefined
+        ? spell.effect === 'heal' && battleDefender.hp >= battleDefender.maxHp
+        : (monster?.kind !== 'monster' ||
+          (spell.effect === 'heal' &&
+            monster.hp >= (monsters.find((definition) => definition.id === monster.monsterId)?.hp ?? 0))));
     const enabled =
       room !== undefined &&
       state.player.mana >= spell.manaCost &&
@@ -2767,6 +2804,9 @@ function raidActions(state: GameState): DungeonAction[] {
       ),
     );
   }
+  if (encounterActive) {
+    actions.push(makeDungeonAction('end-battle-turn', 'End Turn', true, ''));
+  }
   return actions;
 }
 
@@ -2792,6 +2832,9 @@ function advanceRaid(state: GameState) {
   }
   if (active.world.blocked !== null) {
     throw new Error('Continue the paused raid before advancing.');
+  }
+  if (active.raid.battle !== null || active.raid.trapEncounter !== null) {
+    throw new Error('Resolve the current encounter before advancing.');
   }
   active.sim.step(state.dungeon, active.raid);
   active.demonAlly = active.raid.demonAlly;
@@ -2851,7 +2894,7 @@ function shadowStrike(state: GameState) {
   if (state.player.energy < 1) {
     throw new Error('Not enough Energy for a shadow strike.');
   }
-  active.sim.shadowStrike(active.raid, shadowStrikeDamage(state));
+  active.sim.shadowStrike(state.dungeon, active.raid, shadowStrikeDamage(state));
   state.player.energy -= 1;
   active.demonAlly = active.raid.demonAlly;
   state.pendingDemon = active.demonAlly;
@@ -2859,6 +2902,144 @@ function shadowStrike(state: GameState) {
   state.dungeon.version += 1;
   resolveCurrentRaidStep(state);
   return { dungeon: dungeonDto(state) };
+}
+
+export function battleDto(state: GameState): BattleDto | null {
+  const active = state.activeRaid;
+  if (active === null || active.raid.battle === null) {
+    return null;
+  }
+  const battle = active.raid.battle;
+  const room = state.dungeon.rooms.get(battle.roomId);
+  const actors: BattleActorDto[] = battle.actors.map((actor) => ({
+    id: actor.id,
+    name: actor.name,
+    kind: actor.kind,
+    side: actor.side,
+    image: actor.image ?? null,
+    hp: actor.hp,
+    maxHp: actor.maxHp,
+    attack: actor.attack,
+    combatStyle: actor.combatStyle,
+    lust: actor.lust,
+    maxLust: actor.maxLust,
+    resistances: { ...actor.resistances },
+    statuses: actor.statuses
+      .filter((status) => status.endsAt > active.world.tick)
+      .map((status) => ({
+        id: status.id,
+        magnitude: status.magnitude,
+        remainingTicks: status.endsAt - active.world.tick,
+      })),
+    initiative: actor.initiative,
+  }));
+  const raider = actors.find((actor) => actor.kind === 'raider');
+  const actions: DungeonAction[] = [];
+  if (battle.outcome === null && active.pendingCapture === null && !active.complete) {
+    const canAct = !battle.playerActionUsed;
+    const shadowEnabled = canAct && state.player.energy >= 1;
+    actions.push(
+      makeDungeonAction(
+        'shadow-strike',
+        'Shadow Strike · 1 Energy',
+        shadowEnabled,
+        !canAct
+          ? 'Your action is already spent this turn.'
+          : 'Not enough Energy.',
+      ),
+    );
+    for (const spell of active.raid.spells) {
+      const lastCastAt = active.raid.lastSpellAt.get(spell.id) ?? -spell.cooldownTicks;
+      const coolingDown = active.world.tick - lastCastAt < spell.cooldownTicks;
+      const defender = battle.actors.find(
+        (actor) => actor.side === 'dungeon' && actor.kind !== 'lord' && actor.hp > 0,
+      );
+      const needsDefender =
+        (spell.effect === 'heal' || spell.effect === 'buff') &&
+        (defender === undefined ||
+          (spell.effect === 'heal' && defender.hp >= defender.maxHp));
+      const enabled =
+        state.player.mana >= spell.manaCost && !coolingDown && canAct && !needsDefender;
+      const disabledReason =
+        state.player.mana < spell.manaCost
+          ? 'Not enough Mana.'
+          : coolingDown
+            ? 'This spell is still on cooldown.'
+            : !canAct
+              ? 'Your action is already spent this turn.'
+              : needsDefender
+                ? 'This spell needs a living defender in the battle.'
+                : '';
+      actions.push(
+        makeDungeonAction(
+          'cast-spell',
+          `${spell.title} · ${spell.manaCost} Mana`,
+          enabled,
+          disabledReason,
+          { spellId: spell.id },
+        ),
+      );
+    }
+    if (raider !== undefined) {
+      for (const actor of battle.actors) {
+        if (actor.side !== 'dungeon' || actor.kind === 'lord' || actor.hp <= 0) {
+          continue;
+        }
+        actions.push(
+          makeDungeonAction(
+            'battle-command',
+            `Command ${actor.name} → ${raider.name}`,
+            true,
+            '',
+            { actorId: actor.id, targetId: raider.id },
+          ),
+        );
+      }
+    }
+    actions.push(makeDungeonAction('end-battle-turn', 'End Turn', true, ''));
+  }
+  return {
+    id: battle.id,
+    roomId: battle.roomId,
+    roomTitle: room?.title ?? '',
+    round: battle.round,
+    turnOrder: [...battle.turnOrder],
+    actors,
+    playerActionUsed: battle.playerActionUsed,
+    violation: battle.violation === null ? null : { ...battle.violation },
+    outcome: battle.outcome === null ? null : { ...battle.outcome },
+    actions,
+  };
+}
+
+function resolveBattleEndTurn(state: GameState) {
+  const active = state.activeRaid;
+  if (active === null || active.complete) {
+    throw new Error('There is no active invasion.');
+  }
+  active.sim.endTurn(state.dungeon, active.raid);
+  active.demonAlly = active.raid.demonAlly;
+  state.pendingDemon = active.demonAlly;
+  state.raidEvents.set(active.id, [...active.world.events]);
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { battle: battleDto(state), dungeon: dungeonDto(state) };
+}
+
+function applyBattleCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  const active = state.activeRaid;
+  if (active === null || active.complete) {
+    throw new Error('There is no active invasion.');
+  }
+  const actorId = payload.actorId;
+  const targetId = payload.targetId;
+  if (typeof actorId !== 'string' || typeof targetId !== 'string') {
+    throw new TypeError('An actor id and a target id are required.');
+  }
+  active.sim.command(state.dungeon, active.raid, actorId, targetId);
+  state.raidEvents.set(active.id, [...active.world.events]);
+  state.dungeon.version += 1;
+  return { battle: battleDto(state), dungeon: dungeonDto(state) };
 }
 
 function startNightRaid(state: GameState): ActiveRaid {
@@ -2916,6 +3097,7 @@ function startNightRaid(state: GameState): ActiveRaid {
     demonAlly: state.pendingDemon,
     demonSummoned: state.pendingDemon !== null,
     raiderProfileId: '',
+    allies: [],
   };
   createRaider(state, active);
   state.activeRaid = active;
@@ -3020,6 +3202,10 @@ export function applyGlobalAction(
     return castRaidSpell(state, payload.spellId);
   } else if (actionId === 'shadow-strike') {
     return shadowStrike(state);
+  } else if (actionId === 'end-battle-turn') {
+    return resolveBattleEndTurn(state);
+  } else if (actionId === 'battle-command') {
+    return applyBattleCommand(state, payload);
   } else if (actionId === 'resolve-capture') {
     return resolveCapture(state, payload.choice);
   } else if (actionId === 'return-to-dungeon') {

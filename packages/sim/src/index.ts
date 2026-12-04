@@ -1,3 +1,4 @@
+export * from './battleSim.js';
 export * from './clock.js';
 export * from './effects.js';
 export * from './raidDriver.js';
