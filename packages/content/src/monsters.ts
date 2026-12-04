@@ -63,7 +63,7 @@ export const monsters: readonly MonsterDef[] = [
   {
     id: 'goblin-guard',
     title: 'Goblin Guard',
-    image: '/images/creatures/slime/basic_slime/profile.webp',
+    image: '/images/creatures/goblin/basic_goblin/profile.webp',
     combatStyle: 'physical',
     lustAttack: 0,
     violationLines: [
@@ -71,7 +71,7 @@ export const monsters: readonly MonsterDef[] = [
       'Il lui tord le bras dans le dos et la plaque au sol, genou entre les omoplates.',
     ],
     evolutions: [
-      { id: 'goblin-brute', title: 'Goblin Brute', image: '/images/creatures/slime/big_slime/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 4 },
+      { id: 'goblin-brute', title: 'Goblin Brute', image: '/images/creatures/goblin/basic_goblin/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 4 },
     ],
     tags: ['goblin', 'guard'],
     initiative: 8,
@@ -82,7 +82,7 @@ export const monsters: readonly MonsterDef[] = [
   {
     id: 'stone-sentinel',
     title: 'Stone Sentinel',
-    image: '/images/creatures/spider/basic_spider/profile.webp',
+    image: '/images/creatures/stonesentinel/stonesentinel/profile.webp',
     combatStyle: 'physical',
     lustAttack: 0,
     violationLines: [
@@ -90,7 +90,7 @@ export const monsters: readonly MonsterDef[] = [
       'Une main de pierre la bloque à la gorge pendant que l’autre la fouille sans ménagement.',
     ],
     evolutions: [
-      { id: 'obsidian-sentinel', title: 'Obsidian Sentinel', image: '/images/creatures/spider/spider_queen/profile.webp', requiredLevel: 3, hpBonus: 40, attackBonus: 5 },
+      { id: 'obsidian-sentinel', title: 'Obsidian Sentinel', image: '/images/creatures/stonesentinel/obsidian_sentinel/profile.webp', requiredLevel: 3, hpBonus: 40, attackBonus: 5 },
     ],
     tags: ['construct', 'guard'],
     initiative: 3,
@@ -143,7 +143,7 @@ export const monsters: readonly MonsterDef[] = [
   {
     id: 'tentacle-horror',
     title: 'Tentacle Horror',
-    image: '/images/traps/summoning_circle/tentacles/busty/0.webp',
+    image: '/images/creatures/flagelleurmental/flagelleur/profile.webp',
     combatStyle: 'lust',
     lustAttack: 16,
     violationLines: [
@@ -153,8 +153,8 @@ export const monsters: readonly MonsterDef[] = [
       'Les ventouses se collent à sa peau et tirent, encore et encore, jusqu’à ce qu’elle gémit sans reprendre son souffle.',
     ],
     evolutions: [
-      { id: 'deep-tentacle', title: 'Deep Tentacle', image: '/images/traps/summoning_circle/tentacles/slender/0.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 3 },
-      { id: 'brood-mother', title: 'Brood Mother', image: '/images/traps/summoning_circle/demon/busty/0.webp', requiredLevel: 3, hpBonus: 35, attackBonus: 5 },
+      { id: 'cultist-cthulhu', title: 'Cultist Chtullu', image: '/images/creatures/flagelleurmental/cultist_cthulhu/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 3 },
+      { id: 'inseminator', title: 'Cultist Inseminator', image: '/images/creatures/flagelleurmental/inseminator/profile.webp', requiredLevel: 3, hpBonus: 35, attackBonus: 5 },
     ],
     tags: ['tentacle', 'lust', 'guard'],
     initiative: 6,
@@ -165,7 +165,7 @@ export const monsters: readonly MonsterDef[] = [
   {
     id: 'incubus',
     title: 'Incubus',
-    image: '/images/traps/summoning_circle/demon/slender/0.webp',
+    image: '/images/creatures/incubus/incubus/profile.webp',
     combatStyle: 'lust',
     lustAttack: 22,
     violationLines: [
@@ -175,7 +175,7 @@ export const monsters: readonly MonsterDef[] = [
       'Il la soulève par les cuisses et la baise contre la porte ; {raider} s’accroche à ses cornes.',
     ],
     evolutions: [
-      { id: 'incubus-lord', title: 'Incubus Lord', image: '/images/traps/summoning_circle/demon/average/0.webp', requiredLevel: 3, hpBonus: 15, attackBonus: 6 },
+      { id: 'incubus-lord', title: 'Incubus Lord', image: '/images/creatures/incubus/incubus_lord/profile.webp', requiredLevel: 3, hpBonus: 15, attackBonus: 6 },
     ],
     tags: ['demon', 'lust'],
     initiative: 9,

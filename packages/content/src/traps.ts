@@ -15,7 +15,7 @@ export const traps: readonly TrapDef[] = [
   {
     id: 'snare',
     title: 'Snare',
-    image: '/images/traps/crotch_bridge/pic.webp',
+    image: '/images/traps/snare/pic.webp',
     tags: ['physical', 'entry'],
     trigger: 'room_entry',
     delayTicks: 0,
@@ -26,8 +26,8 @@ export const traps: readonly TrapDef[] = [
   },
   {
     id: 'dart-wall',
-    title: 'Dart Wall',
-    image: '/images/traps/dart/pic.webp',
+    title: 'Spike Ball',
+    image: '/images/traps/ball/pic.webp',
     tags: ['ranged', 'entry'],
     trigger: 'room_entry',
     delayTicks: 0,
