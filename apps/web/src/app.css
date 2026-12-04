@@ -1487,3 +1487,127 @@ dialog > button {
   gap: 10px;
   padding-top: 10px;
 }
+
+.battle-panel {
+  margin-top: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  gap: 10px;
+}
+
+.battle-title {
+  margin: 0;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.battle-turn-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.battle-order-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
+.battle-order-chip {
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.8rem;
+}
+
+.battle-order-invader {
+  border-color: rgba(255, 120, 120, 0.5);
+}
+
+.battle-order-dungeon {
+  border-color: rgba(140, 190, 255, 0.5);
+}
+
+.battle-actors {
+  display: grid;
+  gap: 10px;
+}
+
+.battle-actor {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 10px;
+}
+
+.battle-actor-invader {
+  border-color: rgba(255, 120, 120, 0.35);
+}
+
+.battle-actor-dungeon {
+  border-color: rgba(140, 190, 255, 0.35);
+}
+
+.battle-actor-down {
+  opacity: 0.55;
+}
+
+.battle-actor-art {
+  width: 72px;
+  height: 72px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.battle-actor-details {
+  display: grid;
+  gap: 6px;
+  flex: 1;
+}
+
+.battle-actor-name {
+  font-weight: 700;
+}
+
+.battle-actor-meta {
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.battle-lord-chip {
+  font-size: 0.85rem;
+  font-style: italic;
+  opacity: 0.75;
+}
+
+.battle-violation {
+  margin: 0;
+  font-style: italic;
+  border-left: 3px solid rgba(255, 120, 180, 0.6);
+  padding-left: 10px;
+}
+
+.battle-outcome {
+  margin: 0;
+  font-weight: 700;
+}
+
+.battle-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.raid-trap-encounter {
+  margin: 0;
+  border-left: 3px solid rgba(255, 200, 90, 0.6);
+  padding-left: 10px;
+}

@@ -45,6 +45,8 @@ function finishActiveRaid(state: ReturnType<typeof createGameState>): void {
     }
     if (active?.pendingCapture !== null && active?.pendingCapture !== undefined) {
       applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
+    } else if (active?.raid.battle !== null || active?.raid.trapEncounter !== null) {
+      applyGlobalAction(state, 'end-battle-turn');
     } else {
       applyGlobalAction(state, active?.world.blocked === null ? 'advance-raid' : 'continue-raid');
     }
@@ -195,6 +197,11 @@ describe('game state and room actions', () => {
 
     const result = resolveEndDay(state);
     applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+    while (state.activeRaid!.raid.battle !== null) {
+      applyGlobalAction(state, 'end-battle-turn');
+    }
     applyGlobalAction(state, 'advance-raid');
     const raiderName = state.activeRaid!.raid.raider.name;
     const damageResistance = state.activeRaid!.raid.raider.resistances.damage;
@@ -863,5 +870,113 @@ describe('raider and slave character sheets', () => {
     expect(restoredMira.skills.map((skill) => [skill.id, skill.rank])).toEqual(
       mira.skills.map((skill) => [skill.id, skill.rank]),
     );
+  });
+});
+
+function resolveEncounter(state: ReturnType<typeof createGameState>): void {
+  for (let turn = 0; turn < 96; turn += 1) {
+    const active = state.activeRaid;
+    if (active === undefined || active.complete) {
+      return;
+    }
+    if (active.world.blocked !== null) {
+      applyGlobalAction(state, 'continue-raid');
+      continue;
+    }
+    if (active.pendingCapture !== null || active.raid.battle === null) {
+      return;
+    }
+    applyGlobalAction(state, 'end-battle-turn');
+  }
+  throw new Error('Battle did not resolve within the test turn bound.');
+}
+
+describe('turn-based invasion battles', () => {
+  it('exposes the battle in the raid view, supports troop commands and turn resolution', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const { raidId } = resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+
+    const view = requireValue(dungeonDto(state).raid);
+    expect(view.battle).not.toBeNull();
+    expect(view.battle?.actors.map((actor) => actor.kind)).toEqual(['raider', 'monster', 'lord']);
+    expect(view.battle?.turnOrder).toContain('lord');
+    const battleActionIds = requireValue(view.battle).actions.map((action) => action.id);
+    expect(battleActionIds).toContain('end-battle-turn');
+    expect(battleActionIds).toContain('battle-command');
+    expect(dungeonDto(state).actions.find((action) => action.id === 'advance-raid')?.enabled).toBe(false);
+
+    const monsterActor = requireValue(view.battle?.actors.find((actor) => actor.kind === 'monster'));
+    const raiderActor = requireValue(view.battle?.actors.find((actor) => actor.kind === 'raider'));
+    applyGlobalAction(state, 'battle-command', {
+      actorId: monsterActor.id,
+      targetId: raiderActor.id,
+    });
+    expect(
+      (state.raidEvents.get(raidId) ?? []).some((event) => event.type === 'TROOP_COMMAND'),
+    ).toBe(true);
+
+    resolveEncounter(state);
+    expect(dungeonDto(state).raid?.battle).toBeNull();
+  });
+
+  it('captures a raider through lust during a battle and keeps her sheet on enslavement', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'floor-3', 'place-monster', { occupantId: 'spider' });
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+    resolveEncounter(state);
+    applyGlobalAction(state, 'advance-raid');
+
+    const seducer = requireValue(
+      state.activeRaid?.raid.battle?.actors.find((actor) => actor.kind === 'monster'),
+    );
+    seducer.combatStyle = 'lust';
+    seducer.lustAttack = 40;
+
+    resolveEncounter(state);
+    expect(state.activeRaid?.pendingCapture).not.toBeNull();
+    expect(state.activeRaid?.raid.captureCause).toBe('lust');
+
+    applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
+    const enslaved = listSlaveDtos(state).find((slave) => slave.originRaiderId !== null);
+    expect(enslaved).toBeDefined();
+  });
+
+  it('resurrects a downed raider as a dungeon ally for the next wave', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.reputation = 100;
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+
+    const downed = requireValue(
+      state.activeRaid?.raid.battle?.actors.find((actor) => actor.kind === 'raider'),
+    );
+    downed.hp = 1;
+    applyGlobalAction(state, 'end-battle-turn');
+
+    expect(state.activeRaid?.pendingCapture).not.toBeNull();
+    expect(
+      dungeonDto(state).actions.some((action) => action.payload?.choice === 'resurrect'),
+    ).toBe(true);
+
+    applyGlobalAction(state, 'resolve-capture', { choice: 'resurrect' });
+    expect(state.activeRaid?.allies).toHaveLength(1);
+
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+    expect(
+      state.activeRaid?.raid.battle?.actors.some((actor) => actor.kind === 'ally'),
+    ).toBe(true);
   });
 });

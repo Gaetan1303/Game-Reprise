@@ -54,6 +54,8 @@ const DUNGEON_ACTION_HANDLERS = Object.freeze({
   'resolve-capture': (action) => postDungeonAction(action),
   'cast-spell': (action) => postDungeonAction(action),
   'shadow-strike': (action) => postDungeonAction(action),
+  'end-battle-turn': (action) => postDungeonAction(action),
+  'battle-command': (action) => postDungeonAction(action),
   'continue-raid': (action) => postDungeonAction(action),
   'return-to-dungeon': (action) => postDungeonAction(action),
   'open-dungeon-manager': (action) => postDungeonAction(action),
@@ -248,6 +250,10 @@ function createActionButton(action, handler, className = 'action-button') {
         showToast('Shadow Strike dealt damage.');
       } else if (action.id === 'advance-raid') {
         showToast('The raiders advance.');
+      } else if (action.id === 'end-battle-turn') {
+        showToast('The turn resolves.');
+      } else if (action.id === 'battle-command') {
+        showToast('Your troop received its orders.');
       } else if (action.id === 'return-to-dungeon') {
         showToast('Raid report recorded.');
       } else if (action.id === 'resolve-capture') {
@@ -1019,6 +1025,123 @@ function renderRaiderSheet(raider) {
   return section;
 }
 
+function battleOutcomeLabel(outcome) {
+  if (outcome.type === 'room-cleared') {
+    return 'The room is cleared: the raider pushes deeper into your dungeon.';
+  }
+  if (outcome.type === 'raider-down') {
+    return 'The raider is down: capture her, enslave her, or resurrect her as a dungeon ally.';
+  }
+  if (outcome.type === 'raider-captured') {
+    return 'The raider reached full LUST: she can be captured and led through LUST scenes.';
+  }
+  return 'The battle drags on: the raider withdraws from your dungeon.';
+}
+
+function renderBattleActor(actor) {
+  const card = createElement(
+    'div',
+    `battle-actor battle-actor-${actor.side}${actor.hp <= 0 ? ' battle-actor-down' : ''}`,
+  );
+  if (actor.image !== null) {
+    card.append(createArtwork(
+      actor.image,
+      actor.name,
+      'battle-actor-art',
+      actor.side === 'invader'
+        ? '/images/descendant/mission/raider.webp'
+        : '/images/icons/creature_icon.webp',
+    ));
+  }
+  const details = createElement('div', 'battle-actor-details');
+  details.append(createElement('span', 'battle-actor-name', actor.name));
+  details.append(createElement(
+    'span',
+    'battle-actor-meta',
+    `${actor.combatStyle} · ATK ${actor.attack} · Initiative ${actor.initiative}`,
+  ));
+  for (const [label, value, max, kind] of [
+    ['HP', actor.hp, actor.maxHp, 'health'],
+    ['Lust', actor.lust, actor.maxLust, 'lust'],
+  ]) {
+    const meter = createElement('div', `raid-meter raid-meter-${kind}`);
+    meter.append(createElement(
+      'div',
+      'raid-meter-label',
+      `${label}: ${Math.max(0, Math.ceil(value))} / ${Math.ceil(max)}`,
+    ));
+    const progress = createElement('progress');
+    progress.max = max;
+    progress.value = value;
+    progress.setAttribute('aria-label', `${label} ${value} of ${max}`);
+    meter.append(progress);
+    details.append(meter);
+  }
+  if (actor.statuses.length > 0) {
+    const statuses = createElement('div', 'raid-statuses');
+    for (const status of actor.statuses) {
+      statuses.append(createElement(
+        'span',
+        'raid-status',
+        `${status.id} · ${status.remainingTicks} ticks`,
+      ));
+    }
+    details.append(statuses);
+  }
+  card.append(details);
+  return card;
+}
+
+function renderBattle(battle) {
+  const panel = createElement('div', 'battle-panel');
+  panel.append(createElement(
+    'h3',
+    'battle-title',
+    `Battle · Round ${battle.round} · ${battle.playerActionUsed ? 'Action used' : 'Action available'}`,
+  ));
+  const order = createElement('div', 'battle-turn-order');
+  order.append(createElement('span', 'battle-order-label', 'Initiative'));
+  for (const actorId of battle.turnOrder) {
+    const actor = battle.actors.find((item) => item.id === actorId);
+    if (actor === undefined || actor.hp <= 0) {
+      continue;
+    }
+    order.append(createElement(
+      'span',
+      `battle-order-chip battle-order-${actor.side}`,
+      `${actor.name} · ${actor.initiative}`,
+    ));
+  }
+  panel.append(order);
+  const grid = createElement('div', 'battle-actors');
+  for (const actor of battle.actors) {
+    if (actor.kind === 'lord') {
+      grid.append(createElement(
+        'span',
+        'battle-lord-chip',
+        'You observe from the shadows · the raiders cannot touch you',
+      ));
+      continue;
+    }
+    grid.append(renderBattleActor(actor));
+  }
+  panel.append(grid);
+  if (battle.violation !== null && battle.violation.text !== '') {
+    panel.append(createElement('p', 'battle-violation', battle.violation.text));
+  }
+  if (battle.outcome !== null) {
+    panel.append(createElement('p', 'battle-outcome', battleOutcomeLabel(battle.outcome)));
+  }
+  if (battle.outcome === null) {
+    const actions = createElement('div', 'battle-actions');
+    for (const action of battle.actions) {
+      actions.append(createDungeonAction(action));
+    }
+    panel.append(actions);
+  }
+  return panel;
+}
+
 function renderRaid(raid, event) {
   const section = createElement('section', 'game-section raid-screen');
   const atEntrance = raid.currentRoom === null && raid.steps === 0;
@@ -1104,6 +1227,16 @@ function renderRaid(raid, event) {
       ));
     }
     battle.append(statuses);
+  }
+  if (raid.trapEncounter !== null) {
+    battle.append(createElement(
+      'p',
+      'raid-trap-encounter',
+      'Trap encounter: the trap applies its effect against the raider. You have one action this turn before she slips into the corridors.',
+    ));
+  }
+  if (raid.battle !== null) {
+    battle.append(renderBattle(raid.battle));
   }
   if (raid.currentRoom !== null) {
     battle.append(createElement(
