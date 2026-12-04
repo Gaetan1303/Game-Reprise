@@ -66,16 +66,18 @@ describe('encounter state machine', () => {
     expect(raid.complete).toBe(true);
   });
 
-  it('refuses transitions outside the declared table', () => {
+  it('lets a resolved trap flow into the room monster battle', () => {
     const trapRaid = host({ trapEncounter: 'room-1' });
     const encounter = new EncounterController(trapRaid);
 
-    expect(canTransitionEncounter('trap', 'battle')).toBe(false);
-    expect(() => encounter.enterBattle(battleStub)).toThrow(
-      'Invalid encounter transition trap -> battle.',
-    );
-    expect(trapRaid.battle).toBeNull();
+    expect(canTransitionEncounter('trap', 'battle')).toBe(true);
+    encounter.enterBattle(battleStub);
+    expect(encounter.state).toBe('battle');
+    expect(trapRaid.trapEncounter).toBeNull();
+    expect(trapRaid.battle).toBe(battleStub);
+  });
 
+  it('refuses transitions outside the declared table', () => {
     const doneRaid = host({ complete: true });
     expect(() => new EncounterController(doneRaid).enterTrap('room-1')).toThrow(
       'Invalid encounter transition complete -> trap.',

@@ -58,7 +58,7 @@ le jeu sans casser les invariants. Objectif : maintenabilité et clean code.
 | Pattern | Implémentation |
 | --- | --- |
 | **Game Loop** | L'invasion est une boucle de tours : `RaidSim.step` / `endTurn` (un tour = une résolution), bornée par `MAX_RAID_STEPS` et `MAX_BATTLE_ROUNDS`. |
-| **Update Method** | Chaque acteur est mis à jour par tick de tour : `BattleSim.endTurn` itère `turnOrder` et appelle `resolveInvaderTurn` / `resolveDefenderTurn`. |
+| **Update Method** | Chaque acteur est mis à jour par **activation individuelle** : `BattleState.activeActorId` / `turnIndex` pilotent la file d'initiative ; `BattleSim.endTurn` termine l'activation du Dungeon Lord puis résout les activations IA jusqu'à son prochain tour (jamais plusieurs rounds d'un coup). |
 | **State** | Voir ci-dessus — états de rencontre et états de bataille (`outcome`). |
 | **Event Queue** | Voir Observer ci-dessus — `World.dispatch` met en file les `DomainEvent`, lus par l'UI (journal) et le SSE. |
 | **Replay** | Le journal d'événements par raid (`state.raidEvents`, diary, SSE) rejoue l'invasion ; les seeds déterministes (`SeededRandom`) rendent une invasion rejouable à l'identique. |
@@ -71,3 +71,21 @@ le jeu sans casser les invariants. Objectif : maintenabilité et clean code.
    `DUNGEON_ACTION_HANDLERS` (front) + une entrée dans les actions exposées par le DTO.
 4. Toute logique de combat nouveau passe d'abord par un test dans
    `packages/sim/src/*.test.ts` (déterministe, seedé).
+
+## Règles de room et de tour (invasion)
+
+- **Room avec piège + monstre :** séquence fixe — entrée → piège `room_entry` (rencontre à
+  un seul tour : effet du piège + une action joueur) → **puis** combat du monstre, sans
+  réinitialiser l'état du Raider. Un occupant n'est jamais ignoré silencieusement.
+- **Phases de déclenchement des pièges :** la policy reçoit l'événement réel du moteur
+  (`room_entry` à l'entrée dans la room, `enemy_action` quand le Raider agit dans la room) —
+  jamais la propre configuration du piège. `armed`, `cooldownUntilTick`, `delayTicks` et
+  `lastTriggeredRaiderId` sont respectés par la policy.
+- **Persistance des monstres :** la room est la seule source persistée des PV/états des
+  monstres ; `syncMonstersToRoom` réinjecte PV et statuts avant chaque fin de combat. Un
+  monstre à 0 PV reste en place (KO) mais ne recombat pas (`hp > 0` requis).
+- **Dungeon Lord :** acteur de contrôle discriminé (`BattleState.lord`), sans PV, jamais
+  ciblable ni commandable ; sa mort ne peut jamais finir un combat.
+- **Slaves équipées :** `raidEquipped` charge la Slave dans l'équipe de défense à l'invasion
+  (identifiant stable = `slave.id`) ; PV synchronisés après chaque combat, KO conservée dans
+  la collection, récupération entre deux invasions.

@@ -36,6 +36,8 @@ const ROOM_ACTION_HANDLERS = Object.freeze({
   'train-slave': (roomId, action) =>
     post(`/rooms/${roomId}/actions/train-slave`, action.payload),
   'train-monster': (roomId) => post(`/rooms/${roomId}/actions/train-monster`),
+  'recover-slave': (roomId, action) =>
+    post(`/rooms/${roomId}/actions/recover-slave`, action.payload),
   'evolve-monster': (roomId, action) =>
     post(`/rooms/${roomId}/actions/evolve-monster`, action.payload),
 });
@@ -58,6 +60,8 @@ const DUNGEON_ACTION_HANDLERS = Object.freeze({
   'battle-command': (action) => postDungeonAction(action),
   'continue-raid': (action) => postDungeonAction(action),
   'return-to-dungeon': (action) => postDungeonAction(action),
+  'toggle-slave-raid': (action) => postDungeonAction(action),
+  'recover-slave': (action) => postDungeonAction(action),
   'open-dungeon-manager': (action) => postDungeonAction(action),
   'open-hero': (action) => postDungeonAction(action),
   'open-slave-rooms': (action) => postDungeonAction(action),
@@ -1102,28 +1106,36 @@ function renderBattle(battle) {
   const order = createElement('div', 'battle-turn-order');
   order.append(createElement('span', 'battle-order-label', 'Initiative'));
   for (const actorId of battle.turnOrder) {
+    const isActive = actorId === battle.activeActorId;
+    if (battle.lord !== null && actorId === battle.lord.id) {
+      order.append(createElement(
+        'span',
+        `battle-order-chip battle-order-dungeon${isActive ? ' battle-order-active' : ''}`,
+        `${battle.lord.name}${isActive ? ' · active' : ''}`,
+      ));
+      continue;
+    }
     const actor = battle.actors.find((item) => item.id === actorId);
     if (actor === undefined || actor.hp <= 0) {
       continue;
     }
     order.append(createElement(
       'span',
-      `battle-order-chip battle-order-${actor.side}`,
-      `${actor.name} · ${actor.initiative}`,
+      `battle-order-chip battle-order-${actor.side}${isActive ? ' battle-order-active' : ''}`,
+      `${actor.name} · ${actor.initiative}${isActive ? ' · active' : ''}`,
     ));
   }
   panel.append(order);
   const grid = createElement('div', 'battle-actors');
   for (const actor of battle.actors) {
-    if (actor.kind === 'lord') {
-      grid.append(createElement(
-        'span',
-        'battle-lord-chip',
-        'You observe from the shadows · the raiders cannot touch you',
-      ));
-      continue;
-    }
     grid.append(renderBattleActor(actor));
+  }
+  if (battle.lord !== null) {
+    grid.append(createElement(
+      'span',
+      'battle-lord-chip',
+      `${battle.lord.name} observes from the shadows · the raiders cannot touch you`,
+    ));
   }
   panel.append(grid);
   if (battle.violation !== null && battle.violation.text !== '') {
@@ -1645,6 +1657,16 @@ function renderSlaves(slaves) {
       undefined,
       `Charm ${slave.charm} · Obedience ${slave.obedience} · Corruption ${slave.corruption} · Fatigue ${slave.fatigue}`,
     ));
+    if (slave.raidEquipped === true) {
+      const raidHp = slave.raidHp ?? slave.raidMaxHp ?? 0;
+      const raidMaxHp = slave.raidMaxHp ?? raidHp;
+      const bar = createElement('div', 'slave-raid-hp');
+      const fill = createElement('div', 'slave-raid-hp-fill');
+      fill.style.width = `${raidMaxHp > 0 ? Math.max(0, Math.min(100, (raidHp / raidMaxHp) * 100)) : 0}%`;
+      bar.append(fill);
+      card.append(createElement('p', 'tag-hint', `Defense HP: ${raidHp}/${raidMaxHp}`));
+      card.append(bar);
+    }
     card.append(renderSlaveSheet(slave));
     const actions = createElement('div', 'slave-actions');
     for (const action of slave.actions) {

@@ -1533,6 +1533,25 @@ dialog > button {
   border-color: rgba(140, 190, 255, 0.5);
 }
 
+.battle-order-active {
+  background: rgba(140, 190, 255, 0.16);
+  border-color: rgba(140, 190, 255, 0.9);
+  font-weight: 600;
+}
+
+.slave-raid-hp {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.slave-raid-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #7dd88f, #4cae6b);
+  transition: width 0.2s ease;
+}
+
 .battle-actors {
   display: grid;
   gap: 10px;

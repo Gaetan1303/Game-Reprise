@@ -235,32 +235,15 @@ export class RaidSim {
       return priority(left.kind) - priority(right.kind) || left.id.localeCompare(right.id);
     });
 
-    const monsterOccupants = occupants.filter(
-      (occupant): occupant is Extract<Occupant, { kind: 'monster' }> =>
-        occupant.kind === 'monster' && occupant.hp > 0,
-    );
-    if (monsterOccupants.length > 0) {
-      this.startBattle(room, raid, monsterOccupants);
-      return;
-    }
-
     const trap = occupants.find(
       (occupant): occupant is Extract<Occupant, { kind: 'trap' }> =>
         occupant.kind === 'trap' && occupant.armed,
     );
-    if (trap !== undefined) {
-      const previousTriggerTick = trap.cooldownUntilTick;
-      this.policies.get('trap').onRaidTick(trap, {
-        room,
-        tick: this.world.tick,
-        roomEnteredAtTick: raid.roomEnteredAtTick,
-        phase: trap.trigger,
-        raider: raid.raider,
-        emit: (type, payload) => this.emit(type, payload, raid.raider),
-      });
+
+    if (trap !== undefined && trap.trigger === 'room_entry') {
+      const triggered = this.fireTrap(room, raid, trap, 'room_entry');
       this.encounter(raid).enterTrap(room.id);
-      const updatedTrap = room.occupants.find((item) => item.id === trap.id);
-      if (updatedTrap?.kind === 'trap' && updatedTrap.cooldownUntilTick !== previousTriggerTick) {
+      if (triggered) {
         tryTrigger(
           this.world,
           this.triggerContext(raid, room, 'trap_trigger'),
@@ -275,6 +258,15 @@ export class RaidSim {
       return;
     }
 
+    const monsterOccupants = occupants.filter(
+      (occupant): occupant is Extract<Occupant, { kind: 'monster' }> =>
+        occupant.kind === 'monster' && occupant.hp > 0,
+    );
+    if (monsterOccupants.length > 0) {
+      this.startBattle(dungeon, room, raid, monsterOccupants);
+      return;
+    }
+
     this.checkCapture(room, raid);
     if (raid.complete) {
       return;
@@ -285,6 +277,25 @@ export class RaidSim {
     const slowed = this.hasStatus(raid.raider, 'slow');
     if (slowed && this.world.tick % 2 === 0) {
       return;
+    }
+
+    if (trap !== undefined && trap.trigger === 'enemy_action') {
+      const triggered = this.fireTrap(room, raid, trap, 'enemy_action');
+      if (triggered) {
+        tryTrigger(
+          this.world,
+          this.triggerContext(raid, room, 'trap_trigger'),
+          this.rng,
+          this.sceneRules,
+        );
+        if (this.world.blocked !== null) {
+          return;
+        }
+      }
+      this.checkCapture(room, raid);
+      if (raid.complete) {
+        return;
+      }
     }
 
     if (room.kind === 'slave_room') {
@@ -334,6 +345,15 @@ export class RaidSim {
       raid.trapEncounter = null;
       raid.playerActionUsed = false;
       this.emit('TRAP_ENCOUNTER_RESOLVED', { roomId }, raid.raider);
+      const room = dungeon.rooms.get(roomId);
+      const monsterOccupants = (room?.occupants ?? []).filter(
+        (occupant): occupant is Extract<Occupant, { kind: 'monster' }> =>
+          occupant.kind === 'monster' && occupant.hp > 0,
+      );
+      if (room !== undefined && monsterOccupants.length > 0) {
+        this.startBattle(dungeon, room, raid, monsterOccupants);
+        return;
+      }
       this.enterCorridor(raid);
       return;
     }
@@ -453,7 +473,49 @@ export class RaidSim {
     throw new Error('A shadow strike requires an active room encounter.');
   }
 
+  private fireTrap(
+    room: Room,
+    raid: RaidState,
+    trap: Extract<Occupant, { kind: 'trap' }>,
+    phase: 'room_entry' | 'enemy_action',
+  ): boolean {
+    const previousTriggerTick = trap.cooldownUntilTick;
+    this.policies.get('trap').onRaidTick(trap, {
+      room,
+      tick: this.world.tick,
+      roomEnteredAtTick: raid.roomEnteredAtTick,
+      phase,
+      raider: raid.raider,
+      emit: (type, payload) => this.emit(type, payload, raid.raider),
+    });
+    const updatedTrap = room.occupants.find((item) => item.id === trap.id);
+    return (
+      updatedTrap?.kind === 'trap' && updatedTrap.cooldownUntilTick !== previousTriggerTick
+    );
+  }
+
+  private syncMonstersToRoom(room: Room, battle: BattleState): void {
+    for (const actor of battle.actors) {
+      if (actor.kind !== 'monster') {
+        continue;
+      }
+      const index = room.occupants.findIndex(
+        (occupant) => occupant.kind === 'monster' && occupant.id === actor.id,
+      );
+      const occupant = room.occupants[index];
+      if (occupant === undefined || occupant.kind !== 'monster') {
+        continue;
+      }
+      room.occupants[index] = {
+        ...occupant,
+        hp: actor.hp,
+        effects: actor.statuses.filter((status) => status.endsAt > this.world.tick),
+      };
+    }
+  }
+
   private startBattle(
+    dungeon: Dungeon,
     room: Room,
     raid: RaidState,
     monsterOccupants: readonly Extract<Occupant, { kind: 'monster' }>[],
@@ -486,49 +548,48 @@ export class RaidSim {
         side: 'dungeon',
         image: definition.image,
         hp: occupant.hp,
-        maxHp: definition.hp,
+        maxHp: occupant.maxHp ?? definition.hp,
         attack: occupant.attack,
         combatStyle: occupant.combatStyle ?? definition.combatStyle,
         lustAttack: occupant.lustAttack ?? definition.lustAttack,
+        statuses: [...occupant.effects],
         violationLines: definition.violationLines,
       };
     });
-    const allySeeds: BattleSeedActor[] = raid.allies.map((ally) => ({
-      id: ally.id ?? `ally-${ally.name ?? 'raider'}`,
-      name: ally.name ?? 'Ally Raider',
-      kind: 'ally',
-      side: 'dungeon',
-      ...(ally.image === undefined ? {} : { image: ally.image }),
-      hp: ally.hp,
-      maxHp: ally.maxHp,
-      attack: ally.damage,
-      combatStyle: 'physical',
-      lustAttack: 0,
-    }));
-    const lordSeed: BattleSeedActor = {
-      id: LORD_ID,
-      name: raid.lordName,
-      kind: 'lord',
-      side: 'dungeon',
-      hp: 1,
-      maxHp: 1,
-      attack: 0,
-      combatStyle: 'physical',
-      lustAttack: 0,
-    };
-    this.encounter(raid).enterBattle(
-      createBattle(
-        `${raid.raider.id ?? 'raider'}-battle-${room.id}`,
-        room.id,
-        [raiderSeed, ...monsterSeeds, ...allySeeds, lordSeed],
-        this.rng,
-      ),
+    const allySeeds: BattleSeedActor[] = raid.allies
+      .filter((ally) => ally.hp > 0)
+      .map((ally) => ({
+        id: ally.id ?? `ally-${ally.name ?? 'raider'}`,
+        name: ally.name ?? 'Ally Raider',
+        kind: 'ally',
+        side: 'dungeon',
+        ...(ally.image === undefined ? {} : { image: ally.image }),
+        hp: ally.hp,
+        maxHp: ally.maxHp,
+        attack: ally.damage,
+        combatStyle: 'physical',
+        lustAttack: 0,
+      }));
+    const battle = createBattle(
+      `${raid.raider.id ?? 'raider'}-battle-${room.id}`,
+      room.id,
+      [raiderSeed, ...monsterSeeds, ...allySeeds],
+      this.rng,
+      { id: LORD_ID, name: raid.lordName },
     );
+    this.encounter(raid).enterBattle(battle);
+    this.battles.begin(battle);
+    this.syncRaider(raid);
+    raid.playerActionUsed = battle.playerActionUsed;
     this.emit('BATTLE_STARTED', {
       roomId: room.id,
-      battleId: raid.battle.id,
-      turnOrder: raid.battle.turnOrder.join(','),
+      battleId: battle.id,
+      turnOrder: battle.turnOrder.join(','),
+      activeActorId: battle.activeActorId ?? '',
     }, raid.raider);
+    if (battle.outcome !== null) {
+      this.applyOutcome(dungeon, raid);
+    }
   }
 
   private applyOutcome(dungeon: Dungeon, raid: RaidState): void {
@@ -538,9 +599,12 @@ export class RaidSim {
     }
     const outcome = battle.outcome;
     const room = dungeon.rooms.get(battle.roomId);
+    if (room !== undefined) {
+      this.syncMonstersToRoom(room, battle);
+    }
     if (outcome.type === 'room-cleared') {
       this.emit('BATTLE_WON', { roomId: battle.roomId }, raid.raider);
-      this.syncAllies(raid);
+      this.syncAllies(dungeon, raid);
       this.encounter(raid).clearBattle();
       raid.violation = null;
       if (room !== undefined) {
@@ -558,12 +622,13 @@ export class RaidSim {
       return;
     }
     if (outcome.type === 'stalemate') {
+      this.syncAllies(dungeon, raid);
       this.encounter(raid).clearBattle();
       this.encounter(raid).completeInvasion();
       this.emit('RAID_ABORTED', { roomId: battle.roomId, reason: 'stalemate' }, raid.raider);
       return;
     }
-    this.syncAllies(raid);
+    this.syncAllies(dungeon, raid);
     if (outcome.type === 'raider-captured') {
       raid.violation = battle.violation === null ? null : { ...battle.violation, monsterId: battle.violation.actorId };
     }
@@ -584,7 +649,7 @@ export class RaidSim {
     raid.raider.statuses = actor.statuses.filter((status) => status.endsAt > this.world.tick);
   }
 
-  private syncAllies(raid: RaidState): void {
+  private syncAllies(dungeon: Dungeon, raid: RaidState): void {
     const battle = raid.battle;
     if (battle === null) {
       return;
@@ -594,10 +659,15 @@ export class RaidSim {
         continue;
       }
       const ally = raid.allies.find((candidate) => (candidate.id ?? '') === actor.id);
-      if (ally === undefined) {
-        continue;
+      if (ally !== undefined) {
+        ally.hp = actor.hp;
+        ally.statuses = actor.statuses.filter((status) => status.endsAt > this.world.tick);
       }
-      ally.hp = actor.hp;
+      const slave = dungeon.slaves.get(actor.id);
+      if (slave !== undefined) {
+        slave.raidHp = actor.hp;
+        slave.raidMaxHp = actor.maxHp;
+      }
     }
     raid.allies = raid.allies.filter((ally) => ally.hp > 0);
   }

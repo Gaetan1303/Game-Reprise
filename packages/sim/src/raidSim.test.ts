@@ -107,7 +107,10 @@ describe('RaidSim', () => {
     expect(raid.complete).toBe(false);
     expect(events.some((event) => event.type === 'BATTLE_STARTED')).toBe(true);
     expect(raid.battle?.turnOrder).toContain('lord');
-    expect(raid.battle?.actors.map((actor) => actor.kind)).toEqual(['raider', 'monster', 'lord']);
+    expect(raid.battle?.actors.map((actor) => actor.kind)).toEqual(['raider', 'monster']);
+    expect(raid.battle?.lord).toEqual({ id: 'lord', name: 'Dungeon Lord' });
+    expect(raid.battle?.actors.some((actor) => actor.id === 'lord')).toBe(false);
+    expect(raid.battle?.activeActorId).toBe('lord');
     expect(world.events.at(-1)?.type).toBe('BATTLE_STARTED');
   });
 
@@ -278,6 +281,147 @@ describe('RaidSim', () => {
 
     expect(raid.raider.statuses.some((status) => status.id === 'stun')).toBe(false);
     expect(world.events.at(-1)?.payload).toMatchObject({ status: 'resisted' });
+  });
+
+  it('persists monster hp and effects back into the room when the raider is captured', () => {
+    const { dungeon, sim } = makeSim([
+      makeRoom('guard', 'monster_den', [
+        monsterOccupant('seducer-1', 'goblin-guard', {
+          hp: 100,
+          combatStyle: 'lust',
+          lustAttack: 60,
+        }),
+      ]),
+    ], []);
+    const raid = createRaidState(['guard'], 100);
+
+    sim.step(dungeon, raid);
+    sim.endTurn(dungeon, raid);
+    sim.endTurn(dungeon, raid);
+
+    expect(raid.captured).toBe(true);
+    expect(raid.captureCause).toBe('lust');
+    const occupant = dungeon.rooms.get('guard')?.occupants.find(
+      (item) => item.kind === 'monster',
+    );
+    expect(occupant?.kind === 'monster' && occupant.hp).toBe(84);
+  });
+
+  it('keeps a defeated monster down at zero hp instead of restoring it', () => {
+    const { dungeon, sim } = makeSim([
+      makeRoom('guard', 'monster_den', [monsterOccupant('goblin-1', 'goblin-guard', { hp: 17 })]),
+    ]);
+    const raid = createRaidState(['guard'], 100);
+
+    sim.step(dungeon, raid);
+    sim.endTurn(dungeon, raid);
+    sim.endTurn(dungeon, raid);
+    sim.endTurn(dungeon, raid);
+
+    expect(raid.inCorridor).toBe(true);
+    const occupant = dungeon.rooms.get('guard')?.occupants.find(
+      (item) => item.kind === 'monster',
+    );
+    expect(occupant?.kind === 'monster' && occupant.hp).toBe(0);
+  });
+
+  it('projects persisted monster effects into the battle and back into the room', () => {
+    const { dungeon, sim } = makeSim([
+      makeRoom('guard', 'monster_den', [
+        monsterOccupant('goblin-1', 'goblin-guard', {
+          hp: 45,
+          effects: [{ id: 'buff', magnitude: 4, endsAt: 999 }],
+        }),
+      ]),
+    ], []);
+    const raid = createRaidState(['guard'], 100);
+
+    sim.step(dungeon, raid);
+
+    const actor = raid.battle?.actors.find((item) => item.id === 'goblin-1');
+    expect(actor?.statuses.some((status) => status.id === 'buff')).toBe(true);
+
+    sim.endTurn(dungeon, raid);
+    sim.endTurn(dungeon, raid);
+    sim.endTurn(dungeon, raid);
+
+    const occupant = dungeon.rooms.get('guard')?.occupants.find(
+      (item) => item.kind === 'monster',
+    );
+    expect(occupant?.kind === 'monster' && occupant.effects.some((effect) => effect.id === 'buff'))
+      .toBe(true);
+  });
+
+  it('runs the trap encounter first, then starts the monster battle without resetting the raider', () => {
+    const { dungeon, world, sim } = makeSim([
+      makeRoom('guard', 'trap_room', [
+        trapOccupant('trap1'),
+        monsterOccupant('goblin-1', 'goblin-guard', { hp: 40 }),
+      ]),
+    ], []);
+    const raid = createRaidState(['guard'], 100);
+
+    sim.step(dungeon, raid);
+    expect(raid.trapEncounter).toBe('guard');
+    expect(raid.battle).toBeNull();
+    expect(raid.raider.hp).toBe(70);
+    expect(world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(true);
+
+    sim.endTurn(dungeon, raid);
+
+    expect(raid.trapEncounter).toBeNull();
+    expect(raid.battle).not.toBeNull();
+    expect(raid.raider.hp).toBe(70);
+    expect(raid.raider.lust).toBe(0);
+    expect(raid.battle?.actors.find((actor) => actor.id === 'goblin-1')?.hp).toBe(40);
+    expect(raid.battle?.activeActorId).toBe('lord');
+  });
+
+  it('triggers room_entry traps on entry and enemy_action traps only when the raider acts', () => {
+    const entry = makeSim(
+      [makeRoom('guard', 'trap_room', [trapOccupant('trap1', { trigger: 'room_entry' })])],
+      [],
+    );
+    const entryRaid = createRaidState(['guard'], 100);
+    entry.sim.step(entry.dungeon, entryRaid);
+    expect(entryRaid.trapEncounter).toBe('guard');
+    expect(entryRaid.raider.hp).toBe(70);
+    expect(entry.world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(true);
+
+    const enemy = makeSim(
+      [makeRoom('guard', 'standard', [trapOccupant('trap1', { trigger: 'enemy_action' })])],
+      [],
+    );
+    const enemyRaid = createRaidState(['guard'], 100);
+    enemy.sim.step(enemy.dungeon, enemyRaid);
+    expect(enemyRaid.trapEncounter).toBeNull();
+    expect(enemyRaid.battle).toBeNull();
+    expect(enemyRaid.raider.hp).toBe(70);
+    expect(enemy.world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(true);
+    expect(enemyRaid.complete).toBe(true);
+  });
+
+  it('never triggers a trap on cooldown or a disarmed trap', () => {
+    const cooling = makeSim(
+      [makeRoom('guard', 'trap_room', [trapOccupant('trap1', { cooldownUntilTick: 50 })])],
+      [],
+    );
+    const coolingRaid = createRaidState(['guard'], 100);
+    cooling.sim.step(cooling.dungeon, coolingRaid);
+    expect(coolingRaid.trapEncounter).toBe('guard');
+    expect(coolingRaid.raider.hp).toBe(100);
+    expect(cooling.world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(false);
+
+    const disarmed = makeSim(
+      [makeRoom('guard', 'trap_room', [trapOccupant('trap1', { armed: false })])],
+      [],
+    );
+    const disarmedRaid = createRaidState(['guard'], 100);
+    disarmed.sim.step(disarmed.dungeon, disarmedRaid);
+    expect(disarmedRaid.trapEncounter).toBeNull();
+    expect(disarmedRaid.raider.hp).toBe(100);
+    expect(disarmed.world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(false);
+    expect(disarmedRaid.complete).toBe(true);
   });
 
   it('marks completion after the final room at the raid-step limit', () => {

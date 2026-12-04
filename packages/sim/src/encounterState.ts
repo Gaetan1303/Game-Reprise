@@ -7,7 +7,7 @@ export const ENCOUNTER_TRANSITIONS: Readonly<
 > = Object.freeze({
   idle: Object.freeze(['idle', 'battle', 'trap', 'corridor', 'complete']),
   battle: Object.freeze(['idle', 'corridor', 'complete']),
-  trap: Object.freeze(['corridor', 'complete']),
+  trap: Object.freeze(['corridor', 'battle', 'complete']),
   corridor: Object.freeze(['idle', 'battle', 'trap', 'complete']),
   complete: Object.freeze([]),
 });
