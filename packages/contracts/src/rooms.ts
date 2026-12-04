@@ -122,6 +122,9 @@ export interface SlaveDto extends CharacterSheetDto {
   obedience: number;
   corruption: number;
   fatigue: number;
+  raidEquipped?: boolean;
+  raidHp?: number;
+  raidMaxHp?: number;
   charmed?: boolean;
   originRaiderId?: string;
   scenes: SlaveSceneDto[];
@@ -155,6 +158,7 @@ export type DungeonActionId =
   | 'set-portrait'
   | 'upgrade-spell'
   | 'train-slave-skill'
+  | 'toggle-slave-raid'
   | 'hold-scene'
   | 'end-battle-turn'
   | 'battle-command'
@@ -393,7 +397,7 @@ export interface RaidStatusDto {
 export interface BattleActorDto {
   id: string;
   name: string;
-  kind: 'raider' | 'monster' | 'ally' | 'lord';
+  kind: 'raider' | 'monster' | 'ally';
   side: 'invader' | 'dungeon';
   image: string | null;
   hp: number;
@@ -418,6 +422,9 @@ export interface BattleDto {
   roomTitle: string;
   round: number;
   turnOrder: string[];
+  turnIndex: number;
+  activeActorId: string | null;
+  lord: { id: string; name: string } | null;
   actors: BattleActorDto[];
   playerActionUsed: boolean;
   violation: { actorId: string; style: string; amount: number; text: string } | null;

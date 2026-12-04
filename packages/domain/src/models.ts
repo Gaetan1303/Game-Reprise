@@ -74,6 +74,9 @@ export interface Slave {
   kinks?: string[];
   turnOffs?: string[];
   skills?: Record<string, number>;
+  raidEquipped?: boolean;
+  raidHp?: number;
+  raidMaxHp?: number;
 }
 
 export interface LedgerEntry {

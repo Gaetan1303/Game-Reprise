@@ -1533,6 +1533,12 @@ dialog > button {
   border-color: rgba(140, 190, 255, 0.5);
 }
 
+.battle-order-active {
+  background: rgba(140, 190, 255, 0.16);
+  border-color: rgba(140, 190, 255, 0.9);
+  font-weight: 600;
+}
+
 .battle-actors {
   display: grid;
   gap: 10px;

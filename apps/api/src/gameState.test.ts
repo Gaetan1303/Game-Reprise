@@ -902,7 +902,10 @@ describe('turn-based invasion battles', () => {
 
     const view = requireValue(dungeonDto(state).raid);
     expect(view.battle).not.toBeNull();
-    expect(view.battle?.actors.map((actor) => actor.kind)).toEqual(['raider', 'monster', 'lord']);
+    expect(view.battle?.actors.map((actor) => actor.kind)).toEqual(['raider', 'monster']);
+    expect(view.battle?.lord).toEqual({ id: 'lord', name: state.player.name });
+    expect(view.battle?.actors.some((actor) => actor.id === 'lord')).toBe(false);
+    expect(view.battle?.activeActorId).toBe('lord');
     expect(view.battle?.turnOrder).toContain('lord');
     const battleActionIds = requireValue(view.battle).actions.map((action) => action.id);
     expect(battleActionIds).toContain('end-battle-turn');
@@ -947,6 +950,140 @@ describe('turn-based invasion battles', () => {
     applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
     const enslaved = listSlaveDtos(state).find((slave) => slave.originRaiderId !== null);
     expect(enslaved).toBeDefined();
+  });
+
+  it('keeps monster damage and defeat between raiders of the same invasion', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.reputation = 100;
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+
+    const firstBattle = requireValue(state.activeRaid?.raid.battle);
+    const monsterActor = requireValue(firstBattle.actors.find((actor) => actor.kind === 'monster'));
+    monsterActor.hp = 20;
+    const raiderActor = requireValue(firstBattle.actors.find((actor) => actor.kind === 'raider'));
+    raiderActor.hp = 1;
+    applyGlobalAction(state, 'end-battle-turn');
+
+    expect(state.activeRaid?.pendingCapture).not.toBeNull();
+    const occupant = requireValue(
+      state.dungeon.rooms
+        .get('floor-2')
+        ?.occupants.find((item) => item.kind === 'monster'),
+    );
+    expect(occupant.kind === 'monster' && occupant.hp).toBe(20 - raiderActor.attack);
+
+    applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
+    expect(state.activeRaid?.complete).toBe(false);
+    expect(state.activeRaid?.raiderIndex).toBe(1);
+
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+    const secondBattle = requireValue(state.activeRaid?.raid.battle);
+    const secondMonster = requireValue(
+      secondBattle.actors.find((actor) => actor.kind === 'monster'),
+    );
+    expect(secondMonster.hp).toBe(20 - raiderActor.attack);
+    expect(secondMonster.maxHp).toBe(45);
+
+    secondMonster.hp = 0;
+    applyGlobalAction(state, 'end-battle-turn');
+    expect(state.activeRaid?.raid.battle).toBeNull();
+    expect(state.activeRaid?.raid.inCorridor).toBe(true);
+    const deadOccupant = requireValue(
+      state.dungeon.rooms
+        .get('floor-2')
+        ?.occupants.find((item) => item.kind === 'monster'),
+    );
+    expect(deadOccupant.kind === 'monster' && deadOccupant.hp).toBe(0);
+  });
+
+  it('loads equipped slaves into the defense team and syncs their hp between waves', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.reputation = 100;
+    applyGlobalAction(state, 'toggle-slave-raid', { slaveId: 'slave-1' });
+    expect(listSlaveDtos(state).find((slave) => slave.id === 'slave-1')?.raidEquipped).toBe(true);
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+
+    const firstBattle = requireValue(state.activeRaid?.raid.battle);
+    const ally = requireValue(firstBattle.actors.find((actor) => actor.kind === 'ally'));
+    expect(ally.id).toBe('slave-1');
+    expect(ally.maxHp).toBe(68);
+    expect(firstBattle.actors.some((actor) => actor.id === 'slave-2')).toBe(false);
+
+    ally.hp = 5;
+    const raiderActor = requireValue(firstBattle.actors.find((actor) => actor.kind === 'raider'));
+    raiderActor.hp = 1;
+    applyGlobalAction(state, 'end-battle-turn');
+    expect(state.dungeon.slaves.get('slave-1')?.raidHp).toBe(5);
+    expect(state.activeRaid?.pendingCapture).not.toBeNull();
+
+    applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+
+    const secondBattle = requireValue(state.activeRaid?.raid.battle);
+    const secondAlly = requireValue(secondBattle.actors.find((actor) => actor.kind === 'ally'));
+    expect(secondAlly.id).toBe('slave-1');
+    expect(secondAlly.hp).toBe(5);
+    expect(state.dungeon.slaves.has('slave-1')).toBe(true);
+  });
+
+  it('keeps the dungeon lord without hp and impossible to target or command', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+
+    const view = requireValue(dungeonDto(state).raid);
+    const battle = requireValue(view.battle);
+    expect(battle.lord).toEqual({ id: 'lord', name: state.player.name });
+    expect('hp' in (battle.lord ?? {})).toBe(false);
+    expect(battle.actors.some((actor) => actor.id === 'lord')).toBe(false);
+
+    const raiderActor = requireValue(battle.actors.find((actor) => actor.kind === 'raider'));
+    expect(() =>
+      applyGlobalAction(state, 'battle-command', { actorId: 'lord', targetId: raiderActor.id }),
+    ).toThrow('cannot be commanded');
+    const monsterActor = requireValue(battle.actors.find((actor) => actor.kind === 'monster'));
+    expect(() =>
+      applyGlobalAction(state, 'battle-command', { actorId: monsterActor.id, targetId: 'lord' }),
+    ).toThrow('never be a target');
+  });
+
+  it('keeps monster hp and defense equipment through a save round trip', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyGlobalAction(state, 'toggle-slave-raid', { slaveId: 'slave-2' });
+    const monster = requireValue(
+      state.dungeon.rooms
+        .get('floor-2')
+        ?.occupants.find((item) => item.kind === 'monster'),
+    );
+    if (monster.kind !== 'monster') {
+      throw new Error('Expected a monster occupant.');
+    }
+    monster.hp = 31;
+
+    const restored = restoreSave(createGameState(), exportSave(state));
+    const restoredMonster = requireValue(
+      restored.dungeon.rooms
+        .get('floor-2')
+        ?.occupants.find((item) => item.kind === 'monster'),
+    );
+    expect(restoredMonster.kind === 'monster' && restoredMonster.hp).toBe(31);
+    expect(restored.dungeon.slaves.get('slave-2')?.raidEquipped).toBe(true);
   });
 
   it('resurrects a downed raider as a dungeon ally for the next wave', () => {

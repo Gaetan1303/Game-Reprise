@@ -9,7 +9,12 @@ export const LORD_ID = 'lord';
 export const MAX_LUST = 100;
 
 export type BattleSide = 'invader' | 'dungeon';
-export type BattleActorKind = 'raider' | 'monster' | 'ally' | 'lord';
+export type BattleActorKind = 'raider' | 'monster' | 'ally';
+
+export interface BattleLord {
+  id: string;
+  name: string;
+}
 
 export interface BattleActor {
   id: string;
@@ -50,7 +55,10 @@ export interface BattleState {
   roomId: string;
   round: number;
   actors: BattleActor[];
+  lord: BattleLord;
   turnOrder: string[];
+  turnIndex: number;
+  activeActorId: string | null;
   playerActionUsed: boolean;
   violation: BattleViolation | null;
   outcome: BattleOutcome | null;
@@ -79,6 +87,7 @@ export function createBattle(
   roomId: string,
   seeds: readonly BattleSeedActor[],
   rng: Rng,
+  lord: BattleLord = { id: LORD_ID, name: 'Dungeon Lord' },
 ): BattleState {
   const actors: BattleActor[] = seeds.map((seed) => ({
     id: seed.id,
@@ -95,13 +104,15 @@ export function createBattle(
     maxLust: seed.maxLust ?? MAX_LUST,
     resistances: seed.resistances ?? { damage: 0, lust: 0, control: 0 },
     statuses: [...(seed.statuses ?? [])],
-    initiative:
-      seed.kind === 'lord' ? 12 + Math.floor(rng.next() * 4) : Math.floor(rng.next() * 12),
+    initiative: Math.floor(rng.next() * 12),
     commandedTargetId: null,
     violationLines: seed.violationLines ?? [],
   }));
-  const turnOrder = actors
-    .map((actor, index) => ({ actor, index }))
+  const lordInitiative = 12 + Math.floor(rng.next() * 4);
+  const turnOrder = [
+    ...actors.map((actor, index) => ({ actor, index })),
+    { actor: { id: lord.id, initiative: lordInitiative }, index: actors.length },
+  ]
     .sort(
       (left, right) =>
         right.actor.initiative - left.actor.initiative || left.index - right.index,
@@ -112,7 +123,10 @@ export function createBattle(
     roomId,
     round: 1,
     actors,
+    lord,
     turnOrder,
+    turnIndex: 0,
+    activeActorId: null,
     playerActionUsed: false,
     violation: null,
     outcome: null,
@@ -241,9 +255,17 @@ export class BattleSim {
   }
 
   livingDefenders(battle: BattleState): BattleActor[] {
-    return battle.actors.filter(
-      (actor) => actor.side === 'dungeon' && actor.kind !== 'lord' && actor.hp > 0,
-    );
+    return battle.actors.filter((actor) => actor.side === 'dungeon' && actor.hp > 0);
+  }
+
+  begin(battle: BattleState): void {
+    if (battle.outcome !== null) {
+      return;
+    }
+    if (battle.activeActorId === null) {
+      battle.activeActorId = battle.turnOrder[battle.turnIndex] ?? battle.lord.id;
+    }
+    this.runUntilPlayerActivation(battle);
   }
 
   private hasStatus(actor: BattleActor, statusId: RaidStatus['id']): boolean {
@@ -266,6 +288,9 @@ export class BattleSim {
   ): void {
     if (battle.outcome !== null) {
       throw new Error('The battle is already over.');
+    }
+    if (battle.activeActorId !== battle.lord.id) {
+      throw new Error('Wait for the Dungeon Lord activation to act.');
     }
     if (battle.playerActionUsed) {
       throw new Error('You have already taken an action this turn.');
@@ -365,6 +390,9 @@ export class BattleSim {
     if (battle.outcome !== null) {
       throw new Error('The battle is already over.');
     }
+    if (battle.activeActorId !== battle.lord.id) {
+      throw new Error('Wait for the Dungeon Lord activation to act.');
+    }
     if (battle.playerActionUsed) {
       throw new Error('You have already taken an action this turn.');
     }
@@ -386,9 +414,15 @@ export class BattleSim {
     if (battle.outcome !== null) {
       throw new Error('The battle is already over.');
     }
+    if (actorId === battle.lord.id) {
+      throw new Error('The Dungeon Lord cannot be commanded.');
+    }
     const actor = battle.actors.find((candidate) => candidate.id === actorId);
-    if (actor === undefined || actor.side !== 'dungeon' || actor.kind === 'lord') {
+    if (actor === undefined || actor.side !== 'dungeon') {
       throw new Error('Only your dungeon troops can be commanded.');
+    }
+    if (targetId === battle.lord.id) {
+      throw new Error('The Dungeon Lord can never be a target.');
     }
     const target = battle.actors.find((candidate) => candidate.id === targetId);
     if (target === undefined || target.side !== 'invader' || target.hp <= 0) {
@@ -402,30 +436,53 @@ export class BattleSim {
     if (battle.outcome !== null) {
       throw new Error('The battle is already over.');
     }
-    for (const actorId of battle.turnOrder) {
-      if (battle.outcome !== null) {
-        break;
-      }
-      const actor = battle.actors.find((candidate) => candidate.id === actorId);
-      if (actor === undefined || actor.kind === 'lord' || actor.hp <= 0) {
-        continue;
-      }
-      if (actor.side === 'invader') {
-        this.resolveInvaderTurn(battle, actor);
-      } else {
-        this.resolveDefenderTurn(battle, actor);
-      }
+    if (battle.activeActorId !== battle.lord.id) {
+      throw new Error('Wait for the Dungeon Lord activation to end the turn.');
     }
-    if (battle.outcome === null) {
-      battle.round += 1;
-      battle.playerActionUsed = false;
-      for (const actor of battle.actors) {
-        actor.commandedTargetId = null;
-        actor.statuses = actor.statuses.filter((status) => status.endsAt > this.world.tick);
+    battle.activeActorId = null;
+    this.nextActivation(battle);
+    this.runUntilPlayerActivation(battle);
+  }
+
+  private runUntilPlayerActivation(battle: BattleState): void {
+    const guard = (MAX_BATTLE_ROUNDS + 2) * (battle.turnOrder.length + 1);
+    for (let step = 0; step < guard && battle.outcome === null; step += 1) {
+      const actorId = battle.turnOrder[battle.turnIndex] ?? battle.lord.id;
+      if (actorId === battle.lord.id) {
+        battle.activeActorId = battle.lord.id;
+        battle.playerActionUsed = false;
+        return;
       }
-      if (battle.round > MAX_BATTLE_ROUNDS) {
-        battle.outcome = { type: 'stalemate', raiderId: null };
+      battle.activeActorId = actorId;
+      const actor = battle.actors.find((candidate) => candidate.id === actorId);
+      if (actor !== undefined && actor.hp > 0) {
+        if (actor.side === 'invader') {
+          this.resolveInvaderTurn(battle, actor);
+        } else {
+          this.resolveDefenderTurn(battle, actor);
+        }
       }
+      if (battle.outcome !== null) {
+        return;
+      }
+      this.nextActivation(battle);
+    }
+  }
+
+  private nextActivation(battle: BattleState): void {
+    battle.turnIndex += 1;
+    if (battle.turnIndex < battle.turnOrder.length) {
+      this.world.dispatch({ type: 'ADVANCE', ticks: 1 });
+      return;
+    }
+    battle.turnIndex = 0;
+    battle.round += 1;
+    for (const actor of battle.actors) {
+      actor.commandedTargetId = null;
+      actor.statuses = actor.statuses.filter((status) => status.endsAt > this.world.tick);
+    }
+    if (battle.round > MAX_BATTLE_ROUNDS && battle.outcome === null) {
+      battle.outcome = { type: 'stalemate', raiderId: null };
     }
     this.world.dispatch({ type: 'ADVANCE', ticks: 1 });
   }
