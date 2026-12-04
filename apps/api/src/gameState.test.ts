@@ -685,3 +685,183 @@ describe('character management', () => {
     expect(migrated.player.spellRanks).toEqual({});
   });
 });
+
+describe('raider and slave character sheets', () => {
+  it('keeps the raider identity, sheet and progression when enslaving a capture', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    resolveEndDay(state);
+    const capturedRaiderId = state.activeRaid!.raid.raider.id;
+    const capturedName = state.activeRaid!.raid.raider.name;
+    state.activeRaid!.raid.raider.hp = 0;
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
+
+    const slaves = listSlaveDtos(state);
+    const captured = requireValue(slaves.find((slave) => slave.originRaiderId !== undefined));
+    expect(captured.originRaiderId).toBe(capturedRaiderId);
+    expect(captured.name).toBe(capturedName);
+    expect(captured.charmed).toBe(false);
+    expect(captured.archetype).toBeTruthy();
+    expect(captured.portrait).toBeTruthy();
+    expect(captured.level).toBeGreaterThanOrEqual(2);
+    expect(captured.physicalTraits.length).toBeGreaterThanOrEqual(1);
+    expect(captured.kinks.length).toBeGreaterThanOrEqual(1);
+    expect(captured.turnOffs.length).toBeGreaterThanOrEqual(1);
+    expect(Object.keys(captured.stats).length).toBe(6);
+    expect(captured.experienceToNextLevel).toBe(captured.level * 100);
+    expect(captured.scenes).toHaveLength(7);
+    expect(captured.scenes.every((scene) => scene.action.id === 'hold-scene')).toBe(true);
+  });
+
+  it('marks a slave as charmed when the capture was caused by lust', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    resolveEndDay(state);
+    state.activeRaid!.raid.raider.lust = state.activeRaid!.raid.raider.maxLust;
+    applyGlobalAction(state, 'advance-raid');
+    if (state.activeRaid!.world.blocked !== null) {
+      applyGlobalAction(state, 'continue-raid');
+    }
+    applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
+
+    const captured = requireValue(
+      listSlaveDtos(state).find((slave) => slave.originRaiderId !== undefined),
+    );
+    expect(captured.charmed).toBe(true);
+  });
+
+  it('exposes the raider character sheet in the raid view', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    resolveEndDay(state);
+    const sheet = requireValue(dungeonDto(state).raid?.currentRaider.sheet);
+    expect(sheet.archetype).toBeTruthy();
+    expect(sheet.level).toBeGreaterThanOrEqual(1);
+    expect(sheet.physicalTraits.length).toBeGreaterThanOrEqual(1);
+    expect(sheet.skills.every((skill) => skill.trainAction === null)).toBe(true);
+  });
+
+  it('applies deterministic scene reactions from kinks and turn-offs', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const mira = requireValue(listSlaveDtos(state).find((slave) => slave.name === 'Mira'));
+
+    applyGlobalAction(state, 'hold-scene', { slaveId: mira.id, sceneId: 'tender-night' });
+    const delighted = requireValue(
+      listSlaveDtos(state).find((slave) => slave.id === mira.id),
+    );
+    expect(delighted.charm).toBe(mira.charm + 6);
+    expect(delighted.obedience).toBe(mira.obedience + 2);
+    expect(delighted.corruption).toBe(mira.corruption + 3);
+    expect(delighted.fatigue).toBe(mira.fatigue + 8);
+    expect(delighted.experience).toBe(mira.experience + 17);
+
+    applyGlobalAction(state, 'hold-scene', { slaveId: mira.id, sceneId: 'degrading-display' });
+    const disliked = requireValue(
+      listSlaveDtos(state).find((slave) => slave.id === mira.id),
+    );
+    expect(disliked.charm).toBe(delighted.charm + 5);
+    expect(disliked.obedience).toBe(delighted.obedience + 2);
+    expect(disliked.corruption).toBe(delighted.corruption + 4);
+    expect(disliked.fatigue).toBe(delighted.fatigue + 8);
+  });
+
+  it('levels a slave up and grants training points from scene experience', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const sera = requireValue(listSlaveDtos(state).find((slave) => slave.name === 'Sera'));
+    state.dungeon.slaves.get(sera.id)!.experience = 99;
+
+    applyGlobalAction(state, 'hold-scene', {
+      slaveId: sera.id,
+      sceneId: 'arcane-ritual',
+    });
+
+    const leveled = requireValue(
+      listSlaveDtos(state).find((slave) => slave.id === sera.id),
+    );
+    expect(leveled.level).toBe(2);
+    expect(leveled.experience).toBe(16);
+    expect(leveled.trainingPoints).toBe(1);
+  });
+
+  it('trains slave skills with training points and gold', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const mira = requireValue(listSlaveDtos(state).find((slave) => slave.name === 'Mira'));
+    const sera = requireValue(listSlaveDtos(state).find((slave) => slave.name === 'Sera'));
+    const slave = state.dungeon.slaves.get(mira.id)!;
+    slave.trainingPoints = 3;
+    const goldBefore = state.dungeon.gold;
+
+    expect(() =>
+      applyGlobalAction(state, 'train-slave-skill', { slaveId: sera.id, skillId: 'silver-tongue' }),
+    ).toThrow('requires slave level 2');
+
+    applyGlobalAction(state, 'train-slave-skill', { slaveId: mira.id, skillId: 'silver-tongue' });
+    expect(slave.skills).toMatchObject({ 'erotic-dance': 1, 'silver-tongue': 1 });
+    expect(slave.trainingPoints).toBe(2);
+    expect(state.dungeon.gold).toBe(goldBefore - 150n);
+
+    applyGlobalAction(state, 'train-slave-skill', { slaveId: mira.id, skillId: 'erotic-dance' });
+    expect(slave.skills).toMatchObject({ 'erotic-dance': 2 });
+    expect(slave.trainingPoints).toBe(0);
+    expect(state.dungeon.gold).toBe(goldBefore - 450n);
+  });
+
+  it('refuses scenes and training while a raid is running or the slave is exhausted', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const mira = requireValue(listSlaveDtos(state).find((slave) => slave.name === 'Mira'));
+    state.dungeon.slaves.get(mira.id)!.fatigue = 100;
+
+    const exhausted = requireValue(
+      listSlaveDtos(state).find((slave) => slave.id === mira.id),
+    );
+    expect(
+      exhausted.scenes.every((scene) => scene.action.enabled === false),
+    ).toBe(true);
+    expect(() =>
+      applyGlobalAction(state, 'hold-scene', { slaveId: mira.id, sceneId: 'tender-night' }),
+    ).toThrow('too exhausted');
+
+    resolveEndDay(state);
+    if (state.activeRaid!.world.blocked !== null) {
+      applyGlobalAction(state, 'continue-raid');
+    }
+    expect(() =>
+      applyGlobalAction(state, 'hold-scene', { slaveId: mira.id, sceneId: 'tender-night' }),
+    ).toThrow('Finish the active raid before using other dungeon actions.');
+    expect(() =>
+      applyGlobalAction(state, 'train-slave-skill', { slaveId: mira.id, skillId: 'erotic-dance' }),
+    ).toThrow('Finish the active raid before using other dungeon actions.');
+  });
+
+  it('keeps slave sheets and progression through a save round trip', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const mira = requireValue(listSlaveDtos(state).find((slave) => slave.name === 'Mira'));
+    state.dungeon.slaves.get(mira.id)!.trainingPoints = 2;
+    applyGlobalAction(state, 'hold-scene', { slaveId: mira.id, sceneId: 'tender-night' });
+
+    const restored = restoreSave(createGameState(), exportSave(state));
+    const restoredMira = requireValue(
+      listSlaveDtos(restored).find((slave) => slave.name === 'Mira'),
+    );
+    expect(restoredMira).toMatchObject({
+      charm: mira.charm + 6,
+      obedience: mira.obedience + 2,
+      level: mira.level,
+      trainingPoints: 2,
+      archetype: mira.archetype,
+      portrait: mira.portrait,
+      kinks: mira.kinks,
+      turnOffs: mira.turnOffs,
+    });
+    expect(restoredMira.physicalTraits).toEqual(mira.physicalTraits);
+    expect(restoredMira.skills.map((skill) => [skill.id, skill.rank])).toEqual(
+      mira.skills.map((skill) => [skill.id, skill.rank]),
+    );
+  });
+});

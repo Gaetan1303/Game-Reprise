@@ -1354,3 +1354,136 @@ dialog > button {
     padding: 9px;
   }
 }
+
+.slave-sheet {
+  border-top: 1px solid var(--border, #333);
+  margin-top: 10px;
+  padding-top: 10px;
+  display: grid;
+  gap: 10px;
+}
+
+.slave-sheet-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.slave-portrait {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.slave-sheet-identity h4 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.slave-progression,
+.slave-origin,
+.slave-stats-line {
+  margin: 2px 0;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.slave-origin {
+  font-style: italic;
+}
+
+.slave-sheet-row {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.slave-sheet-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  opacity: 0.7;
+  padding-top: 4px;
+}
+
+.tag-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tag-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(120, 80, 160, 0.18);
+  border: 1px solid rgba(160, 110, 200, 0.35);
+  font-size: 0.8rem;
+}
+
+.tag-chip em {
+  font-style: normal;
+  opacity: 0.75;
+  font-size: 0.72rem;
+}
+
+.tag-list-off .tag-chip {
+  background: rgba(160, 60, 60, 0.16);
+  border-color: rgba(200, 90, 90, 0.4);
+}
+
+.tag-chip-empty {
+  opacity: 0.5;
+  border-style: dashed;
+  background: transparent;
+}
+
+.tag-hint {
+  margin: 2px 0;
+  font-size: 0.75rem;
+  opacity: 0.7;
+}
+
+.slave-skill-list,
+.slave-scene-list {
+  display: grid;
+  gap: 8px;
+}
+
+.slave-skill-card,
+.slave-scene-card {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: grid;
+  gap: 6px;
+}
+
+.slave-skill-card h5,
+.slave-scene-card h5 {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.raider-sheet {
+  margin-top: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.raider-sheet summary {
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.raider-sheet-body {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+}
