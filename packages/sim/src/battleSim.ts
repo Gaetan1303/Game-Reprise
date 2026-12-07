@@ -3,6 +3,7 @@ import { lustAdjusted, resistanceAdjusted } from '../../domain/src/models.js';
 import type { Rng } from '../../domain/src/ports.js';
 import type { SpellDef } from '../../content/src/spells.js';
 import { LustMachine } from '../../lust/src/machine.js';
+import { Domination, type DominationRecord } from '../../lust/src/domination.js';
 import type { LustStage, ViolationBeat } from '../../lust/src/stages.js';
 import { severityFor } from '../../lust/src/wounds.js';
 import type { World } from './world.js';
@@ -34,6 +35,8 @@ export interface BattleActor {
   maxLust: number;
   resistances: { damage: number; lust: number; control: number };
   statuses: RaidStatus[];
+  tags: readonly string[];
+  dominated: boolean;
   initiative: number;
   commandedTargetId: string | null;
   violationLines: readonly string[];
@@ -80,6 +83,7 @@ export interface BattleSeedActor {
   lustAttack: number;
   lust?: number;
   maxLust?: number;
+  tags?: readonly string[];
   resistances?: { damage: number; lust: number; control: number };
   statuses?: RaidStatus[];
   violationLines?: readonly string[];
@@ -105,6 +109,8 @@ export function createBattle(
     lustAttack: seed.lustAttack,
     lust: seed.lust ?? 0,
     maxLust: seed.maxLust ?? MAX_LUST,
+    tags: seed.tags ?? [],
+    dominated: false,
     resistances: seed.resistances ?? { damage: 0, lust: 0, control: 0 },
     statuses: [...(seed.statuses ?? [])],
     initiative: Math.floor(rng.next() * 12),
@@ -164,6 +170,7 @@ export interface CombatStyleContext {
   readonly lustContextOf: (invader: BattleActor) => RaidActor;
   readonly applyLust: (
     battle: BattleState,
+    defender: BattleActor | null,
     invader: BattleActor,
     magnitude: number,
   ) => LustApplication;
@@ -223,7 +230,7 @@ const lustStrategy: CombatStyleStrategy = {
   style: 'lust',
   strike(battle, defender, invader, context) {
     const magnitude = lustAdjusted(defender.lustAttack, context.lustContextOf(invader));
-    const application = context.applyLust(battle, invader, magnitude);
+    const application = context.applyLust(battle, defender, invader, magnitude);
     const amount = application.applied;
     if (
       amount > 0 &&
@@ -274,6 +281,9 @@ export const COMBAT_STYLE_STRATEGIES: Readonly<Record<CombatStyle, CombatStyleSt
 
 export class BattleSim {
   readonly #lustMachines = new WeakMap<BattleState, Map<string, LustMachine>>();
+  readonly #dominations = new WeakMap<BattleState, Domination>();
+  readonly #lastLustStriker = new WeakMap<BattleState, Map<string, string>>();
+  readonly #pendingDomination = new WeakMap<BattleState, string[]>();
 
   constructor(
     private readonly world: World,
@@ -281,7 +291,11 @@ export class BattleSim {
   ) {}
 
   raider(battle: BattleState): BattleActor | undefined {
-    return battle.actors.find((actor) => actor.kind === 'raider');
+    return (
+      battle.actors.find(
+        (actor) => actor.kind === 'raider' && actor.hp > 0 && actor.lust < actor.maxLust,
+      ) ?? battle.actors.find((actor) => actor.kind === 'raider')
+    );
   }
 
   livingInvader(battle: BattleState): BattleActor | undefined {
@@ -324,10 +338,20 @@ export class BattleSim {
     return machine;
   }
 
-  private applyLust(battle: BattleState, invader: BattleActor, magnitude: number): LustApplication {
+  private applyLust(
+    battle: BattleState,
+    defender: BattleActor | null,
+    invader: BattleActor,
+    magnitude: number,
+  ): LustApplication {
     const machine = this.lustMachineOf(battle, invader);
     const change = machine.add(Math.max(0, magnitude), 0, this.rng.next());
     invader.lust = machine.value;
+    if (defender !== null && change.applied > 0) {
+      const strikers = this.#lastLustStriker.get(battle) ?? new Map<string, string>();
+      strikers.set(invader.id, defender.id);
+      this.#lastLustStriker.set(battle, strikers);
+    }
     const stageChanged = change.from.stage !== change.to.stage;
     if (stageChanged) {
       this.emit('LUST_STAGE_CHANGED', {
@@ -394,6 +418,77 @@ export class BattleSim {
       if (actor.hp <= 0) {
         this.evaluate(battle);
       }
+    }
+  }
+
+  private dominationOf(battle: BattleState): Domination {
+    let domination = this.#dominations.get(battle);
+    if (domination === undefined) {
+      domination = new Domination();
+      this.#dominations.set(battle, domination);
+    }
+    return domination;
+  }
+
+  dominationRecordOf(battle: BattleState, raiderId: string): DominationRecord | undefined {
+    return this.dominationOf(battle).records.find((record) => record.raiderId === raiderId);
+  }
+
+  private dominatorFor(battle: BattleState, raider: BattleActor): BattleActor | undefined {
+    const lastId = this.#lastLustStriker.get(battle)?.get(raider.id);
+    const last =
+      lastId === undefined
+        ? undefined
+        : battle.actors.find(
+            (candidate) =>
+              candidate.id === lastId && candidate.side === 'dungeon' && candidate.hp > 0,
+          );
+    return (
+      last ??
+      battle.actors.find(
+        (candidate) =>
+          candidate.side === 'dungeon' && candidate.kind === 'monster' && candidate.hp > 0,
+      ) ??
+      battle.actors.find((candidate) => candidate.side === 'dungeon' && candidate.hp > 0)
+    );
+  }
+
+  private performDomination(
+    battle: BattleState,
+    raider: BattleActor,
+    dominator: BattleActor,
+  ): void {
+    if (raider.dominated || raider.lust < raider.maxLust) {
+      return;
+    }
+    raider.dominated = true;
+    const record = this.dominationOf(battle).dominate(
+      { id: dominator.id, name: dominator.name, tags: dominator.tags },
+      {
+        id: raider.id,
+        name: raider.name,
+        lust: raider.lust,
+        maxLust: raider.maxLust,
+        tags: raider.tags,
+      },
+      this.rng.next(),
+    );
+    if (record === null) {
+      return;
+    }
+    this.emit('MONSTER_DOMINATES', {
+      monsterId: dominator.id,
+      raiderId: raider.id,
+      tags: record.acts.map((act) => act.tag).join(','),
+      stage: record.stage,
+    });
+    for (const act of record.acts) {
+      this.emit('DOMINATION_ACT', {
+        monsterId: dominator.id,
+        raiderId: raider.id,
+        tag: act.tag,
+        text: act.text,
+      });
     }
   }
 
@@ -475,7 +570,7 @@ export class BattleSim {
       });
     } else if (spell.effect === 'lust') {
       const lust = resistanceAdjusted(magnitude, target.resistances.lust);
-      const application = this.applyLust(battle, target, lust);
+      const application = this.applyLust(battle, null, target, lust);
       this.emit('SPELL_CAST', {
         spellId: spell.id,
         effect: spell.effect,
@@ -556,7 +651,13 @@ export class BattleSim {
       throw new Error('The Dungeon Lord can never be a target.');
     }
     const target = battle.actors.find((candidate) => candidate.id === targetId);
-    if (target === undefined || target.side !== 'invader' || target.hp <= 0) {
+    if (
+      target === undefined ||
+      target.side !== 'invader' ||
+      target.hp <= 0 ||
+      target.lust >= target.maxLust ||
+      target.dominated
+    ) {
       throw new Error('Commands must target a living invader.');
     }
     actor.commandedTargetId = targetId;
@@ -623,26 +724,52 @@ export class BattleSim {
     if (battle.outcome !== null) {
       return;
     }
-    const target = this.raider(battle);
-    if (target === undefined) {
+    const raiders = battle.actors.filter((actor) => actor.kind === 'raider');
+    if (raiders.length === 0) {
       return;
     }
-    if (target.hp <= 0) {
-      battle.outcome = { type: 'raider-down', raiderId: target.id };
+    const captured = raiders.filter((raider) => raider.lust >= raider.maxLust);
+    const active = raiders.filter((raider) => raider.hp > 0 && raider.lust < raider.maxLust);
+    if (active.length === 0) {
+      const newlyCaptured = captured.find((raider) => !raider.dominated);
+      for (const raider of captured) {
+        if (raider.dominated) {
+          continue;
+        }
+        const dominator = this.dominatorFor(battle, raider);
+        if (dominator !== undefined) {
+          this.performDomination(battle, raider, dominator);
+        }
+      }
+      this.#pendingDomination.set(battle, []);
+      const defeated =
+        newlyCaptured ?? captured[0] ?? raiders.find((raider) => raider.hp <= 0) ?? raiders[0]!;
+      battle.outcome = {
+        type: captured.length > 0 ? 'raider-captured' : 'raider-down',
+        raiderId: defeated.id,
+      };
       return;
     }
-    if (target.lust >= target.maxLust) {
-      battle.outcome = { type: 'raider-captured', raiderId: target.id };
-      return;
+    for (const raider of captured) {
+      if (raider.dominated) {
+        continue;
+      }
+      const pending = this.#pendingDomination.get(battle) ?? [];
+      pending.push(raider.id);
+      this.#pendingDomination.set(battle, pending);
     }
     if (this.livingDefenders(battle).length === 0) {
-      battle.outcome = { type: 'room-cleared', raiderId: target.id };
+      battle.outcome = { type: 'room-cleared', raiderId: active[0]!.id };
     }
   }
 
   private resolveInvaderTurn(battle: BattleState, invader: BattleActor): void {
     if (this.hasStatus(invader, 'stun')) {
       this.emit('ACTOR_STUNNED', { actorId: invader.id });
+      return;
+    }
+    if (invader.lust >= invader.maxLust || invader.dominated) {
+      this.emit('ACTOR_DOMINATED', { actorId: invader.id });
       return;
     }
     const target = this.livingDefenders(battle)[0];
@@ -665,6 +792,21 @@ export class BattleSim {
 
   resolveDefenderTurn(battle: BattleState, defender: BattleActor): void {
     if (battle.outcome !== null) {
+      return;
+    }
+    const pending = this.#pendingDomination.get(battle);
+    if (
+      pending !== undefined &&
+      pending.length > 0 &&
+      defender.kind === 'monster' &&
+      defender.hp > 0
+    ) {
+      const raiderId = pending.shift()!;
+      const raider = battle.actors.find((candidate) => candidate.id === raiderId);
+      if (raider !== undefined) {
+        this.performDomination(battle, raider, defender);
+      }
+      this.evaluate(battle);
       return;
     }
     const target =
@@ -694,7 +836,8 @@ export class BattleSim {
     return {
       tick: this.world.tick,
       lustContextOf: (invader) => lustContext(invader),
-      applyLust: (battle, invader, magnitude) => this.applyLust(battle, invader, magnitude),
+      applyLust: (battle, defender, invader, magnitude) =>
+        this.applyLust(battle, defender, invader, magnitude),
       damageInvader: (battle, invader, amount) => this.damageInvader(battle, invader, amount),
       violationTextOf: (defender, invader) => this.violationText(defender, invader),
       emit: (type, payload) => this.emit(type, payload),

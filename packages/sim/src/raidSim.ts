@@ -554,6 +554,7 @@ export class RaidSim {
         lustAttack: occupant.lustAttack ?? definition.lustAttack,
         statuses: [...occupant.effects],
         violationLines: definition.violationLines,
+        tags: definition.tags,
       };
     });
     const allySeeds: BattleSeedActor[] = raid.allies
