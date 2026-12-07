@@ -1,30 +1,79 @@
 import { Lust, type LustStage } from './stages.js';
 
+/** Issues de combat qui autorisent une scène de domination. */
+export type DominanceOutcome = 'raider-down' | 'raider-captured';
+
+export function isVictory(outcome: string): outcome is DominanceOutcome {
+  return outcome === 'raider-down' || outcome === 'raider-captured';
+}
+
+/**
+ * Un tag identifie à la fois une ligne (pool de la créature) et un asset.
+ * Les tags d'acte et les tags de créature cohabitent : un monstre utilise
+ * les siens, le maître utilise les actes.
+ */
+export type DominationTag =
+  | 'anal'
+  | 'vaginal'
+  | 'oral'
+  | 'breast'
+  | 'tentacle'
+  | 'bondage'
+  | 'cum'
+  | 'slime'
+  | 'goblin'
+  | 'construct'
+  | 'arcane'
+  | 'spider'
+  | 'demon'
+  | 'guard'
+  | 'lust'
+  | 'control';
+
+export const ACT_LABELS: Readonly<Partial<Record<DominationTag, string>>> = {
+  anal: 'Anal',
+  vaginal: 'Vaginal',
+  oral: 'Oral',
+  breast: 'Seins',
+  tentacle: 'Tentacules',
+  bondage: 'Ligotage',
+  cum: 'Éjaculation',
+};
+
 export interface Dominator {
   readonly id: string;
   readonly name: string;
-  readonly tags: readonly string[];
+  readonly kind: 'master' | 'monster';
+  /** Tags réalisés sur la raider. Vide → l'acte par défaut du type s'applique. */
+  readonly tags?: readonly DominationTag[];
 }
 
-export interface DominatedRaider {
+export interface Raider {
   readonly id: string;
   readonly name: string;
+  readonly classId: string;
   readonly lust: number;
   readonly maxLust: number;
-  readonly tags: readonly string[];
+  readonly tags?: readonly string[];
+  readonly assets?: Partial<Record<DominationTag, readonly string[]>>;
 }
 
 export interface DominationAct {
-  readonly tag: string;
+  readonly tag: DominationTag;
   readonly text: string;
+  readonly asset: string;
+  readonly assetSource: 'authored' | 'convention';
 }
 
 export interface DominationRecord {
+  readonly sceneId: string;
   readonly dominatorId: string;
   readonly dominatorName: string;
+  readonly dominatorKind: Dominator['kind'];
   readonly raiderId: string;
   readonly raiderName: string;
   readonly stage: LustStage;
+  readonly outcome: DominanceOutcome;
   readonly acts: readonly DominationAct[];
 }
 
@@ -76,6 +125,57 @@ export const DEFAULT_DOMINATION_LINES: readonly string[] = Object.freeze([
   '{monster} prend son temps sur {raider} brisée ; elle n’oppose plus aucune résistance.',
 ]);
 
+/** Nombre de variantes attendues par la convention de chemin. */
+export const CONVENTION_VARIANTS = 6;
+
+/** Tags supplémentaires selon l'intensité de l'état de lust. */
+const EXTRA_BY_INTENSITY: Readonly<Record<0 | 1 | 2 | 3, readonly DominationTag[]>> = {
+  0: [],
+  1: ['breast'],
+  2: ['breast', 'bondage'],
+  3: ['breast', 'bondage', 'cum'],
+};
+
+const DEFAULT_ACT: Readonly<Record<Dominator['kind'], DominationTag>> = {
+  master: 'anal',
+  monster: 'tentacle',
+};
+
+export interface DominateOptions {
+  readonly dominator: Dominator;
+  readonly raider: Raider;
+  readonly outcome: DominanceOutcome;
+  readonly act?: DominationTag;
+  readonly roll?: number;
+}
+
+export interface OpenOptions {
+  readonly dominator: Dominator;
+  readonly outcome: DominanceOutcome;
+  readonly act?: DominationTag;
+  readonly roll?: number;
+}
+
+export interface DominationResult {
+  readonly sceneId: string;
+  readonly raiderId: string;
+  readonly dominator: Dominator;
+  /** Tag principal : c'est lui qui pilote l'asset mis en avant. */
+  readonly tag: DominationTag;
+  /** Tags complets, principal en tête. */
+  readonly tags: readonly DominationTag[];
+  readonly asset: string;
+  readonly assetSource: 'authored' | 'convention';
+  readonly intensity: number;
+  readonly stage: LustStage;
+  readonly beat: string | null;
+}
+
+function clamp01(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return value < 0 ? 0 : value > 1 ? 1 : value;
+}
+
 function lineFor(tag: string, dominatorName: string, raiderName: string, roll: number): string {
   const pool = DOMINATION_LINES[tag] ?? DEFAULT_DOMINATION_LINES;
   const index = Math.min(pool.length - 1, Math.max(0, Math.floor(roll * pool.length)));
@@ -85,9 +185,12 @@ function lineFor(tag: string, dominatorName: string, raiderName: string, roll: n
 }
 
 /**
- * Une raider vaincue par la LUST est dominée par le monstre qui l’a brisée :
- * celui-ci réalise chacun de ses tags contre elle. Si d’autres raiders
- * combattent encore, la dominée quitte le combat.
+ * Scènes de domination d'une raider vaincue. Une instance par session de
+ * combat : elle retient qui a déjà été dominée, et la liste des actes joués.
+ *
+ * Une raider dominée par le lust est prise par le monstre qui l'a brisée :
+ * celui-ci réalise chacun de ses tags contre elle. Le maître du donjon peut
+ * la dominer sur n'importe quelle victoire.
  */
 export class Domination {
   #records: DominationRecord[] = [];
@@ -101,36 +204,117 @@ export class Domination {
     return [...this.#dominatedIds];
   }
 
+  static forRaider(raider: Raider): Domination {
+    const session = new Domination();
+    session.raider = raider;
+    return session;
+  }
+
+  static canOpen(outcome: string): boolean {
+    return isVictory(outcome);
+  }
+
+  raider?: Raider;
+
+  get state(): Lust | null {
+    return this.raider === undefined ? null : Lust.of(this.raider.lust, this.raider.maxLust);
+  }
+
   isDominated(raiderId: string): boolean {
     return this.#dominatedIds.has(raiderId);
   }
 
-  dominate(
-    dominator: Dominator,
-    raider: DominatedRaider,
-    roll = 0,
-  ): DominationRecord | null {
+  dominate(options: DominateOptions): DominationRecord | null {
+    const { dominator, raider, outcome } = options;
+    if (!isVictory(outcome)) {
+      throw new Error(
+        `La scène de domination exige une victoire de combat (reçu « ${outcome} »).`,
+      );
+    }
     if (this.#dominatedIds.has(raider.id)) {
       return null;
     }
-    if (raider.lust < raider.maxLust) {
+    // Un monstre ne prend que ce que le lust a déjà brisé.
+    if (dominator.kind === 'monster' && raider.lust < raider.maxLust) {
       return null;
     }
-    this.#dominatedIds.add(raider.id);
-    const stage = Lust.of(raider.lust, raider.maxLust).stage;
-    const acts: DominationAct[] = dominator.tags.map((tag) => ({
-      tag,
-      text: lineFor(tag, dominator.name, raider.name, roll),
-    }));
+
+    const state = Lust.of(raider.lust, raider.maxLust);
+    const roll = clamp01(options.roll ?? 0);
+    const primary = options.act ?? DEFAULT_ACT[dominator.kind];
+    const declared = dominator.tags !== undefined && dominator.tags.length > 0
+      ? dominator.tags
+      : [primary, ...EXTRA_BY_INTENSITY[state.intensity]];
+
+    const acts: DominationAct[] = declared.map((tag) => {
+      const resolved = this.assetFor(raider, tag, roll);
+      return {
+        tag,
+        text: lineFor(tag, dominator.name, raider.name, roll),
+        asset: resolved.url,
+        assetSource: resolved.source,
+      };
+    });
+
     const record: DominationRecord = {
+      sceneId: `${raider.id}:${dominator.kind}:${primary}`,
       dominatorId: dominator.id,
       dominatorName: dominator.name,
+      dominatorKind: dominator.kind,
       raiderId: raider.id,
       raiderName: raider.name,
-      stage,
+      stage: state.stage,
+      outcome,
       acts,
     };
+    this.#dominatedIds.add(raider.id);
     this.#records = [...this.#records, record];
     return record;
+  }
+
+  /** Raccourci mono-acte : dominée par l'instance courante, un seul acte mis en avant. */
+  open(options: OpenOptions): DominationResult {
+    const raider = this.raider;
+    if (raider === undefined) {
+      throw new Error('Aucune raider associée : utilise Domination.forRaider().');
+    }
+    const record = this.dominate({ ...options, raider });
+    if (record === null) {
+      throw new Error(
+        this.isDominated(raider.id)
+          ? `${raider.name} a déjà été dominée.`
+          : `${raider.name} doit être brisée par le lust avant d’être dominée par un monstre.`,
+      );
+    }
+    const head = record.acts[0]!;
+    return {
+      sceneId: record.sceneId,
+      raiderId: raider.id,
+      dominator: options.dominator,
+      tag: head.tag,
+      tags: record.acts.map((act) => act.tag),
+      asset: head.asset,
+      assetSource: head.assetSource,
+      intensity: Lust.of(raider.lust, raider.maxLust).intensity,
+      stage: record.stage,
+      beat: head.text,
+    };
+  }
+
+  private assetFor(
+    raider: Raider,
+    tag: DominationTag,
+    roll: number,
+  ): { url: string; source: 'authored' | 'convention' } {
+    const authored = raider.assets?.[tag];
+    if (authored !== undefined && authored.length > 0) {
+      const index = Math.min(authored.length - 1, Math.floor(roll * authored.length));
+      return { url: authored[index]!, source: 'authored' };
+    }
+    const index = Math.min(CONVENTION_VARIANTS - 1, Math.floor(roll * CONVENTION_VARIANTS));
+    return {
+      url: `/images/raiders/${raider.id}/${tag}/${index}.webp`,
+      source: 'convention',
+    };
   }
 }

@@ -1,73 +1,150 @@
 import { describe, expect, it } from 'vitest';
-import { Domination } from './domination.js';
+import { Domination, isVictory, type Raider } from './domination.js';
+import { BROKEN, CALM, EDGING, HORNY } from './stages.js';
 
-const dominator = { id: 'monster-1', name: 'Horreur Tentaculaire', tags: ['tentacle', 'lust'] };
-const brokenRaider = {
-  id: 'raider-1',
-  name: 'Mira',
-  lust: 100,
-  maxLust: 100,
-  tags: ['raider'],
-};
+const cassandra = (lust = 0): Raider => ({
+  id: 'cassandra', name: 'Cassandra', classId: 'knight', lust, maxLust: 100,
+});
 
-describe('Domination', () => {
-  it('réalise chaque tag du monstre contre la raider vaincue par la LUST', () => {
-    const domination = new Domination();
+const master = { id: 'lord', name: 'Loki', kind: 'master' } as const;
+const spider = { id: 'spider-1', name: 'Spider', kind: 'monster', tags: ['spider'] } as const;
 
-    const record = domination.dominate(dominator, brokenRaider, 0)!;
-
-    expect(record.dominatorId).toBe('monster-1');
-    expect(record.dominatorName).toBe('Horreur Tentaculaire');
-    expect(record.raiderId).toBe('raider-1');
-    expect(record.stage).toBe('broken');
-    expect(record.acts.map((act) => act.tag)).toEqual(['tentacle', 'lust']);
-    for (const act of record.acts) {
-      expect(act.text).toContain('Mira');
-      expect(act.text).not.toContain('{raider}');
-      expect(act.text).not.toContain('{monster}');
-    }
-    expect(domination.isDominated('raider-1')).toBe(true);
-    expect(domination.records).toHaveLength(1);
-    expect(domination.dominatedIds).toEqual(['raider-1']);
+describe('condition de victoire', () => {
+  it.each(['raider-down', 'raider-captured'])('%s autorise', (outcome) => {
+    expect(isVictory(outcome)).toBe(true);
+    expect(Domination.canOpen(outcome)).toBe(true);
   });
 
-  it('refuse une raider pas encore brisée et une domination en double', () => {
-    const domination = new Domination();
-
-    expect(domination.dominate(dominator, { ...brokenRaider, lust: 60 }, 0)).toBeNull();
-    expect(domination.dominatedIds).toEqual([]);
-
-    expect(domination.dominate(dominator, brokenRaider, 0)).not.toBeNull();
-    expect(domination.dominate(dominator, brokenRaider, 0)).toBeNull();
-    expect(domination.records).toHaveLength(1);
+  it.each(['room-cleared', 'stalemate', ''])('%s refuse', (outcome) => {
+    expect(isVictory(outcome)).toBe(false);
   });
 
-  it('domine plusieurs raiders distinctes et garde la trace de chacune', () => {
-    const domination = new Domination();
+  it('open lève hors victoire', () => {
+    expect(() =>
+      Domination.forRaider(cassandra()).open({
+        dominator: master,
+        outcome: 'room-cleared' as never,
+      }),
+    ).toThrow(/victoire de combat/);
+  });
+});
 
-    domination.dominate(dominator, brokenRaider, 0);
-    domination.dominate(
-      { id: 'monster-2', name: 'Démon', tags: ['demon'] },
-      { ...brokenRaider, id: 'raider-2', name: 'Juno' },
-      0,
-    );
-
-    expect(domination.records).toHaveLength(2);
-    expect(domination.records[1]!.raiderId).toBe('raider-2');
-    expect(domination.records[1]!.acts[0]!.text).toContain('Juno');
+describe('qui peut dominer', () => {
+  it('le maître domine une raider encore lucide', () => {
+    expect(Domination.forRaider(cassandra()).open({ dominator: master, outcome: 'raider-down' }).tag)
+      .toBe('anal');
   });
 
-  it('utilise la ligne générique pour un tag inconnu du catalogue', () => {
-    const domination = new Domination();
+  it('le monstre exige le lust plein', () => {
+    expect(Domination.forRaider(cassandra(40)).dominate({
+      dominator: spider, raider: cassandra(40), outcome: 'raider-down',
+    })).toBeNull();
+  });
 
-    const record = domination.dominate(
-      { id: 'monster-3', name: 'Chose', tags: ['inconnu'] },
-      brokenRaider,
-      0.9,
-    )!;
+  it('le monstre domine une raider brisée', () => {
+    const raider = cassandra(100);
+    expect(Domination.forRaider(raider).open({ dominator: spider, outcome: 'raider-captured' }).tag)
+      .toBe('spider');
+  });
+});
 
-    expect(record.acts).toHaveLength(1);
-    expect(record.acts[0]!.text).toContain('Chose');
-    expect(record.acts[0]!.text).toContain('Mira');
+describe('acts', () => {
+  it('un tag explicite prime', () => {
+    const result = Domination.forRaider(cassandra()).open({
+      dominator: master, outcome: 'raider-down', act: 'oral',
+    });
+    expect(result.tag).toBe('oral');
+  });
+
+  it('les tags déclarés sont tous joués', () => {
+    const record = Domination.forRaider(cassandra(100)).dominate({
+      dominator: { ...spider, tags: ['tentacle', 'slime'] },
+      raider: cassandra(100),
+      outcome: 'raider-captured',
+    })!;
+    expect(record.acts.map((act) => act.tag)).toEqual(['tentacle', 'slime']);
+  });
+
+  it('chaque acte a son asset', () => {
+    const record = Domination.forRaider(cassandra(100)).dominate({
+      dominator: { ...spider, tags: ['tentacle', 'slime'] },
+      raider: cassandra(100),
+      outcome: 'raider-captured',
+    })!;
+    expect(record.acts[0]!.asset).toContain('/tentacle/');
+    expect(record.acts[1]!.asset).toContain('/slime/');
+  });
+});
+
+describe('assets', () => {
+  it('la convention pointe sur l’id et le tag', () => {
+    const result = Domination.forRaider(cassandra()).open({ dominator: master, outcome: 'raider-down' });
+    expect(result.asset).toBe('/images/raiders/cassandra/anal/0.webp');
+    expect(result.assetSource).toBe('convention');
+  });
+
+  it('borne l’index', () => {
+    expect(
+      Domination.forRaider(cassandra()).open({
+        dominator: master, outcome: 'raider-down', roll: 0.999,
+      }).asset,
+    ).toBe('/images/raiders/cassandra/anal/5.webp');
+  });
+
+  it('un asset épinglé gagne', () => {
+    const pinned = { ...cassandra(), assets: { anal: ['/x/a.webp', '/x/b.webp'] } };
+    expect(Domination.forRaider(pinned).open({ dominator: master, outcome: 'raider-down' }).assetSource)
+      .toBe('authored');
+  });
+});
+
+describe('escalade et lignes', () => {
+  it.each([[0, CALM, 1], [50, HORNY, 2], [80, EDGING, 3], [100, BROKEN, 4]])(
+    '%i de lust → %i tags', (lust, state, count) => {
+      const scene = Domination.forRaider(cassandra(lust));
+      expect(scene.state).toBe(state);
+      expect(scene.open({ dominator: master, outcome: 'raider-down' }).tags).toHaveLength(count);
+    },
+  );
+
+  it('la ligne de la créature est utilisée', () => {
+    const record = Domination.forRaider(cassandra(100)).dominate({
+      dominator: spider, raider: cassandra(100), outcome: 'raider-captured',
+    })!;
+    expect(record.acts[0]!.text).toMatch(/soie|pattes/);
+  });
+
+  it('un tag inconnu retombe sur le pool par défaut', () => {
+    const record = Domination.forRaider(cassandra(100)).dominate({
+      dominator: { ...spider, tags: ['inconnu' as never] },
+      raider: cassandra(100),
+      outcome: 'raider-captured',
+    })!;
+    expect(record.acts[0]!.text).toContain('Cassandra');
+  });
+
+  it('substitue le dominator', () => {
+    const record = Domination.forRaider(cassandra(100)).dominate({
+      dominator: { ...spider, tags: ['inconnu' as never] },
+      raider: cassandra(100),
+      outcome: 'raider-captured',
+    })!;
+    expect(record.acts[0]!.text).toContain('Spider');
+  });
+});
+
+describe('suivi', () => {
+  it('une raider n’est dominée qu’une fois', () => {
+    const scene = Domination.forRaider(cassandra());
+    scene.open({ dominator: master, outcome: 'raider-down' });
+    expect(scene.isDominated('cassandra')).toBe(true);
+    expect(() => scene.open({ dominator: master, outcome: 'raider-down' })).toThrow(/déjà dominée/);
+  });
+
+  it('les records s’accumulent', () => {
+    const scene = Domination.forRaider(cassandra());
+    scene.open({ dominator: master, outcome: 'raider-down' });
+    expect(scene.records).toHaveLength(1);
+    expect(scene.dominatedIds).toEqual(['cassandra']);
   });
 });
