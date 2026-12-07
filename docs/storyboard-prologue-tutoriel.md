@@ -12,7 +12,7 @@ Ce storyboard est conçu pour accompagner la refactorisation de l'interface vers
 
 1. **Orthogonalité narrative (`NarrativeOverlay`) :** Les dialogues du tutoriel s'affichent en surimpression (`awaiting-choice` / `resolving`) sans corrompre la `GamePhase` sous-jacente (`setup`, `day`, `night`, `report`).
 2. **Tutoriel non bloquant et rejouable (`US 6.1`) :** Un bouton **« Passer le tutoriel »** reste accessible à tout moment. Il initialise directement un état de départ valide (1 piège + 1 monstre sur 2 étages distincts, ressources de base) et positionne le flag `TUTORIAL_SKIPPED = true`.
-3. **Apprentissage par l'action (Guided Highlight) :** Plutôt que de longs pavés de texte, Kael ou Vaelen verrouillent temporairement les boutons non pertinents (`disabled` avec tooltip explicatif) pour guider le clic vers l'action attendue.
+3. **Apprentissage par l'action (Guided Highlight) :** Plutôt que de longs pavés de texte, **Kael — seule interlocutrice du tutoriel —** verrouille temporairement les boutons non pertinents (`disabled` avec tooltip explicatif) pour guider le clic vers l'action attendue. Après la fin du prologue, **Sœur Sylas** prend le relais comme assistante permanente.
 4. **Règle d'or de *You* :** Dès la première rencontre, l'interface doit rendre évident que le héros (Loki) **n'a pas de barre de PV**, agit en premier, et commande depuis le Nexus.
 
 ---
@@ -30,10 +30,10 @@ flowchart LR
 | Séquence | Phase métier | Écran principal | Interlocuteur | Mécanique enseignée |
 | :--- | :--- | :--- | :--- | :--- |
 | **S1. L'Éveil dans la Cendre** | `setup` | Écran de création | Kael | Choix de classe (Architecture de l'Âme), difficulté, placement initial obligatoire (`US 1.1`). |
-| **S2. Le Bastion en Ruine** | `day` | Command Center | Vaelen & Kael | Lecture des ressources (`Gold`, `Mana`, `Energy`, `LE`), prévision économique, `End Day` (`US 2.1`, `2.4`). |
-| **S3. L'Intrusion (Piège)** | `night` (`trap`) | Tactical Encounter | Vaelen | Progression par étages, déclenchement de piège (`room_entry`), passage en couloir (`US 3.2`, `3.3`). |
+| **S2. Le Bastion en Ruine** | `day` | Command Center | Kael | Lecture des ressources (`Gold`, `Mana`, `Energy`, `LE`), prévision économique, `End Day` (`US 2.1`, `2.4`). |
+| **S3. L'Intrusion (Piège)** | `night` (`trap`) | Tactical Encounter | Kael | Progression par étages, déclenchement de piège (`room_entry`), passage en couloir (`US 3.2`, `3.3`). |
 | **S4. La Cicatrice de Sang** | `night` (`battle`) | Tactical Encounter | Kael | Initiative (`You` en 1er), sort du héros, ordre gratuit à un allié, absence de PV du héros (`US 4.1`–`4.5`). |
-| **S5. Les Murmures du Neuvième** | `report` $\rightarrow$ `day` | Bilan Nocturne & Diary | Frère Sylas | Lecture du rapport, capture/recrutement (`Roster`), découverte du premier indice narratif (`US 3.5`, `5.3`). |
+| **S5. Les Murmures du Neuvième** | `report` $\rightarrow$ `day` | Bilan Nocturne & Diary | Sœur Sylas | Lecture du rapport, capture/recrutement (`Roster`), découverte du premier indice narratif, enlèvement de Kael (`US 3.5`, `5.3`). |
 
 ---
 
@@ -62,7 +62,7 @@ flowchart LR
 
 #### Plan 1.3 — Première ligne de défense (Contrainte Setup)
 * **Visuel :** Schéma simplifié des 2 premiers étages de La Brèche-Sèche. Le bouton `Start Game` est désactivé avec l'infobulle explicite : *"Requiert 1 piège et 1 monstre sur deux étages distincts"* (`CA-3` de `US 1.1`).
-* **Texte (Vaelen — voix rauque, portrait balafré) :**
+* **Texte (Kael) :**
   > *« Des charognards de Kuro-Eden rôdent déjà autour du brouillage. Placez une fosse à pieux à l'entrée et postez une créature au second palier. Sans ça, nous ne passerons pas la nuit. »*
 * **Interaction UX :**
   1. Le joueur sélectionne **Étage 1** $\rightarrow$ clique sur `Place Trap` (Fosse à pieux).
@@ -86,7 +86,7 @@ flowchart LR
 
 #### Plan 2.2 — Inspection et Bilan prévisionnel
 * **Visuel :** Le halo se déplace sur la **colonne centrale/droite (Inspecteur & Bilan prévisionnel)**, puis sur la barre de navigation inférieure (`Dungeon | Hero | Roster | Town | Amenities | Diary`).
-* **Texte (Vaelen) :**
+* **Texte (Kael) :**
   > *« Chaque salle a un coût d'entretien. Consultez toujours le bilan prévisionnel avant de clore la journée, ou vous vous réveillerez les coffres vides. Pour ce soir, nos défenses sont en place. »*
 * **Interaction UX :**
   * Les onglets `Town` et `Amenities` affichent un cadenas léger avec le motif *"Disponible au Jour 2"* (`CA-3` de `US 7.1`).
@@ -103,7 +103,7 @@ flowchart LR
 
 #### Plan 3.1 — Déclenchement du piège
 * **Visuel :** Vue **Tactical Encounter**. À gauche : l'icône du piège de l'Étage 1. À droite : portrait et barre de PV de l'`Éclaireur de Kuro-Eden`. Le journal de combat en bas affiche la séquence ordonnée.
-* **Texte (Vaelen) :**
+* **Texte (Kael) :**
   > *« Il a mordu à l'hameçon ! Votre piège d'entrée se déclenche avant même qu'il ne puisse dégainer. »*
 * **Comportement moteur & UX :**
   * Le piège inflige des dégâts et applique un statut (`Entangled` ou `Bleeding`), visible sous le portrait du raider avec sa durée en ticks (`US 4.4`).
@@ -156,7 +156,7 @@ flowchart LR
 
 #### Plan 5.1 — Le Rapport Nocturne (`GamePhase: report`)
 * **Visuel :** Écran **Bilan du Raid** affichant : Raiders vaincus/capturés, `Gold` récupéré, `LE` (Essence Vitale) absorbée par la Cicatrice, et `XP` gagnée par le héros.
-* **Texte (Frère Sylas — vieil érudit aux yeux bandés, tenant un registre) :**
+* **Texte (Sœur Sylas — savante aux yeux bandés, assistante fidèle du Seigneur, tenant un registre) :**
   > *« Le calme retombe sur La Brèche-Sèche. Votre Cicatrice a absorbé l'essence résiduelle de l'intrus… mais regardez ce qu'il portait sur lui : une carte menant droit jusqu'ici, tracée à l'encre de Kuro-Eden. Quelqu'un attire délibérément ces proies vers votre donjon. »*
 * **Interaction UX :**
   * Si le raider a été capturé, une mention explicite précise : *"Prisonnier transféré vers le Roster (statut : Captif — aucun lien narratif actif)"* (`CA-4` de `US 3.5`).
@@ -164,11 +164,21 @@ flowchart LR
 
 #### Plan 5.2 — Retour au Jour 2 et premier choix narratif (`NarrativeOverlay`)
 * **Visuel :** Retour au **Dungeon Command Center** (Jour 2). Les onglets `Hero`, `Roster`, `Town` et `Diary` sont désormais déverrouillés. Une notification pulse sur `Diary` et ouvre un dialogue court.
-* **Texte (Kael) :**
+* **Texte (Sœur Sylas) :**
   > *« Nous avons survécu à la première nuit, mais ce n'est qu'un début. Comment devons-nous agir face à cette mystérieuse "bienfaitrice" qui nous envoie des intrus ? »*
 * **Choix joueur (`StoryFlags`) :**
   * **Choix A :** *"Exploiter cette manne. Préparons des pièges plus mortels pour récolter leurs essences."* $\rightarrow$ `FLAG_PRAGMATIC_LORD = true`, `+10 Gold`.
   * **Choix B :** *"Rester sur nos gardes. Inspectons chaque cadavre pour découvrir qui nous manipule."* $\rightarrow$ `FLAG_INVESTIGATE_SISTER = true`, `+1 Indice dans le Diary`.
+
+#### Plan 5.3 — L'Ombre aux Ruines : l'enlèvement de Kael (clôture du prologue)
+* **Visuel :** Juste après le choix, cutscene courte en `NarrativeOverlay` plein écran : une silhouette émerge des ruines fumées, emmène **Kael** dehors sans que le joueur n'ait pu agir, puis disparaît dans le brouillard.
+* **Texte (Sœur Sylas) :**
+  > *« Kael ! … Ne sortez pas, Seigneur. Cette ombre a laissé la même trace d'encre que la carte. Elle disait votre nom en s'éloignant. Nous récupérerons ce qui nous appartient — mais la nuit prochaine, ce sera nous qui frapperons. »*
+* **Canon narratif & flags (`StoryFlags`) :**
+  * **Kael est emmenée par le « méchant »** (antagoniste non nommé au MVP) : `FLAG_KAEL_TAKEN = true`.
+  * Cet enlèvement **débloque le contenu NTR** (couche de contenu adulte, paramétrable et facultative — voir le cadre du cahier des charges) : `FLAG_NTR_UNLOCKED = true`.
+  * Kael devient une **cible de capture à retrouver** dans les invasions suivantes : les PNJ narratrices (**Kael, Vaelen, Sœur Sylas**) sont des femmes et des **raiders capturables** à terme.
+  * **Sœur Sylas devient l'assistante permanente du joueur** : c'est elle qui commente tous les écrans et systèmes à partir du Jour 2 ; Kael n'apparaît plus.
 * **Clôture du Tutoriel :**
   * Affichage d'un bandeau discret : *"Prologue terminé — Sauvegarde automatique disponible"*.
   * Positionnement de `PROLOGUE_DONE = true`. Le joueur a désormais le contrôle total de la boucle de jeu.
@@ -179,7 +189,7 @@ flowchart LR
 
 Pour valider ce storyboard lors de ta refactorisation UX (en complément de la matrice `T01`–`T42` du cahier des charges) :
 
-- [ ] **Interruption propre :** Cliquer sur *« Passer le tutoriel »* à n'importe quel plan (1.1 à 5.2) nettoie l'overlay narratif, garantit un état de jeu valide au Jour 1 ou Jour 2, et ne laisse aucun bouton verrouillé.
+- [ ] **Interruption propre :** Cliquer sur *« Passer le tutoriel »* à n'importe quel plan (1.1 à 5.3) nettoie l'overlay narratif, garantit un état de jeu valide au Jour 1 ou Jour 2, et ne laisse aucun bouton verrouillé.
 - [ ] **Résistance au rafraîchissement (`F5`) :** Si le joueur recharge la page en plein tutoriel (hors raid au MVP), l'étape narrative courante est restaurée depuis les `StoryFlags` sans rejouer les gains de ressources.
 - [ ] **Clarté du ciblage :** Lors du Plan 4.2 et 4.3, le survol d'une action affiche immédiatement les cibles valides en surbrillance et grises les cibles interdites (dont `You`).
 - [ ] **Navigation clavier :** Toutes les étapes du tutoriel (validation de dialogue, choix de salle, sélection de sort, `End Turn`) sont franchissables sans souris (`US 7.4`).
@@ -215,7 +225,7 @@ renvoient à [`docs/cahier.md`](cahier.md).
 | `GamePhase` (setup/day/night/report) | Le cahier la définit (CIBLE, `docs/cahier.md`) ; le DTO expose aujourd'hui `view: GameView` | Soit introduire `GamePhase` dérivé côté API, soit mapper S1→`starter-setup`, S2→`main-menu`/`dungeon-manager`, S3/S4→`raid`, S5→`raid-diary`/`capture-resolution` |
 | `NarrativeOverlay` | N'existe pas encore (`apps/web/src`) | Nouveau module `apps/web/src/ui/narrative.js` : overlay non bloquant piloté par une séquence, bouton « Passer le tutoriel », highlights (`disabled` + tooltip) |
 | Tutoriel rejouable / `TUTORIAL_SKIPPED` | Absent | Flags de progression persistés dans l'état de jeu (exportés automatiquement comme tout champ optionnel du donjon) |
-| `StoryFlags` (`PROLOGUE_DONE`, choix A/B du Plan 5.2) | Absent | Champ `storyFlags: Map<string, boolean>` côté `GameState`, exposé dans le DTO |
+| `StoryFlags` (`PROLOGUE_DONE`, `FLAG_KAEL_TAKEN`, `FLAG_NTR_UNLOCKED`, choix A/B du Plan 5.2) | Absent | Champ `storyFlags: Map<string, boolean>` côté `GameState`, exposé dans le DTO |
 | Ressources `Energy` et `LE` (Plan 2.1) | CIBLE du cahier ; le DTO expose `gold`, `mana`, `threat`, `réputation` | Étendre `dungeonDto` le moment venu ; ne pas hardcoder dans l'UI |
 | Onglets Town/Amenities verrouillés « Jour 2 » (Plan 2.2) | Non verrouillés actuellement | Gating côté `GameView`/DTO à la refactorisation US 7.1 |
 | `Items` grisés « Phase 3 » (Plan 4.2) | Absent | Simple entrée désactivée dans la barre d'actions de combat (`ui/combat.js`) |
@@ -227,15 +237,30 @@ renvoient à [`docs/cahier.md`](cahier.md).
    **Helliyard est le nom du donjon** : les deux appellations coexistent donc
    sans conflit — le joueur s'éveille dans la région de La Brèche-Sèche, et les
    textes du tutoriel désignent son domaine comme Helliyard. Les factions
-   (Kuro-Eden, Ouroboros) et les narrateurs (Kael, Vaelen, Frère Sylas) restent
+   (Kuro-Eden, Ouroboros) et les PNJ (Kael, Vaelen, Sœur Sylas) restent
    à ajouter dans `packages/content` avant d'écrire les catalogues de
    dialogues.
-2. **Ombre portée du package `lust` (feat `fc556e8`).** Les états de LUST et les
+2. **Canon narratif des PNJ (tranché).**
+   - **Kael, Vaelen et Sœur Sylas sont des femmes** et seront des **raiders
+     capturables** à terme (cibles des invasions futures, au même titre que le
+     roster).
+   - **Kael est la seule PNJ du tutoriel** ; le corps du storyboard a été
+     révisé en conséquence (les répliques initialement attribuées à Vaelen sont
+     désormais portées par Kael).
+   - **À la fin du prologue (Plan 5.3), Kael est emmenée par le « méchant »** :
+     `FLAG_KAEL_TAKEN = true`, ce qui **débloque le contenu NTR**
+     (`FLAG_NTR_UNLOCKED = true`, couche adulte facultative). Kael devient une
+     cible à retrouver/capturer dans les invasions suivantes.
+   - **Sœur Sylas est l'assistante permanente du joueur** à partir du Jour 2 :
+     elle commente tous les écrans et remplace Kael comme voix du tutoriel
+     achevé. Implémentation prévue : un module `ui/narrative.js` piloté par des
+     séquences dont l'intervenante courante dépend des `StoryFlags`.
+3. **Ombre portée du package `lust` (feat `fc556e8`).** Les états de LUST et les
    wounds/saignement de `packages/lust` peuvent habiller S4 (statuts visibles
    sous le portrait du raider, `US 4.4`) ; la machine n'est pas encore branchée
    sur `battleSim`, qui émet ses statuts et violations via `effects` et les
    événements de domaine.
-3. **Ne jamais hardcoder les valeurs.** Conformément à la checklist §4 : coûts
+4. **Ne jamais hardcoder les valeurs.** Conformément à la checklist §4 : coûts
    et dégâts affichés par le tutoriel doivent venir des DTO
    (`RoomAction.label` contient déjà le coût, ex. « 250 Gold ») et des
    catalogues de `packages/content`.
