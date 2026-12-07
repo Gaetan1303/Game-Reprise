@@ -16,6 +16,7 @@ export default tseslint.config(
         { type: 'contracts', pattern: 'packages/contracts/**' },
         { type: 'domain', pattern: 'packages/domain/**' },
         { type: 'sim', pattern: 'packages/sim/**' },
+        { type: 'lust', pattern: 'packages/lust/**' },
         { type: 'content', pattern: 'packages/content/**' },
         { type: 'ui', pattern: 'packages/ui/**' },
       ],
@@ -46,7 +47,7 @@ export default tseslint.config(
             },
             {
               from: { element: { type: 'sim' } },
-              allow: { to: { element: { types: ['sim', 'domain', 'content'] } } },
+              allow: { to: { element: { types: ['sim', 'domain', 'content', 'lust'] } } },
             },
             {
               from: { element: { type: 'content' } },

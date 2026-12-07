@@ -183,7 +183,7 @@ class Broken extends Lust {
   } as const;
 }
 
-export const CALM: Lust = Object.freeze(new Calm());
-export const HORNY: Lust = Object.freeze(new Horny());
-export const EDGING: Lust = Object.freeze(new Edging());
-export const BROKEN: Lust = Object.freeze(new Broken());
+export const CALM: Lust = Object.freeze(new Calm()) as Lust;
+export const HORNY: Lust = Object.freeze(new Horny()) as Lust;
+export const EDGING: Lust = Object.freeze(new Edging()) as Lust;
+export const BROKEN: Lust = Object.freeze(new Broken()) as Lust;

@@ -17,6 +17,33 @@ le jeu sans casser les invariants. Objectif : maintenabilité et clean code.
 - **Étendre :** nouvel état de rencontre ? Ajoute-le à `EncounterState`, à la table, et à
   une méthode du contrôleur. Ne jamais muter les champs de `RaidState` directement.
 
+### State — machine à états de phase de jeu
+- **Où :** `packages/sim/src/gameLoop.ts` (`GameLoop`, `GAME_PHASE_TRANSITIONS`).
+- **États :** `setup → day → day-resolution → night → report → day` (table déclarée dans
+  `GAME_PHASE_TRANSITIONS`).
+- **Garantie :** la boucle de gestion (setup, jour, résolution économique) et la boucle RPG
+  (invasion nocturne, rapport) partagent la même phase métier. Chaque transition est gardée
+  (`Invalid game phase transition …`) ; `resolveEconomy` n'est appelé qu'une fois par jour
+  (un second `endDay` est refusé), `startNightRaid` une fois par nuit, et le retour à la
+  gestion n'est possible qu'après le rapport. Les hooks (`isSetupComplete`,
+  `resolveEconomy`, `startNightRaid`, `isRaidFinished`) permettent à l'application de
+  brancher son économie et son raid sans dupliquer les gardes.
+- **Étendre :** nouvelle phase ? Ajoute-la à `GamePhase`, à la table et aux méthodes
+  correspondantes.
+
+### Strategy — package lust branché au combat
+- **Où :** `packages/sim/src/battleSim.ts` consomme `@game-reprise/lust`
+  (`LustMachine`, paliers de `stages.ts`, blessures de `wounds.ts`).
+- **Pourquoi :** chaque raider possède une `LustMachine` (une par bataille, resynchronisée
+  depuis `BattleActor.lust`). Les gains de LUST passent par `machine.add`, qui applique le
+  multiplicateur du palier courant (`calm` 1, `horny` 1.35, `edging` 1.6) et produit les
+  beats de violation narratifs. Les paliers émettent `LUST_STAGE_CHANGED` ; les coups
+  lourds (≥ 20 % des PV max) et les overkills infligent des blessures
+  (`RAIDER_WOUNDED`, ligne de gore selon le palier) qui saignent à chaque round
+  (`RAIDER_BLEEDING`). La capture reste déclenchée par `lust >= maxLust` (palier `broken`).
+- **Étendre :** nouveau palier ou nouvelle zone de blessure ? Modifie `packages/lust` ; le
+  combat suit automatiquement.
+
 ### Strategy — styles de combat
 - **Où :** `packages/sim/src/battleSim.ts` (`COMBAT_STYLE_STRATEGIES`).
 - **Pourquoi :** `physical`, `arcane`, `lust`, `control` ont chacun leur résolution de

@@ -1,6 +1,7 @@
 export * from './battleSim.js';
 export * from './clock.js';
 export * from './effects.js';
+export * from './gameLoop.js';
 export * from './encounterState.js';
 export * from './raidDriver.js';
 export * from './raidSim.js';
