@@ -63,7 +63,7 @@ const { renderBattle } = createCombatRenderer({
 });
 const { renderNarrativeOverlay } = createNarrativeOverlay({ createElement });
 
-function createRoomCard(room, detailed = false) {
+function createRoomCard(room, detailed = false, skipActions = false) {
   const card = createElement('article', 'room-card');
   card.dataset.roomId = room.id;
   card.append(createElement('h3', undefined, room.title));
@@ -98,10 +98,28 @@ function createRoomCard(room, detailed = false) {
       details.append(createElement('span', 'occupant-evolution', occupant.evolution));
     }
     if (occupant.kind === 'monster' && occupant.hp !== undefined && occupant.attack !== undefined) {
-      details.append(createElement('span', 'occupant-progress', `HP ${occupant.hp} · Attack ${occupant.attack}`));
+      const style = typeof occupant.combatStyle === 'string'
+        ? occupant.combatStyle.charAt(0).toUpperCase() + occupant.combatStyle.slice(1)
+        : null;
+      const lust = typeof occupant.lustAttack === 'number' && occupant.lustAttack > 0
+        ? ` · Lust ${occupant.lustAttack}`
+        : '';
+      details.append(createElement(
+        'span',
+        'occupant-progress',
+        `HP ${occupant.hp} · Attack ${occupant.attack}${lust}${style === null ? '' : ` · ${style}`}`,
+      ));
     }
     if (occupant.kind === 'trap' && occupant.effect !== undefined && occupant.magnitude !== undefined) {
-      details.append(createElement('span', 'occupant-progress', `${occupant.effect} · ${occupant.magnitude}`));
+      const effect = occupant.effect === 'damage'
+        ? `Damage ${occupant.magnitude}`
+        : occupant.effect === 'lust'
+          ? `Lust ${occupant.magnitude}`
+          : occupant.effect === 'slow'
+            ? `Slow ${occupant.magnitude}%`
+            : `Stun ${occupant.magnitude}`;
+      const state = occupant.armed === false ? ' · Disarmed' : '';
+      details.append(createElement('span', 'occupant-progress', effect + state));
     }
     if (occupant.evolutions?.length > 0) {
       details.append(createElement(
@@ -127,14 +145,16 @@ function createRoomCard(room, detailed = false) {
     card.append(createElement('p', 'room-meta', `Tier ${room.tier}`));
   }
 
-  const actions = createElement('div', 'room-actions');
-  for (const action of room.actions) {
-    if (detailed && action.id === 'open-room') {
-      continue;
+  if (!skipActions) {
+    const actions = createElement('div', 'room-actions');
+    for (const action of room.actions) {
+      if (detailed && action.id === 'open-room') {
+        continue;
+      }
+      actions.append(createRoomAction(action, room.id));
     }
-    actions.append(createRoomAction(action, room.id));
+    card.append(actions);
   }
-  card.append(actions);
   return card;
 }
 
@@ -561,10 +581,17 @@ function renderDungeonManager(floors, dungeon) {
       ));
     } else {
       const occupants = room.occupants ?? (room.occupant === null ? [] : [room.occupant]);
-      const roomStatus = occupants.length === 0
-        ? 'Empty Room'
-        : occupants.map((occupant) => occupant.label).join(' · ');
-      const openButton = createElement('button', 'action-button', roomStatus);
+      const summary = createElement('p', 'dungeon-room-summary');
+      if (occupants.length === 0) {
+        summary.append(createElement('span', 'dungeon-room-summary-empty', 'Empty · click to add a trap or a creature'));
+      } else {
+        summary.append(createElement('span', 'dungeon-room-summary-label', occupants.map((occupant) => occupant.label).join(' + ')));
+        if (occupants.length === 1) {
+          summary.append(createElement('span', 'dungeon-room-summary-hint', 'Click to add the missing defense'));
+        }
+      }
+      tile.append(summary);
+      const openButton = createElement('button', 'action-button', 'Open Room');
       openButton.type = 'button';
       openButton.addEventListener('click', () => {
         selectedDungeonRoomId = room.id;
@@ -610,20 +637,72 @@ function renderDungeonRoomDetail(room, dungeon) {
 
   const occupants = room.occupants ?? (room.occupant === null ? [] : [room.occupant]);
   if (occupants.length > 0) {
-    const card = createRoomCard(room, true);
+    const card = createRoomCard(room, true, true);
     card.classList.add('dungeon-room-occupant-card');
     section.append(card);
-    return section;
   }
 
+  const placementIds = new Set(['place-monster', 'place-trap']);
+  const placementActions = room.actions.filter((action) => placementIds.has(action.id));
+  const layoutIds = new Set(['move-room-up', 'move-room-down']);
+  const layoutActions = room.actions.filter((action) => layoutIds.has(action.id));
+  const managementActions = room.actions.filter(
+    (action) => !placementIds.has(action.id) && !layoutIds.has(action.id) && action.id !== 'open-room',
+  );
+
+  if (placementActions.length > 0) {
+    const empty = occupants.length === 0;
+    const panel = createElement('article', 'dungeon-room-choice-panel');
+    panel.append(createElement(
+      'p',
+      'room-meta',
+      empty
+        ? 'This floor is empty. A floor can hold one trap AND one monster.'
+        : 'This floor can host one trap AND one monster. Add the missing defense:',
+    ));
+    panel.append(createPlacementChoices(room, placementActions));
+    section.append(panel);
+  }
+
+  if (managementActions.length > 0) {
+    const group = createElement('section', 'dungeon-room-section');
+    group.append(createElement('h3', undefined, 'Room management'));
+    group.append(createElement(
+      'p',
+      'room-meta',
+      'Upgrade the room, train or evolve its creature, arm or remove its defenses.',
+    ));
+    const actions = createElement('div', 'room-actions room-actions-grouped');
+    for (const action of managementActions) {
+      actions.append(createRoomAction(action, room.id));
+    }
+    group.append(actions);
+    section.append(group);
+  }
+
+  if (layoutActions.length > 0) {
+    const group = createElement('section', 'dungeon-room-section');
+    group.append(createElement('h3', undefined, 'Layout'));
+    group.append(createElement('p', 'room-meta', 'Reorder this floor within the invasion path (requires Edit Layout).'));
+    const actions = createElement('div', 'room-actions room-actions-grouped');
+    for (const action of layoutActions) {
+      actions.append(createRoomAction(action, room.id));
+    }
+    group.append(actions);
+    section.append(group);
+  }
+
+  return section;
+}
+
+function createPlacementChoices(room, placementActions) {
   const panel = createElement('article', 'dungeon-room-choice-panel');
   panel.append(createMedia(room.media));
-  panel.append(createElement('p', 'room-meta', 'Choose what to place on this floor.'));
   for (const [actionId, title] of [
-    ['place-monster', 'Creatures'],
     ['place-trap', 'Traps'],
+    ['place-monster', 'Creatures'],
   ]) {
-    const choices = room.actions.filter((action) => action.id === actionId);
+    const choices = placementActions.filter((action) => action.id === actionId);
     if (choices.length === 0) {
       continue;
     }
@@ -644,12 +723,15 @@ function renderDungeonRoomDetail(room, dungeon) {
       details.append(createElement('h4', undefined, occupantName));
       const price = action.label.match(/\d+\s+Gold$/);
       if (price !== null) {
-        details.append(createElement('p', undefined, `Cost: ${price[0]}`));
+        details.append(createElement('p', 'dungeon-room-choice-cost', `Cost: ${price[0]}`));
+      }
+      if (typeof action.payload?.description === 'string') {
+        details.append(createElement('p', 'dungeon-room-choice-desc', action.payload.description));
       }
       card.append(
         details,
         createActionButton(
-          { ...action, label: 'Summon' },
+          { ...action, label: 'Place here' },
           () => ROOM_ACTION_HANDLERS[action.id](room.id, action),
           'primary-button',
         ),
@@ -659,8 +741,7 @@ function renderDungeonRoomDetail(room, dungeon) {
     group.append(grid);
     panel.append(group);
   }
-  section.append(panel);
-  return section;
+  return panel;
 }
 
 function createDefeatedRaiderList(raiders, emptyMessage = 'No raiders have been defeated yet.') {

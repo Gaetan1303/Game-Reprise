@@ -27,9 +27,11 @@ import {
   PROLOGUE_STEPS,
   type CharacterTraitEffects,
   type DayEventDef,
+  type MonsterDef,
   type NarrativeStep,
   type PreferenceDef,
   type RaiderSheetDef,
+  type TrapDef,
 } from '../../../packages/content/src/index.js';
 import { resolveMedia } from '../../../packages/content/src/imageResolver.js';
 import type {
@@ -245,6 +247,8 @@ const MONSTER_COSTS: Record<string, bigint> = {
   slime: 300n,
   wizard: 500n,
   spider: 800n,
+  'tentacle-horror': 900n,
+  incubus: 1_200n,
 };
 const SPELL_COSTS: Record<string, bigint> = {
   'siren-call': 350n,
@@ -1052,6 +1056,7 @@ function roomOccupantDto(state: GameState, occupant: Occupant | null, roomTier =
     hp: occupant.hp,
     attack: occupant.attack,
     ...(definition === undefined ? {} : { combatStyle: definition.combatStyle }),
+    ...(definition === undefined || definition.lustAttack <= 0 ? {} : { lustAttack: definition.lustAttack }),
     evolution: evolution?.title ?? 'Base Form',
     evolutions: definition === undefined || occupant.evolutionId !== null
       ? []
@@ -1746,7 +1751,7 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
     ),
     makeAction(
       'train-slave',
-      'Train Charm',
+      'Train Charm · 500 Gold',
       room.occupants.some((occupant) => occupant.kind === 'slave') && state.dungeon.gold >= 500n,
       !room.occupants.some((occupant) => occupant.kind === 'slave') ? 'Assign a slave first.' : 'Not enough Gold.',
       { stat: 'charm' },
@@ -1785,6 +1790,33 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
   return actions;
 }
 
+const COMBAT_STYLE_LABELS: Record<string, string> = {
+  physical: 'Physical',
+  lust: 'Lust',
+  arcane: 'Arcane',
+  control: 'Control',
+};
+
+function trapSummary(trap: TrapDef): string {
+  const effect =
+    trap.effect === 'damage'
+      ? `Damage ${trap.magnitude}`
+      : trap.effect === 'lust'
+        ? `Lust ${trap.magnitude}`
+        : trap.effect === 'slow'
+          ? `Slow ${trap.magnitude}%`
+          : `Stun ${trap.magnitude}`;
+  const trigger = trap.trigger === 'room_entry' ? 'triggers on room entry' : 'triggers on enemy action';
+  return `${effect} · ${trigger}`;
+}
+
+function monsterSummary(monster: MonsterDef): string {
+  const style = COMBAT_STYLE_LABELS[monster.combatStyle] ?? monster.combatStyle;
+  const attack = Math.max(1, monster.initiative);
+  const lust = monster.lustAttack > 0 ? ` · Lust ${monster.lustAttack}` : '';
+  return `HP ${monster.hp} · Attack ${attack}${lust} · ${style}`;
+}
+
 function floorRoomActions(state: GameState, room: Room): RoomAction[] {
   const starter = !state.setupComplete;
   const occupied = room.occupants.length > 0;
@@ -1807,7 +1839,11 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
       starter ? `Free · ${trap.title}` : `${trap.title} · ${cost} Gold`,
       starter || state.dungeon.gold >= cost,
       starter ? '' : 'Not enough Gold.',
-      { occupantId: trap.id, image: trap.image },
+      {
+        occupantId: trap.id,
+        image: trap.image,
+        description: trapSummary(trap),
+      },
     );
   });
   for (const monster of availableMonsters) {
@@ -1818,7 +1854,11 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
         starter ? `Free · ${monster.title}` : `${monster.title} · ${cost} Gold`,
         starter || state.dungeon.gold >= cost,
         starter ? '' : 'Not enough Gold.',
-        { occupantId: monster.id, image: monster.image },
+        {
+          occupantId: monster.id,
+          image: monster.image,
+          description: monsterSummary(monster),
+        },
       ),
     );
   }
@@ -1839,7 +1879,9 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
     ),
     makeAction(
       'upgrade-room',
-      `Upgrade Room (${room.tier}/3)`,
+      room.tier >= 3
+        ? 'Upgrade Room (3/3)'
+        : `Upgrade Room (${room.tier}/3) · ${(room.tier + 1) ** 2 * 1_000} Gold`,
       room.tier < 3 && state.dungeon.gold >= BigInt((room.tier + 1) ** 2 * 1_000),
       room.tier >= 3 ? 'Maximum tier reached.' : 'Not enough Gold.',
     ),
