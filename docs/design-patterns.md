@@ -45,13 +45,17 @@ le jeu sans casser les invariants. Objectif : maintenabilité et clean code.
   combat suit automatiquement.
 
 ### Domination — raider vaincue par la LUST
-- **Où :** `packages/lust/src/domination.ts` (`Domination`), instancié par bataille dans
-  `packages/sim/src/battleSim.ts`.
+- **Où :** `packages/lust/src/domination.ts` (`Domination.forRaider(raider)`, une
+  instance par raider), appelée par `packages/sim/src/battleSim.ts` via
+  `dominate({ dominator, raider, outcome, act?, roll? })` (API objet d’options,
+  garde `isVictory(outcome)`).
 - **Règles :** une raider portée à `lust >= maxLust` est dominée par le monstre qui l’a
   brisée (dernier strikers de LUST, sinon premier monstre vivant). La domination réalise
   chacun des tags du monstre contre elle (`DominationRecord.acts`, lignes du catalogue
   `DOMINATION_LINES`, texte par tag avec placeholders `{monster}`/`{raider}`) et émet
-  `MONSTER_DOMINATES` puis un `DOMINATION_ACT` par tag. La dominée quitte le combat :
+  `MONSTER_DOMINATES` puis un `DOMINATION_ACT` par tag. Assets : image épinglée
+  `raider.assets[tag]` sinon convention `/images/raiders/{id}/{tag}/{n}.webp`
+  (`CONVENTION_VARIANTS`). La dominée quitte le combat :
   plus ciblable (`command`), plus active (`ACTOR_DOMINATED`), ignorée par
   `livingInvader`.
 - **Plusieurs raiders :** si d’autres raiders combattent encore, la bataille continue et

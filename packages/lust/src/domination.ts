@@ -51,7 +51,7 @@ export interface Dominator {
 export interface Raider {
   readonly id: string;
   readonly name: string;
-  readonly classId: string;
+  readonly classId?: string;
   readonly lust: number;
   readonly maxLust: number;
   readonly tags?: readonly string[];
@@ -282,7 +282,7 @@ export class Domination {
     if (record === null) {
       throw new Error(
         this.isDominated(raider.id)
-          ? `${raider.name} a déjà été dominée.`
+          ? `${raider.name} est déjà dominée.`
           : `${raider.name} doit être brisée par le lust avant d’être dominée par un monstre.`,
       );
     }

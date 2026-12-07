@@ -3,7 +3,11 @@ import { lustAdjusted, resistanceAdjusted } from '../../domain/src/models.js';
 import type { Rng } from '../../domain/src/ports.js';
 import type { SpellDef } from '../../content/src/spells.js';
 import { LustMachine } from '../../lust/src/machine.js';
-import { Domination, type DominationRecord } from '../../lust/src/domination.js';
+import {
+  Domination,
+  type DominationRecord,
+  type DominationTag,
+} from '../../lust/src/domination.js';
 import type { LustStage, ViolationBeat } from '../../lust/src/stages.js';
 import { severityFor } from '../../lust/src/wounds.js';
 import type { World } from './world.js';
@@ -462,17 +466,23 @@ export class BattleSim {
       return;
     }
     raider.dominated = true;
-    const record = this.dominationOf(battle).dominate(
-      { id: dominator.id, name: dominator.name, tags: dominator.tags },
-      {
+    const record = this.dominationOf(battle).dominate({
+      dominator: {
+        id: dominator.id,
+        name: dominator.name,
+        kind: 'monster',
+        tags: dominator.tags as readonly DominationTag[],
+      },
+      raider: {
         id: raider.id,
         name: raider.name,
         lust: raider.lust,
         maxLust: raider.maxLust,
         tags: raider.tags,
       },
-      this.rng.next(),
-    );
+      outcome: 'raider-captured',
+      roll: this.rng.next(),
+    });
     if (record === null) {
       return;
     }
