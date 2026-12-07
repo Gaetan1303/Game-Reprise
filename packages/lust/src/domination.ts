@@ -56,6 +56,7 @@ export interface Raider {
   readonly maxLust: number;
   readonly tags?: readonly string[];
   readonly assets?: Partial<Record<DominationTag, readonly string[]>>;
+  readonly stageAssets?: Partial<Record<LustStage, readonly string[]>>;
 }
 
 export interface DominationAct {
@@ -127,6 +128,41 @@ export const DEFAULT_DOMINATION_LINES: readonly string[] = Object.freeze([
 
 /** Nombre de variantes attendues par la convention de chemin. */
 export const CONVENTION_VARIANTS = 6;
+
+/**
+ * Dossier d'assets par stade de lust : une raider calme affiche son profil,
+ * puis ses assets du dossier correspondant à son état (horny, edging, broken).
+ */
+export const STAGE_FOLDERS: Readonly<Record<LustStage, string>> = Object.freeze({
+  calm: 'profile',
+  horny: 'horny',
+  edging: 'edging',
+  broken: 'broken',
+});
+
+/**
+ * Asset de statut de la raider pour son état de lust courant : image épinglée
+ * `raider.stageAssets[stage]` sinon convention
+ * `/images/raiders/{classId|id}/profile.webm` (calm) ou
+ * `/images/raiders/{classId|id}/{stage}/{n}.webp`.
+ */
+export function raiderStageAsset(
+  raider: Raider,
+  roll = 0,
+): { stage: LustStage; url: string; source: 'authored' | 'convention' } {
+  const stage = Lust.of(raider.lust, raider.maxLust).stage;
+  const authored = raider.stageAssets?.[stage];
+  if (authored !== undefined && authored.length > 0) {
+    const index = Math.min(authored.length - 1, Math.max(0, Math.floor(clamp01(roll) * authored.length)));
+    return { stage, url: authored[index]!, source: 'authored' };
+  }
+  const base = raider.classId ?? raider.id;
+  const folder = STAGE_FOLDERS[stage];
+  const url = stage === 'calm'
+    ? `/images/raiders/${base}/profile.webm`
+    : `/images/raiders/${base}/${folder}/0.webp`;
+  return { stage, url, source: 'convention' };
+}
 
 /** Tags supplémentaires selon l'intensité de l'état de lust. */
 const EXTRA_BY_INTENSITY: Readonly<Record<0 | 1 | 2 | 3, readonly DominationTag[]>> = {

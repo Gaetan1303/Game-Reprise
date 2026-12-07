@@ -952,6 +952,53 @@ describe('turn-based invasion battles', () => {
     expect(enslaved).toBeDefined();
   });
 
+  it('opens a domination scene in the capture room when LUST breaks the raider', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'floor-3', 'place-monster', { occupantId: 'spider' });
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+
+    const monster = requireValue(
+      state.activeRaid?.raid.battle?.actors.find((actor) => actor.kind === 'monster'),
+    );
+    monster.combatStyle = 'lust';
+    monster.lustAttack = 40;
+
+    resolveEncounter(state);
+    expect(state.activeRaid?.pendingCapture).not.toBeNull();
+    expect(state.activeRaid?.raid.captureCause).toBe('lust');
+
+    let dto = dungeonDto(state);
+    const dominationActions = dto.actions.filter((action) => action.id === 'perform-domination');
+    expect(dominationActions.map((action) => action.payload?.act)).toEqual([
+      'anal',
+      'vaginal',
+      'oral',
+      'breast',
+    ]);
+
+    applyGlobalAction(state, 'perform-domination', { act: 'oral' });
+    dto = dungeonDto(state);
+    expect(dto.capturePending?.domination).not.toBeNull();
+    expect(dto.capturePending?.domination?.tag).toBe('oral');
+    expect(dto.capturePending?.domination?.acts.length).toBeGreaterThan(0);
+    expect(dto.capturePending?.domination?.acts[0]?.asset).toContain('/oral/');
+    expect(dto.capturePending?.image).toContain('/broken/');
+    expect(
+      state.activeRaid?.world.events.some((event) => event.type === 'MASTER_DOMINATION'),
+    ).toBe(true);
+    expect(
+      dto.actions.some((action) => action.id === 'perform-domination'),
+    ).toBe(false);
+
+    applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
+    const report = state.activeRaid?.defeatedRaiders.at(-1);
+    expect(report?.domination?.tag).toBe('oral');
+  });
+
   it('keeps monster damage and defeat between raiders of the same invasion', () => {
     const state = createGameState();
     startReadyGame(state);
