@@ -394,6 +394,92 @@ describe('BattleSim', () => {
     expect(String(wounded?.payload?.gore).length).toBeGreaterThan(0);
   });
 
+  it('dominates the raider defeated by lust and realizes the monster tags', () => {
+    const { world, sim, battle } = setup([
+      raiderSeed({ attack: 0 }),
+      monsterSeed({
+        hp: 500,
+        maxHp: 500,
+        combatStyle: 'lust',
+        lustAttack: 60,
+        tags: ['tentacle', 'lust'],
+      }),
+    ]);
+    const raider = battle.actors.find((actor) => actor.kind === 'raider')!;
+
+    sim.endTurn(battle);
+    sim.endTurn(battle);
+
+    expect(battle.outcome).toMatchObject({ type: 'raider-captured', raiderId: 'raider-1' });
+    expect(raider.dominated).toBe(true);
+    const dominates = world.events.find((event) => event.type === 'MONSTER_DOMINATES');
+    expect(dominates?.payload).toMatchObject({
+      monsterId: 'monster-1',
+      raiderId: 'raider-1',
+      tags: 'tentacle,lust',
+      stage: 'broken',
+    });
+    const acts = world.events.filter((event) => event.type === 'DOMINATION_ACT');
+    expect(acts.map((event) => (event.payload as { tag: string }).tag)).toEqual([
+      'tentacle',
+      'lust',
+    ]);
+    for (const act of acts) {
+      expect(String((act.payload as { text: string }).text)).toContain('Raider 1');
+    }
+    expect(sim.dominationRecordOf(battle, 'raider-1')?.acts).toHaveLength(2);
+  });
+
+  it('keeps fighting remaining raiders while the broken one is dominated', () => {
+    const { world, sim, battle } = setup([
+      raiderSeed({ id: 'raider-1', attack: 0 }),
+      raiderSeed({ id: 'raider-2', attack: 0 }),
+      monsterSeed({
+        hp: 500,
+        maxHp: 500,
+        combatStyle: 'lust',
+        lustAttack: 60,
+        tags: ['tentacle', 'lust'],
+      }),
+    ]);
+    const first = battle.actors.find((actor) => actor.id === 'raider-1')!;
+    const second = battle.actors.find((actor) => actor.id === 'raider-2')!;
+
+    sim.endTurn(battle);
+    sim.endTurn(battle);
+
+    expect(first.lust).toBe(100);
+    expect(battle.outcome).toBeNull();
+    expect(() => sim.command(battle, 'monster-1', 'raider-1')).toThrow('living invader');
+
+    sim.endTurn(battle);
+
+    expect(first.dominated).toBe(true);
+    expect(
+      world.events.some(
+        (event) =>
+          event.type === 'MONSTER_DOMINATES' && event.payload?.raiderId === 'raider-1',
+      ),
+    ).toBe(true);
+    expect(battle.outcome).toBeNull();
+
+    for (let turn = 0; turn < 6 && battle.outcome === null; turn += 1) {
+      sim.endTurn(battle);
+    }
+
+    expect(battle.outcome).toMatchObject({ type: 'raider-captured', raiderId: 'raider-2' });
+    expect(second.dominated).toBe(true);
+    expect(
+      world.events.filter((event) => event.type === 'MONSTER_DOMINATES'),
+    ).toHaveLength(2);
+    expect(
+      world.events.some(
+        (event) =>
+          event.type === 'ACTOR_DOMINATED' && event.payload?.actorId === 'raider-1',
+      ),
+    ).toBe(true);
+  });
+
   it('routes lust spells through the lust machine stages', () => {
     const { world, sim, battle } = setup([raiderSeed(), monsterSeed()]);
     const sirenCall = spells.find((spell) => spell.id === 'siren-call')!;

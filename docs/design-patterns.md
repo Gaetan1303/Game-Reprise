@@ -44,6 +44,23 @@ le jeu sans casser les invariants. Objectif : maintenabilité et clean code.
 - **Étendre :** nouveau palier ou nouvelle zone de blessure ? Modifie `packages/lust` ; le
   combat suit automatiquement.
 
+### Domination — raider vaincue par la LUST
+- **Où :** `packages/lust/src/domination.ts` (`Domination`), instancié par bataille dans
+  `packages/sim/src/battleSim.ts`.
+- **Règles :** une raider portée à `lust >= maxLust` est dominée par le monstre qui l’a
+  brisée (dernier strikers de LUST, sinon premier monstre vivant). La domination réalise
+  chacun des tags du monstre contre elle (`DominationRecord.acts`, lignes du catalogue
+  `DOMINATION_LINES`, texte par tag avec placeholders `{monster}`/`{raider}`) et émet
+  `MONSTER_DOMINATES` puis un `DOMINATION_ACT` par tag. La dominée quitte le combat :
+  plus ciblable (`command`), plus active (`ACTOR_DOMINATED`), ignorée par
+  `livingInvader`.
+- **Plusieurs raiders :** si d’autres raiders combattent encore, la bataille continue et
+  le monstre consacre sa prochaine activation à aller la dominer (file
+  `pendingDomination`) ; l’outcome final (`raider-captured`) vise la dernière raider
+  vaincue.
+- **Étendre :** nouveaux tags ou lignes de domination ? Modifie `packages/lust`
+  (`DOMINATION_LINES`) ; le combat suit automatiquement.
+
 ### Strategy — styles de combat
 - **Où :** `packages/sim/src/battleSim.ts` (`COMBAT_STYLE_STRATEGIES`).
 - **Pourquoi :** `physical`, `arcane`, `lust`, `control` ont chacun leur résolution de
