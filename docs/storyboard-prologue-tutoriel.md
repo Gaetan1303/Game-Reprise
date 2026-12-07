@@ -223,13 +223,13 @@ renvoient à [`docs/cahier.md`](cahier.md).
 
 ### A.3 Points d'attention
 
-1. **Cohérence de toponymie.** Le cadre « *Royaume Déchu* — La Brèche-Sèche »,
-   les factions (Kuro-Eden, Ouroboros) et les narrateurs (Kael, Vaelen, Frère
-   Sylas) sont introduits par ce storyboard et ne figurent pas encore dans
-   `packages/content` ni dans le cahier des charges (qui nomme le donjon
-   « Helliyard »). À trancher avant d'écrire les catalogues de dialogues :
-   soit unifier les noms, soit assumer La Brèche-Sèche comme lieu d'éveil et
-   Helliyard comme nom du donjon.
+1. **Cohérence de toponymie (tranché).** **La Brèche-Sèche est la région**, et
+   **Helliyard est le nom du donjon** : les deux appellations coexistent donc
+   sans conflit — le joueur s'éveille dans la région de La Brèche-Sèche, et les
+   textes du tutoriel désignent son domaine comme Helliyard. Les factions
+   (Kuro-Eden, Ouroboros) et les narrateurs (Kael, Vaelen, Frère Sylas) restent
+   à ajouter dans `packages/content` avant d'écrire les catalogues de
+   dialogues.
 2. **Ombre portée du package `lust` (feat `fc556e8`).** Les états de LUST et les
    wounds/saignement de `packages/lust` peuvent habiller S4 (statuts visibles
    sous le portrait du raider, `US 4.4`) ; la machine n'est pas encore branchée
