@@ -172,11 +172,30 @@ describe('RaidSim', () => {
     const types = world.events.map((event) => event.type);
     expect(types).toContain('TRAP_ENCOUNTER_RESOLVED');
     expect(types).toContain('CORRIDOR_ENTERED');
-
     sim.step(dungeon, raid);
 
     expect(raid.complete).toBe(true);
     expect(world.events.at(-1)?.type).toBe('RAID_COMPLETE');
+  });
+
+  it('steals resistance-adjusted raider mana up to the supplied player capacity', () => {
+    const { dungeon, world, sim } = makeSim([
+      makeRoom('guard', 'trap_room', [trapOccupant('trap1')]),
+    ], []);
+    const raid = createRaidState(['guard']);
+    raid.spells = spells;
+    raid.raider.resistances.lust = 50;
+
+    sim.step(dungeon, raid);
+    sim.castSpell(dungeon, raid, 'spank', { manaStealLimit: 1 });
+
+    expect(raid.raider.mana).toBe(2);
+    expect(raid.raider.lust).toBe(9);
+    expect(world.events.find((event) => event.type === 'MANA_STOLEN')?.payload).toMatchObject({
+      spellId: 'spank',
+      amount: 1,
+      remainingMana: 2,
+    });
   });
 
   it('walks room after room through the corridors between encounters', () => {
@@ -253,6 +272,22 @@ describe('RaidSim', () => {
     expect(raid.battle?.actors.find((actor) => actor.id === 'goblin-1')?.hp).toBe(38);
 
     expect(world.events.filter((event) => event.type === 'SPELL_CAST')).toHaveLength(2);
+  });
+
+  it('steals raider mana when a Lust spell is cast during battle', () => {
+    const { dungeon, sim } = makeSim([
+      makeRoom('guard', 'monster_den', [
+        monsterOccupant('goblin-1', 'goblin-guard', { hp: 100, attack: 1 }),
+      ]),
+    ], []);
+    const raid = createRaidState(['guard'], 100);
+    raid.spells = spells;
+
+    sim.step(dungeon, raid);
+    sim.castSpell(dungeon, raid, 'spank', { manaStealLimit: 2 });
+
+    expect(raid.raider.mana).toBe(1);
+    expect(raid.raider.lust).toBe(18);
   });
 
   it('applies raider resistances to monster hits and spells during a battle', () => {

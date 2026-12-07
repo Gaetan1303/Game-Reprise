@@ -8,6 +8,8 @@ import {
   characterSkills,
   dayEvents,
   describeEffects,
+  equipment,
+  equipmentById,
   MAX_CHARACTER_LEVEL,
   monsters,
   physicalTraits,
@@ -124,6 +126,9 @@ interface HeroClassDef {
   upkeepDiscountPercent: number;
   manaPerNight: number;
   captureExperienceBonusPercent: number;
+  spellMagnitudePercent: number;
+  shadowStrikeDamagePercent: number;
+  equipmentEffectivenessPercent: number;
 }
 
 const HERO_CLASSES: readonly HeroClassDef[] = [
@@ -131,28 +136,37 @@ const HERO_CLASSES: readonly HeroClassDef[] = [
     id: 'warden',
     title: 'Warden',
     passiveTitle: 'Steady Steward',
-    passiveDescription: 'Daily upkeep is reduced by 15%.',
+    passiveDescription: 'Daily upkeep is reduced by 15%; Shadow Strike deals 10% more damage.',
     upkeepDiscountPercent: 15,
     manaPerNight: 0,
     captureExperienceBonusPercent: 0,
+    spellMagnitudePercent: 0,
+    shadowStrikeDamagePercent: 10,
+    equipmentEffectivenessPercent: 0,
   },
   {
     id: 'arcanist',
     title: 'Arcanist',
     passiveTitle: 'Arcane Reserves',
-    passiveDescription: 'Restore 1 additional Mana after each night.',
+    passiveDescription: 'Restore 1 additional Mana each night; spells are 15% stronger.',
     upkeepDiscountPercent: 0,
     manaPerNight: 1,
     captureExperienceBonusPercent: 0,
+    spellMagnitudePercent: 15,
+    shadowStrikeDamagePercent: 0,
+    equipmentEffectivenessPercent: 0,
   },
   {
     id: 'tactician',
     title: 'Tactician',
     passiveTitle: 'Veteran’s Insight',
-    passiveDescription: 'Gain 50% more experience for each capture.',
+    passiveDescription: 'Gain 50% more capture experience; equipment bonuses are 20% stronger.',
     upkeepDiscountPercent: 0,
     manaPerNight: 0,
     captureExperienceBonusPercent: 50,
+    spellMagnitudePercent: 0,
+    shadowStrikeDamagePercent: 0,
+    equipmentEffectivenessPercent: 20,
   },
 ];
 const FLOOR_SLOT_DEFINITIONS = [
@@ -252,10 +266,22 @@ const MONSTER_COSTS: Record<string, bigint> = {
 };
 const SPELL_COSTS: Record<string, bigint> = {
   'siren-call': 350n,
+  spank: 450n,
   'binding-word': 400n,
   'war-chant': 450n,
   frailty: 500n,
+  'lust-siphon': 650n,
+  jolt: 400n,
+  hypnosis: 500n,
+  shatter: 600n,
 };
+
+function spellDescription(spell: (typeof spells)[number]): string {
+  const base = `${spell.effect} · ${spell.manaCost} Mana · ${spell.cooldownTicks}-tick cooldown`;
+  return spell.manaSteal === undefined
+    ? base
+    : `${base} · steals up to ${spell.manaSteal} raider Mana`;
+}
 const MANA_PHIAL_COST = 120n;
 const SLAVE_JOB_LABELS: Record<SlaveJob, string> = {
   idle: 'Rest',
@@ -296,6 +322,7 @@ interface HeroBonus {
   energyPerNight: number;
   captureExperienceBonusPercent: number;
   spellMagnitudePercent: number;
+  shadowStrikeDamagePercent: number;
   preparedSpellSlots: number;
 }
 
@@ -312,7 +339,9 @@ interface PlayerResources {
   skillPoints: number;
   skills: Record<string, number>;
   equippedSkillIds: string[];
+  equippedEquipmentId: string | null;
   portraitId: string | null;
+  customPortraitDataUrl: string | null;
   spellRanks: Record<string, number>;
 }
 
@@ -562,7 +591,9 @@ export function createGameState(): GameState {
       skillPoints: 0,
       skills: {},
       equippedSkillIds: [],
+      equippedEquipmentId: null,
       portraitId: null,
+      customPortraitDataUrl: null,
       spellRanks: {},
     },
     day: 1,
@@ -682,7 +713,23 @@ function isRankRecord(value: unknown): value is Record<string, number> {
   );
 }
 
+function isCustomPortraitDataUrl(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= 1_000_100 &&
+    /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+  );
+}
+
 function normalizePlayer(value: PlayerResources): PlayerResources {
+  const customPortraitDataUrl = value.customPortraitDataUrl;
+  if (
+    customPortraitDataUrl !== undefined &&
+    customPortraitDataUrl !== null &&
+    !isCustomPortraitDataUrl(customPortraitDataUrl)
+  ) {
+    throw new TypeError('Save data contains an invalid custom hero portrait.');
+  }
   return {
     ...value,
     stats: isPlayerStats(value.stats)
@@ -697,7 +744,16 @@ function normalizePlayer(value: PlayerResources): PlayerResources {
           (skillId) => typeof skillId === 'string' && (value.skills[skillId] ?? 0) >= 1,
         )
       : [],
-    portraitId: typeof value.portraitId === 'string' ? value.portraitId : null,
+    equippedEquipmentId:
+        typeof value.equippedEquipmentId === 'string' &&
+        equipmentById(value.equippedEquipmentId)?.classId === value.classId
+          ? value.equippedEquipmentId
+          : null,
+    portraitId:
+      typeof value.portraitId === 'string' && portraitById(value.portraitId) !== undefined
+        ? value.portraitId
+        : null,
+    customPortraitDataUrl: customPortraitDataUrl ?? null,
   };
 }
 
@@ -1106,12 +1162,17 @@ function heroBonus(state: GameState): HeroBonus {
     energyPerNight: 0,
     captureExperienceBonusPercent: 0,
     spellMagnitudePercent: 0,
+    shadowStrikeDamagePercent: 0,
     preparedSpellSlots: 0,
   };
   for (const skillId of state.player.equippedSkillIds) {
     const rank = state.player.skills[skillId] ?? 0;
     const skill = skillById(skillId);
-    if (skill === undefined || rank < 1) {
+    if (
+      skill === undefined ||
+      rank < 1 ||
+      (skill.classId !== 'any' && skill.classId !== state.player.classId)
+    ) {
       continue;
     }
     bonus.upkeepDiscountPercent += (skill.effects.upkeepDiscountPercent ?? 0) * rank;
@@ -1120,9 +1181,23 @@ function heroBonus(state: GameState): HeroBonus {
     bonus.captureExperienceBonusPercent +=
       (skill.effects.captureExperienceBonusPercent ?? 0) * rank;
     bonus.spellMagnitudePercent += (skill.effects.spellMagnitudePercent ?? 0) * rank;
+    bonus.shadowStrikeDamagePercent += (skill.effects.shadowStrikeDamagePercent ?? 0) * rank;
     bonus.preparedSpellSlots += (skill.effects.preparedSpellSlots ?? 0) * rank;
   }
   return bonus;
+}
+
+function heroEquipmentBonus(state: GameState) {
+  const item = state.player.equippedEquipmentId === null
+    ? undefined
+    : equipmentById(state.player.equippedEquipmentId);
+  const multiplier = 1 + heroClassFor(state.player.classId).equipmentEffectivenessPercent / 100;
+  return {
+    shadowStrikeDamage: (item?.effects.shadowStrikeDamage ?? 0) * multiplier,
+    spellMagnitudePercent: (item?.effects.spellMagnitudePercent ?? 0) * multiplier,
+    captureExperienceBonusPercent:
+      (item?.effects.captureExperienceBonusPercent ?? 0) * multiplier,
+  };
 }
 
 function heroUpkeepDiscountPercent(state: GameState): number {
@@ -1135,7 +1210,8 @@ function heroCaptureExperienceBonusPercent(state: GameState): number {
   const cunningBonus =
     Math.max(0, state.player.stats.cunning - BASE_STAT_VALUE) *
     CUNNING_CAPTURE_EXPERIENCE_BONUS_PERCENT;
-  return classBonus + cunningBonus + heroBonus(state).captureExperienceBonusPercent;
+  return classBonus + cunningBonus + heroBonus(state).captureExperienceBonusPercent +
+    heroEquipmentBonus(state).captureExperienceBonusPercent;
 }
 
 function heroManaPerNight(state: GameState): number {
@@ -1159,14 +1235,21 @@ function spellMagnitudeBonusPercent(state: GameState, spellId: string): number {
   const arcaneBonus =
     Math.max(0, state.player.stats.arcane - BASE_STAT_VALUE) *
     ARCANE_SPELL_MAGNITUDE_BONUS_PERCENT;
+  const classBonus = heroClassFor(state.player.classId).spellMagnitudePercent;
   const skillBonus = heroBonus(state).spellMagnitudePercent;
-  return rankBonus + arcaneBonus + skillBonus;
+  return rankBonus + arcaneBonus + classBonus + skillBonus +
+    heroEquipmentBonus(state).spellMagnitudePercent;
 }
 
 function shadowStrikeDamage(state: GameState): number {
   const mightBonus =
     Math.max(0, state.player.stats.might - BASE_STAT_VALUE) * MIGHT_SHADOW_STRIKE_BONUS;
-  return SHADOW_STRIKE_BASE_DAMAGE + mightBonus;
+  const classBonus = heroClassFor(state.player.classId).shadowStrikeDamagePercent;
+  const skillBonus = heroBonus(state).shadowStrikeDamagePercent;
+  const damage = Math.floor(
+    (SHADOW_STRIKE_BASE_DAMAGE + mightBonus) * (1 + (classBonus + skillBonus) / 100),
+  );
+  return damage + heroEquipmentBonus(state).shadowStrikeDamage;
 }
 
 function updateHero(state: GameState, payload: Readonly<Record<string, unknown>>): void {
@@ -1181,8 +1264,37 @@ function updateHero(state: GameState, payload: Readonly<Record<string, unknown>>
   ) {
     throw new TypeError('Choose a valid hero class.');
   }
+  const hasPortraitUpdate = Object.hasOwn(payload, 'portraitDataUrl');
+  const portraitDataUrl = payload.portraitDataUrl;
+  if (
+    hasPortraitUpdate &&
+    portraitDataUrl !== null &&
+    !isCustomPortraitDataUrl(portraitDataUrl)
+  ) {
+    throw new TypeError('Choose a PNG, JPEG or WebP portrait under 750 KB.');
+  }
   state.player.name = name.trim();
+  const previousClassId = state.player.classId;
   state.player.classId = classId as HeroClassId;
+  if (
+    previousClassId !== state.player.classId &&
+    state.player.equippedEquipmentId !== null &&
+    equipmentById(state.player.equippedEquipmentId)?.classId !== state.player.classId
+  ) {
+    state.player.equippedEquipmentId = null;
+  }
+  if (previousClassId !== state.player.classId) {
+    state.player.equippedSkillIds = state.player.equippedSkillIds.filter((skillId) => {
+      const skill = skillById(skillId);
+      return skill?.classId === 'any' || skill?.classId === state.player.classId;
+    });
+  }
+  if (hasPortraitUpdate) {
+    state.player.customPortraitDataUrl = portraitDataUrl;
+    if (portraitDataUrl !== null) {
+      state.player.portraitId = null;
+    }
+  }
   state.dungeon.version += 1;
 }
 
@@ -1231,8 +1343,10 @@ function heroSkillDto(state: GameState, skillId: string): HeroSkillDto {
         : makeDungeonAction(
             'equip-skill',
             'Equip',
-            state.player.equippedSkillIds.length < MAX_EQUIPPED_SKILLS,
-            `Equip no more than ${MAX_EQUIPPED_SKILLS} skills.`,
+            classOk && state.player.equippedSkillIds.length < MAX_EQUIPPED_SKILLS,
+            !classOk
+              ? `Requires the ${skill.classId === 'any' ? 'any class' : heroClassFor(skill.classId).title} class.`
+              : `Equip no more than ${MAX_EQUIPPED_SKILLS} skills.`,
             { skillId: skill.id },
           ),
     );
@@ -1241,6 +1355,7 @@ function heroSkillDto(state: GameState, skillId: string): HeroSkillDto {
     id: skill.id,
     title: skill.title,
     description: skill.description,
+    image: skill.image,
     classId: skill.classId,
     requiredLevel: skill.requiredLevel,
     rank,
@@ -1292,9 +1407,28 @@ function heroDto(state: GameState) {
       ),
     })),
     skills: skills.map((skill) => heroSkillDto(state, skill.id)),
+    equipment: equipment.map((item) => {
+      const compatible = item.classId === state.player.classId;
+      const equipped = item.id === state.player.equippedEquipmentId;
+      return {
+        id: item.id,
+        title: item.title,
+        description: item.description,
+        image: item.image,
+        classId: item.classId,
+        equipped,
+        action: makeDungeonAction(
+          equipped ? 'unequip-equipment' : 'equip-equipment',
+          equipped ? 'Unequip' : 'Equip',
+          equipped || compatible,
+          `Requires the ${heroClassFor(item.classId).title} class.`,
+          { equipmentId: item.id },
+        ),
+      };
+    }),
     portrait: {
       id: state.player.portraitId,
-      url: selectedPortrait?.url ?? null,
+      url: state.player.customPortraitDataUrl ?? selectedPortrait?.url ?? null,
     },
     portraits: portraits.map((portrait) => ({
       id: portrait.id,
@@ -1565,7 +1699,8 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
         return {
           id: spell.id,
           title: spell.title,
-          description: `${spell.effect} · ${spell.manaCost} Mana · ${spell.cooldownTicks}-tick cooldown`,
+          image: spell.image,
+          description: spellDescription(spell),
           cost: cost.toString(),
           action: makeDungeonAction(
             'purchase-spell',
@@ -1658,6 +1793,7 @@ export function amenityDetailDto(state: GameState): AmenityDetailDto {
             return {
               id: spell.id,
               title: spell.title,
+              image: spell.image,
               known,
               prepared,
               rank,
@@ -2969,12 +3105,16 @@ function raidView(state: GameState): RaidViewDto {
       name: active.raid.raider.name ?? `Raider ${active.raiderIndex + 1}`,
       image: raiderStatusImage(active, active.raid.raider.lust, active.raid.raider.maxLust),
       damage: active.raid.raider.damage,
+      mana: active.raid.raider.mana ?? 0,
+      maxMana: active.raid.raider.maxMana ?? active.raid.raider.mana ?? 0,
       traits: [...active.raid.raider.traits],
       resistances: { ...active.raid.raider.resistances },
       sheet: raiderCharacterSheetDto(active.raiderProfileId),
     },
     raiderHp: active.raid.raider.hp,
     maxRaiderHp: active.raid.maxRaiderHp,
+    raiderMana: active.raid.raider.mana ?? 0,
+    maxRaiderMana: active.raid.raider.maxMana ?? active.raid.raider.mana ?? 0,
     round: active.raid.round,
     playerActionUsed: active.raid.playerActionUsed,
     raiderLust: active.raid.raider.lust,
@@ -3120,12 +3260,15 @@ function raidActions(state: GameState): DungeonAction[] {
         : (monster?.kind !== 'monster' ||
           (spell.effect === 'heal' &&
             monster.hp >= (monsters.find((definition) => definition.id === monster.monsterId)?.hp ?? 0))));
+    const needsManaToSteal =
+      spell.manaSteal !== undefined && (active.raid.raider.mana ?? 0) <= 0;
     const enabled =
       room !== undefined &&
       state.player.mana >= spell.manaCost &&
       !coolingDown &&
       canTakeBonusAction &&
-      !needsMonster;
+      !needsMonster &&
+      !needsManaToSteal;
     const disabledReason =
       room === undefined
         ? 'Advance the raiders into a room first.'
@@ -3137,6 +3280,8 @@ function raidActions(state: GameState): DungeonAction[] {
               ? 'Your bonus action is already spent this round.'
             : needsMonster
               ? 'This spell needs an injured monster in the current room.'
+              : needsManaToSteal
+                ? 'The raider has no Mana left to steal.'
               : '';
     actions.push(
       makeDungeonAction(
@@ -3216,13 +3361,24 @@ function castRaidSpell(state: GameState, spellId: unknown) {
   if (spell === undefined) {
     throw new Error(`Unknown raid spell "${spellId}".`);
   }
+  if (spell.manaSteal !== undefined && (active.raid.raider.mana ?? 0) <= 0) {
+    throw new Error('The raider has no Mana left to steal.');
+  }
   if (state.player.mana < spell.manaCost) {
     throw new Error('Not enough Mana.');
   }
+  const manaAfterCost = state.player.mana - spell.manaCost;
+  const manaStealLimit = Math.min(
+    spell.manaSteal ?? 0,
+    Math.max(0, 10 - manaAfterCost),
+  );
+  const raiderManaBefore = active.raid.raider.mana ?? 0;
   active.sim.castSpell(state.dungeon, active.raid, spellId, {
     magnitudeBonusPercent: spellMagnitudeBonusPercent(state, spellId),
+    manaStealLimit,
   });
-  state.player.mana -= spell.manaCost;
+  const manaStolen = Math.max(0, raiderManaBefore - (active.raid.raider.mana ?? 0));
+  state.player.mana = Math.min(10, manaAfterCost + manaStolen);
   state.dungeon.version += 1;
   resolveCurrentRaidStep(state);
   return { dungeon: dungeonDto(state) };
@@ -3266,6 +3422,10 @@ export function battleDto(state: GameState): BattleDto | null {
       : actor.image ?? null,
     hp: actor.hp,
     maxHp: actor.maxHp,
+    mana: actor.kind === 'raider' ? active.raid.raider.mana ?? 0 : actor.mana ?? 0,
+    maxMana: actor.kind === 'raider'
+      ? active.raid.raider.maxMana ?? active.raid.raider.mana ?? 0
+      : actor.maxMana ?? actor.mana ?? 0,
     attack: actor.attack,
     combatStyle: actor.combatStyle,
     lust: actor.lust,
@@ -3308,8 +3468,14 @@ export function battleDto(state: GameState): BattleDto | null {
         (spell.effect === 'heal' || spell.effect === 'buff') &&
         (defender === undefined ||
           (spell.effect === 'heal' && defender.hp >= defender.maxHp));
+      const needsManaToSteal =
+        spell.manaSteal !== undefined && (active.raid.raider.mana ?? 0) <= 0;
       const enabled =
-        state.player.mana >= spell.manaCost && !coolingDown && canAct && !needsDefender;
+        state.player.mana >= spell.manaCost &&
+        !coolingDown &&
+        canAct &&
+        !needsDefender &&
+        !needsManaToSteal;
       const disabledReason =
         state.player.mana < spell.manaCost
           ? 'Not enough Mana.'
@@ -3319,6 +3485,8 @@ export function battleDto(state: GameState): BattleDto | null {
               ? 'Your action is already spent this turn.'
               : needsDefender
                 ? 'This spell needs a living defender in the battle.'
+                : needsManaToSteal
+                  ? 'The raider has no Mana left to steal.'
                 : '';
       actions.push(
         makeDungeonAction(
@@ -3866,10 +4034,14 @@ export function applyGlobalAction(
     }
   } else if (actionId === 'equip-skill' || actionId === 'unequip-skill') {
     const skillId = payload.skillId;
-    if (typeof skillId !== 'string' || (state.player.skills[skillId] ?? 0) < 1) {
+    const skill = typeof skillId === 'string' ? skillById(skillId) : undefined;
+    if (skill === undefined || (state.player.skills[skillId] ?? 0) < 1) {
       throw new Error('Only unlocked skills can be equipped.');
     }
     if (actionId === 'equip-skill') {
+      if (skill.classId !== 'any' && skill.classId !== state.player.classId) {
+        throw new Error(`Requires the ${heroClassFor(skill.classId).title} class.`);
+      }
       if (state.player.equippedSkillIds.includes(skillId)) {
         throw new Error('This skill is already equipped.');
       }
@@ -3880,12 +4052,30 @@ export function applyGlobalAction(
     } else {
       state.player.equippedSkillIds = state.player.equippedSkillIds.filter((id) => id !== skillId);
     }
+  } else if (actionId === 'equip-equipment' || actionId === 'unequip-equipment') {
+    const equipmentId = payload.equipmentId;
+    const item = typeof equipmentId === 'string' ? equipmentById(equipmentId) : undefined;
+    if (item === undefined) {
+      throw new TypeError('Choose valid equipment.');
+    }
+    if (actionId === 'equip-equipment') {
+      if (item.classId !== state.player.classId) {
+        throw new Error(`Requires the ${heroClassFor(item.classId).title} class.`);
+      }
+      state.player.equippedEquipmentId = item.id;
+    } else {
+      if (state.player.equippedEquipmentId !== item.id) {
+        throw new Error('This equipment is not currently equipped.');
+      }
+      state.player.equippedEquipmentId = null;
+    }
   } else if (actionId === 'set-portrait') {
     const portraitId = payload.portraitId;
     if (typeof portraitId !== 'string' || portraitById(portraitId) === undefined) {
       throw new TypeError('Choose a valid portrait.');
     }
     state.player.portraitId = portraitId;
+    state.player.customPortraitDataUrl = null;
   } else if (actionId === 'upgrade-spell') {
     const spellId = payload.spellId;
     if (typeof spellId !== 'string' || !state.knownSpellIds.has(spellId)) {

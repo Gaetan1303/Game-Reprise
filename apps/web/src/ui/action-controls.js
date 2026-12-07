@@ -24,6 +24,74 @@ function describeOccupant(action) {
     .replace(/\s*·\s*\d+\s+Gold$/, '');
 }
 
+function manaRecoveredFrom(result) {
+  const events = result?.dungeon?.raid?.events;
+  if (!Array.isArray(events)) {
+    return 0;
+  }
+  const event = [...events].reverse().find((item) => item.type === 'MANA_STOLEN');
+  const amount = event?.payload?.amount;
+  return typeof amount === 'number' ? amount : 0;
+}
+
+function startSpankAudio() {
+  const AudioContext = globalThis.AudioContext;
+  return typeof AudioContext === 'function' ? new AudioContext() : null;
+}
+
+function playSpankAudio(context) {
+  if (context === null) {
+    return;
+  }
+  void context.resume().then(() => {
+    const now = context.currentTime;
+    const buffer = context.createBuffer(1, Math.floor(context.sampleRate * 0.12), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    for (let index = 0; index < samples.length; index += 1) {
+      samples[index] = Math.random() * 2 - 1;
+    }
+
+    const noise = context.createBufferSource();
+    noise.buffer = buffer;
+    const filter = context.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(1_800, now);
+    const noiseGain = context.createGain();
+    noiseGain.gain.setValueAtTime(0.42, now);
+    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    noise.connect(filter).connect(noiseGain).connect(context.destination);
+    noise.start(now);
+    noise.stop(now + 0.12);
+
+    const thump = context.createOscillator();
+    thump.type = 'sine';
+    thump.frequency.setValueAtTime(115, now);
+    thump.frequency.exponentialRampToValueAtTime(55, now + 0.09);
+    const thumpGain = context.createGain();
+    thumpGain.gain.setValueAtTime(0.34, now);
+    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    thump.connect(thumpGain).connect(context.destination);
+    thump.onended = () => {
+      void context.close();
+    };
+    thump.start(now);
+    thump.stop(now + 0.09);
+  }).catch((error) => {
+    globalThis.console.warn('Could not play the Spank sound effect.', error);
+    void context.close();
+  });
+}
+
+function animateSpank(wrapper, createElement) {
+  wrapper.classList.add('spank-animation-wrap');
+  const impact = createElement('img', 'spank-impact');
+  impact.src = '/images/spells/spank/pic.webp';
+  impact.alt = '';
+  impact.setAttribute('aria-hidden', 'true');
+  impact.addEventListener('animationend', () => impact.remove(), { once: true });
+  wrapper.append(impact);
+}
+
 export function createActionControls({
   createElement,
   createArtwork,
@@ -47,6 +115,8 @@ export function createActionControls({
       if (button.dataset.confirm !== undefined && (await confirmAction(button.dataset.confirm)) !== true) {
         return;
       }
+      const isSpank = action.id === 'cast-spell' && action.payload?.spellId === 'spank';
+      const spankAudio = isSpank ? startSpankAudio() : null;
       button.disabled = true;
       try {
         const result = await handler(action);
@@ -63,7 +133,18 @@ export function createActionControls({
         } else if (action.id === 'start-game') {
           showToast('Your character and first defenses are ready.');
         } else if (action.id === 'cast-spell') {
-          showToast('Spell cast.');
+          if (isSpank) {
+            animateSpank(wrapper, createElement);
+            playSpankAudio(spankAudio);
+            const recovered = manaRecoveredFrom(result);
+            showToast(
+              recovered > 0
+                ? `Spank cast — recovered ${recovered} Mana.`
+                : 'Spank cast.',
+            );
+          } else {
+            showToast('Spell cast.');
+          }
         } else if (action.id === 'shadow-strike') {
           showToast('Shadow Strike dealt damage.');
         } else if (action.id === 'advance-raid') {
@@ -100,6 +181,9 @@ export function createActionControls({
         }
         await refresh();
       } catch (error) {
+        if (spankAudio !== null) {
+          void spankAudio.close();
+        }
         showToast(error instanceof Error ? error.message : 'Action failed.', 'error');
         await refresh();
       }

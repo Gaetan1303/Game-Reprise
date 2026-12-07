@@ -322,6 +322,25 @@ h2 {
   margin: 0;
 }
 
+.field-help {
+  color: #a99fb4;
+  font-size: 0.82rem;
+}
+
+.hero-content-icon {
+  background: rgb(16 17 23 / 70%);
+  border: 1px solid #49414e;
+  border-radius: 9px;
+  height: 56px;
+  object-fit: contain;
+  padding: 5px;
+  width: 56px;
+}
+
+.equipment-card.is-equipped {
+  border-color: #b08ad1;
+}
+
 .hero-portrait-preview {
   border: 1px solid #49414e;
   border-radius: 10px;
@@ -629,12 +648,20 @@ h2 {
   background: #bd62a4;
 }
 
+.raid-meter-mana progress::-webkit-progress-value {
+  background: #6099d6;
+}
+
 .raid-meter-health progress::-moz-progress-bar {
   background: #b94a53;
 }
 
 .raid-meter-lust progress::-moz-progress-bar {
   background: #bd62a4;
+}
+
+.raid-meter-mana progress::-moz-progress-bar {
+  background: #6099d6;
 }
 
 .raid-statuses {
@@ -972,6 +999,19 @@ button:disabled {
 
 .spell-card h3 {
   margin-bottom: 8px;
+}
+
+.battle-action-with-icon {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.battle-action-icon {
+  flex: 0 0 28px;
+  height: 28px;
+  object-fit: contain;
+  width: 28px;
 }
 
 .spell-card p {

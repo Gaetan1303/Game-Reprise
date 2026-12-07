@@ -7,6 +7,7 @@ export * from './scenes.js';
 export * from './skills.js';
 export * from './portraits.js';
 export * from './spells.js';
+export * from './equipment.js';
 export * from './traps.js';
 export * from './upgrades.js';
 export * from './narrative.js';

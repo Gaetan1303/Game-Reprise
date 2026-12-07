@@ -236,12 +236,14 @@ function renderHeroPage(dungeon) {
   const section = createElement('section', 'game-section');
   section.append(createHeading('Character', `Level ${dungeon.level}`));
   const card = createElement('article', 'hero-profile-card');
+  const portraitPreview = createElement('img', 'hero-portrait-preview');
+  portraitPreview.alt = `${hero.name} portrait`;
   if (hero.portrait.url !== null) {
-    const portrait = createElement('img', 'hero-portrait-preview');
-    portrait.src = hero.portrait.url;
-    portrait.alt = `${hero.name} portrait`;
-    card.append(portrait);
+    portraitPreview.src = hero.portrait.url;
+  } else {
+    portraitPreview.hidden = true;
   }
+  card.append(portraitPreview);
   const nameLabel = createElement('label', 'field-label', 'Hero name');
   const nameInput = createElement('input', 'text-input');
   nameInput.maxLength = 24;
@@ -259,6 +261,36 @@ function renderHeroPage(dungeon) {
   }
   classLabel.append(classSelect);
   card.append(classLabel);
+  let uploadedPortraitDataUrl;
+  const portraitLabel = createElement('label', 'field-label', 'Upload portrait');
+  const portraitInput = createElement('input', 'text-input');
+  portraitInput.type = 'file';
+  portraitInput.accept = 'image/png,image/jpeg,image/webp';
+  portraitLabel.append(portraitInput);
+  portraitLabel.append(createElement('span', 'field-help', 'PNG, JPEG or WebP · maximum 750 KB'));
+  portraitInput.addEventListener('change', async () => {
+    const file = portraitInput.files?.[0];
+    if (file === undefined) {
+      return;
+    }
+    if (
+      file.size > 750 * 1024 ||
+      !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)
+    ) {
+      portraitInput.value = '';
+      showToast('Choose a PNG, JPEG or WebP image smaller than 750 KB.', 'error');
+      return;
+    }
+    try {
+      uploadedPortraitDataUrl = await readFileAsDataUrl(file);
+      portraitPreview.src = uploadedPortraitDataUrl;
+      portraitPreview.hidden = false;
+    } catch (error) {
+      portraitInput.value = '';
+      showToast(error instanceof Error ? error.message : 'Could not read the portrait.', 'error');
+    }
+  });
+  card.append(portraitLabel);
   const passiveTitle = createElement('h3', undefined, hero.passiveTitle);
   const passiveDescription = createElement('p', 'hero-passive-description', hero.passiveDescription);
   const saveButton = createElement('button', 'primary-button', 'Save Character');
@@ -269,6 +301,9 @@ function renderHeroPage(dungeon) {
       await post(`/dungeons/${DUNGEON_ID}/actions/set-hero`, {
         name: nameInput.value,
         classId: classSelect.value,
+        ...(uploadedPortraitDataUrl === undefined
+          ? {}
+          : { portraitDataUrl: uploadedPortraitDataUrl }),
       });
       await refresh();
       showToast('Character updated.');
@@ -319,6 +354,12 @@ function renderHeroPage(dungeon) {
   const skillGrid = createElement('div', 'spellbook-grid');
   for (const skill of hero.skills) {
     const skillCard = createElement('article', 'spell-card skill-card');
+    skillCard.append(createArtwork(
+      skill.image,
+      `${skill.title} icon`,
+      'hero-content-icon',
+      '/images/icons/spell_icon.webp',
+    ));
     skillCard.append(createElement('h3', undefined, skill.title));
     skillCard.append(createElement('p', undefined, skill.description));
     skillCard.append(createElement(
@@ -338,6 +379,29 @@ function renderHeroPage(dungeon) {
   skillsSection.append(skillGrid);
   section.append(skillsSection);
 
+  const equipmentSection = createElement('section', 'hero-equipment');
+  equipmentSection.append(createHeading('Equipment', 'Class signature gear'));
+  const equipmentGrid = createElement('div', 'spellbook-grid');
+  for (const item of hero.equipment) {
+    const itemCard = createElement(
+      'article',
+      `spell-card equipment-card${item.equipped ? ' is-equipped' : ''}`,
+    );
+    itemCard.append(createArtwork(
+      item.image,
+      `${item.title} icon`,
+      'hero-content-icon',
+      '/images/icons/treasure_icon.webp',
+    ));
+    itemCard.append(createElement('h3', undefined, item.title));
+    itemCard.append(createElement('p', undefined, item.description));
+    itemCard.append(createElement('p', 'skill-status', classTitleFor(hero, item.classId)));
+    itemCard.append(createDungeonAction(item.action));
+    equipmentGrid.append(itemCard);
+  }
+  equipmentSection.append(equipmentGrid);
+  section.append(equipmentSection);
+
   const portraitSection = createElement('section', 'hero-portraits');
   portraitSection.append(createHeading('Portrait', 'Choose your appearance'));
   const portraitGrid = createElement('div', 'portrait-grid');
@@ -352,6 +416,23 @@ function renderHeroPage(dungeon) {
   portraitSection.append(portraitGrid);
   section.append(portraitSection);
   return section;
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new globalThis.FileReader();
+    reader.addEventListener('load', () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Could not read the selected portrait.'));
+      }
+    });
+    reader.addEventListener('error', () => {
+      reject(reader.error ?? new Error('Could not read the selected portrait.'));
+    });
+    reader.readAsDataURL(file);
+  });
 }
 
 function classTitleFor(hero, classId) {
@@ -941,6 +1022,7 @@ function renderRaid(raid, event, hero, slaves) {
     for (const [label, value, max, kind] of [
       ['Health', raid.raiderHp, raid.maxRaiderHp, 'health'],
       ['Lust', raid.raiderLust, raid.maxRaiderLust, 'lust'],
+      ['Mana', raid.raiderMana, raid.maxRaiderMana, 'mana'],
     ]) {
       const meter = createElement('div', `raid-meter raid-meter-${kind}`);
       const details = createElement(
@@ -1238,6 +1320,14 @@ function renderTownLocation(location) {
     const offers = createElement('div', 'market-offer-grid');
     for (const offer of location.offers) {
       const offerCard = createElement('article', 'info-card');
+      if (offer.image !== undefined) {
+        offerCard.append(createArtwork(
+          offer.image,
+          `${offer.title} icon`,
+          'hero-content-icon',
+          '/images/icons/spell_icon.webp',
+        ));
+      }
       offerCard.append(createElement('h3', undefined, offer.title));
       offerCard.append(createElement('p', undefined, offer.description));
       offerCard.append(createElement('p', 'room-meta', `Price: ${offer.cost} Gold`));
@@ -1297,6 +1387,12 @@ function renderAmenityDetail(amenity) {
     const grid = createElement('div', 'spellbook-grid');
     for (const spell of amenity.spellbook) {
       const spellCard = createElement('article', 'spell-card');
+      spellCard.append(createArtwork(
+        spell.image,
+        `${spell.title} icon`,
+        'hero-content-icon',
+        '/images/icons/spell_icon.webp',
+      ));
       spellCard.append(createElement('h3', undefined, spell.title));
       spellCard.append(createElement(
         'p',

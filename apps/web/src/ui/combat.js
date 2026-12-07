@@ -50,6 +50,7 @@ export function createCombatRenderer({ createElement, createArtwork, createDunge
     ));
     for (const [label, value, max, kind] of [
       ['HP', actor.hp, actor.maxHp, 'health'],
+      ...(actor.kind === 'raider' ? [['Mana', actor.mana, actor.maxMana, 'mana']] : []),
       ...(actor.kind === 'raider' ? [['Lust', actor.lust, actor.maxLust, 'lust']] : []),
     ]) {
       const meter = createElement('div', `raid-meter raid-meter-${kind}`);
@@ -159,7 +160,17 @@ export function createCombatRenderer({ createElement, createArtwork, createDunge
       const group = createElement('section', `battle-action-category battle-action-${category.id}`);
       group.append(createElement('h4', 'battle-action-category-title', category.title));
       if (category.actions.length > 0) {
-        group.append(...category.actions.map(createDungeonAction));
+        for (const action of category.actions) {
+          const actionRow = createElement('div', 'battle-action-with-icon');
+          const icon = createElement('img', 'battle-action-icon');
+          icon.src = category.id === 'skills'
+            ? '/images/icons/strength_icon.webp'
+            : '/images/icons/spell_icon.webp';
+          icon.alt = '';
+          icon.setAttribute('aria-hidden', 'true');
+          actionRow.append(icon, createDungeonAction(action));
+          group.append(actionRow);
+        }
       } else if (category.id === 'items') {
         const itemButton = createElement('button', 'battle-item-unavailable', 'Use an Item');
         itemButton.type = 'button';

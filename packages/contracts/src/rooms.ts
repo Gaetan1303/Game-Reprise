@@ -156,6 +156,8 @@ export type DungeonActionId =
   | 'upgrade-skill'
   | 'equip-skill'
   | 'unequip-skill'
+  | 'equip-equipment'
+  | 'unequip-equipment'
   | 'set-portrait'
   | 'upgrade-spell'
   | 'train-slave-skill'
@@ -248,6 +250,7 @@ export interface TownOfferDto {
   title: string;
   description: string;
   cost: string;
+  image?: string;
   action: DungeonAction;
 }
 
@@ -275,6 +278,7 @@ export interface AmenityDetailDto {
     title: string;
     known: boolean;
     prepared: boolean;
+    image: string;
     rank: number;
     maxRank: number;
     requiredLevel: number;
@@ -319,6 +323,7 @@ export interface DungeonSummaryDto {
     skillPoints: number;
     stats: HeroStatDto[];
     skills: HeroSkillDto[];
+    equipment: HeroEquipmentDto[];
     portrait: {
       id: string | null;
       url: string | null;
@@ -354,6 +359,7 @@ export interface HeroSkillDto {
   id: string;
   title: string;
   description: string;
+  image: string;
   classId: HeroClassId | 'any';
   requiredLevel: number;
   rank: number;
@@ -361,6 +367,16 @@ export interface HeroSkillDto {
   unlocked: boolean;
   equipped: boolean;
   actions: DungeonAction[];
+}
+
+export interface HeroEquipmentDto {
+  id: string;
+  title: string;
+  description: string;
+  image: string;
+  classId: HeroClassId;
+  equipped: boolean;
+  action: DungeonAction;
 }
 
 export interface HeroPortraitDto {
@@ -441,6 +457,8 @@ export interface BattleActorDto {
   image: string | null;
   hp: number;
   maxHp: number;
+  mana: number;
+  maxMana: number;
   attack: number;
   combatStyle: string;
   lust: number;
@@ -481,6 +499,8 @@ export interface RaidViewDto {
     name: string;
     image: string;
     damage: number;
+    mana: number;
+    maxMana: number;
     traits: string[];
     resistances: {
       damage: number;
@@ -491,6 +511,8 @@ export interface RaidViewDto {
   };
   raiderHp: number;
   maxRaiderHp: number;
+  raiderMana: number;
+  maxRaiderMana: number;
   round: number;
   playerActionUsed: boolean;
   raiderLust: number;

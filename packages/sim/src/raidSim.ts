@@ -93,6 +93,8 @@ export function createRaidState(
       hp,
       maxHp: hp,
       damage: 8,
+      mana: 3,
+      maxMana: 3,
       lust: 0,
       maxLust: 100,
       traits: [],
@@ -379,7 +381,10 @@ export class RaidSim {
     dungeon: Dungeon,
     raid: RaidState,
     spellId: string,
-    options: Readonly<{ magnitudeBonusPercent?: number }> = {},
+    options: Readonly<{
+      magnitudeBonusPercent?: number;
+      manaStealLimit?: number;
+    }> = {},
   ): void {
     if (raid.complete) {
       throw new Error('The invasion is already over.');
@@ -397,8 +402,11 @@ export class RaidSim {
     }
 
     if (raid.battle !== null) {
-      this.battles.castSpell(raid.battle, spell, options);
+      this.battles.castSpell(raid.battle, spell, {
+        magnitudeBonusPercent: options.magnitudeBonusPercent,
+      });
       this.syncRaider(raid);
+      this.stealMana(raid, spell, options.manaStealLimit);
       raid.playerActionUsed = raid.battle.playerActionUsed;
       raid.lastSpellAt.set(spell.id, this.world.tick);
       if (raid.battle.outcome !== null) {
@@ -422,6 +430,7 @@ export class RaidSim {
       raid.lastSpellAt.set(spell.id, this.world.tick);
       const magnitude = spell.magnitude * (100 + (options.magnitudeBonusPercent ?? 0)) / 100;
       this.applySpellToRaider(spell, magnitude, raid);
+      this.stealMana(raid, spell, options.manaStealLimit);
       this.checkCapture(room, raid);
       return;
     }
@@ -729,6 +738,32 @@ export class RaidSim {
       target: 'raider',
       status: debuff > 0 ? 'debuff' : 'resisted',
     }, raid.raider);
+  }
+
+  private stealMana(raid: RaidState, spell: SpellDef, limit?: number): number {
+    if (spell.effect !== 'lust' || spell.manaSteal === undefined) {
+      return 0;
+    }
+    const stealLimit = limit ?? spell.manaSteal;
+    if (!Number.isFinite(stealLimit) || stealLimit < 0) {
+      throw new RangeError('Mana steal limit must be a non-negative number.');
+    }
+    const manaBefore = Math.max(0, raid.raider.mana ?? 0);
+    const amount = Math.min(
+      manaBefore,
+      resistanceAdjusted(spell.manaSteal, raid.raider.resistances.lust),
+      stealLimit,
+    );
+    if (amount <= 0) {
+      return 0;
+    }
+    raid.raider.mana = manaBefore - amount;
+    this.emit('MANA_STOLEN', {
+      spellId: spell.id,
+      amount,
+      remainingMana: raid.raider.mana,
+    }, raid.raider);
+    return amount;
   }
 
   private checkCapture(room: Room, raid: RaidState): void {

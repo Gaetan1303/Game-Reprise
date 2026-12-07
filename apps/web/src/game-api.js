@@ -108,6 +108,8 @@ export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId })
     'upgrade-skill': (action) => postDungeonAction(action),
     'equip-skill': (action) => postDungeonAction(action),
     'unequip-skill': (action) => postDungeonAction(action),
+    'equip-equipment': (action) => postDungeonAction(action),
+    'unequip-equipment': (action) => postDungeonAction(action),
     'set-portrait': (action) => postDungeonAction(action),
     'purchase-treasure': (action) => postDungeonAction(action),
     'toggle-prepared-spell': (action) => postDungeonAction(action),

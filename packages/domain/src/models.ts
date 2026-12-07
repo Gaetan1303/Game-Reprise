@@ -106,6 +106,8 @@ export interface RaidActor {
   damage: number;
   lust: number;
   maxLust: number;
+  mana?: number;
+  maxMana?: number;
   id?: string;
   name?: string;
   image?: string;
