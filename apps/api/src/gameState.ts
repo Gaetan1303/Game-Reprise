@@ -23,8 +23,11 @@ import {
   skillById,
   spells,
   traps,
+  PROLOGUE_FIRST_STEP,
+  PROLOGUE_STEPS,
   type CharacterTraitEffects,
   type DayEventDef,
+  type NarrativeStep,
   type PreferenceDef,
   type RaiderSheetDef,
 } from '../../../packages/content/src/index.js';
@@ -350,6 +353,9 @@ export interface GameState {
   activeTownLocationId: string | null;
   activeAmenityId: string | null;
   setupComplete: boolean;
+  storyFlags: Record<string, boolean>;
+  storyClues: number;
+  narrativeStepId: string | null;
   activeRaid: ActiveRaid | null;
   pendingDemon: DemonAlly | null;
   marketStock: MarketSlaveOffer[];
@@ -567,6 +573,9 @@ export function createGameState(): GameState {
     activeTownLocationId: null,
     activeAmenityId: null,
     setupComplete: false,
+    storyFlags: {},
+    storyClues: 0,
+    narrativeStepId: null,
     activeRaid: null,
     pendingDemon: null,
     marketStock: [
@@ -625,6 +634,9 @@ interface SaveSnapshot {
   builtAmenities: Set<string>;
   layoutEditing: boolean;
   setupComplete: boolean;
+  storyFlags?: Record<string, boolean>;
+  storyClues?: number;
+  narrativeStepId?: string | null;
   marketStock: MarketSlaveOffer[];
   raidEvents: Map<string, DomainEvent[]>;
   raidReports: Map<string, RaidReportDto>;
@@ -745,6 +757,9 @@ export function exportSave(state: GameState): string {
     builtAmenities: state.builtAmenities,
     layoutEditing: state.layoutEditing,
     setupComplete: state.setupComplete,
+    storyFlags: state.storyFlags,
+    storyClues: state.storyClues,
+    narrativeStepId: state.narrativeStepId,
     marketStock: state.marketStock,
     raidEvents: state.raidEvents,
     raidReports: state.raidReports,
@@ -847,6 +862,18 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.builtAmenities = snapshot.builtAmenities;
   state.layoutEditing = snapshot.layoutEditing;
   state.setupComplete = snapshot.setupComplete;
+  state.storyFlags =
+    snapshot.storyFlags !== undefined && isRecord(snapshot.storyFlags)
+      ? Object.fromEntries(
+          Object.entries(snapshot.storyFlags).filter((entry) => typeof entry[1] === 'boolean'),
+        )
+      : {};
+  state.storyClues =
+    snapshot.storyClues !== undefined && isInteger(snapshot.storyClues) ? snapshot.storyClues : 0;
+  state.narrativeStepId =
+    snapshot.narrativeStepId !== undefined && typeof snapshot.narrativeStepId === 'string'
+      ? snapshot.narrativeStepId
+      : null;
   state.marketStock = snapshot.marketStock;
   state.raidEvents = snapshot.raidEvents;
   state.raidReports = snapshot.raidReports;
@@ -889,6 +916,72 @@ function makeDungeonAction(
     enabled,
     ...(enabled ? {} : { disabledReason }),
     ...(payload === undefined ? {} : { payload }),
+  };
+}
+
+const PROLOGUE_COMPLETED_FLAG = 'PROLOGUE_DONE';
+const TUTORIAL_SKIPPED_FLAG = 'TUTORIAL_SKIPPED';
+
+function hasStoryFlag(state: GameState, flag: string): boolean {
+  return state.storyFlags[flag] === true;
+}
+
+function setStoryFlag(state: GameState, flag: string, value = true): void {
+  state.storyFlags[flag] = value;
+}
+
+function setNarrativeStep(state: GameState, stepId: string): void {
+  if (PROLOGUE_STEPS[stepId] === undefined) {
+    throw new Error(`Unknown narrative step "${stepId}".`);
+  }
+  setStoryFlag(state, `SEEN_${stepId}`);
+  if (stepId === 'prologue-abduction') {
+    setStoryFlag(state, 'FLAG_KAEL_TAKEN');
+    setStoryFlag(state, 'FLAG_NTR_UNLOCKED');
+  }
+  state.narrativeStepId = stepId;
+}
+
+function prologueNarrativeEnabled(state: GameState): boolean {
+  return (
+    state.setupComplete &&
+    hasStoryFlag(state, 'PROLOGUE_STARTED') &&
+    !hasStoryFlag(state, PROLOGUE_COMPLETED_FLAG) &&
+    !hasStoryFlag(state, TUTORIAL_SKIPPED_FLAG)
+  );
+}
+
+/** Re-opens the next unseen prologue beat based on the current raid state. */
+function updatePrologueNarrativeFromRaid(state: GameState): void {
+  const active = state.activeRaid;
+  if (!prologueNarrativeEnabled(state) || active === null || state.narrativeStepId !== null) {
+    return;
+  }
+  const raid = active.raid;
+  const nextStep =
+    raid.trapEncounter !== null
+      ? 'prologue-trap'
+      : raid.battle !== null
+        ? 'prologue-battle'
+        : raid.inCorridor
+          ? 'prologue-corridor'
+          : null;
+  if (nextStep !== null && !hasStoryFlag(state, `SEEN_${nextStep}`)) {
+    setNarrativeStep(state, nextStep);
+  }
+}
+
+function narrativeStepDto(step: NarrativeStep) {
+  return {
+    stepId: step.id,
+    speaker: step.speaker,
+    text: step.text,
+    choices: (step.choices ?? []).map((choice) => ({
+      id: choice.id,
+      label: choice.label,
+      flag: choice.flag,
+    })),
+    skippable: true,
   };
 }
 
@@ -1312,6 +1405,12 @@ export function dungeonDto(state: GameState) {
         },
     reputationGoal: state.reputationGoal,
     view: state.activeView,
+    narrative:
+      state.narrativeStepId === null
+        ? null
+        : narrativeStepDto(PROLOGUE_STEPS[state.narrativeStepId]!),
+    storyFlags: { ...state.storyFlags },
+    storyClues: state.storyClues,
     raid: state.activeRaid === null ? null : raidView(state),
     capturePending: state.activeRaid?.pendingCapture ?? null,
     news: [
@@ -2580,6 +2679,13 @@ function advanceRaider(state: GameState, active: ActiveRaid): void {
 
   state.activeView = 'raid';
   active.complete = true;
+  if (
+    active.day === 1 &&
+    prologueNarrativeEnabled(state) &&
+    !hasStoryFlag(state, 'SEEN_prologue-report')
+  ) {
+    setNarrativeStep(state, 'prologue-report');
+  }
   const reputationChange = active.captured * 10 - (active.raiderCount - active.defeated) * 5;
   active.reputationChange = reputationChange;
   active.report = {
@@ -2886,6 +2992,7 @@ function resolveCurrentRaidStep(state: GameState): void {
   ) {
     finishCurrentRaider(state, active);
   }
+  updatePrologueNarrativeFromRaid(state);
 }
 
 function advanceRaid(state: GameState) {
@@ -3333,6 +3440,52 @@ export function applyGlobalAction(
   if (actionId === 'end-day') {
     return resolveEndDay(state);
   }
+  if (actionId === 'narrative-continue') {
+    const current = state.narrativeStepId === null ? undefined : PROLOGUE_STEPS[state.narrativeStepId];
+    if (current === undefined) {
+      throw new Error('There is no active narrative step to continue.');
+    }
+    if (current.next !== null) {
+      setNarrativeStep(state, current.next);
+    } else {
+      if (current.id === 'prologue-abduction') {
+        setStoryFlag(state, PROLOGUE_COMPLETED_FLAG);
+      }
+      state.narrativeStepId = null;
+    }
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  }
+  if (actionId === 'narrative-choice') {
+    if (state.narrativeStepId !== 'prologue-choice') {
+      throw new Error('This narrative step offers no choice.');
+    }
+    const choiceId = payload.choice;
+    const step = PROLOGUE_STEPS['prologue-choice'];
+    const choice = step?.choices?.find((item) => item.id === choiceId);
+    if (choice === undefined) {
+      throw new TypeError('An unknown narrative choice was selected.');
+    }
+    setStoryFlag(state, choice.flag);
+    if (choice.id === 'pragmatic') {
+      state.services.ledger.apply(state.dungeon, 10n, 'story-choice:pragmatic');
+    } else {
+      state.storyClues += 1;
+    }
+    setNarrativeStep(state, 'prologue-abduction');
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  }
+  if (actionId === 'skip-tutorial') {
+    if (state.activeRaid !== null) {
+      throw new Error('Finish the active raid before skipping the tutorial.');
+    }
+    setStoryFlag(state, TUTORIAL_SKIPPED_FLAG);
+    setStoryFlag(state, PROLOGUE_COMPLETED_FLAG);
+    state.narrativeStepId = null;
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  }
   if (actionId === 'start-game') {
     if (state.setupComplete || !hasStarterDefenses(state)) {
       throw new Error('Choose one trap and one monster in different rooms first.');
@@ -3342,6 +3495,10 @@ export function applyGlobalAction(
     }
     state.setupComplete = true;
     state.activeView = 'main-menu';
+    if (!hasStoryFlag(state, TUTORIAL_SKIPPED_FLAG)) {
+      setStoryFlag(state, 'PROLOGUE_STARTED');
+      setNarrativeStep(state, PROLOGUE_FIRST_STEP);
+    }
   } else if (RAID_COMMANDS[actionId] !== undefined) {
     return RAID_COMMANDS[actionId]!(state, payload);
   } else if (state.activeRaid !== null) {
