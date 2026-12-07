@@ -102,3 +102,7 @@ pour étendre le combat et les invasions.
 Les mécaniques de soin des monstres et des Slaves, la santé mentale, les events
 de délivrance et les issues victoire/défaite de l'invasion sont détaillées dans
 [docs/invasion-roadmap.md](docs/invasion-roadmap.md).
+
+Le storyboard du prologue et du tutoriel (*Royaume Déchu*) — spécification UX &
+narrative en 5 séquences, avec annexe d'ancrage technique — se trouve dans
+[docs/storyboard-prologue-tutoriel.md](docs/storyboard-prologue-tutoriel.md).
