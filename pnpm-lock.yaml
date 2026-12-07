@@ -214,6 +214,8 @@ importers:
 
   packages/domain: {}
 
+  packages/lust: {}
+
   packages/sim: {}
 
   packages/ui: {}
