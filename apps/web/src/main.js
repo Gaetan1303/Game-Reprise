@@ -8,6 +8,7 @@ import {
 import { createActionControls } from './ui/action-controls.js';
 import { createGameApi, DUNGEON_ID } from './game-api.js';
 import { createCombatRenderer } from './ui/combat.js';
+import { createNarrativeOverlay } from './ui/narrative.js';
 
 let selectedDungeonRoomId = null;
 const {
@@ -66,6 +67,7 @@ const { renderBattle } = createCombatRenderer({
   createArtwork,
   createDungeonAction,
 });
+const { renderNarrativeOverlay } = createNarrativeOverlay({ createElement });
 
 function createRoomCard(room, detailed = false) {
   const card = createElement('article', 'room-card');
@@ -1496,6 +1498,29 @@ async function refresh() {
       dungeon.raid?.battle !== null &&
       dungeon.raid?.battle !== undefined,
   );
+  const previousOverlay = globalThis.document.querySelector('.narrative-overlay');
+  if (previousOverlay !== null) {
+    previousOverlay.remove();
+  }
+  if (dungeon.narrative !== null && dungeon.narrative !== undefined) {
+    screen.append(
+      renderNarrativeOverlay(dungeon.narrative, {
+        onContinue: () => runDungeonAction({ id: 'narrative-continue' }),
+        onChoice: (choiceId) =>
+          runDungeonAction({ id: 'narrative-choice', payload: { choice: choiceId } }),
+        onSkip: () => runDungeonAction({ id: 'skip-tutorial' }),
+      }),
+    );
+  }
+}
+
+async function runDungeonAction(action) {
+  try {
+    await post(`/dungeons/${DUNGEON_ID}/actions/${action.id}`, action.payload);
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : 'Action failed.', 'error');
+  }
+  await refresh();
 }
 
 globalThis.document.querySelector('#close-room-dialog').addEventListener('click', () => {

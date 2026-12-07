@@ -3496,3 +3496,81 @@ dialog::backdrop {
     min-height: 56px;
   }
 }
+
+/* NarrativeOverlay — prologue tutorial (*Royaume Déchu*) */
+
+.narrative-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(8, 6, 10, 0.82);
+  backdrop-filter: blur(3px);
+}
+
+.narrative-card {
+  max-width: 640px;
+  width: 100%;
+  padding: 28px 30px;
+  border: 1px solid rgba(190, 160, 255, 0.35);
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(28, 20, 36, 0.98), rgba(16, 12, 22, 0.98));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+}
+
+.narrative-speaker {
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #c9b8ff;
+  font-weight: 700;
+}
+
+.narrative-text {
+  margin: 0 0 20px;
+  line-height: 1.65;
+  color: #efeaf7;
+  white-space: pre-line;
+}
+
+.narrative-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+}
+
+.narrative-continue,
+.narrative-choice {
+  padding: 10px 18px;
+  border: 1px solid rgba(201, 184, 255, 0.5);
+  border-radius: 8px;
+  background: rgba(201, 184, 255, 0.12);
+  color: #efeaf7;
+  cursor: pointer;
+  text-align: left;
+}
+
+.narrative-continue:hover,
+.narrative-choice:hover {
+  background: rgba(201, 184, 255, 0.22);
+}
+
+.narrative-skip {
+  margin-left: auto;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(239, 234, 247, 0.6);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.narrative-skip:hover {
+  color: rgba(239, 234, 247, 0.9);
+}

@@ -1164,4 +1164,97 @@ describe('turn-based invasion battles', () => {
       'Finish the active raid before using other dungeon actions.',
     );
   });
+
+  it('opens the prologue narrative after start-game and walks the day beats', () => {
+    const state = createGameState();
+    startReadyGame(state);
+
+    let narrative = requireValue(dungeonDto(state).narrative);
+    expect(narrative).toMatchObject({ stepId: 'prologue-awakening', speaker: 'Kael' });
+    expect(dungeonDto(state).storyFlags?.PROLOGUE_STARTED).toBe(true);
+
+    applyGlobalAction(state, 'narrative-continue');
+    narrative = requireValue(dungeonDto(state).narrative);
+    expect(narrative.stepId).toBe('prologue-bastion');
+
+    applyGlobalAction(state, 'narrative-continue');
+    narrative = requireValue(dungeonDto(state).narrative);
+    expect(narrative.stepId).toBe('prologue-inspection');
+
+    applyGlobalAction(state, 'narrative-continue');
+    expect(dungeonDto(state).narrative).toBeNull();
+
+    applyGlobalAction(state, 'end-day');
+    applyGlobalAction(state, 'advance-raid');
+    narrative = requireValue(dungeonDto(state).narrative);
+    expect(narrative.stepId).toBe('prologue-trap');
+
+    applyGlobalAction(state, 'narrative-continue');
+    finishActiveRaid(state);
+    narrative = requireValue(dungeonDto(state).narrative);
+    expect(narrative.stepId).toBe('prologue-report');
+    expect(narrative.speaker).toBe('Sœur Sylas');
+  });
+
+  it('resolves the narrative choice, plays the abduction and completes the prologue', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    for (let step = 0; step < 3; step += 1) {
+      applyGlobalAction(state, 'narrative-continue');
+    }
+    resolveEndDay(state);
+    finishActiveRaid(state);
+    applyGlobalAction(state, 'narrative-continue');
+
+    const choiceStep = requireValue(dungeonDto(state).narrative);
+    expect(choiceStep.stepId).toBe('prologue-choice');
+    expect(choiceStep.choices.map((choice) => choice.id)).toEqual(['pragmatic', 'investigate']);
+
+    const goldBefore = state.dungeon.gold;
+    applyGlobalAction(state, 'narrative-choice', { choice: 'pragmatic' });
+    expect(state.dungeon.gold).toBe(goldBefore + 10n);
+    expect(dungeonDto(state).storyFlags?.FLAG_PRAGMATIC_LORD).toBe(true);
+
+    const narrative = requireValue(dungeonDto(state).narrative);
+    expect(narrative.stepId).toBe('prologue-abduction');
+    expect(dungeonDto(state).storyFlags?.FLAG_KAEL_TAKEN).toBe(true);
+    expect(dungeonDto(state).storyFlags?.FLAG_NTR_UNLOCKED).toBe(true);
+
+    applyGlobalAction(state, 'narrative-continue');
+    expect(dungeonDto(state).narrative).toBeNull();
+    expect(dungeonDto(state).storyFlags?.PROLOGUE_DONE).toBe(true);
+
+    expect(() => applyGlobalAction(state, 'narrative-continue')).toThrow(
+      'There is no active narrative step to continue.',
+    );
+  });
+
+  it('lets the player skip the tutorial and never replays the prologue beats', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    expect(dungeonDto(state).narrative).not.toBeNull();
+
+    applyGlobalAction(state, 'skip-tutorial');
+
+    expect(dungeonDto(state).narrative).toBeNull();
+    expect(dungeonDto(state).storyFlags?.TUTORIAL_SKIPPED).toBe(true);
+    expect(dungeonDto(state).storyFlags?.PROLOGUE_DONE).toBe(true);
+
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    expect(dungeonDto(state).narrative).toBeNull();
+    finishActiveRaid(state);
+    expect(dungeonDto(state).narrative).toBeNull();
+  });
+
+  it('persists story flags and the narrative step through a save round-trip', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyGlobalAction(state, 'narrative-continue');
+
+    const restored = restoreSave(state, exportSave(state));
+
+    expect(dungeonDto(restored).narrative?.stepId).toBe('prologue-bastion');
+    expect(dungeonDto(restored).storyFlags?.PROLOGUE_STARTED).toBe(true);
+  });
 });

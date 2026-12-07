@@ -45,6 +45,7 @@ flowchart LR
 
 * **Objectif UX :** Remplir les conditions de validation de `start-game` (nom, classe, difficulté, 1 piège et 1 monstre sur 2 étages distincts) en les habillant narrativement.
 * **Déclencheur :** Lancement d'une nouvelle partie (`US 1.1`).
+* **UX révisée (implémentée) :** la configuration vient d'abord — le joueur saisit son nom, choisit sa classe et sa difficulté, place son piège et son monstre sur l'écran de setup — puis **l'histoire débute après `start-game`** : les plans 1.1 et 1.2 sont joués en `NarrativeOverlay` au-dessus du **Dungeon Command Center** (flags `PROLOGUE_STARTED`, étape `prologue-awakening` de `packages/content/src/narrative.ts`).
 
 #### Plan 1.1 — Ouverture narrative (Overlay plein écran)
 * **Visuel :** Fond sombre texturé (ruines enfumées de La Brèche-Sèche). Portrait de **Kael** (armure usée, regard vigilant) à gauche.
@@ -223,9 +224,10 @@ renvoient à [`docs/cahier.md`](cahier.md).
 | Élément du storyboard | État | Point d'ancrage proposé |
 | :--- | :--- | :--- |
 | `GamePhase` (setup/day/night/report) | Le cahier la définit (CIBLE, `docs/cahier.md`) ; le DTO expose aujourd'hui `view: GameView` | Soit introduire `GamePhase` dérivé côté API, soit mapper S1→`starter-setup`, S2→`main-menu`/`dungeon-manager`, S3/S4→`raid`, S5→`raid-diary`/`capture-resolution` |
-| `NarrativeOverlay` | N'existe pas encore (`apps/web/src`) | Nouveau module `apps/web/src/ui/narrative.js` : overlay non bloquant piloté par une séquence, bouton « Passer le tutoriel », highlights (`disabled` + tooltip) |
-| Tutoriel rejouable / `TUTORIAL_SKIPPED` | Absent | Flags de progression persistés dans l'état de jeu (exportés automatiquement comme tout champ optionnel du donjon) |
-| `StoryFlags` (`PROLOGUE_DONE`, `FLAG_KAEL_TAKEN`, `FLAG_NTR_UNLOCKED`, choix A/B du Plan 5.2) | Absent | Champ `storyFlags: Map<string, boolean>` côté `GameState`, exposé dans le DTO |
+| `NarrativeOverlay` | **Implémenté** (`apps/web/src/ui/narrative.js`) : overlay non bloquant au-dessus de toutes les vues, bouton « Passer le tutoriel » toujours visible, rendu piloté par `dungeon.narrative` du DTO | Highlights guidés (`disabled` + tooltip) encore à câbler sur les étapes S1/S2 |
+| Tutoriel passable / `TUTORIAL_SKIPPED` | **Implémenté** : action `skip-tutorial` (hors raid), flag `TUTORIAL_SKIPPED` + `PROLOGUE_DONE`, overlay nettoyé | Rejouabilité complète (relance du prologue) à prévoir |
+| `StoryFlags` (`PROLOGUE_DONE`, `FLAG_KAEL_TAKEN`, `FLAG_NTR_UNLOCKED`, choix A/B du Plan 5.2) | **Implémenté** : `GameState.storyFlags` (+ compteur `storyClues`), exposés dans le DTO, persistés dans les sauvegardes | Conséquences des flags sur le gameplay (contenu NTR, quêtes) à venir |
+| Étapes narratives du prologue | **Implémenté** : catalogue `packages/content/src/narrative.ts` (`prologue-awakening` → `prologue-abduction`), actions `narrative-continue` / `narrative-choice`, hooks sur `start-game`, premier piège/couloir/combat de la nuit 1 et fin du raid 1 | Faire diverger les suites narratives (chapitres suivants) |
 | Ressources `Energy` et `LE` (Plan 2.1) | CIBLE du cahier ; le DTO expose `gold`, `mana`, `threat`, `réputation` | Étendre `dungeonDto` le moment venu ; ne pas hardcoder dans l'UI |
 | Onglets Town/Amenities verrouillés « Jour 2 » (Plan 2.2) | Non verrouillés actuellement | Gating côté `GameView`/DTO à la refactorisation US 7.1 |
 | `Items` grisés « Phase 3 » (Plan 4.2) | Absent | Simple entrée désactivée dans la barre d'actions de combat (`ui/combat.js`) |

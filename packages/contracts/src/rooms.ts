@@ -161,6 +161,9 @@ export type DungeonActionId =
   | 'train-slave-skill'
   | 'toggle-slave-raid'
   | 'recover-slave'
+  | 'narrative-continue'
+  | 'narrative-choice'
+  | 'skip-tutorial'
   | 'hold-scene'
   | 'end-battle-turn'
   | 'battle-command'
@@ -197,6 +200,20 @@ export type DungeonActionId =
   | 'build-amenity'
   | 'enter-amenity'
   | 'back-to-amenities';
+
+export interface NarrativeChoiceDto {
+  id: string;
+  label: string;
+  flag: string;
+}
+
+export interface NarrativeStepDto {
+  stepId: string;
+  speaker: string;
+  text: string;
+  choices: NarrativeChoiceDto[];
+  skippable: boolean;
+}
 
 export interface DungeonAction {
   id: DungeonActionId;
@@ -310,6 +327,8 @@ export interface DungeonSummaryDto {
   };
   actions?: DungeonAction[];
   navigation?: DungeonAction[];
+  narrative?: NarrativeStepDto | null;
+  storyFlags?: Record<string, boolean>;
   raid?: RaidViewDto | null;
   capturePending?: RaidDefeatedRaiderDto | null;
   event?: {
