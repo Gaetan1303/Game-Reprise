@@ -62,6 +62,14 @@ le jeu sans casser les invariants. Objectif : maintenabilité et clean code.
   le monstre consacre sa prochaine activation à aller la dominer (file
   `pendingDomination`) ; l’outcome final (`raider-captured`) vise la dernière raider
   vaincue.
+- **Scène du maître :** la capture par LUST instancie `Domination.forRaider` côté
+  `apps/api` (`finishCurrentRaider`) ; la vue `capture-resolution` expose des actions
+  `perform-domination` (anal/vaginal/oral/breast). Le résultat (`DominationSceneDto`)
+  fetch les assets de la raider tag par tag et alimente la galerie de la scène.
+- **Assets de statut :** `raiderStageAsset` (packages/lust) résout l’image de la raider
+  selon son stade de lust — calm → `profile.webm`, puis `horny/`, `edging/`, `broken/`
+  (assets épinglés `stageAssets` sinon convention). `battleDto` et `raidView` la
+  recalculent à chaque rendu : le portrait évolue pendant le combat.
 - **Étendre :** nouveaux tags ou lignes de domination ? Modifie `packages/lust`
   (`DOMINATION_LINES`) ; le combat suit automatiquement.
 

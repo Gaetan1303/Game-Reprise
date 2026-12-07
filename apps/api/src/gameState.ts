@@ -35,6 +35,7 @@ import type {
   BattleActorDto,
   BattleDto,
   DungeonAction,
+  DominationSceneDto,
   GameView,
   HeroClassId,
   HeroSkillDto,
@@ -73,6 +74,12 @@ import {
 import { RaidSim, createRaidState, SeededRandom, World } from '../../../packages/sim/src/index.js';
 import type { DomainEvent } from '../../../packages/sim/src/world.js';
 import type { DemonAlly, RaidState } from '../../../packages/sim/src/raidSim.js';
+import {
+  Domination,
+  ACT_LABELS,
+  raiderStageAsset,
+  type DominationTag,
+} from '../../../packages/lust/src/domination.js';
 
 const SLAVE_ROOM_COSTS = [0n, 200n, 400n, 400n, 600n, 600n, 800n, 800n, 1_000n, 1_000n] as const;
 const RAIDER_IMAGE = '/images/descendant/mission/raider.webp';
@@ -396,6 +403,8 @@ interface ActiveRaid {
   reputationChange: number;
   defeatedRaiders: RaidDefeatedRaiderDto[];
   pendingCapture: RaidDefeatedRaiderDto | null;
+  domination: Domination | null;
+  dominationResult: DominationSceneDto | null;
   complete: boolean;
   report: RaidReport | null;
   raiderHealthPercent: number;
@@ -1313,7 +1322,13 @@ export function dungeonDto(state: GameState) {
     reputationGoal: state.reputationGoal,
     view: state.activeView,
     raid: state.activeRaid === null ? null : raidView(state),
-    capturePending: state.activeRaid?.pendingCapture ?? null,
+    capturePending:
+      state.activeRaid?.pendingCapture === null || state.activeRaid === null
+        ? null
+        : {
+            ...state.activeRaid.pendingCapture!,
+            domination: state.activeRaid.dominationResult,
+          },
     news: [
       'The Slave Market has new slaves and classes available.',
       'The Quest Board in the Adventurers’ Guild has new postings.',
@@ -2468,6 +2483,8 @@ function createRaider(state: GameState, active: ActiveRaid): void {
   active.raid.allies = active.allies;
   identifyRaider(active, profileIndex);
   active.raid.spells = spells.filter((spell) => state.preparedSpellIds.has(spell.id));
+  active.domination = null;
+  active.dominationResult = null;
 }
 
 function announceRaider(state: GameState, active: ActiveRaid): void {
@@ -2480,6 +2497,23 @@ function announceRaider(state: GameState, active: ActiveRaid): void {
     lustResistance: active.raid.raider.resistances.lust,
     controlResistance: active.raid.raider.resistances.control,
   });
+}
+
+/**
+ * Image de statut de la raider : son profil quand elle est calme, puis les
+ * assets du dossier correspondant à son stade de lust (horny, edging, broken).
+ */
+function raiderStatusImage(active: ActiveRaid, lust: number, maxLust: number): string {
+  const resolved = raiderStageAsset({
+    id: active.raid.raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
+    classId: active.raiderProfileId,
+    name: active.raid.raider.name ?? `Raider ${active.raiderIndex + 1}`,
+    lust,
+    maxLust,
+  });
+  return resolved.stage === 'calm'
+    ? active.raid.raider.image ?? RAIDER_IMAGE
+    : resolved.url;
 }
 
 function finishCurrentRaider(state: GameState, active: ActiveRaid): void {
@@ -2531,10 +2565,23 @@ function finishCurrentRaider(state: GameState, active: ActiveRaid): void {
   if (isCaptured) {
     active.defeated += 1;
     const raider = active.raid.raider;
+    const capturedByLust = raider.lust >= raider.maxLust;
+    if (capturedByLust) {
+      active.domination = Domination.forRaider({
+        id: raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
+        name: raider.name ?? `Raider ${active.raiderIndex + 1}`,
+        classId: active.raiderProfileId,
+        lust: raider.lust,
+        maxLust: raider.maxLust,
+      });
+      active.dominationResult = null;
+    }
     active.pendingCapture = {
       id: raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
       name: raider.name ?? `Raider ${active.raiderIndex + 1}`,
-      image: raider.image ?? RAIDER_IMAGE,
+      image: capturedByLust
+        ? raiderStatusImage(active, raider.lust, raider.maxLust)
+        : raider.image ?? RAIDER_IMAGE,
       status: 'defeat',
       roomId: active.raid.enteredRoomId ?? null,
       captured: true,
@@ -2545,7 +2592,7 @@ function finishCurrentRaider(state: GameState, active: ActiveRaid): void {
     };
     state.activeView = 'capture-resolution';
     emitRaidEvent(state, active, 'CAPTURE_DECISION_REQUIRED', {
-      capture: raider.lust >= raider.maxLust ? 'lust' : 'health',
+      capture: capturedByLust ? 'lust' : 'health',
       roomId: active.raid.enteredRoomId ?? 'unknown',
     });
     return;
@@ -2678,9 +2725,12 @@ function resolveCapture(state: GameState, choice: unknown) {
     captureMethod: choice,
     goldReward: goldReward.toString(),
     experienceReward,
+    domination: active.dominationResult,
   };
   active.defeatedRaiders.push(resolvedCapture);
   active.pendingCapture = null;
+  active.domination = null;
+  active.dominationResult = null;
   emitRaidEvent(state, active, 'CAPTURE_RESOLVED', {
     choice,
     gold: goldReward.toString(),
@@ -2688,6 +2738,68 @@ function resolveCapture(state: GameState, choice: unknown) {
     capturedRoomId: capturedRoomId ?? 'unassigned',
   });
   advanceRaider(state, active);
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
+}
+
+const MASTER_DOMINATION_ACTS: readonly DominationTag[] = Object.freeze([
+  'anal',
+  'vaginal',
+  'oral',
+  'breast',
+]);
+
+/**
+ * Le maître domine la raider brisée par la LUST, dans la salle de sa capture :
+ * la scène fetch les assets de la raider pour chaque tag réalisé.
+ */
+function performDomination(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  const active = state.activeRaid;
+  if (active === null || active.pendingCapture === null) {
+    throw new Error('There is no captured raider to dominate.');
+  }
+  if (active.raid.captureCause !== 'lust' || active.domination === null) {
+    throw new Error('Only a raider broken by LUST can be dominated.');
+  }
+  if (active.dominationResult !== null) {
+    throw new Error('She has already been dominated.');
+  }
+  const act = payload.act;
+  if (
+    typeof act !== 'string' ||
+    !MASTER_DOMINATION_ACTS.includes(act as DominationTag)
+  ) {
+    throw new Error('Choose a valid domination act.');
+  }
+  const result = active.domination.open({
+    dominator: {
+      id: `lord-${state.dungeon.id}`,
+      name: state.player.name,
+      kind: 'master',
+    },
+    outcome: 'raider-captured',
+    act: act as DominationTag,
+    roll: active.rng.next(),
+  });
+  const record = active.domination.records.at(-1);
+  active.dominationResult = {
+    sceneId: result.sceneId,
+    tag: result.tag,
+    tags: [...result.tags],
+    asset: result.asset,
+    assetSource: result.assetSource,
+    beat: result.beat,
+    acts: (record?.acts ?? []).map((act) => ({
+      tag: act.tag,
+      text: act.text,
+      asset: act.asset,
+      assetSource: act.assetSource,
+    })),
+  };
+  emitRaidEvent(state, active, 'MASTER_DOMINATION', {
+    tag: result.tag,
+    asset: result.asset,
+  });
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state) };
 }
@@ -2707,7 +2819,7 @@ function raidView(state: GameState): RaidViewDto {
     currentRaider: {
       id: active.raid.raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
       name: active.raid.raider.name ?? `Raider ${active.raiderIndex + 1}`,
-      image: active.raid.raider.image ?? RAIDER_IMAGE,
+      image: raiderStatusImage(active, active.raid.raider.lust, active.raid.raider.maxLust),
       damage: active.raid.raider.damage,
       traits: [...active.raid.raider.traits],
       resistances: { ...active.raid.raider.resistances },
@@ -2771,10 +2883,28 @@ function raidActions(state: GameState): DungeonAction[] {
     return [];
   }
   if (active.pendingCapture !== null) {
-    const captureActions = [
+    const captureActions: DungeonAction[] = [];
+    if (
+      active.raid.captureCause === 'lust' &&
+      active.domination !== null &&
+      active.dominationResult === null
+    ) {
+      for (const act of MASTER_DOMINATION_ACTS) {
+        captureActions.push(
+          makeDungeonAction(
+            'perform-domination',
+            `Dominate · ${ACT_LABELS[act] ?? act}`,
+            true,
+            '',
+            { act },
+          ),
+        );
+      }
+    }
+    captureActions.push(
       makeDungeonAction('resolve-capture', 'Kiss · +75 Gold, +20 XP', true, '', { choice: 'kiss' }),
       makeDungeonAction('resolve-capture', 'Enslave · +30 XP', true, '', { choice: 'enslave' }),
-    ];
+    );
     if (active.raid.captureCause === 'health') {
       captureActions.push(
         makeDungeonAction(
@@ -2982,7 +3112,9 @@ export function battleDto(state: GameState): BattleDto | null {
     name: actor.name,
     kind: actor.kind,
     side: actor.side,
-    image: actor.image ?? null,
+    image: actor.kind === 'raider'
+      ? raiderStatusImage(active, actor.lust, actor.maxLust)
+      : actor.image ?? null,
     hp: actor.hp,
     maxHp: actor.maxHp,
     attack: actor.attack,
@@ -3203,6 +3335,8 @@ function startNightRaid(state: GameState): ActiveRaid {
     reputationChange: 0,
     defeatedRaiders: [],
     pendingCapture: null,
+    domination: null,
+    dominationResult: null,
     complete: false,
     report: null,
     raiderHealthPercent,
@@ -3307,6 +3441,7 @@ const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
   'end-battle-turn': (state) => resolveBattleEndTurn(state),
   'battle-command': (state, payload) => applyBattleCommand(state, payload),
   'resolve-capture': (state, payload) => resolveCapture(state, payload.choice),
+  'perform-domination': (state, payload) => performDomination(state, payload),
   'return-to-dungeon': (state) => {
     if (state.activeRaid === null || !state.activeRaid.complete) {
       throw new Error('The active raid must finish before returning to the dungeon.');

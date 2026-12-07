@@ -352,6 +352,23 @@ export interface HeroPortraitDto {
   action: DungeonAction;
 }
 
+export interface DominationActDto {
+  tag: string;
+  text: string;
+  asset: string;
+  assetSource: 'authored' | 'convention';
+}
+
+export interface DominationSceneDto {
+  sceneId: string;
+  tag: string;
+  tags: string[];
+  asset: string;
+  assetSource: 'authored' | 'convention';
+  beat: string | null;
+  acts: DominationActDto[];
+}
+
 export interface RaidDefeatedRaiderDto {
   id: string;
   name: string;
@@ -364,6 +381,7 @@ export interface RaidDefeatedRaiderDto {
   captureCause: 'lust' | 'health' | null;
   goldReward: string;
   experienceReward: number;
+  domination?: DominationSceneDto | null;
 }
 
 export interface RaidReportDto {

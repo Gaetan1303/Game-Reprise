@@ -2588,6 +2588,53 @@ button:disabled {
   border: 1px solid var(--border-default);
 }
 
+.domination-scene {
+  background: linear-gradient(145deg, #2a1832, #181323);
+  border: 1px solid var(--state-lust);
+  border-radius: var(--radius-lg);
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding: 18px;
+}
+
+.domination-gallery {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.domination-act {
+  background: rgb(12 10 19 / 55%);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  overflow: hidden;
+  padding: 10px;
+}
+
+.domination-act-art {
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  width: 100%;
+}
+
+.domination-act-copy {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+
+.domination-act-copy p {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
 .tag-chip {
   background: rgb(167 139 250 / 10%);
   border-color: rgb(167 139 250 / 32%);

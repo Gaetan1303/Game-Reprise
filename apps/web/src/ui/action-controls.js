@@ -76,6 +76,8 @@ export function createActionControls({
           showToast('Raid report recorded.');
         } else if (action.id === 'resolve-capture') {
           showToast('Capture resolution recorded.');
+        } else if (action.id === 'perform-domination') {
+          showToast('She submits to your domination.');
         } else if (action.id === 'enter-town-location') {
           showToast('Entering town location…');
         } else if (action.id === 'enter-amenity') {
