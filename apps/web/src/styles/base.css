@@ -3574,3 +3574,60 @@ dialog::backdrop {
 .narrative-skip:hover {
   color: rgba(239, 234, 247, 0.9);
 }
+
+/* Dungeon room detail — clear sections and readable summaries */
+
+.dungeon-room-section {
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.dungeon-room-section h3 {
+  margin: 0 0 4px;
+}
+
+.dungeon-room-section .room-meta {
+  margin: 0 0 12px;
+}
+
+.room-actions-grouped {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.dungeon-room-summary {
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dungeon-room-summary-empty {
+  color: rgba(255, 255, 255, 0.55);
+  font-style: italic;
+}
+
+.dungeon-room-summary-label {
+  font-weight: 600;
+}
+
+.dungeon-room-summary-hint {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.dungeon-room-choice-desc {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.dungeon-room-choice-cost {
+  margin: 2px 0 0;
+  font-weight: 600;
+  color: #e8c66a;
+}
