@@ -2,6 +2,9 @@ import type { CombatStyle, RaidActor, RaidStatus } from '../../domain/src/models
 import { lustAdjusted, resistanceAdjusted } from '../../domain/src/models.js';
 import type { Rng } from '../../domain/src/ports.js';
 import type { SpellDef } from '../../content/src/spells.js';
+import { LustMachine } from '../../lust/src/machine.js';
+import type { LustStage, ViolationBeat } from '../../lust/src/stages.js';
+import { severityFor } from '../../lust/src/wounds.js';
 import type { World } from './world.js';
 
 export const MAX_BATTLE_ROUNDS = 64;
@@ -148,9 +151,23 @@ function lustContext(invader: BattleActor): RaidActor {
   };
 }
 
+export interface LustApplication {
+  readonly applied: number;
+  readonly value: number;
+  readonly stage: LustStage;
+  readonly stageChanged: boolean;
+  readonly beat: ViolationBeat | null;
+}
+
 export interface CombatStyleContext {
   readonly tick: number;
   readonly lustContextOf: (invader: BattleActor) => RaidActor;
+  readonly applyLust: (
+    battle: BattleState,
+    invader: BattleActor,
+    magnitude: number,
+  ) => LustApplication;
+  readonly damageInvader: (battle: BattleState, invader: BattleActor, amount: number) => void;
   readonly violationTextOf: (defender: BattleActor, invader: BattleActor) => string;
   readonly emit: (
     type: string,
@@ -173,9 +190,9 @@ function applyViolation(
   defender: BattleActor,
   invader: BattleActor,
   amount: number,
+  text: string,
   context: CombatStyleContext,
 ): void {
-  const text = context.violationTextOf(defender, invader);
   battle.violation = { actorId: defender.id, style: defender.combatStyle, amount, text };
   context.emit('MONSTER_VIOLATES', {
     actorId: defender.id,
@@ -191,7 +208,7 @@ function damageStrategy(style: CombatStyle): CombatStyleStrategy {
     style,
     strike(battle, defender, invader, context) {
       const amount = resistanceAdjusted(defender.attack, invader.resistances.damage);
-      invader.hp = Math.max(0, invader.hp - amount);
+      context.damageInvader(battle, invader, amount);
       context.emit('MONSTER_ATTACKED', {
         actorId: defender.id,
         targetId: invader.id,
@@ -205,9 +222,11 @@ function damageStrategy(style: CombatStyle): CombatStyleStrategy {
 const lustStrategy: CombatStyleStrategy = {
   style: 'lust',
   strike(battle, defender, invader, context) {
-    const amount = lustAdjusted(defender.lustAttack, context.lustContextOf(invader));
-    invader.lust = Math.min(invader.maxLust, invader.lust + amount);
+    const magnitude = lustAdjusted(defender.lustAttack, context.lustContextOf(invader));
+    const application = context.applyLust(battle, invader, magnitude);
+    const amount = application.applied;
     if (
+      amount > 0 &&
       !invader.statuses.some((status) => status.id === 'horny' && status.endsAt > context.tick)
     ) {
       invader.statuses.push({ id: 'horny', magnitude: 50, endsAt: context.tick + 3 });
@@ -229,7 +248,11 @@ const lustStrategy: CombatStyleStrategy = {
       style: defender.combatStyle,
       amount,
     });
-    applyViolation(battle, defender, invader, amount, context);
+    const text =
+      defender.violationLines.length > 0
+        ? context.violationTextOf(defender, invader)
+        : application.beat?.text ?? '';
+    applyViolation(battle, defender, invader, amount, text, context);
   },
 };
 
@@ -250,6 +273,8 @@ export const COMBAT_STYLE_STRATEGIES: Readonly<Record<CombatStyle, CombatStyleSt
   });
 
 export class BattleSim {
+  readonly #lustMachines = new WeakMap<BattleState, Map<string, LustMachine>>();
+
   constructor(
     private readonly world: World,
     private readonly rng: Rng,
@@ -277,6 +302,99 @@ export class BattleSim {
       battle.activeActorId = battle.turnOrder[battle.turnIndex] ?? battle.lord.id;
     }
     this.runUntilPlayerActivation(battle);
+  }
+
+  private lustMachineOf(battle: BattleState, invader: BattleActor): LustMachine {
+    let machines = this.#lustMachines.get(battle);
+    if (machines === undefined) {
+      machines = new Map();
+      this.#lustMachines.set(battle, machines);
+    }
+    let machine = machines.get(invader.id);
+    if (machine === undefined) {
+      machine = new LustMachine(invader.name, invader.maxLust);
+      machines.set(invader.id, machine);
+    }
+    if (machine.value !== invader.lust) {
+      machine.reset();
+      if (invader.lust > 0) {
+        machine.add(invader.lust);
+      }
+    }
+    return machine;
+  }
+
+  private applyLust(battle: BattleState, invader: BattleActor, magnitude: number): LustApplication {
+    const machine = this.lustMachineOf(battle, invader);
+    const change = machine.add(Math.max(0, magnitude), 0, this.rng.next());
+    invader.lust = machine.value;
+    const stageChanged = change.from.stage !== change.to.stage;
+    if (stageChanged) {
+      this.emit('LUST_STAGE_CHANGED', {
+        actorId: invader.id,
+        stage: change.to.stage,
+        intensity: change.to.intensity,
+        value: machine.value,
+      });
+    }
+    return {
+      applied: change.applied,
+      value: machine.value,
+      stage: change.to.stage,
+      stageChanged,
+      beat: change.beat,
+    };
+  }
+
+  private damageInvader(battle: BattleState, invader: BattleActor, amount: number): void {
+    const previousHp = invader.hp;
+    invader.hp = Math.max(0, previousHp - amount);
+    this.woundInvaderFromHit(battle, invader, amount, previousHp);
+  }
+
+  private woundInvaderFromHit(
+    battle: BattleState,
+    invader: BattleActor,
+    amount: number,
+    previousHp: number,
+  ): void {
+    if (amount <= 0) {
+      return;
+    }
+    const killed = invader.hp === 0 && amount > previousHp;
+    const trauma = killed ? amount - previousHp : amount;
+    if (!killed && severityFor(trauma, invader.maxHp) === 'graze') {
+      return;
+    }
+    const machine = this.lustMachineOf(battle, invader);
+    const wound = machine.inflict(trauma, invader.maxHp, this.rng.next());
+    if (wound === null) {
+      return;
+    }
+    this.emit('RAIDER_WOUNDED', {
+      actorId: invader.id,
+      zone: wound.zone,
+      severity: wound.severity,
+      bleedPerTick: wound.bleedPerTick,
+      gore: machine.goreLine(wound, this.rng.next()),
+    });
+  }
+
+  private applyBleeding(battle: BattleState): void {
+    for (const actor of battle.actors) {
+      if (actor.side !== 'invader' || actor.hp <= 0) {
+        continue;
+      }
+      const bleed = this.lustMachineOf(battle, actor).bleedTick();
+      if (bleed <= 0) {
+        continue;
+      }
+      actor.hp = Math.max(0, actor.hp - bleed);
+      this.emit('RAIDER_BLEEDING', { actorId: actor.id, damage: bleed });
+      if (actor.hp <= 0) {
+        this.evaluate(battle);
+      }
+    }
   }
 
   private hasStatus(actor: BattleActor, statusId: RaidStatus['id']): boolean {
@@ -347,21 +465,22 @@ export class BattleSim {
 
     if (spell.effect === 'damage') {
       const damage = resistanceAdjusted(magnitude, target.resistances.damage);
-      target.hp = Math.max(0, target.hp - damage);
+      const previousHp = target.hp;
+      this.damageInvader(battle, target, damage);
       this.emit('SPELL_CAST', {
         spellId: spell.id,
         effect: spell.effect,
         target: target.id,
-        damage,
+        damage: previousHp - target.hp,
       });
     } else if (spell.effect === 'lust') {
       const lust = resistanceAdjusted(magnitude, target.resistances.lust);
-      target.lust = Math.min(target.maxLust, target.lust + lust);
+      const application = this.applyLust(battle, target, lust);
       this.emit('SPELL_CAST', {
         spellId: spell.id,
         effect: spell.effect,
         target: target.id,
-        lust,
+        lust: application.applied,
       });
     } else if (spell.effect === 'control') {
       const control = magnitude * (100 - target.resistances.control) / 100;
@@ -415,9 +534,10 @@ export class BattleSim {
       throw new Error('No raider is present in this battle.');
     }
     const damage = resistanceAdjusted(magnitude, target.resistances.damage);
-    target.hp = Math.max(0, target.hp - damage);
+    const previousHp = target.hp;
+    this.damageInvader(battle, target, damage);
     battle.playerActionUsed = true;
-    this.emit('SHADOW_STRIKE', { targetId: target.id, damage });
+    this.emit('SHADOW_STRIKE', { targetId: target.id, damage: previousHp - target.hp });
     this.evaluate(battle);
   }
 
@@ -492,6 +612,7 @@ export class BattleSim {
       actor.commandedTargetId = null;
       actor.statuses = actor.statuses.filter((status) => status.endsAt > this.world.tick);
     }
+    this.applyBleeding(battle);
     if (battle.round > MAX_BATTLE_ROUNDS && battle.outcome === null) {
       battle.outcome = { type: 'stalemate', raiderId: null };
     }
@@ -573,6 +694,8 @@ export class BattleSim {
     return {
       tick: this.world.tick,
       lustContextOf: (invader) => lustContext(invader),
+      applyLust: (battle, invader, magnitude) => this.applyLust(battle, invader, magnitude),
+      damageInvader: (battle, invader, amount) => this.damageInvader(battle, invader, amount),
       violationTextOf: (defender, invader) => this.violationText(defender, invader),
       emit: (type, payload) => this.emit(type, payload),
     };

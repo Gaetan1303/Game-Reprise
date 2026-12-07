@@ -301,4 +301,120 @@ describe('BattleSim', () => {
     };
     expect(run()).toEqual(run());
   });
+
+  it('scales lust gains with the lust stages and emits stage changes', () => {
+    const { world, sim, battle } = setup([
+      raiderSeed({ attack: 0, resistances: { damage: 0, lust: 0, control: 0 } }),
+      monsterSeed({ hp: 500, maxHp: 500, combatStyle: 'lust', lustAttack: 10 }),
+    ]);
+    const raider = battle.actors.find((actor) => actor.kind === 'raider')!;
+
+    for (let turn = 0; turn < 4; turn += 1) {
+      sim.endTurn(battle);
+    }
+    expect(raider.lust).toBe(55);
+    expect(
+      world.events.filter(
+        (event) =>
+          event.type === 'LUST_STAGE_CHANGED' && event.payload?.stage === 'horny',
+      ),
+    ).toHaveLength(1);
+
+    sim.endTurn(battle);
+    expect(raider.lust).toBe(75);
+    expect(
+      world.events.filter(
+        (event) =>
+          event.type === 'LUST_STAGE_CHANGED' && event.payload?.stage === 'edging',
+      ),
+    ).toHaveLength(1);
+
+    for (let turn = 0; turn < 5 && battle.outcome === null; turn += 1) {
+      sim.endTurn(battle);
+    }
+    expect(battle.outcome).toMatchObject({ type: 'raider-captured', raiderId: 'raider-1' });
+    expect(
+      world.events.some(
+        (event) =>
+          event.type === 'LUST_STAGE_CHANGED' && event.payload?.stage === 'broken',
+      ),
+    ).toBe(true);
+  });
+
+  it('narrates violations from the raider lust stage when no custom lines exist', () => {
+    const { sim, battle } = setup([
+      raiderSeed({ attack: 0 }),
+      monsterSeed({ hp: 500, maxHp: 500, combatStyle: 'lust', lustAttack: 10 }),
+    ]);
+
+    sim.endTurn(battle);
+
+    expect(battle.violation).not.toBeNull();
+    expect(battle.violation?.amount).toBe(10);
+    expect(battle.violation?.text.length).toBeGreaterThan(0);
+    expect(battle.violation?.text).not.toContain('{raider}');
+  });
+
+  it('wounds the raider on heavy hits and bleeds at every round transition', () => {
+    const { world, sim, battle } = setup([
+      raiderSeed({ attack: 0 }),
+      monsterSeed({ hp: 500, maxHp: 500, attack: 25 }),
+    ]);
+    const raider = battle.actors.find((actor) => actor.kind === 'raider')!;
+
+    sim.endTurn(battle);
+    expect(raider.hp).toBe(74);
+    expect(
+      world.events.filter((event) => event.type === 'RAIDER_WOUNDED'),
+    ).toHaveLength(1);
+    expect(world.events.some(
+      (event) =>
+        event.type === 'RAIDER_BLEEDING' && event.payload?.damage === 1,
+    )).toBe(true);
+
+    sim.endTurn(battle);
+    expect(raider.hp).toBe(47);
+    expect(
+      world.events.filter((event) => event.type === 'RAIDER_WOUNDED'),
+    ).toHaveLength(2);
+    expect(world.events.some(
+      (event) =>
+        event.type === 'RAIDER_BLEEDING' && event.payload?.damage === 2,
+    )).toBe(true);
+  });
+
+  it('wounds the raider on the killing blow according to the overkill', () => {
+    const { world, sim, battle } = setup([raiderSeed({ hp: 10, maxHp: 10 }), monsterSeed()]);
+
+    sim.shadowStrike(battle, 12);
+
+    expect(battle.outcome).toMatchObject({ type: 'raider-down', raiderId: 'raider-1' });
+    const wounded = world.events.find((event) => event.type === 'RAIDER_WOUNDED');
+    expect(wounded?.payload).toMatchObject({ actorId: 'raider-1', severity: 'deep' });
+    expect(String(wounded?.payload?.gore).length).toBeGreaterThan(0);
+  });
+
+  it('routes lust spells through the lust machine stages', () => {
+    const { world, sim, battle } = setup([raiderSeed(), monsterSeed()]);
+    const sirenCall = spells.find((spell) => spell.id === 'siren-call')!;
+    const raider = battle.actors.find((actor) => actor.kind === 'raider')!;
+
+    sim.castSpell(battle, sirenCall);
+    sim.endTurn(battle);
+    sim.castSpell(battle, sirenCall);
+    sim.endTurn(battle);
+    expect(raider.lust).toBe(44);
+    expect(
+      world.events.filter((event) => event.type === 'LUST_STAGE_CHANGED'),
+    ).toHaveLength(0);
+
+    sim.castSpell(battle, sirenCall);
+    expect(raider.lust).toBe(66);
+    expect(
+      world.events.filter(
+        (event) =>
+          event.type === 'LUST_STAGE_CHANGED' && event.payload?.stage === 'horny',
+      ),
+    ).toHaveLength(1);
+  });
 });

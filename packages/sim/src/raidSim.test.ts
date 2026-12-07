@@ -244,8 +244,10 @@ describe('RaidSim', () => {
     expect(() => sim.castSpell(dungeon, raid, 'ember-bolt')).toThrow('cooldown');
 
     sim.endTurn(dungeon, raid);
-    expect(raid.raider.hp).toBe(34);
+    expect(raid.raider.hp).toBe(32);
     expect(raid.battle?.round).toBe(2);
+    expect(world.events.filter((event) => event.type === 'RAIDER_WOUNDED')).toHaveLength(2);
+    expect(world.events.some((event) => event.type === 'RAIDER_BLEEDING')).toBe(true);
 
     sim.castSpell(dungeon, raid, 'mending-light');
     expect(raid.battle?.actors.find((actor) => actor.id === 'goblin-1')?.hp).toBe(38);
