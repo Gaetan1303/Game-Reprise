@@ -6,6 +6,7 @@ import {
   createOccupantIcon,
 } from './ui/dom.js';
 import { createActionControls } from './ui/action-controls.js';
+import { createConfirmDialog, createToastHost } from './ui/feedback.js';
 import { createGameApi, DUNGEON_ID } from './game-api.js';
 import { createCombatRenderer } from './ui/combat.js';
 import { createNarrativeOverlay } from './ui/narrative.js';
@@ -29,21 +30,14 @@ const {
 const screen = globalThis.document.querySelector('#screen');
 const screenActions = globalThis.document.querySelector('#screen-actions');
 const primaryNavigation = globalThis.document.querySelector('#primary-navigation');
-const status = globalThis.document.querySelector('#status');
 const roomDialog = globalThis.document.querySelector('#room-dialog');
 const roomDetail = globalThis.document.querySelector('#room-detail');
-let toastTimer;
+
+const toast = createToastHost();
+const confirmDialog = createConfirmDialog();
 
 function showToast(message, kind = 'success') {
-  status.textContent = message;
-  status.dataset.kind = kind;
-  status.classList.add('is-visible');
-  if (toastTimer !== undefined) {
-    globalThis.clearTimeout(toastTimer);
-  }
-  toastTimer = globalThis.setTimeout(() => {
-    status.classList.remove('is-visible');
-  }, kind === 'error' ? 6000 : 3500);
+  toast.show(message, kind);
 }
 
 const {
@@ -53,7 +47,7 @@ const {
 } = createActionControls({
   createElement,
   createArtwork,
-  status,
+  confirmAction: confirmDialog,
   showToast,
   refresh,
   roomDialog,

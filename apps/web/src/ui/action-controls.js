@@ -1,7 +1,33 @@
+const ROOM_ACTION_TOASTS = {
+  'build-room': () => 'Room built — a new floor joins the dungeon.',
+  'place-monster': (action) =>
+    `${describeOccupant(action)} now guards this room.`,
+  'place-trap': (action) =>
+    `${describeOccupant(action)} set in this room.`,
+  'arm-trap': () => 'Trap armed.',
+  'disarm-trap': () => 'Trap disarmed.',
+  'remove-occupant': () => 'Room cleared.',
+  'upgrade-room': () => 'Room upgraded.',
+  'assign-slave': () => 'Slave assigned to this room.',
+  'unassign-slave': () => 'Slave sent back to the quarters.',
+  'train-slave': () => 'Charm training session complete.',
+  'recover-slave': () => 'Your slave is recovering.',
+  'train-monster': () => 'Monster trained — it grows stronger.',
+  'evolve-monster': () => 'Monster evolved.',
+  'move-room-up': () => 'Room moved up.',
+  'move-room-down': () => 'Room moved down.',
+};
+
+function describeOccupant(action) {
+  return action.label
+    .replace(/^Free\s*·\s*/, '')
+    .replace(/\s*·\s*\d+\s+Gold$/, '');
+}
+
 export function createActionControls({
   createElement,
   createArtwork,
-  status,
+  confirmAction,
   showToast,
   refresh,
   roomDialog,
@@ -18,14 +44,16 @@ export function createActionControls({
       button.dataset.confirm = action.confirm;
     }
     button.addEventListener('click', async () => {
-      if (button.dataset.confirm && !globalThis.confirm(button.dataset.confirm)) {
+      if (button.dataset.confirm !== undefined && (await confirmAction(button.dataset.confirm)) !== true) {
         return;
       }
       button.disabled = true;
-      status.classList.remove('is-visible');
       try {
         const result = await handler(action);
-        if (action.id === 'end-day') {
+        const roomToast = ROOM_ACTION_TOASTS[action.id];
+        if (roomToast !== undefined) {
+          showToast(roomToast(action));
+        } else if (action.id === 'end-day') {
           const unpaidUpkeep = BigInt(result.economy.upkeepShortfall);
           showToast(
             `Day ${result.day} ended · +${result.economy.income} Gold · ` +
