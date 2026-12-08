@@ -10,3 +10,4 @@ export * from './spells.js';
 export * from './traps.js';
 export * from './upgrades.js';
 export * from './narrative.js';
+export * from './items.js';

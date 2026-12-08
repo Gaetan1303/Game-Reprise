@@ -1552,6 +1552,35 @@ dialog > button {
   transition: width 0.2s ease;
 }
 
+/* Slave lust bar — stages du package lust (calm/horny/edging/broken). */
+.slave-lust-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.slave-lust-fill {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+.slave-lust-calm {
+  background: linear-gradient(90deg, #8fb6e8, #6d95c9);
+}
+
+.slave-lust-horny {
+  background: linear-gradient(90deg, #e8a7c3, #d97ba3);
+}
+
+.slave-lust-edging {
+  background: linear-gradient(90deg, #e87a9b, #c94f78);
+}
+
+.slave-lust-broken {
+  background: linear-gradient(90deg, #b44fd9, #7d2f9e);
+}
+
 .battle-actors {
   display: grid;
   gap: 10px;
