@@ -103,6 +103,20 @@ export interface SlaveSceneDto {
   action: DungeonAction;
 }
 
+export interface SlaveEquipmentDto {
+  id: string;
+  title: string;
+  description: string;
+  rarity: 'common' | 'rare' | 'mythic' | 'legendary';
+  image: string;
+}
+
+export interface LustActDto {
+  id: string;
+  title: string;
+  action: DungeonAction;
+}
+
 export interface CharacterSheetDto {
   archetype: string | null;
   level: number;
@@ -130,12 +144,15 @@ export interface SlaveDto extends CharacterSheetDto {
   lustStage?: 'calm' | 'horny' | 'edging' | 'broken';
   task?: string | null;
   equipment?: string[];
+  equippedItems: SlaveEquipmentDto[];
+  profileVideo?: string | null;
   raidEquipped?: boolean;
   raidHp?: number;
   raidMaxHp?: number;
   charmed?: boolean;
   originRaiderId?: string;
   scenes: SlaveSceneDto[];
+  lustActs: LustActDto[];
   actions: DungeonAction[];
 }
 

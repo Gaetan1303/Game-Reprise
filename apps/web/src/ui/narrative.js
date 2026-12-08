@@ -34,11 +34,7 @@ export function createNarrativeOverlay({ createElement }) {
 
     const skip = createElement('button', 'narrative-skip', 'Passer le tutoriel');
     skip.type = 'button';
-    skip.addEventListener('click', () => {
-      if (globalThis.confirm('Passer le tutoriel ? L\u2019histoire reprendra au prochain jalon.')) {
-        onSkip();
-      }
-    });
+    skip.addEventListener('click', () => onSkip());
     actions.append(skip);
 
     card.append(actions);

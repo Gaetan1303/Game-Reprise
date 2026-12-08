@@ -6,7 +6,7 @@ import {
   createOccupantIcon,
 } from './ui/dom.js';
 import { createActionControls } from './ui/action-controls.js';
-import { createConfirmDialog, createToastHost } from './ui/feedback.js';
+import { createToastHost } from './ui/feedback.js';
 import { createGameApi, DUNGEON_ID } from './game-api.js';
 import { createCombatRenderer } from './ui/combat.js';
 import { createNarrativeOverlay } from './ui/narrative.js';
@@ -34,7 +34,6 @@ const roomDialog = globalThis.document.querySelector('#room-dialog');
 const roomDetail = globalThis.document.querySelector('#room-detail');
 
 const toast = createToastHost();
-const confirmDialog = createConfirmDialog();
 
 function showToast(message, kind = 'success') {
   toast.show(message, kind);
@@ -47,7 +46,8 @@ const {
 } = createActionControls({
   createElement,
   createArtwork,
-  confirmAction: confirmDialog,
+  // Destructive actions are server-validated; do not interrupt play with alerts.
+  confirmAction: async () => true,
   showToast,
   refresh,
   roomDialog,
@@ -80,7 +80,7 @@ function createRoomCard(room, detailed = false, skipActions = false) {
         ? '/images/icons/trap_icon.webp'
         : occupant.kind === 'monster'
           ? '/images/icons/creature_icon.webp'
-          : undefined;
+          : '/images/icons/captured_icon.webp';
       item.append(createArtwork(occupant.image, occupant.label, 'occupant-art', fallback));
     }
     const details = createElement('div', 'occupant-details');
@@ -1135,8 +1135,8 @@ function renderRaid(raid, event, hero, slaves) {
   defeatDiary.append(createDefeatedRaiderList(raid.defeatedRaiders));
   section.append(defeatDiary);
 
-  const journal = createElement('article', 'raid-journal info-card');
-  journal.append(createElement('h3', undefined, 'Combat Log'));
+  const journal = createElement('details', 'raid-journal raid-journal-drawer');
+  journal.append(createElement('summary', undefined, 'Combat Log'));
   const events = createElement('ol', 'raid-events');
   for (const event of raid.events) {
     const payload = event.payload;
@@ -1519,6 +1519,75 @@ function renderSlaveSheet(slave) {
   return sheet;
 }
 
+function renderSlaveDiabloSheet(slave) {
+  // Kept as a compatibility renderer while older save/UI snapshots are supported.
+  void renderSlaveSheet;
+  const sheet = createElement('article', 'slave-diablo-sheet');
+  const identity = createElement('header', 'slave-diablo-identity');
+  identity.append(createElement('p', 'slave-kicker', slave.archetype ?? 'Unknown Archetype'));
+  identity.append(createElement('h3', undefined, slave.name));
+  identity.append(createElement('p', undefined, `Level ${slave.level} · ${slave.job} · XP ${slave.experience}/${slave.experienceToNextLevel}`));
+
+  const body = createElement('div', 'slave-diablo-body');
+  const equipment = createElement('aside', 'slave-equipment');
+  equipment.append(createElement('h4', undefined, 'Equipment'));
+  const equipped = [...(slave.equippedItems ?? [])];
+  for (const slot of ['Head', 'Weapon', 'Armor', 'Relic', 'Boots', 'Charm']) {
+    const item = equipped.shift();
+    const card = createElement('div', `equipment-slot equipment-${item?.rarity ?? 'empty'}`);
+    if (item) {
+      card.style.backgroundImage = `linear-gradient(180deg, transparent 35%, rgba(8, 4, 18, .94)), url("${item.image}")`;
+      card.title = item.description;
+      card.append(createElement('span', 'equipment-slot-name', item.title));
+      card.append(createElement('span', 'equipment-slot-rarity', item.rarity));
+    } else {
+      card.append(createElement('span', 'equipment-slot-empty', slot));
+    }
+    equipment.append(card);
+  }
+  const profile = createElement('div', 'slave-profile-stage');
+  if (slave.profileVideo) {
+    const video = globalThis.document.createElement('video');
+    video.className = 'slave-profile-video';
+    video.src = slave.profileVideo;
+    video.muted = true;
+    video.loop = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    profile.append(video);
+  } else if (slave.portrait) {
+    const portrait = createElement('img', 'slave-profile-portrait');
+    portrait.src = slave.portrait;
+    portrait.alt = `${slave.name} profile`;
+    profile.append(portrait);
+  }
+  profile.append(createElement('span', 'slave-profile-badge', `LUST ${slave.lust ?? 0}/100`));
+  body.append(equipment, profile);
+  sheet.append(identity, body);
+
+  const stats = createElement('section', 'slave-panel');
+  stats.append(createElement('h4', undefined, 'Attributes'));
+  const statGrid = createElement('div', 'slave-stat-grid');
+  for (const [id, value] of Object.entries(slave.stats)) statGrid.append(createElement('span', undefined, `${id} ${value}`));
+  stats.append(statGrid);
+  sheet.append(stats);
+
+  const nav = createElement('nav', 'slave-bottom-nav');
+  const lustButton = createElement('button', 'slave-lust-action', 'LUST Acts');
+  lustButton.type = 'button';
+  const lustPanel = createElement('section', 'slave-lust-panel');
+  lustPanel.hidden = true;
+  lustPanel.append(createElement('h4', undefined, 'LUST actions'));
+  for (const act of slave.lustActs ?? []) lustPanel.append(createDungeonAction(act.action));
+  lustButton.addEventListener('click', () => {
+    lustPanel.hidden = !lustPanel.hidden;
+    lustButton.classList.toggle('is-active', !lustPanel.hidden);
+  });
+  nav.append(lustButton, createElement('span', undefined, 'Profile'), createElement('span', undefined, 'Traits'), createElement('span', undefined, 'Skills'));
+  sheet.append(nav, lustPanel);
+  return sheet;
+}
+
 function renderSlaves(slaves) {
   const section = createElement('section', 'game-section');
   section.append(createHeading('Slave Roster', 'Residents and assignments'));
@@ -1545,9 +1614,6 @@ function renderSlaves(slaves) {
     if (slave.task) {
       card.append(createElement('p', 'tag-hint', `Task: ${slave.task.replace(/-/g, ' ')}`));
     }
-    if (Array.isArray(slave.equipment) && slave.equipment.length > 0) {
-      card.append(renderChips(slave.equipment.map((id) => id.replace(/-/g, ' ')), 'tag-list'));
-    }
     if (slave.raidEquipped === true) {
       const raidHp = slave.raidHp ?? slave.raidMaxHp ?? 0;
       const raidMaxHp = slave.raidMaxHp ?? raidHp;
@@ -1558,7 +1624,7 @@ function renderSlaves(slaves) {
       card.append(createElement('p', 'tag-hint', `Defense HP: ${raidHp}/${raidMaxHp}`));
       card.append(bar);
     }
-    card.append(renderSlaveSheet(slave));
+    card.append(renderSlaveDiabloSheet(slave));
     const actions = createElement('div', 'slave-actions');
     for (const action of slave.actions) {
       actions.append(createDungeonAction(action));

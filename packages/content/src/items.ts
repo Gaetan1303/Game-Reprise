@@ -24,6 +24,9 @@ export interface ItemDef {
   description: string;
   /** Prix d'achat en or. */
   cost: number;
+  rarity: 'common' | 'rare' | 'mythic' | 'legendary';
+  /** Card background. Replaceable without changing the equipment UI contract. */
+  image: string;
   effects: ItemEffects;
 }
 
@@ -35,6 +38,8 @@ export const items: readonly ItemDef[] = [
     title: 'Silk Collar',
     description: 'A soft mark of ownership. +2 Charm.',
     cost: 300,
+    rarity: 'common',
+    image: '/images/icons/obedience_icon.webp',
     effects: { charm: 2 },
   },
   {
@@ -42,6 +47,8 @@ export const items: readonly ItemDef[] = [
     title: 'Riding Crop',
     description: 'A firm reminder of who commands. +2 Obedience.',
     cost: 300,
+    rarity: 'rare',
+    image: '/images/icons/strength_icon.webp',
     effects: { obedience: 2 },
   },
   {
@@ -49,6 +56,8 @@ export const items: readonly ItemDef[] = [
     title: 'Perfume Vial',
     description: 'An intoxicating blend. +25% Lust gained in training.',
     cost: 400,
+    rarity: 'rare',
+    image: '/images/icons/libido_icon.webp',
     effects: { lustGainPercent: 25 },
   },
   {
@@ -56,6 +65,8 @@ export const items: readonly ItemDef[] = [
     title: 'Gilded Anklet',
     description: 'A costly ornament that draws generous patrons. +10% income.',
     cost: 500,
+    rarity: 'mythic',
+    image: '/images/icons/treasure_icon.webp',
     effects: { incomePercent: 10 },
   },
   {
@@ -63,6 +74,8 @@ export const items: readonly ItemDef[] = [
     title: 'Warding Talisman',
     description: 'Wards off the worst blows. +15 defense HP.',
     cost: 600,
+    rarity: 'legendary',
+    image: '/images/icons/blessing_icon.webp',
     effects: { defenseHp: 15 },
   },
   {
@@ -70,6 +83,8 @@ export const items: readonly ItemDef[] = [
     title: 'Warm Blanket',
     description: 'Rest comes easier. +20% fatigue recovery.',
     cost: 350,
+    rarity: 'common',
+    image: '/images/icons/restoration.webp',
     effects: { fatigueRecoveryPercent: 20 },
   },
 ];

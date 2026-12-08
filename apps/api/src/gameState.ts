@@ -651,7 +651,7 @@ export function createGameState(): GameState {
     rank: 1,
     difficulty: 'normal',
     dayEvent: null,
-    knownSpellIds: new Set(['ember-bolt', 'mending-light']),
+    knownSpellIds: new Set(['ember-bolt', 'mending-light', 'spank']),
     preparedSpellIds: new Set(['ember-bolt', 'mending-light']),
     slaveRooms,
     floorSlots,
@@ -970,6 +970,8 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.dayEvent = snapshot.dayEvent;
   state.knownSpellIds = snapshot.knownSpellIds;
   state.preparedSpellIds = snapshot.preparedSpellIds;
+  // Give old saves the starter mana-drain spell without removing any choice.
+  state.knownSpellIds.add('spank');
   state.slaveRooms = snapshot.slaveRooms;
   state.floorSlots = snapshot.floorSlots;
   state.floorRoomIds = snapshot.floorRoomIds;
@@ -1141,7 +1143,13 @@ function roomOccupantDto(state: GameState, occupant: Occupant | null, roomTier =
   }
   if (occupant.kind === 'slave') {
     const slave = state.dungeon.slaves.get(occupant.slaveId);
-    return { kind: 'slave' as const, icon: 'slave', label: slave?.name ?? occupant.slaveId };
+    return {
+      kind: 'slave' as const,
+      icon: 'slave',
+      label: slave?.name ?? occupant.slaveId,
+      ...(slave?.portrait === undefined || slave.portrait === null ? {} : { image: slave.portrait }),
+      ...(slave?.level === undefined ? {} : { level: slave.level }),
+    };
   }
   if (occupant.kind === 'trap') {
     const definition = traps.find((item) => item.id === occupant.trapId);
@@ -1537,7 +1545,7 @@ export function dungeonDto(state: GameState) {
           'Choose one trap and one monster in two different rooms first.',
         ),
       ]
-    : state.activeRaid !== null
+    : state.activeRaid !== null && !state.activeRaid.complete
       ? raidActions(state)
       : state.activeView === 'main-menu'
         ? menuActions
@@ -1579,7 +1587,7 @@ export function dungeonDto(state: GameState) {
                         makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
                         makeDungeonAction('end-day', 'End Day', true, ''),
                       ];
-  const navigation = !state.setupComplete || state.activeRaid !== null
+  const navigation = !state.setupComplete || (state.activeRaid !== null && !state.activeRaid.complete)
     ? []
     : [
         makeDungeonAction('main-menu', 'Main Menu', true, ''),
@@ -1832,6 +1840,8 @@ export function amenityDetailDto(state: GameState): AmenityDetailDto {
   if (amenity === undefined || !state.builtAmenities.has(amenity.id)) {
     throw new Error('Amenity not found.');
   }
+  // Covers games already resident in memory while this starter spell was added.
+  state.knownSpellIds.add('spank');
   return {
     id: amenity.id,
     title: amenity.title,
@@ -2171,6 +2181,8 @@ function toRoomDto(
   built = true,
   cost?: bigint,
 ): RoomDto {
+  const occupants = room.occupants.map((occupant) => roomOccupantDto(state, occupant, room.tier)!);
+  const foreground = occupants.find((occupant) => occupant.image !== undefined);
   return {
     id: room.id,
     title: room.title,
@@ -2178,9 +2190,10 @@ function toRoomDto(
     built,
     ...(cost === undefined ? {} : { cost: cost.toString() }),
     tier: room.tier,
-    occupant: roomOccupantDto(state, room.occupants[0] ?? null, room.tier),
-    occupants: room.occupants.map((occupant) => roomOccupantDto(state, occupant, room.tier)!),
-    media: mediaForRoom(room),
+    occupant: occupants[0] ?? null,
+    occupants,
+    // Occupied rooms showcase their resident instead of the generic room art.
+    media: foreground?.image === undefined ? mediaForRoom(room) : resolveMedia(foreground.image),
     actions,
   };
 }
@@ -2254,6 +2267,7 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
     .map((slave) => {
       const postedRoom = slave.roomId === null ? undefined : state.dungeon.rooms.get(slave.roomId);
       const postedInFloor = postedRoom !== undefined && postedRoom.kind !== 'slave_room';
+      const managementLocked = state.activeRaid !== null && !state.activeRaid.complete;
       return {
       id: slave.id,
       name: slave.name,
@@ -2268,6 +2282,16 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       lustStage: slaveLustStageLabel(slave).toLowerCase() as 'calm' | 'horny' | 'edging' | 'broken',
       ...(slave.task === undefined ? {} : { task: slave.task }),
       ...(slave.equipment === undefined ? {} : { equipment: slave.equipment }),
+      equippedItems: (slave.equipment ?? [])
+        .map((id) => itemFor(id))
+        .filter((item): item is NonNullable<ReturnType<typeof itemFor>> => item !== undefined)
+        .map((item) => ({
+          id: item.id,
+          title: item.title,
+          description: item.description,
+          rarity: item.rarity,
+          image: item.image,
+        })),
       ...(slave.raidEquipped === undefined ? {} : { raidEquipped: slave.raidEquipped }),
       ...(slave.raidHp === undefined ? {} : { raidHp: slave.raidHp }),
       ...(slave.raidMaxHp === undefined ? {} : { raidMaxHp: slave.raidMaxHp }),
@@ -2275,12 +2299,27 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       ...(slave.originRaiderId === undefined ? {} : { originRaiderId: slave.originRaiderId }),
       ...characterSheetDto(state, slave),
       scenes: slaveSceneDtos(state, slave),
+      lustActs: Object.entries(ACT_LABELS).map(([id, title]) => ({
+        id,
+        title,
+        action: makeDungeonAction(
+          'train-slave-lust',
+          `LUST · ${title}`,
+          !managementLocked && slave.roomId !== null && state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
+          managementLocked
+            ? 'Training is unavailable during an invasion.'
+            : slave.roomId === null
+              ? 'Assign her to a room first.'
+              : 'Not enough Gold.',
+          { slaveId: slave.id, act: id },
+        ),
+      })),
       actions: [
         makeDungeonAction(
           'toggle-slave-raid',
           slave.raidEquipped === true ? 'Remove from Defense' : 'Add to Defense',
-          state.activeRaid === null,
-          state.activeRaid !== null
+          !managementLocked,
+          managementLocked
             ? 'The defense team cannot change during an invasion.'
             : '',
           { slaveId: slave.id },
@@ -2289,12 +2328,12 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
           'recover-slave',
           `Recover (${SLAVE_CARE_COST} Gold)`,
           slave.raidEquipped === true &&
-            state.activeRaid === null &&
+            !managementLocked &&
             state.dungeon.gold >= SLAVE_CARE_COST &&
             (slave.raidHp ?? slaveMaxHp(slave)) < (slave.raidMaxHp ?? slaveMaxHp(slave)),
           slave.raidEquipped !== true
             ? 'Equip this slave for defense first.'
-            : state.activeRaid !== null
+            : managementLocked
               ? 'Recovery is not available during an invasion.'
               : state.dungeon.gold < SLAVE_CARE_COST
                 ? 'Not enough Gold.'
@@ -2304,10 +2343,10 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
         makeDungeonAction(
           'train-slave-lust',
           `Train Lust · ${SLAVE_LUST_TRAIN_COST} Gold`,
-          state.activeRaid === null &&
+          !managementLocked &&
             slave.roomId !== null &&
             state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
-          state.activeRaid !== null
+          managementLocked
             ? 'Training is unavailable during an invasion.'
             : slave.roomId === null
               ? 'Assign her to a room first.'
@@ -2319,8 +2358,8 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
               makeDungeonAction(
                 'recall-slave',
                 'Recall from Post',
-                state.activeRaid === null,
-                'She cannot be recalled during an invasion.',
+                !managementLocked,
+                managementLocked ? 'She cannot be recalled during an invasion.' : '',
                 { slaveId: slave.id },
               ),
             ]
@@ -2331,8 +2370,8 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
             makeDungeonAction(
               'assign-slave-task',
               `Task · ${task.title}`,
-              state.activeRaid === null,
-              'Tasks cannot change during an invasion.',
+                !managementLocked,
+                managementLocked ? 'Tasks cannot change during an invasion.' : '',
               { slaveId: slave.id, taskId: task.id },
             ),
           ),
@@ -2344,8 +2383,8 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
             return makeDungeonAction(
               'give-slave-item',
               `Give · ${item.title} · ${item.cost} Gold`,
-              state.activeRaid === null && slotsFree && affordable,
-              state.activeRaid !== null
+              !managementLocked && slotsFree && affordable,
+              managementLocked
                 ? 'Equipment cannot change during an invasion.'
                 : !slotsFree
                   ? `She already wears ${MAX_SLAVE_EQUIPPED} items.`
@@ -2358,8 +2397,8 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
           return makeDungeonAction(
             'remove-slave-item',
             `Remove · ${item?.title ?? itemId}`,
-            state.activeRaid === null,
-            'Equipment cannot change during an invasion.',
+            !managementLocked,
+            managementLocked ? 'Equipment cannot change during an invasion.' : '',
             { slaveId: slave.id, itemId },
           );
         }),
@@ -2367,8 +2406,8 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
           makeDungeonAction(
             'assign-slave-job',
             `${SLAVE_JOB_LABELS[job]}${slave.job === job ? ' · Assigned' : ''}`,
-            state.activeRaid === null && slave.job !== job,
-            state.activeRaid !== null
+            !managementLocked && slave.job !== job,
+            managementLocked
               ? 'Duties cannot change during a raid.'
               : 'This duty is already assigned.',
             { slaveId: slave.id, job },
@@ -2393,7 +2432,7 @@ export function applyRoomAction(
   actionId: string,
   payload: Readonly<Record<string, unknown>> = {},
 ): { room?: RoomDto; dungeon: ReturnType<typeof dungeonDto> } {
-  if (state.activeRaid !== null) {
+  if (state.activeRaid !== null && !state.activeRaid.complete) {
     throw new Error('Room defenses cannot be changed during a raid.');
   }
   const slotIndex = state.slaveRooms.findIndex((slot) => slot.id === roomId);
@@ -2877,7 +2916,7 @@ function characterSheetDto(state: GameState, slave: Slave) {
   };
 }
 
-function raiderCharacterSheetDto(profileId: string) {
+function raiderCharacterSheetDto(profileId: string, raiderLevel: number, playerLevel: number) {
   const sheet = raiderSheetFor(profileId);
   if (sheet === undefined) {
     throw new Error(`No character sheet is defined for raider profile ${profileId}.`);
@@ -2885,7 +2924,11 @@ function raiderCharacterSheetDto(profileId: string) {
   const archetype = archetypes.find((item) => item.id === sheet.archetypeId);
   return {
     archetype: archetype?.title ?? null,
-    level: sheet.level,
+    level: Math.min(
+      sheet.level,
+      raiderLevel,
+      maxRaiderLevel(playerLevel, MAX_PLAYER_LEVEL),
+    ),
     experience: sheet.experience,
     experienceToNextLevel: characterExperienceToNextLevel(sheet.level),
     trainingPoints: 0,
@@ -2947,7 +2990,11 @@ function createCapturedSlave(state: GameState, active: ActiveRaid): Slave {
     originRaiderId: raider.id ?? active.pendingCapture?.id,
     portrait: profile?.image ?? null,
     archetypeId: sheet.archetypeId,
-    level: sheet.level,
+    level: Math.min(
+      sheet.level,
+      active.raiderLevel,
+      maxRaiderLevel(state.player.level, MAX_PLAYER_LEVEL),
+    ),
     experience: sheet.experience,
     trainingPoints: 0,
     physicalTraits: [...sheet.physicalTraits],
@@ -3060,6 +3107,7 @@ function finishCurrentRaider(state: GameState, active: ActiveRaid): void {
       status: 'defeat',
       roomId: active.raid.enteredRoomId,
       captured: true,
+      captureCause: 'health',
       capturedRoomId: null,
       captureMethod: null,
       goldReward: '0',
@@ -3115,6 +3163,7 @@ function finishCurrentRaider(state: GameState, active: ActiveRaid): void {
       status: 'defeat',
       roomId: active.raid.enteredRoomId ?? null,
       captured: true,
+      captureCause: capturedByLust ? 'lust' : 'health',
       capturedRoomId: null,
       captureMethod: null,
       goldReward: '0',
@@ -3131,6 +3180,23 @@ function finishCurrentRaider(state: GameState, active: ActiveRaid): void {
     if (stolen > 0n) {
       state.services.ledger.apply(state.dungeon, -stolen, 'raid-gold-stolen');
       active.goldStolen += stolen;
+    } else {
+      // With no treasure left, an escaping raider can free one former raider.
+      const captive = [...state.dungeon.slaves.values()]
+        .filter((slave) => slave.originRaiderId !== undefined)
+        .sort((left, right) => left.id.localeCompare(right.id))[0];
+      if (captive !== undefined) {
+        if (captive.roomId !== null) {
+          const room = state.dungeon.rooms.get(captive.roomId);
+          if (room !== undefined) {
+            room.occupants = room.occupants.filter(
+              (occupant) => occupant.kind !== 'slave' || occupant.slaveId !== captive.id,
+            );
+          }
+        }
+        state.dungeon.slaves.delete(captive.id);
+        emitRaidEvent(state, active, 'RAIDER_FREED_CAPTIVE', { slaveId: captive.id, slaveName: captive.name });
+      }
     }
     emitRaidEvent(state, active, 'RAID_ESCAPED', {
       raider: active.raiderIndex + 1,
@@ -3192,6 +3258,8 @@ function advanceRaider(state: GameState, active: ActiveRaid): void {
   state.dungeon.reputation = Math.max(0, Math.min(500, state.dungeon.reputation + reputationChange));
   state.rank = state.dungeon.reputation >= 200 ? 2 : 1;
   state.reputationGoal = state.rank === 1 ? 200 : 500;
+  // A raid ends immediately once the last raider has escaped or been resolved.
+  state.activeView = 'main-menu';
   state.dungeon.version += 1;
   state.raidEvents.set(active.id, [...active.world.events]);
 }
@@ -3278,6 +3346,10 @@ function resolveCapture(state: GameState, choice: unknown) {
     capturedRoomId: capturedRoomId ?? 'unassigned',
   });
   advanceRaider(state, active);
+  if (active.complete) {
+    // Keep the report in memory, but release navigation and room management.
+    state.activeView = 'main-menu';
+  }
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state) };
 }
@@ -3365,7 +3437,7 @@ function raidView(state: GameState): RaidViewDto {
       maxMana: active.raid.raider.maxMana ?? active.raid.raider.mana ?? 0,
       traits: [...active.raid.raider.traits],
       resistances: { ...active.raid.raider.resistances },
-      sheet: raiderCharacterSheetDto(active.raiderProfileId),
+      sheet: raiderCharacterSheetDto(active.raiderProfileId, active.raiderLevel, state.player.level),
     },
     raiderHp: active.raid.raider.hp,
     maxRaiderHp: active.raid.maxRaiderHp,
@@ -3445,9 +3517,12 @@ function raidActions(state: GameState): DungeonAction[] {
         );
       }
     }
-    captureActions.push(
+    if (active.raid.captureCause !== 'lust') captureActions.push(
       makeDungeonAction('resolve-capture', 'Kiss · +75 Gold, +20 XP', true, '', { choice: 'kiss' }),
       makeDungeonAction('resolve-capture', 'Enslave · +30 XP', true, '', { choice: 'enslave' }),
+    );
+    if (active.raid.captureCause === 'lust') captureActions.push(
+      makeDungeonAction('resolve-capture', 'Complete LUST Sequence', true, '', { choice: 'enslave' }),
     );
     if (active.raid.captureCause === 'health') {
       captureActions.push(
@@ -3855,6 +3930,9 @@ function equippedSlaveAllies(state: GameState): RaidActor[] {
 
 function startNightRaid(state: GameState): ActiveRaid {
   const id = `day-${state.day}-raid`;
+  // Core starter spell, including old saves kept in a running session.
+  state.knownSpellIds.add('spank');
+  state.preparedSpellIds.add('spank');
   for (const slave of state.dungeon.slaves.values()) {
     if (slave.raidEquipped === true) {
       slave.raidMaxHp = slaveMaxHp(slave);
@@ -4173,7 +4251,7 @@ export function applyGlobalAction(
     }
   } else if (RAID_COMMANDS[actionId] !== undefined) {
     return RAID_COMMANDS[actionId]!(state, payload);
-  } else if (state.activeRaid !== null) {
+  } else if (state.activeRaid !== null && !state.activeRaid.complete) {
     throw new Error('Finish the active raid before using other dungeon actions.');
   } else if (!state.setupComplete) {
     throw new Error('Choose your starting trap and monster first.');
@@ -4489,7 +4567,7 @@ export function applyGlobalAction(
     if (typeof slaveId !== 'string') {
       throw new TypeError('A slave id is required.');
     }
-    if (state.activeRaid !== null) {
+    if (state.activeRaid !== null && !state.activeRaid.complete) {
       throw new Error('Training is unavailable during an invasion.');
     }
     const slave = state.dungeon.slaves.get(slaveId);

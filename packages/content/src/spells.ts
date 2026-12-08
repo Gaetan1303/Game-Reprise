@@ -16,7 +16,7 @@ export const spells: readonly SpellDef[] = [
   { id: 'ember-bolt', title: 'Ember Bolt', image: '/images/icons/fiery.webp', tags: ['fire', 'damage'], cooldownTicks: 2, manaCost: 1, effect: 'damage', magnitude: 14, durationTicks: 0, requiredLevel: 1 },
   { id: 'mending-light', title: 'Mending Light', image: '/images/icons/restoration.webp', tags: ['light', 'healing'], cooldownTicks: 4, manaCost: 1, effect: 'heal', magnitude: 10, durationTicks: 0, requiredLevel: 1 },
   { id: 'siren-call', title: 'Siren Call', image: '/images/icons/lust_icon.webp', tags: ['lust', 'charm'], cooldownTicks: 3, manaCost: 1, effect: 'lust', magnitude: 22, durationTicks: 0, requiredLevel: 2 },
-  { id: 'spank', title: 'Spank', image: '/images/spells/spank/pic.webp', tags: ['lust', 'mana-drain'], cooldownTicks: 4, manaCost: 1, manaSteal: 2, effect: 'lust', magnitude: 18, durationTicks: 0, requiredLevel: 2 },
+  { id: 'spank', title: 'Spank', image: '/images/spells/spank/pic.webp', tags: ['lust', 'mana-drain'], cooldownTicks: 4, manaCost: 1, manaSteal: 3, effect: 'lust', magnitude: 18, durationTicks: 0, requiredLevel: 1 },
   { id: 'lust-siphon', title: 'Lust Siphon', image: '/images/icons/lust_icon.webp', tags: ['lust', 'mana-drain'], cooldownTicks: 5, manaCost: 2, manaSteal: 3, effect: 'lust', magnitude: 28, durationTicks: 0, requiredLevel: 4 },
   { id: 'binding-word', title: 'Binding Word', image: '/images/icons/spell_icon.webp', tags: ['control', 'arcane'], cooldownTicks: 4, manaCost: 1, effect: 'control', magnitude: 1, durationTicks: 2, requiredLevel: 3 },
   { id: 'war-chant', title: 'War Chant', image: '/images/icons/heroic.webp', tags: ['support', 'buff'], cooldownTicks: 4, manaCost: 1, effect: 'buff', magnitude: 4, durationTicks: 3, requiredLevel: 3 },
