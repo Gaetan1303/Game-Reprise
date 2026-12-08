@@ -14,6 +14,9 @@ export type RoomActionId =
   | 'place-trap'
   | 'place-monster'
   | 'train-slave'
+  | 'train-slave-lust'
+  | 'post-slave'
+  | 'recall-slave'
   | 'train-monster'
   | 'evolve-monster'
   | 'recover-slave';
@@ -123,6 +126,10 @@ export interface SlaveDto extends CharacterSheetDto {
   obedience: number;
   corruption: number;
   fatigue: number;
+  lust?: number;
+  lustStage?: 'calm' | 'horny' | 'edging' | 'broken';
+  task?: string | null;
+  equipment?: string[];
   raidEquipped?: boolean;
   raidHp?: number;
   raidMaxHp?: number;
@@ -196,6 +203,10 @@ export type DungeonActionId =
   | 'enter-town-location'
   | 'purchase-market-slave'
   | 'assign-slave-job'
+  | 'assign-slave-task'
+  | 'give-slave-item'
+  | 'remove-slave-item'
+  | 'recall-slave'
   | 'purchase-spell'
   | 'purchase-treasure'
   | 'toggle-prepared-spell'
@@ -681,6 +692,9 @@ function isRoomActionId(value: unknown): value is RoomActionId {
     value === 'place-trap' ||
     value === 'place-monster' ||
     value === 'train-slave' ||
+    value === 'train-slave-lust' ||
+    value === 'post-slave' ||
+    value === 'recall-slave' ||
     value === 'train-monster' ||
     value === 'evolve-monster' ||
     value === 'recover-slave'

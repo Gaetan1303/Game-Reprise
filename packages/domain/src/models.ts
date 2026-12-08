@@ -78,6 +78,12 @@ export interface Slave {
   raidEquipped?: boolean;
   raidHp?: number;
   raidMaxHp?: number;
+  /** Lust accumulée (0-100) ; pilote les paliers du package lust. */
+  lust?: number;
+  /** Tâche quotidienne en cours, liée au métier (voir SLAVE_TASKS). */
+  task?: string | null;
+  /** Ids d'objets portés (max MAX_SLAVE_EQUIPPED). */
+  equipment?: string[];
 }
 
 export interface LedgerEntry {

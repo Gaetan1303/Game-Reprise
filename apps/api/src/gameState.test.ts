@@ -1443,4 +1443,91 @@ describe('turn-based invasion battles', () => {
     expect(dungeonDto(restored).narrative?.stepId).toBe('prologue-bastion');
     expect(dungeonDto(restored).storyFlags?.PROLOGUE_STARTED).toBe(true);
   });
+
+  it('trains a slave with lust sessions that grant experience through the lust stages', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
+
+    applyGlobalAction(state, 'train-slave-lust', { slaveId: 'slave-1' });
+    applyGlobalAction(state, 'train-slave-lust', { slaveId: 'slave-1' });
+
+    const slave = listSlaveDtos(state).find((item) => item.id === 'slave-1');
+    expect(slave).toBeDefined();
+    // Mira has 71 obedience (60% resistance): each calm session adds floor(25 * 0.4) = 10 lust.
+    expect(slave?.lust).toBe(20);
+    expect(slave?.lustStage).toBe('calm');
+    // Experience: 40 + 2 sessions * 20 XP (calm multiplier 1).
+    expect(slave?.experience).toBe(80);
+    expect(slave?.fatigue).toBe(44);
+    expect(dungeonDto(state).gold).toBe('500');
+  });
+
+  it('resolves the daily task of a courtesan into gold, lust and experience', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
+    applyGlobalAction(state, 'assign-slave-job', { slaveId: 'slave-1', job: 'courtesan' });
+    applyGlobalAction(state, 'assign-slave-task', { slaveId: 'slave-1', taskId: 'entertain-guests' });
+
+    resolveEndDay(state);
+
+    const taskDelta = state.dungeon.ledger
+      .filter((entry) => entry.reason === 'task:slave-1:entertain-guests')
+      .reduce((total, entry) => total + entry.delta, 0n);
+    // Charm 62 -> 80 + 10 * 62 gold.
+    expect(taskDelta).toBe(700n);
+    const slave = listSlaveDtos(state).find((item) => item.id === 'slave-1');
+    expect(slave?.experience).toBe(55);
+    // +15 lust from the task, -5 overnight decay.
+    expect(slave?.lust).toBe(10);
+  });
+
+  it('equips items with passive bonuses and enforces the two-item limit', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyGlobalAction(state, 'toggle-slave-raid', { slaveId: 'slave-1' });
+
+    applyGlobalAction(state, 'give-slave-item', { slaveId: 'slave-1', itemId: 'warding-talisman' });
+
+    let slave = listSlaveDtos(state).find((item) => item.id === 'slave-1');
+    expect(slave?.equipment).toEqual(['warding-talisman']);
+    // 30 + 10 * level 2 + 3 * will 6 + 15 defense HP.
+    expect(slave?.raidMaxHp).toBe(83);
+    expect(dungeonDto(state).gold).toBe('400');
+
+    applyGlobalAction(state, 'give-slave-item', { slaveId: 'slave-1', itemId: 'perfume-vial' });
+    expect(() =>
+      applyGlobalAction(state, 'give-slave-item', { slaveId: 'slave-1', itemId: 'silk-collar' }),
+    ).toThrow('at most 2 items');
+
+    applyGlobalAction(state, 'remove-slave-item', { slaveId: 'slave-1', itemId: 'warding-talisman' });
+    slave = listSlaveDtos(state).find((item) => item.id === 'slave-1');
+    expect(slave?.equipment).toEqual(['perfume-vial']);
+    expect(slave?.raidMaxHp).toBe(68);
+  });
+
+  it('posts a slave to a lust monster room for nightly lust experience and recalls her', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'floor-3', 'place-monster', { occupantId: 'wizard' });
+    applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
+    applyRoomAction(state, 'floor-3', 'post-slave', { slaveId: 'slave-1' });
+
+    expect(state.dungeon.slaves.get('slave-1')?.roomId).toBe('floor-3');
+
+    resolveEndDay(state);
+
+    const slave = listSlaveDtos(state).find((item) => item.id === 'slave-1');
+    // Wizard lustAttack 8 -> max(5, round(8 / 2)) = 5 lust, no overnight decay while posted.
+    expect(slave?.lust).toBe(5);
+    expect(slave?.corruption).toBe(19);
+    // 10 XP + 5 * calm multiplier 1.
+    expect(slave?.experience).toBe(55);
+
+    finishActiveRaid(state);
+    applyGlobalAction(state, 'return-to-dungeon');
+    applyRoomAction(state, 'floor-3', 'recall-slave', {});
+    expect(state.dungeon.slaves.get('slave-1')?.roomId).toBeNull();
+  });
 });

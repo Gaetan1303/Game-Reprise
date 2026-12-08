@@ -1533,6 +1533,21 @@ function renderSlaves(slaves) {
       undefined,
       `Charm ${slave.charm} · Obedience ${slave.obedience} · Corruption ${slave.corruption} · Fatigue ${slave.fatigue}`,
     ));
+    if (typeof slave.lust === 'number') {
+      const stage = slave.lustStage ?? 'calm';
+      const lustBar = createElement('div', 'slave-lust-bar');
+      const lustFill = createElement('div', `slave-lust-fill slave-lust-${stage}`);
+      lustFill.style.width = `${Math.max(0, Math.min(100, slave.lust))}%`;
+      lustBar.append(lustFill);
+      card.append(createElement('p', 'tag-hint', `Lust: ${slave.lust}/100 · ${stage.charAt(0).toUpperCase() + stage.slice(1)}`));
+      card.append(lustBar);
+    }
+    if (slave.task) {
+      card.append(createElement('p', 'tag-hint', `Task: ${slave.task.replace(/-/g, ' ')}`));
+    }
+    if (Array.isArray(slave.equipment) && slave.equipment.length > 0) {
+      card.append(renderChips(slave.equipment.map((id) => id.replace(/-/g, ' ')), 'tag-list'));
+    }
     if (slave.raidEquipped === true) {
       const raidHp = slave.raidHp ?? slave.raidMaxHp ?? 0;
       const raidMaxHp = slave.raidMaxHp ?? raidHp;

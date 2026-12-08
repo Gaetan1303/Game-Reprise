@@ -25,16 +25,22 @@ import {
   skillById,
   spells,
   traps,
+  items,
+  itemFor,
+  describeItemEffects,
+  MAX_SLAVE_EQUIPPED,
   PROLOGUE_FIRST_STEP,
   PROLOGUE_STEPS,
   type CharacterTraitEffects,
   type DayEventDef,
+  type ItemEffects,
   type MonsterDef,
   type NarrativeStep,
   type PreferenceDef,
   type RaiderSheetDef,
   type TrapDef,
 } from '../../../packages/content/src/index.js';
+import { Lust } from '../../../packages/lust/src/index.js';
 import { resolveMedia } from '../../../packages/content/src/imageResolver.js';
 import type {
   AmenityDetailDto,
@@ -290,6 +296,48 @@ const SLAVE_JOB_LABELS: Record<SlaveJob, string> = {
   maintenance: 'Maintenance',
 };
 const SLAVE_JOBS: readonly SlaveJob[] = ['idle', 'courtesan', 'caretaker', 'maintenance'];
+
+/** Tâches quotidiennes, chacune liée à un métier. Résolues à la fin de journée. */
+interface SlaveTaskDef {
+  id: string;
+  title: string;
+  description: string;
+}
+
+const SLAVE_TASKS: Readonly<Record<SlaveJob, readonly SlaveTaskDef[]>> = Object.freeze({
+  idle: [
+    {
+      id: 'rest',
+      title: 'Rest',
+      description: 'Recover extra fatigue and let her lust cool down.',
+    },
+  ],
+  courtesan: [
+    {
+      id: 'entertain-guests',
+      title: 'Entertain Guests',
+      description: 'Earn gold from her charm; raises her lust and experience.',
+    },
+  ],
+  caretaker: [
+    {
+      id: 'tend-creatures',
+      title: 'Tend Creatures',
+      description: 'Heal the dungeon monsters; grants experience.',
+    },
+  ],
+  maintenance: [
+    {
+      id: 'repair-traps',
+      title: 'Repair Traps',
+      description: 'Rearm every disarmed trap; grants experience.',
+    },
+  ],
+});
+
+const SLAVE_LUST_TRAIN_COST = 250n;
+const SLAVE_LUST_TRAIN_AMOUNT = 25;
+const SLAVE_LUST_TRAIN_XP = 20;
 
 interface RoomSlot {
   id: string;
@@ -1065,6 +1113,22 @@ function getRoom(state: GameState, roomId: string): Room {
 function getAvailableSlave(state: GameState): Slave | undefined {
   return [...state.dungeon.slaves.values()]
     .filter((slave) => slave.roomId === null)
+    .sort((left, right) => left.id.localeCompare(right.id))[0];
+}
+
+/**
+ * Slave affectable à une salle de monstres : toute slave non déjà postée
+ * dans une floor room (donc sans room, ou dans une slave room).
+ */
+function getPostableSlave(state: GameState): Slave | undefined {
+  return [...state.dungeon.slaves.values()]
+    .filter((slave) => {
+      if (slave.roomId === null) {
+        return true;
+      }
+      const room = state.dungeon.rooms.get(slave.roomId);
+      return room !== undefined && room.kind === 'slave_room';
+    })
     .sort((left, right) => left.id.localeCompare(right.id))[0];
 }
 
@@ -1893,6 +1957,22 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
       { stat: 'charm' },
     ),
     makeAction(
+      'train-slave-lust',
+      `Train Lust · ${SLAVE_LUST_TRAIN_COST} Gold`,
+      room.occupants.some((occupant) => occupant.kind === 'slave') &&
+        state.activeRaid === null &&
+        state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
+      !room.occupants.some((occupant) => occupant.kind === 'slave')
+        ? 'Assign a slave first.'
+        : state.activeRaid !== null
+          ? 'Training is unavailable during a raid.'
+          : 'Not enough Gold.',
+      (() => {
+        const occupant = room.occupants.find((item) => item.kind === 'slave');
+        return occupant?.kind === 'slave' ? { slaveId: occupant.slaveId } : undefined;
+      })(),
+    ),
+    makeAction(
       'recover-slave',
       `Recover (${SLAVE_CARE_COST} Gold)`,
       (() => {
@@ -2033,6 +2113,29 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
       ),
     );
   }
+  const postedSlave = room.occupants.find((occupant) => occupant.kind === 'slave');
+  if (postedSlave?.kind === 'slave') {
+    actions.push(
+      makeAction(
+        'recall-slave',
+        'Recall Slave',
+        true,
+        '',
+        { slaveId: postedSlave.slaveId },
+      ),
+    );
+  } else if (hasMonster) {
+    const available = getPostableSlave(state);
+    actions.push(
+      makeAction(
+        'post-slave',
+        available === undefined ? 'Post Slave' : `Post Slave · ${available.name}`,
+        available !== undefined,
+        available === undefined ? 'No slave is available to post here.' : '',
+        available === undefined ? undefined : { slaveId: available.id },
+      ),
+    );
+  }
   const monster = room.occupants.find((occupant) => occupant.kind === 'monster');
   if (monster?.kind === 'monster') {
     const definition = monsters.find((item) => item.id === monster.monsterId);
@@ -2149,7 +2252,10 @@ export function listDungeonRoomDtos(state: GameState): RoomDto[] {
 export function listSlaveDtos(state: GameState): SlaveDto[] {
   return [...state.dungeon.slaves.values()]
     .sort((left, right) => left.id.localeCompare(right.id))
-    .map((slave) => ({
+    .map((slave) => {
+      const postedRoom = slave.roomId === null ? undefined : state.dungeon.rooms.get(slave.roomId);
+      const postedInFloor = postedRoom !== undefined && postedRoom.kind !== 'slave_room';
+      return {
       id: slave.id,
       name: slave.name,
       roomId: slave.roomId,
@@ -2159,6 +2265,10 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       obedience: slave.obedience,
       corruption: slave.corruption,
       fatigue: slave.fatigue,
+      lust: slaveLust(slave),
+      lustStage: slaveLustStageLabel(slave).toLowerCase() as 'calm' | 'horny' | 'edging' | 'broken',
+      ...(slave.task === undefined ? {} : { task: slave.task }),
+      ...(slave.equipment === undefined ? {} : { equipment: slave.equipment }),
       ...(slave.raidEquipped === undefined ? {} : { raidEquipped: slave.raidEquipped }),
       ...(slave.raidHp === undefined ? {} : { raidHp: slave.raidHp }),
       ...(slave.raidMaxHp === undefined ? {} : { raidMaxHp: slave.raidMaxHp }),
@@ -2192,6 +2302,68 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
                 : 'This slave does not need recovery.',
           { slaveId: slave.id },
         ),
+        makeDungeonAction(
+          'train-slave-lust',
+          `Train Lust · ${SLAVE_LUST_TRAIN_COST} Gold`,
+          state.activeRaid === null &&
+            slave.roomId !== null &&
+            state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
+          state.activeRaid !== null
+            ? 'Training is unavailable during an invasion.'
+            : slave.roomId === null
+              ? 'Assign her to a room first.'
+              : 'Not enough Gold.',
+          { slaveId: slave.id },
+        ),
+        ...(postedInFloor
+          ? [
+              makeDungeonAction(
+                'recall-slave',
+                'Recall from Post',
+                state.activeRaid === null,
+                'She cannot be recalled during an invasion.',
+                { slaveId: slave.id },
+              ),
+            ]
+          : []),
+        ...SLAVE_TASKS[slave.job]
+          .filter((task) => slave.task !== task.id)
+          .map((task) =>
+            makeDungeonAction(
+              'assign-slave-task',
+              `Task · ${task.title}`,
+              state.activeRaid === null,
+              'Tasks cannot change during an invasion.',
+              { slaveId: slave.id, taskId: task.id },
+            ),
+          ),
+        ...items
+          .filter((item) => !(slave.equipment ?? []).includes(item.id))
+          .map((item) => {
+            const slotsFree = (slave.equipment ?? []).length < MAX_SLAVE_EQUIPPED;
+            const affordable = state.dungeon.gold >= BigInt(item.cost);
+            return makeDungeonAction(
+              'give-slave-item',
+              `Give · ${item.title} · ${item.cost} Gold`,
+              state.activeRaid === null && slotsFree && affordable,
+              state.activeRaid !== null
+                ? 'Equipment cannot change during an invasion.'
+                : !slotsFree
+                  ? `She already wears ${MAX_SLAVE_EQUIPPED} items.`
+                  : 'Not enough Gold.',
+              { slaveId: slave.id, itemId: item.id, description: describeItemEffects(item.effects) },
+            );
+          }),
+        ...(slave.equipment ?? []).map((itemId) => {
+          const item = itemFor(itemId);
+          return makeDungeonAction(
+            'remove-slave-item',
+            `Remove · ${item?.title ?? itemId}`,
+            state.activeRaid === null,
+            'Equipment cannot change during an invasion.',
+            { slaveId: slave.id, itemId },
+          );
+        }),
         ...SLAVE_JOBS.map((job) =>
           makeDungeonAction(
             'assign-slave-job',
@@ -2204,7 +2376,8 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
           ),
         ),
       ],
-    }));
+      };
+    });
 }
 
 function ensureActionEnabled(actions: readonly RoomAction[], actionId: string): RoomAction {
@@ -2270,7 +2443,13 @@ export function applyRoomAction(
       }
       state.services.training.train(state.dungeon, occupant.slaveId, stat);
     } else if (actionId === 'recover-slave') {
-      applyDungeonAction(state, 'recover-slave', {
+      applyGlobalAction(state, 'recover-slave', {
+        slaveId: payload.slaveId ?? action.payload?.slaveId,
+      });
+      const refreshed = listSlaveRoomDtos(state)[state.slaveRooms.findIndex((item) => item.id === roomId)];
+      return { room: refreshed, dungeon: dungeonDto(state) };
+    } else if (actionId === 'train-slave-lust') {
+      applyGlobalAction(state, 'train-slave-lust', {
         slaveId: payload.slaveId ?? action.payload?.slaveId,
       });
       const refreshed = listSlaveRoomDtos(state)[state.slaveRooms.findIndex((item) => item.id === roomId)];
@@ -2432,6 +2611,38 @@ export function applyRoomAction(
     state.dungeon.version += 1;
   } else if (actionId === 'upgrade-room') {
     room.tier = state.services.upgrade.upgrade(state.dungeon, `room:${room.id}`);
+  } else if (actionId === 'post-slave') {
+    const slaveId = payload.slaveId ?? action.payload?.slaveId;
+    if (typeof slaveId !== 'string') {
+      throw new TypeError('A slave id is required.');
+    }
+    const slave = state.dungeon.slaves.get(slaveId);
+    if (slave === undefined) {
+      throw new Error('Slave not found.');
+    }
+    const currentRoom = slave.roomId === null ? undefined : state.dungeon.rooms.get(slave.roomId);
+    if (currentRoom !== undefined && currentRoom.kind !== 'slave_room') {
+      throw new Error('This slave is already posted in another dungeon floor.');
+    }
+    if (currentRoom !== undefined) {
+      currentRoom.occupants = currentRoom.occupants.filter(
+        (occupant) => !(occupant.kind === 'slave' && occupant.slaveId === slaveId),
+      );
+    }
+    room.occupants.push({ kind: 'slave', id: state.nextId(), slaveId });
+    slave.roomId = roomId;
+    state.dungeon.version += 1;
+  } else if (actionId === 'recall-slave') {
+    const occupant = room.occupants.find((item) => item.kind === 'slave');
+    if (occupant?.kind !== 'slave') {
+      throw new Error('No slave is posted in this room.');
+    }
+    const slave = state.dungeon.slaves.get(occupant.slaveId);
+    room.occupants = room.occupants.filter((item) => item !== occupant);
+    if (slave !== undefined) {
+      slave.roomId = null;
+    }
+    state.dungeon.version += 1;
   } else if (actionId === 'move-room-up' || actionId === 'move-room-down') {
     const index = state.floorRoomIds.indexOf(roomId);
     const targetIndex = actionId === 'move-room-up' ? index - 1 : index + 1;
@@ -2470,6 +2681,38 @@ function slaveSkillEffects(slave: Slave) {
   return aggregateCharacterSkillEffects(slave.skills ?? {});
 }
 
+function slaveLust(slave: Slave): number {
+  return slave.lust ?? 0;
+}
+
+function slaveLustStage(slave: Slave): Lust {
+  return Lust.of(slaveLust(slave), 100);
+}
+
+function slaveLustStageLabel(slave: Slave): string {
+  const stage = slaveLustStage(slave).stage;
+  return stage.charAt(0).toUpperCase() + stage.slice(1);
+}
+
+function slaveEquipmentEffects(slave: Slave): ItemEffects {
+  const totals: ItemEffects = {};
+  for (const itemId of slave.equipment ?? []) {
+    const item = itemFor(itemId);
+    if (item === undefined) {
+      continue;
+    }
+    for (const [key, value] of Object.entries(item.effects)) {
+      const effectKey = key as keyof ItemEffects;
+      totals[effectKey] = (totals[effectKey] ?? 0) + value;
+    }
+  }
+  return totals;
+}
+
+function slaveEffectiveCharm(slave: Slave): number {
+  return slave.charm + (slaveEquipmentEffects(slave).charm ?? 0);
+}
+
 function slaveTrainingCharmPercent(slave: Slave): number {
   return slaveTraitEffects(slave).charmTrainingPercent + slaveSkillEffects(slave).charmTrainingPercent;
 }
@@ -2482,13 +2725,18 @@ function slaveTrainingObediencePercent(slave: Slave): number {
 }
 
 function slaveIncomePercent(slave: Slave): number {
-  return slaveTraitEffects(slave).incomePercent + slaveSkillEffects(slave).incomePercent;
+  return (
+    slaveTraitEffects(slave).incomePercent +
+    slaveSkillEffects(slave).incomePercent +
+    (slaveEquipmentEffects(slave).incomePercent ?? 0)
+  );
 }
 
 function slaveFatigueRecoveryPercent(slave: Slave): number {
   return (
     slaveTraitEffects(slave).fatigueRecoveryPercent +
-    slaveSkillEffects(slave).fatigueRecoveryPercent
+    slaveSkillEffects(slave).fatigueRecoveryPercent +
+    (slaveEquipmentEffects(slave).fatigueRecoveryPercent ?? 0)
   );
 }
 
@@ -3564,7 +3812,7 @@ function applyBattleCommand(state: GameState, payload: Readonly<Record<string, u
 }
 
 function slaveMaxHp(slave: Slave): number {
-  return 30 + 10 * (slave.level ?? 1) + 3 * (slave.stats.will ?? 0);
+  return 30 + 10 * (slave.level ?? 1) + 3 * (slave.stats.will ?? 0) + (slaveEquipmentEffects(slave).defenseHp ?? 0);
 }
 
 function slaveAttackPower(slave: Slave): number {
@@ -3705,6 +3953,70 @@ export function resolveEndDay(state: GameState) {
       if (occupant.effects.length > 0) {
         occupant.effects = [];
       }
+    }
+  }
+  // Boucles quotidiennes des slaves : tâches, lust des salles de monstres, repos.
+  for (const slave of state.dungeon.slaves.values()) {
+    const room = slave.roomId === null ? undefined : state.dungeon.rooms.get(slave.roomId);
+    const assigned =
+      room !== undefined &&
+      room.occupants.some((occupant) => occupant.kind === 'slave' && occupant.slaveId === slave.id);
+    if (!assigned) {
+      continue;
+    }
+    if (room.kind !== 'slave_room') {
+      // Postée dans une salle de monstres : les créatures s'occupent d'elle toute la nuit.
+      const monster = room.occupants.find((occupant) => occupant.kind === 'monster');
+      if (monster?.kind === 'monster') {
+        const definition = monsters.find((item) => item.id === monster.monsterId);
+        if (definition !== undefined && definition.lustAttack > 0) {
+          slave.lust = Math.min(100, slaveLust(slave) + Math.max(5, Math.round(definition.lustAttack / 2)));
+          addSlaveExperience(slave, 10 + Math.round(5 * slaveLustStage(slave).multiplier));
+          slave.corruption += 1;
+        } else {
+          // Une créature physique — nuit éprouvante.
+          slave.fatigue = Math.min(100, slave.fatigue + 15);
+          if (slave.raidEquipped === true && (slave.raidHp ?? 0) > 0) {
+            slave.raidHp = Math.max(0, (slave.raidHp ?? 0) - 5);
+          }
+        }
+      }
+    } else {
+      const task = slave.task ?? null;
+      if (task === 'entertain-guests' && slave.job === 'courtesan') {
+        const earned = BigInt(80 + 10 * slaveEffectiveCharm(slave));
+        state.services.ledger.apply(state.dungeon, earned, `task:${slave.id}:entertain-guests`);
+        addSlaveExperience(slave, 15);
+        slave.lust = Math.min(100, slaveLust(slave) + 15);
+        slave.fatigue = Math.min(100, slave.fatigue + 10);
+      } else if (task === 'tend-creatures' && slave.job === 'caretaker') {
+        for (const other of state.dungeon.rooms.values()) {
+          for (const occupant of other.occupants) {
+            if (occupant.kind !== 'monster') {
+              continue;
+            }
+            if (occupant.maxHp !== undefined && occupant.hp < occupant.maxHp) {
+              occupant.hp = Math.min(occupant.maxHp, occupant.hp + 10);
+            }
+          }
+        }
+        addSlaveExperience(slave, 12);
+        slave.fatigue = Math.min(100, slave.fatigue + 5);
+      } else if (task === 'repair-traps' && slave.job === 'maintenance') {
+        for (const other of state.dungeon.rooms.values()) {
+          for (const occupant of other.occupants) {
+            if (occupant.kind === 'trap' && !occupant.armed) {
+              occupant.armed = true;
+            }
+          }
+        }
+        addSlaveExperience(slave, 12);
+        slave.fatigue = Math.min(100, slave.fatigue + 5);
+      } else if (task === 'rest' && slave.job === 'idle') {
+        slave.fatigue = Math.max(0, slave.fatigue - 10);
+      }
+      // Le lust retombe pendant la nuit, sauf si une créature s'est occupée d'elle.
+      slave.lust = Math.max(0, slaveLust(slave) - 5);
     }
   }
   const slaveIncomeBonusPercent = [...state.dungeon.slaves.values()].reduce(
@@ -4153,6 +4465,147 @@ export function applyGlobalAction(
     slave.raidHp = maxHp;
     state.dungeon.version += 1;
     return { dungeon: dungeonDto(state) };
+  } else if (actionId === 'train-slave-lust') {
+    const slaveId = payload.slaveId;
+    if (typeof slaveId !== 'string') {
+      throw new TypeError('A slave id is required.');
+    }
+    if (state.activeRaid !== null) {
+      throw new Error('Training is unavailable during an invasion.');
+    }
+    const slave = state.dungeon.slaves.get(slaveId);
+    if (slave === undefined) {
+      throw new Error('Slave not found.');
+    }
+    if (slave.roomId === null) {
+      throw new Error('Assign this slave to a room before training her.');
+    }
+    if (state.dungeon.gold < SLAVE_LUST_TRAIN_COST) {
+      throw new Error('Not enough Gold.');
+    }
+    state.services.ledger.apply(state.dungeon, -SLAVE_LUST_TRAIN_COST, `train-slave-lust:${slave.id}`);
+    const stage = slaveLustStage(slave);
+    const lustGainMultiplier = 1 + (slaveEquipmentEffects(slave).lustGainPercent ?? 0) / 100;
+    const resistance = Math.min(60, slave.obedience * 2);
+    const applied = stage.adjust(SLAVE_LUST_TRAIN_AMOUNT * lustGainMultiplier, resistance);
+    slave.lust = Math.min(100, slaveLust(slave) + applied);
+    const newStage = slaveLustStage(slave);
+    addSlaveExperience(slave, Math.round(SLAVE_LUST_TRAIN_XP * newStage.multiplier));
+    if (newStage.stage === 'horny' || newStage.stage === 'edging') {
+      slave.charm += 1;
+    }
+    if (newStage.stage === 'edging' || newStage.stage === 'broken') {
+      slave.corruption += 1;
+    }
+    if (newStage.stage === 'broken') {
+      slave.obedience = Math.max(0, slave.obedience - 1);
+      slave.fatigue = Math.min(100, slave.fatigue + 15);
+    } else {
+      slave.fatigue = Math.min(100, slave.fatigue + 10);
+    }
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  } else if (actionId === 'assign-slave-task') {
+    const slaveId = payload.slaveId;
+    const taskId = payload.taskId;
+    if (typeof slaveId !== 'string' || typeof taskId !== 'string') {
+      throw new TypeError('A slave and a task are required.');
+    }
+    if (state.activeRaid !== null) {
+      throw new Error('Tasks cannot change during an invasion.');
+    }
+    const slave = state.dungeon.slaves.get(slaveId);
+    if (slave === undefined) {
+      throw new Error('Slave not found.');
+    }
+    const task = SLAVE_TASKS[slave.job].find((item) => item.id === taskId);
+    if (task === undefined) {
+      throw new Error('This task does not match her current duty.');
+    }
+    slave.task = taskId;
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  } else if (actionId === 'give-slave-item') {
+    const slaveId = payload.slaveId;
+    const itemId = payload.itemId;
+    if (typeof slaveId !== 'string' || typeof itemId !== 'string') {
+      throw new TypeError('A slave and an item are required.');
+    }
+    if (state.activeRaid !== null) {
+      throw new Error('Equipment cannot change during an invasion.');
+    }
+    const slave = state.dungeon.slaves.get(slaveId);
+    if (slave === undefined) {
+      throw new Error('Slave not found.');
+    }
+    const item = itemFor(itemId);
+    if (item === undefined) {
+      throw new Error('Unknown item.');
+    }
+    const equipment = slave.equipment ?? [];
+    if (equipment.includes(itemId)) {
+      throw new Error('This slave already wears this item.');
+    }
+    if (equipment.length >= MAX_SLAVE_EQUIPPED) {
+      throw new Error(`A slave can wear at most ${MAX_SLAVE_EQUIPPED} items.`);
+    }
+    if (state.dungeon.gold < BigInt(item.cost)) {
+      throw new Error('Not enough Gold.');
+    }
+    state.services.ledger.apply(state.dungeon, -BigInt(item.cost), `give-item:${slave.id}:${itemId}`);
+    slave.equipment = [...equipment, itemId];
+    if (slave.raidEquipped === true) {
+      slave.raidMaxHp = slaveMaxHp(slave);
+      slave.raidHp = Math.min(slave.raidHp ?? slave.raidMaxHp, slave.raidMaxHp);
+    }
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  } else if (actionId === 'remove-slave-item') {
+    const slaveId = payload.slaveId;
+    const itemId = payload.itemId;
+    if (typeof slaveId !== 'string' || typeof itemId !== 'string') {
+      throw new TypeError('A slave and an item are required.');
+    }
+    if (state.activeRaid !== null) {
+      throw new Error('Equipment cannot change during an invasion.');
+    }
+    const slave = state.dungeon.slaves.get(slaveId);
+    if (slave === undefined) {
+      throw new Error('Slave not found.');
+    }
+    const equipment = slave.equipment ?? [];
+    if (!equipment.includes(itemId)) {
+      throw new Error('This slave does not wear this item.');
+    }
+    slave.equipment = equipment.filter((id) => id !== itemId);
+    if (slave.raidEquipped === true) {
+      slave.raidMaxHp = slaveMaxHp(slave);
+      slave.raidHp = Math.min(slave.raidHp ?? slave.raidMaxHp, slave.raidMaxHp);
+    }
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  } else if (actionId === 'recall-slave') {
+    const slaveId = payload.slaveId;
+    if (typeof slaveId !== 'string') {
+      throw new TypeError('A slave id is required.');
+    }
+    if (state.activeRaid !== null) {
+      throw new Error('Slaves cannot be recalled during an invasion.');
+    }
+    const slave = state.dungeon.slaves.get(slaveId);
+    if (slave === undefined) {
+      throw new Error('Slave not found.');
+    }
+    const postedRoom = slave.roomId === null ? undefined : state.dungeon.rooms.get(slave.roomId);
+    if (postedRoom === undefined || postedRoom.kind === 'slave_room') {
+      throw new Error('This slave is not posted in a dungeon floor.');
+    }
+    postedRoom.occupants = postedRoom.occupants.filter(
+      (occupant) => !(occupant.kind === 'slave' && occupant.slaveId === slaveId),
+    );
+    slave.roomId = null;
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
   } else if (actionId === 'hold-scene') {
     const slaveId = payload.slaveId;
     const sceneId = payload.sceneId;
@@ -4315,6 +4768,12 @@ export function actionIdFrom(value: string): RoomActionId {
     case 'place-trap':
     case 'place-monster':
     case 'train-slave':
+    case 'train-slave-lust':
+    case 'post-slave':
+    case 'recall-slave':
+    case 'train-monster':
+    case 'evolve-monster':
+    case 'recover-slave':
       return value;
     default:
       throw new Error(`Unknown room action "${value}".`);
