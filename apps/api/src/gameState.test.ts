@@ -504,12 +504,14 @@ describe('character management', () => {
       level: 1,
       experience: 0,
       experienceToNextLevel: 100,
-      statPoints: 0,
+      statPoints: 10,
       skillPoints: 0,
       portrait: { id: null, url: null },
     });
-    expect(hero.stats.map((stat) => stat.id)).toEqual(['might', 'cunning', 'arcane']);
-    expect(hero.stats.every((stat) => stat.value === 2)).toBe(true);
+    expect(hero.stats.map((stat) => stat.id)).toEqual([
+      'strength', 'magic', 'espionage', 'craft', 'diplomacy', 'command',
+    ]);
+    expect(hero.stats.every((stat) => stat.value === 8)).toBe(true);
     expect(hero.portraits).toHaveLength(3);
     expect(hero.portraits.map((portrait) => portrait.id)).toEqual([
       'warden',
@@ -546,9 +548,9 @@ describe('character management', () => {
   it('grants stat and skill points on level up and allocates them to stats', () => {
     const state = createGameState();
     startReadyGame(state);
-    expect(() => applyGlobalAction(state, 'allocate-stat', { stat: 'might' })).toThrow(
-      'No Stat Points are available. Level up to gain more.',
-    );
+    applyGlobalAction(state, 'allocate-stat', { stat: 'strength' });
+    expect(state.player.stats.strength).toBe(9);
+    expect(state.player.statPoints).toBe(9);
 
     state.player.experience = 90;
     resolveEndDay(state);
@@ -559,15 +561,15 @@ describe('character management', () => {
 
     expect(dungeonDto(state).hero).toMatchObject({
       level: 2,
-      statPoints: 2,
+      statPoints: 11,
       skillPoints: 1,
     });
-    const mightAction = requireValue(
-      dungeonDto(state).hero?.stats.find((stat) => stat.id === 'might'),
+    const strengthAction = requireValue(
+      dungeonDto(state).hero?.stats.find((stat) => stat.id === 'strength'),
     ).action;
-    applyGlobalAction(state, mightAction.id, mightAction.payload);
-    expect(state.player.stats.might).toBe(3);
-    expect(state.player.statPoints).toBe(1);
+    applyGlobalAction(state, strengthAction.id, strengthAction.payload);
+    expect(state.player.stats.strength).toBe(10);
+    expect(state.player.statPoints).toBe(10);
     expect(() => applyGlobalAction(state, 'allocate-stat', { stat: 'charisma' })).toThrow(
       'Choose a valid stat to improve.',
     );
@@ -631,7 +633,7 @@ describe('character management', () => {
     const captureState = createGameState();
     startReadyGame(captureState);
     captureState.player.level = 2;
-    captureState.player.stats.cunning = 4;
+    captureState.player.stats.espionage = 10;
     captureState.player.skillPoints = 3;
     applyGlobalAction(captureState, 'unlock-skill', { skillId: 'hunters-instinct' });
     applyGlobalAction(captureState, 'upgrade-skill', { skillId: 'hunters-instinct' });
@@ -788,7 +790,9 @@ describe('character management', () => {
     const state = createGameState();
     startReadyGame(state);
     state.player.level = 5;
-    state.player.stats = { might: 4, cunning: 3, arcane: 5 };
+    state.player.stats = {
+      strength: 10, magic: 11, espionage: 9, craft: 8, diplomacy: 8, command: 8,
+    };
     state.player.statPoints = 2;
     state.player.skillPoints = 1;
     state.player.skills = { 'iron-logistics': 2 };
@@ -806,7 +810,9 @@ describe('character management', () => {
       portraitId: 'warden',
       spellRanks: { 'ember-bolt': 2 },
     });
-    expect(restored.player.stats).toEqual({ might: 4, cunning: 3, arcane: 5 });
+    expect(restored.player.stats).toEqual({
+      strength: 10, magic: 11, espionage: 9, craft: 8, diplomacy: 8, command: 8,
+    });
 
     const legacy = JSON.parse(exportSave(state)) as Record<string, unknown>;
     const legacyPlayer = legacy.player as Record<string, unknown>;
@@ -822,7 +828,9 @@ describe('character management', () => {
       delete legacyPlayer[field];
     }
     const migrated = restoreSave(createGameState(), JSON.stringify(legacy));
-    expect(migrated.player.stats).toEqual({ might: 2, cunning: 2, arcane: 2 });
+    expect(migrated.player.stats).toEqual({
+      strength: 8, magic: 8, espionage: 8, craft: 8, diplomacy: 8, command: 8,
+    });
     expect(migrated.player.statPoints).toBe(0);
     expect(migrated.player.skillPoints).toBe(0);
     expect(migrated.player.skills).toEqual({});
@@ -850,7 +858,7 @@ describe('raider and slave character sheets', () => {
     expect(captured.charmed).toBe(false);
     expect(captured.archetype).toBeTruthy();
     expect(captured.portrait).toBeTruthy();
-    expect(captured.level).toBeGreaterThanOrEqual(2);
+    expect(captured.level).toBe(1);
     expect(captured.physicalTraits.length).toBeGreaterThanOrEqual(1);
     expect(captured.kinks.length).toBeGreaterThanOrEqual(1);
     expect(captured.turnOffs.length).toBeGreaterThanOrEqual(1);
