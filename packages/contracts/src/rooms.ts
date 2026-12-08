@@ -312,6 +312,7 @@ export interface DungeonSummaryDto {
   mana?: number;
   day?: number;
   threat?: number;
+  searchHeat?: number;
   difficulty?: 'casual' | 'normal' | 'brutal';
   reputationGoal?: number;
   rank?: number;
@@ -333,6 +334,7 @@ export interface DungeonSummaryDto {
     statPoints: number;
     skillPoints: number;
     stats: HeroStatDto[];
+    affinities: Array<{ id: 'ESP' | 'ESE' | 'TRA'; value: number }>;
     skills: HeroSkillDto[];
     equipment: HeroEquipmentDto[];
     portrait: {
@@ -356,7 +358,7 @@ export interface DungeonSummaryDto {
 
 export type HeroClassId = 'warden' | 'arcanist' | 'tactician';
 
-export type HeroStatId = 'might' | 'cunning' | 'arcane';
+export type HeroStatId = 'strength' | 'magic' | 'espionage' | 'craft' | 'diplomacy' | 'command';
 
 export interface HeroStatDto {
   id: HeroStatId;

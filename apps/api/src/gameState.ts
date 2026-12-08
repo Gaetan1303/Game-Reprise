@@ -72,6 +72,22 @@ import {
   type Slave,
   type SlaveJob,
 } from '../../../packages/domain/src/models.js';
+import {
+  AFFINITY_IDS,
+  PRIMARY_STAT_CREATION_MAX,
+  PRIMARY_STAT_CREATION_POINTS,
+  PRIMARY_STAT_DEFINITIONS,
+  PRIMARY_STAT_IDS,
+  PRIMARY_STAT_BASE,
+  defaultAffinities,
+  defaultPrimaryStats,
+  normalizeAffinities,
+  normalizePrimaryStats,
+  type Affinities,
+  type PrimaryStatId,
+  type PrimaryStats,
+} from '../../../packages/domain/src/stats.js';
+import { invasionThreatBudget, maxRaiderLevel } from '../../../packages/domain/src/invasion.js';
 import { createOccupantPolicies } from '../../../packages/domain/src/occupants.js';
 import {
   DayEconomyService,
@@ -101,7 +117,7 @@ export const MAX_PLAYER_LEVEL = 20;
 export const MAX_PREPARED_SPELLS = 4;
 export const MAX_EQUIPPED_SKILLS = 3;
 export const MAX_SPELL_RANK = 3;
-export const BASE_STAT_VALUE = 2;
+export const BASE_STAT_VALUE = PRIMARY_STAT_BASE;
 export const STAT_POINTS_PER_LEVEL = 2;
 export const SKILL_POINTS_PER_LEVEL = 1;
 const SPELL_UPGRADE_COST = 250n;
@@ -356,13 +372,8 @@ interface DungeonFloorSlot {
   requiredRank: number;
 }
 
-type HeroStatId = 'might' | 'cunning' | 'arcane';
-
-interface PlayerStats {
-  might: number;
-  cunning: number;
-  arcane: number;
-}
+type HeroStatId = PrimaryStatId;
+type PlayerStats = PrimaryStats;
 
 interface HeroBonus {
   upkeepDiscountPercent: number;
@@ -383,6 +394,7 @@ interface PlayerResources {
   energy: number;
   mana: number;
   stats: PlayerStats;
+  affinities: Affinities;
   statPoints: number;
   skillPoints: number;
   skills: Record<string, number>;
@@ -393,23 +405,7 @@ interface PlayerResources {
   spellRanks: Record<string, number>;
 }
 
-const STAT_DEFINITIONS: ReadonlyArray<{ id: HeroStatId; label: string; description: string }> = [
-  {
-    id: 'might',
-    label: 'Might',
-    description: `Shadow Strike deals ${MIGHT_SHADOW_STRIKE_BONUS} more damage per point above ${BASE_STAT_VALUE}.`,
-  },
-  {
-    id: 'cunning',
-    label: 'Cunning',
-    description: `Captures grant ${CUNNING_CAPTURE_EXPERIENCE_BONUS_PERCENT}% more experience per point above ${BASE_STAT_VALUE}.`,
-  },
-  {
-    id: 'arcane',
-    label: 'Arcane',
-    description: `Spells are ${ARCANE_SPELL_MAGNITUDE_BONUS_PERCENT}% stronger per point above ${BASE_STAT_VALUE}.`,
-  },
-];
+const STAT_DEFINITIONS: ReadonlyArray<{ id: HeroStatId; label: string; description: string }> = PRIMARY_STAT_IDS.map((id) => ({ id, ...PRIMARY_STAT_DEFINITIONS[id] }));
 
 interface MarketSlaveOffer {
   id: string;
@@ -427,6 +423,8 @@ export interface GameState {
   day: number;
   reputationGoal: number;
   threat: number;
+  /** Persistent external attention; distinct from immediate threat and reputation. */
+  searchHeat: number;
   rank: number;
   difficulty: 'casual' | 'normal' | 'brutal';
   dayEvent: DayEventDef | null;
@@ -498,6 +496,7 @@ interface ActiveRaid {
   demonAlly: DemonAlly | null;
   demonSummoned: boolean;
   raiderProfileId: string;
+  raiderLevel: number;
   allies: RaidActor[];
 }
 
@@ -634,8 +633,9 @@ export function createGameState(): GameState {
       le: 1,
       energy: 1,
       mana: 3,
-      stats: { might: BASE_STAT_VALUE, cunning: BASE_STAT_VALUE, arcane: BASE_STAT_VALUE },
-      statPoints: 0,
+      stats: defaultPrimaryStats(),
+      affinities: defaultAffinities(),
+      statPoints: PRIMARY_STAT_CREATION_POINTS,
       skillPoints: 0,
       skills: {},
       equippedSkillIds: [],
@@ -647,6 +647,7 @@ export function createGameState(): GameState {
     day: 1,
     reputationGoal: 200,
     threat: 0,
+    searchHeat: 0,
     rank: 1,
     difficulty: 'normal',
     dayEvent: null,
@@ -715,6 +716,7 @@ interface SaveSnapshot {
   day: number;
   reputationGoal: number;
   threat: number;
+  searchHeat?: number;
   rank: number;
   difficulty: GameState['difficulty'];
   dayEvent: DayEventDef | null;
@@ -745,15 +747,6 @@ function isInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value);
 }
 
-function isPlayerStats(value: unknown): value is PlayerStats {
-  return (
-    isRecord(value) &&
-    isInteger(value.might) &&
-    isInteger(value.cunning) &&
-    isInteger(value.arcane)
-  );
-}
-
 function isRankRecord(value: unknown): value is Record<string, number> {
   return (
     isRecord(value) &&
@@ -780,9 +773,9 @@ function normalizePlayer(value: PlayerResources): PlayerResources {
   }
   return {
     ...value,
-    stats: isPlayerStats(value.stats)
-      ? value.stats
-      : { might: BASE_STAT_VALUE, cunning: BASE_STAT_VALUE, arcane: BASE_STAT_VALUE },
+    // v1 saves used might/cunning/arcane. The normalizers perform the idempotent mapping.
+    stats: normalizePrimaryStats(value.stats),
+    affinities: normalizeAffinities(value.affinities),
     statPoints: isInteger(value.statPoints) && value.statPoints >= 0 ? value.statPoints : 0,
     skillPoints: isInteger(value.skillPoints) && value.skillPoints >= 0 ? value.skillPoints : 0,
     skills: isRankRecord(value.skills) ? value.skills : {},
@@ -863,6 +856,7 @@ export function exportSave(state: GameState): string {
     day: state.day,
     reputationGoal: state.reputationGoal,
     threat: state.threat,
+    searchHeat: state.searchHeat,
     rank: state.rank,
     difficulty: state.difficulty,
     dayEvent: state.dayEvent,
@@ -968,6 +962,9 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.day = snapshot.day;
   state.reputationGoal = snapshot.reputationGoal;
   state.threat = snapshot.threat;
+  state.searchHeat = typeof snapshot.searchHeat === 'number'
+    ? Math.max(0, Math.min(4, Math.floor(snapshot.searchHeat)))
+    : 0;
   state.rank = snapshot.rank;
   state.difficulty = snapshot.difficulty;
   state.dayEvent = snapshot.dayEvent;
@@ -1272,7 +1269,7 @@ function heroUpkeepDiscountPercent(state: GameState): number {
 function heroCaptureExperienceBonusPercent(state: GameState): number {
   const classBonus = heroClassFor(state.player.classId).captureExperienceBonusPercent;
   const cunningBonus =
-    Math.max(0, state.player.stats.cunning - BASE_STAT_VALUE) *
+    Math.max(0, state.player.stats.espionage - BASE_STAT_VALUE) *
     CUNNING_CAPTURE_EXPERIENCE_BONUS_PERCENT;
   return classBonus + cunningBonus + heroBonus(state).captureExperienceBonusPercent +
     heroEquipmentBonus(state).captureExperienceBonusPercent;
@@ -1297,7 +1294,7 @@ function spellRankFor(state: GameState, spellId: string): number {
 function spellMagnitudeBonusPercent(state: GameState, spellId: string): number {
   const rankBonus = (spellRankFor(state, spellId) - 1) * SPELL_RANK_MAGNITUDE_BONUS_PERCENT;
   const arcaneBonus =
-    Math.max(0, state.player.stats.arcane - BASE_STAT_VALUE) *
+    Math.max(0, state.player.stats.magic - BASE_STAT_VALUE) *
     ARCANE_SPELL_MAGNITUDE_BONUS_PERCENT;
   const classBonus = heroClassFor(state.player.classId).spellMagnitudePercent;
   const skillBonus = heroBonus(state).spellMagnitudePercent;
@@ -1307,7 +1304,7 @@ function spellMagnitudeBonusPercent(state: GameState, spellId: string): number {
 
 function shadowStrikeDamage(state: GameState): number {
   const mightBonus =
-    Math.max(0, state.player.stats.might - BASE_STAT_VALUE) * MIGHT_SHADOW_STRIKE_BONUS;
+    Math.max(0, state.player.stats.strength - BASE_STAT_VALUE) * MIGHT_SHADOW_STRIKE_BONUS;
   const classBonus = heroClassFor(state.player.classId).shadowStrikeDamagePercent;
   const skillBonus = heroBonus(state).shadowStrikeDamagePercent;
   const damage = Math.floor(
@@ -1470,6 +1467,7 @@ function heroDto(state: GameState) {
         { stat: definition.id },
       ),
     })),
+    affinities: AFFINITY_IDS.map((id) => ({ id, value: state.player.affinities[id] })),
     skills: skills.map((skill) => heroSkillDto(state, skill.id)),
     equipment: equipment.map((item) => {
       const compatible = item.classId === state.player.classId;
@@ -1606,6 +1604,7 @@ export function dungeonDto(state: GameState) {
     hero: heroDto(state),
     day: state.day,
     threat: state.threat,
+    searchHeat: state.searchHeat,
     rank: state.rank,
     difficulty: state.difficulty,
     event: state.dayEvent === null
@@ -2999,14 +2998,20 @@ function createRaider(state: GameState, active: ActiveRaid): void {
   if (profile === undefined) {
     throw new Error('No raider profiles are available.');
   }
+  const budget = invasionThreatBudget({ playerLevel: state.player.level, difficulty: state.difficulty, searchHeat: state.searchHeat });
+  const maxLevel = Math.min(maxRaiderLevel(state.player.level, 20), Math.max(1, Math.floor(budget / active.raiderCount)));
+  // Content currently exposes only level-one Raider profiles. Keep the generated level
+  // explicit so future levelled profiles must pass this server-side cap.
+  active.raiderLevel = Math.min(1, maxLevel);
   const healthVariancePercent = 90 + Math.floor(active.rng.next() * 21);
   const hp = Math.floor(
-    profile.hp * healthVariancePercent * active.raiderHealthPercent / 10_000,
+    profile.hp * (100 + (active.raiderLevel - 1) * 10) * healthVariancePercent * active.raiderHealthPercent / 1_000_000,
   );
   active.raid = createRaidState(state.floorRoomIds, hp, state.player.name);
   active.raid.demonAlly = active.demonAlly;
   active.raid.allies = active.allies;
   identifyRaider(active, profileIndex);
+  active.raid.raider.damage += active.raiderLevel - 1;
   active.raid.spells = spells.filter((spell) => state.preparedSpellIds.has(spell.id));
   active.domination = null;
   active.dominationResult = null;
@@ -3181,6 +3186,9 @@ function advanceRaider(state: GameState, active: ActiveRaid): void {
   state.player.energy = Math.min(10, state.player.energy + heroEnergyPerNight(state));
   state.player.mana = Math.min(10, state.player.mana + 1 + heroManaPerNight(state));
   state.threat = Math.max(0, Math.min(100, state.threat + active.raiderCount - active.defeated));
+  // Escaped witnesses leave traces; a quiet, fully contained night lets attention cool.
+  const escapedRaiders = Math.max(0, active.raiderCount - active.defeated - active.captured);
+  state.searchHeat = Math.max(0, Math.min(4, state.searchHeat + escapedRaiders - (escapedRaiders === 0 ? 1 : 0)));
   state.dungeon.reputation = Math.max(0, Math.min(500, state.dungeon.reputation + reputationChange));
   state.rank = state.dungeon.reputation >= 200 ? 2 : 1;
   state.reputationGoal = state.rank === 1 ? 200 : 500;
@@ -3868,6 +3876,11 @@ function startNightRaid(state: GameState): ActiveRaid {
     throw new Error('A daily event must be selected before the night raid starts.');
   }
   const difficulty = DIFFICULTY_SETTINGS[state.difficulty];
+  const budget = invasionThreatBudget({
+    playerLevel: state.player.level,
+    difficulty: state.difficulty,
+    searchHeat: state.searchHeat,
+  });
   const raiderCount = Math.max(
     1,
     Math.min(
@@ -3876,6 +3889,7 @@ function startNightRaid(state: GameState): ActiveRaid {
         Math.floor(state.dungeon.reputation / 100) +
         Math.floor(state.threat / 35) +
         difficulty.extraRaiders,
+        budget,
     ),
   );
   const raiderHealthPercent = difficulty.raiderHealthPercent * dayEvent.raiderHealthPercent / 100;
@@ -3908,6 +3922,7 @@ function startNightRaid(state: GameState): ActiveRaid {
     demonAlly: state.pendingDemon,
     demonSummoned: state.pendingDemon !== null,
     raiderProfileId: '',
+    raiderLevel: 1,
     allies: equippedSlaveAllies(state),
   };
   createRaider(state, active);
@@ -4300,13 +4315,17 @@ export function applyGlobalAction(
     }
   } else if (actionId === 'allocate-stat') {
     const stat = payload.stat;
-    if (stat !== 'might' && stat !== 'cunning' && stat !== 'arcane') {
+    if (typeof stat !== 'string' || !PRIMARY_STAT_IDS.includes(stat as HeroStatId)) {
       throw new TypeError('Choose a valid stat to improve.');
     }
     if (state.player.statPoints < 1) {
       throw new Error('No Stat Points are available. Level up to gain more.');
     }
-    state.player.stats[stat] += 1;
+    const statId = stat as HeroStatId;
+    if (state.player.stats[statId] >= PRIMARY_STAT_CREATION_MAX && state.player.level === 1) {
+      throw new Error(`Creation values cannot exceed ${PRIMARY_STAT_CREATION_MAX}.`);
+    }
+    state.player.stats[statId] += 1;
     state.player.statPoints -= 1;
   } else if (actionId === 'unlock-skill' || actionId === 'upgrade-skill') {
     const skillId = payload.skillId;
