@@ -9,6 +9,7 @@ import { createActionControls } from './ui/action-controls.js';
 import { createConfirmDialog, createToastHost } from './ui/feedback.js';
 import { createGameApi, DUNGEON_ID } from './game-api.js';
 import { createCombatRenderer } from './ui/combat.js';
+import { createNarrativeOverlay } from './ui/narrative.js';
 
 let selectedDungeonRoomId = null;
 const {
@@ -34,6 +35,8 @@ const roomDetail = globalThis.document.querySelector('#room-detail');
 
 const toast = createToastHost();
 const confirmDialog = createConfirmDialog();
+const narrative = createNarrativeOverlay({ createElement });
+globalThis.document.body.append(narrative.root);
 
 function showToast(message, kind = 'success') {
   toast.show(message, kind);
@@ -1553,6 +1556,14 @@ async function refresh() {
       dungeon.raid?.battle !== null &&
       dungeon.raid?.battle !== undefined,
   );
+  narrative.update({
+    view: dungeon.view,
+    setupComplete: dungeon.view !== 'starter-setup',
+    day: dungeon.day,
+    battle: dungeon.raid?.battle ?? null,
+    trapEncounter: dungeon.raid?.trapEncounter ?? null,
+    capturePending: dungeon.capturePending,
+  });
 }
 
 globalThis.document.querySelector('#close-room-dialog').addEventListener('click', () => {

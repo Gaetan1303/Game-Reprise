@@ -3670,3 +3670,76 @@ dialog::backdrop {
     min-height: 56px;
   }
 }
+
+.narrative-overlay {
+  bottom: 18px;
+  display: flex;
+  justify-content: flex-end;
+  left: 18px;
+  pointer-events: none;
+  position: fixed;
+  right: 18px;
+  top: 18px;
+  z-index: 90;
+}
+
+.narrative-panel {
+  backdrop-filter: blur(4px);
+  background: rgba(24, 19, 28, 0.94);
+  border: 1px solid #703b66;
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  bottom: 18px;
+  left: auto;
+  margin: 0;
+  max-width: 460px;
+  padding: 16px 18px;
+  pointer-events: auto;
+  position: absolute;
+  right: 18px;
+  top: auto;
+  width: min(460px, calc(100vw - 36px));
+}
+
+.narrative-speaker {
+  color: #c98fb8;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  margin: 0 0 4px;
+  text-transform: uppercase;
+}
+
+.narrative-title {
+  color: #f0edf5;
+  font-size: 1.02rem;
+  margin: 0 0 10px;
+}
+
+.narrative-body {
+  color: #d8d2de;
+  display: grid;
+  font-size: 0.88rem;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.narrative-line {
+  margin: 0;
+}
+
+.narrative-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.narrative-continue {
+  background: #703b66;
+  border-color: #9e638e;
+  font-weight: 700;
+}
+
+.narrative-skip {
+  background: transparent;
+  color: #b7aeba;
+}
