@@ -504,7 +504,6 @@ interface ActiveRaid {
   demonAlly: DemonAlly | null;
   demonSummoned: boolean;
   raiderProfileId: string;
-  raiderLevel: number;
   allies: RaidActor[];
 }
 
@@ -2871,7 +2870,10 @@ function slaveEffectiveCharm(slave: Slave): number {
 }
 
 function slaveIncomePercent(slave: Slave): number {
-  return slaveEffectPercent(slave, 'incomePercent') + (slaveEquipmentEffects(slave).incomePercent ?? 0);
+  return (
+    slaveEffectPercent(slave, 'incomePercent') +
+    (slaveEquipmentEffects(slave).incomePercent ?? 0)
+  );
 }
 
 function slaveFatigueRecoveryPercent(slave: Slave): number {
