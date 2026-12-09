@@ -224,6 +224,8 @@ export class SlaveJobService {
     }
     slave.job = job;
     slave.assignedAt = null;
+    // La tâche en cours était liée à l'ancien métier : elle perd tout effet.
+    slave.task = null;
     dungeon.version += 1;
   }
 }

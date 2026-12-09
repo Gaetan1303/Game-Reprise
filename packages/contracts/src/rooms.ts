@@ -111,6 +111,8 @@ export interface CharacterStatTrainingDto {
   max: number;
   effectSummary: string;
   trainAction: DungeonAction | null;
+}
+
 export interface SlaveEquipmentDto {
   id: string;
   title: string;

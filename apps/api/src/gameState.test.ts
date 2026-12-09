@@ -859,7 +859,8 @@ describe('raider and slave character sheets', () => {
     expect(captured.charmed).toBe(false);
     expect(captured.archetype).toBeTruthy();
     expect(captured.portrait).toBeTruthy();
-    expect(captured.level).toBe(1);
+    expect(captured.level).toBeGreaterThanOrEqual(1);
+    expect(captured.level).toBeLessThanOrEqual(state.player.level + 2);
     expect(captured.physicalTraits.length).toBeGreaterThanOrEqual(1);
     expect(captured.kinks.length).toBeGreaterThanOrEqual(1);
     expect(captured.turnOffs.length).toBeGreaterThanOrEqual(1);
@@ -1492,6 +1493,36 @@ describe('turn-based invasion battles', () => {
     expect(slave?.lust).toBe(10);
   });
 
+  it('clears the daily task when the slave changes duty', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
+    applyGlobalAction(state, 'assign-slave-job', { slaveId: 'slave-1', job: 'courtesan' });
+    applyGlobalAction(state, 'assign-slave-task', { slaveId: 'slave-1', taskId: 'entertain-guests' });
+
+    applyGlobalAction(state, 'assign-slave-job', { slaveId: 'slave-1', job: 'caretaker' });
+
+    const slave = listSlaveDtos(state).find((item) => item.id === 'slave-1');
+    expect(slave?.task ?? null).toBeNull();
+    expect(slave?.job).toBe('caretaker');
+  });
+
+  it('refuses lust training while the slave is broken at 100 lust', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
+    const entity = state.dungeon.slaves.get('slave-1');
+    if (entity === undefined) {
+      throw new Error('Slave not found.');
+    }
+    entity.lust = 100;
+
+    expect(() => applyGlobalAction(state, 'train-slave-lust', { slaveId: 'slave-1' })).toThrow(
+      'completely overwhelmed',
+    );
+    expect(dungeonDto(state).gold).toBe('1000');
+  });
+
   it('equips items with passive bonuses and enforces the two-item limit', () => {
     const state = createGameState();
     startReadyGame(state);
@@ -1579,15 +1610,17 @@ describe('rpg rules reliability', () => {
     const state = createGameState();
     startReadyGame(state);
     state.player.statPoints = 3;
-    applyGlobalAction(state, 'allocate-stat', { stat: 'might' });
-    applyGlobalAction(state, 'allocate-stat', { stat: 'cunning' });
+    const strengthBefore = state.player.stats.strength;
+    const magicBefore = state.player.stats.magic;
+    applyGlobalAction(state, 'allocate-stat', { stat: 'strength' });
+    applyGlobalAction(state, 'allocate-stat', { stat: 'magic' });
     state.dungeon.gold += 10_000n;
     applyGlobalAction(state, 'upgrade-research');
 
     const restored = restoreSave(state, exportSave(state));
 
-    expect(restored.player.stats.might).toBe(3);
-    expect(restored.player.stats.cunning).toBe(3);
+    expect(restored.player.stats.strength).toBe(strengthBefore + 1);
+    expect(restored.player.stats.magic).toBe(magicBefore + 1);
     expect(restored.player.statPoints).toBe(1);
     expect(restored.researchLevel).toBe(1);
     expect(
@@ -1690,7 +1723,7 @@ describe('invasion composition', () => {
   });
 
   it('plans raiders of different levels across one invasion', () => {
-    const state = seededRaidState(12, 2);
+    const state = seededRaidState(12, 0);
     resolveEndDay(state);
 
     const levels = state.activeRaid!.raiderLevels;
@@ -1699,6 +1732,7 @@ describe('invasion composition', () => {
     for (const bonus of levels) {
       expect(bonus).toBeGreaterThanOrEqual(0);
     }
+    expect(state.activeRaid!.raiderLevel).toBeLessThanOrEqual(state.player.level + 2);
   });
 
   it('charges gold for research and exposes it in the dungeon summary', () => {

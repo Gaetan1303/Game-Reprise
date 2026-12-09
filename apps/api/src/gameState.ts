@@ -26,15 +26,14 @@ import {
   skillById,
   spells,
   traps,
-  MAX_CHARACTER_STAT,
-  resolveEffectValue,
   items,
   itemFor,
   describeItemEffects,
+  MAX_CHARACTER_STAT,
   MAX_SLAVE_EQUIPPED,
   PROLOGUE_FIRST_STEP,
   PROLOGUE_STEPS,
-  type CharacterTraitEffects,
+  resolveEffectValue,
   type CharacterEffectKey,
   type CharacterStatId,
   type DayEventDef,
@@ -289,7 +288,7 @@ const MONSTER_COSTS: Record<string, bigint> = {
   wizard: 500n,
   spider: 800n,
   'tentacle-horror': 900n,
-  incubus: 1200n,
+  incubus: 1_200n,
 };
 const SPELL_COSTS: Record<string, bigint> = {
   'siren-call': 350n,
@@ -431,6 +430,7 @@ export interface GameState {
   researchLevel: number;
   /** Persistent external attention; distinct from immediate threat and reputation. */
   searchHeat: number;
+
   rank: number;
   difficulty: 'casual' | 'normal' | 'brutal';
   dayEvent: DayEventDef | null;
@@ -504,7 +504,6 @@ interface ActiveRaid {
   demonAlly: DemonAlly | null;
   demonSummoned: boolean;
   raiderProfileId: string;
-  raiderLevel: number;
   allies: RaidActor[];
 }
 
@@ -516,10 +515,6 @@ const DIFFICULTY_SETTINGS = {
 
 const MAX_RESEARCH_LEVEL = 3;
 const RESEARCH_LEVEL_COSTS: readonly bigint[] = [1500n, 4000n, 9000n];
-const RAIDER_THREAT_BUDGET_DIVISOR = 20;
-const RAIDER_REPUTATION_BUDGET_DIVISOR = 80;
-const RAIDER_MAX_LEVEL_OVER_PLAYER = 2;
-const RAIDER_LEVEL_HP_BONUS = 10;
 const RAIDER_LEVEL_RESISTANCE_BONUS = 2;
 const RAIDER_MAX_RESISTANCE = 80;
 
@@ -784,14 +779,6 @@ function isRankRecord(value: unknown): value is Record<string, number> {
   );
 }
 
-function isCustomPortraitDataUrl(value: unknown): value is string {
-  return (
-    typeof value === 'string' &&
-    value.length <= 1_000_100 &&
-    /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
-  );
-}
-
 function normalizeSlaveStats(value: unknown): Record<string, number> {
   if (!isRecord(value)) {
     return {};
@@ -825,6 +812,14 @@ function normalizeSlave(slave: Slave): Slave {
     kinks: normalizeSlavePreferences(slave.kinks),
     turnOffs: normalizeSlavePreferences(slave.turnOffs),
   };
+}
+
+function isCustomPortraitDataUrl(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= 1_000_100 &&
+    /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+  );
 }
 
 function normalizePlayer(value: PlayerResources): PlayerResources {
@@ -2053,14 +2048,33 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
     makeAction(
       'train-slave-lust',
       `Train Lust · ${SLAVE_LUST_TRAIN_COST} Gold`,
-      room.occupants.some((occupant) => occupant.kind === 'slave') &&
-        state.activeRaid === null &&
-        state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
-      !room.occupants.some((occupant) => occupant.kind === 'slave')
-        ? 'Assign a slave first.'
-        : state.activeRaid !== null
-          ? 'Training is unavailable during a raid.'
-          : 'Not enough Gold.',
+      (() => {
+        const occupant = room.occupants.find((item) => item.kind === 'slave');
+        if (occupant?.kind !== 'slave') {
+          return false;
+        }
+        const slave = state.dungeon.slaves.get(occupant.slaveId);
+        return (
+          slave !== undefined &&
+          slaveLustStage(slave).stage !== 'broken' &&
+          state.activeRaid === null &&
+          state.dungeon.gold >= SLAVE_LUST_TRAIN_COST
+        );
+      })(),
+      (() => {
+        const occupant = room.occupants.find((item) => item.kind === 'slave');
+        const slave = occupant?.kind === 'slave' ? state.dungeon.slaves.get(occupant.slaveId) : undefined;
+        if (slave === undefined) {
+          return 'Assign a slave first.';
+        }
+        if (slaveLustStage(slave).stage === 'broken') {
+          return 'She is completely overwhelmed — let her lust cool down first.';
+        }
+        if (state.activeRaid !== null) {
+          return 'Training is unavailable during a raid.';
+        }
+        return 'Not enough Gold.';
+      })(),
       (() => {
         const occupant = room.occupants.find((item) => item.kind === 'slave');
         return occupant?.kind === 'slave' ? { slaveId: occupant.slaveId } : undefined;
@@ -2390,12 +2404,17 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
         action: makeDungeonAction(
           'train-slave-lust',
           `LUST · ${title}`,
-          !managementLocked && slave.roomId !== null && state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
+          !managementLocked &&
+            slave.roomId !== null &&
+            slaveLustStage(slave).stage !== 'broken' &&
+            state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
           managementLocked
             ? 'Training is unavailable during an invasion.'
             : slave.roomId === null
               ? 'Assign her to a room first.'
-              : 'Not enough Gold.',
+              : slaveLustStage(slave).stage === 'broken'
+                ? 'She is completely overwhelmed — let her lust cool down first.'
+                : 'Not enough Gold.',
           { slaveId: slave.id, act: id },
         ),
       })),
@@ -2430,12 +2449,15 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
           `Train Lust · ${SLAVE_LUST_TRAIN_COST} Gold`,
           !managementLocked &&
             slave.roomId !== null &&
+            slaveLustStage(slave).stage !== 'broken' &&
             state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
           managementLocked
             ? 'Training is unavailable during an invasion.'
             : slave.roomId === null
               ? 'Assign her to a room first.'
-              : 'Not enough Gold.',
+              : slaveLustStage(slave).stage === 'broken'
+                ? 'She is completely overwhelmed — let her lust cool down first.'
+                : 'Not enough Gold.',
           { slaveId: slave.id },
         ),
         ...(postedInFloor
@@ -2805,12 +2827,14 @@ function slaveCharacterStats(slave: Slave): Partial<Record<CharacterStatId, numb
     }
   }
   return stats;
-function slaveTraitEffects(slave: Slave): CharacterTraitEffects {
-  return aggregateTraitEffects(slave.physicalTraits ?? []);
 }
 
-function slaveSkillEffects(slave: Slave) {
-  return aggregateCharacterSkillEffects(slave.skills ?? {});
+function slaveEffectPercent(slave: Slave, key: CharacterEffectKey): number {
+  return resolveEffectValue(key, {
+    traits: slave.physicalTraits ?? [],
+    skills: slave.skills ?? {},
+    stats: slaveCharacterStats(slave),
+  });
 }
 
 function slaveLust(slave: Slave): number {
@@ -2845,35 +2869,16 @@ function slaveEffectiveCharm(slave: Slave): number {
   return slave.charm + (slaveEquipmentEffects(slave).charm ?? 0);
 }
 
-function slaveTrainingCharmPercent(slave: Slave): number {
-  return slaveTraitEffects(slave).charmTrainingPercent + slaveSkillEffects(slave).charmTrainingPercent;
-}
-
-function slaveEffectPercent(slave: Slave, key: CharacterEffectKey): number {
-  return resolveEffectValue(key, {
-    traits: slave.physicalTraits ?? [],
-    skills: slave.skills ?? {},
-    stats: slaveCharacterStats(slave),
-  });
-}
-
 function slaveIncomePercent(slave: Slave): number {
-  return slaveEffectPercent(slave, 'incomePercent');
-}
-
-function slaveFatigueRecoveryPercent(slave: Slave): number {
-  return slaveEffectPercent(slave, 'fatigueRecoveryPercent');
   return (
-    slaveTraitEffects(slave).incomePercent +
-    slaveSkillEffects(slave).incomePercent +
+    slaveEffectPercent(slave, 'incomePercent') +
     (slaveEquipmentEffects(slave).incomePercent ?? 0)
   );
 }
 
 function slaveFatigueRecoveryPercent(slave: Slave): number {
   return (
-    slaveTraitEffects(slave).fatigueRecoveryPercent +
-    slaveSkillEffects(slave).fatigueRecoveryPercent +
+    slaveEffectPercent(slave, 'fatigueRecoveryPercent') +
     (slaveEquipmentEffects(slave).fatigueRecoveryPercent ?? 0)
   );
 }
@@ -3059,15 +3064,15 @@ function raiderCharacterSheetDto(profileId: string, raiderLevel: number, playerL
   if (sheet === undefined) {
     throw new Error(`No character sheet is defined for raider profile ${profileId}.`);
   }
-  const level = levelOverride ?? sheet.level;
+  const level = Math.min(
+    sheet.level,
+    raiderLevel,
+    maxRaiderLevel(playerLevel, MAX_PLAYER_LEVEL),
+  );
   const archetype = archetypes.find((item) => item.id === sheet.archetypeId);
   return {
     archetype: archetype?.title ?? null,
-    level: Math.min(
-      sheet.level,
-      raiderLevel,
-      maxRaiderLevel(playerLevel, MAX_PLAYER_LEVEL),
-    ),
+    level,
     experience: sheet.experience,
     experienceToNextLevel: characterExperienceToNextLevel(level),
     trainingPoints: 0,
@@ -3191,29 +3196,9 @@ function createRaider(state: GameState, active: ActiveRaid): void {
   if (profile === undefined) {
     throw new Error('No raider profiles are available.');
   }
-  const sheet = raiderSheetFor(profile.id);
-  if (sheet === undefined) {
-    throw new Error(`No character sheet is defined for raider profile ${profile.id}.`);
-  }
+  const maxLevel = maxRaiderLevel(state.player.level, MAX_PLAYER_LEVEL);
   const levelBonus = active.raiderLevels[active.raiderIndex] ?? 0;
-  const maxLevel = state.player.level + RAIDER_MAX_LEVEL_OVER_PLAYER;
-  active.raiderLevel = Math.max(1, Math.min(maxLevel, sheet.level + levelBonus));
-  const combat = characterStatCombatBonuses(sheet.stats);
-  const healthVariancePercent = 90 + Math.floor(active.rng.next() * 21);
-  const hp = Math.floor(
-    profile.hp * healthVariancePercent * active.raiderHealthPercent / 10_000,
-  ) +
-    combat.maxHp +
-    RAIDER_LEVEL_HP_BONUS * levelBonus;
-  active.raid = createRaidState(state.floorRoomIds, hp, state.player.name);
-  active.raid.demonAlly = active.demonAlly;
-  active.raid.allies = active.allies;
-  identifyRaider(active, profileIndex, levelBonus);
-  const budget = invasionThreatBudget({ playerLevel: state.player.level, difficulty: state.difficulty, searchHeat: state.searchHeat });
-  const maxLevel = Math.min(maxRaiderLevel(state.player.level, 20), Math.max(1, Math.floor(budget / active.raiderCount)));
-  // Content currently exposes only level-one Raider profiles. Keep the generated level
-  // explicit so future levelled profiles must pass this server-side cap.
-  active.raiderLevel = Math.min(1, maxLevel);
+  active.raiderLevel = Math.max(1, Math.min(maxLevel, 1 + levelBonus));
   const healthVariancePercent = 90 + Math.floor(active.rng.next() * 21);
   const hp = Math.floor(
     profile.hp * (100 + (active.raiderLevel - 1) * 10) * healthVariancePercent * active.raiderHealthPercent / 1_000_000,
@@ -3221,8 +3206,7 @@ function createRaider(state: GameState, active: ActiveRaid): void {
   active.raid = createRaidState(state.floorRoomIds, hp, state.player.name);
   active.raid.demonAlly = active.demonAlly;
   active.raid.allies = active.allies;
-  identifyRaider(active, profileIndex);
-  active.raid.raider.damage += active.raiderLevel - 1;
+  identifyRaider(active, profileIndex, levelBonus);
   active.raid.spells = spells.filter((spell) => state.preparedSpellIds.has(spell.id));
   active.domination = null;
   active.dominationResult = null;
@@ -4142,6 +4126,7 @@ function startNightRaid(state: GameState): ActiveRaid {
     playerLevel: state.player.level,
     difficulty: state.difficulty,
     searchHeat: state.searchHeat,
+    researchLevel: state.researchLevel,
   });
   const raiderCount = Math.max(
     1,
@@ -4166,13 +4151,7 @@ function startNightRaid(state: GameState): ActiveRaid {
     raid,
     raiderCount,
     raiderIndex: 0,
-    raiderLevels: planRaiderLevelBonuses(
-      raiderCount,
-      Math.floor(state.threat / RAIDER_THREAT_BUDGET_DIVISOR) +
-        Math.floor(state.dungeon.reputation / RAIDER_REPUTATION_BUDGET_DIVISOR) +
-        state.researchLevel * 2 +
-        difficulty.extraRaiders,
-    ),
+    raiderLevels: planRaiderLevelBonuses(raiderCount, Math.max(0, budget - raiderCount)),
     raiderLevel: 1,
     defeated: 0,
     captured: 0,
@@ -4192,7 +4171,6 @@ function startNightRaid(state: GameState): ActiveRaid {
     demonAlly: state.pendingDemon,
     demonSummoned: state.pendingDemon !== null,
     raiderProfileId: '',
-    raiderLevel: 1,
     allies: equippedSlaveAllies(state),
   };
   createRaider(state, active);
@@ -4771,6 +4749,9 @@ export function applyGlobalAction(
     }
     if (state.dungeon.gold < SLAVE_LUST_TRAIN_COST) {
       throw new Error('Not enough Gold.');
+    }
+    if (slaveLustStage(slave).stage === 'broken') {
+      throw new Error('She is completely overwhelmed — let her lust cool down first.');
     }
     state.services.ledger.apply(state.dungeon, -SLAVE_LUST_TRAIN_COST, `train-slave-lust:${slave.id}`);
     const stage = slaveLustStage(slave);
