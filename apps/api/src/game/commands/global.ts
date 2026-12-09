@@ -1,0 +1,226 @@
+import type { GameState } from '../state/types.js';
+import {
+  advanceRaid,
+  resolveBattleEndTurn,
+  continueRaid,
+  castRaidSpell,
+  shadowStrike,
+  applyBattleCommand,
+} from './raid.js';
+import { resolveCapture, performDomination } from './capture.js';
+import { dungeonDto } from '../dto/dungeon.js';
+import { resolveEndDay } from '../systems/endDay.js';
+import { PROLOGUE_STEPS, PROLOGUE_FIRST_STEP } from '../../../../../packages/content/src/index.js';
+import {
+  setNarrativeStep,
+  setStoryFlag,
+  PROLOGUE_COMPLETED_FLAG,
+  TUTORIAL_SKIPPED_FLAG,
+  hasStoryFlag,
+} from '../systems/narrative.js';
+import { hasStarterDefenses } from '../state/rooms.js';
+import { updateHero } from '../systems/hero.js';
+import { dispatchCommand } from './commandRouter.js';
+import { gamePhaseOf } from '../lifecycle/gamePhase.js';
+import {
+  editLayoutCommand,
+  setHeroCommand,
+  openHeroCommand,
+  openDungeonManagerCommand,
+  enterTownLocationCommand,
+  backToTownCommand,
+  openRaidDiaryCommand,
+  mainMenuCommand,
+  quickMenuCommand,
+} from './navigation.js';
+import { purchaseMarketSlaveCommand, purchaseSpellCommand, purchaseTreasureCommand } from './market.js';
+import {
+  togglePreparedSpellCommand,
+  allocateStatCommand,
+  unlockSkillCommand,
+  equipSkillCommand,
+  equipEquipmentCommand,
+  setPortraitCommand,
+  upgradeSpellCommand,
+} from './hero.js';
+import {
+  assignSlaveJobCommand,
+  toggleSlaveRaidCommand,
+  recoverSlaveCommand,
+  trainSlaveLustCommand,
+  assignSlaveTaskCommand,
+} from './characterCare.js';
+import { giveSlaveItemCommand, removeSlaveItemCommand } from './inventory.js';
+import {
+  recallSlaveCommand,
+  holdSceneCommand,
+  trainSlaveSkillCommand,
+  trainSlaveStatCommand,
+} from './characterTraining.js';
+import { upgradeResearchCommand, buildAmenityCommand, backToAmenitiesCommand } from './dungeon.js';
+import { constructBuildingCommand, craftItemCommand } from './workshop.js';
+
+type RaidCommand = (
+  state: GameState,
+  payload: Readonly<Record<string, unknown>>,
+) => ReturnType<typeof advanceRaid> | ReturnType<typeof resolveBattleEndTurn> | undefined;
+
+const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
+  'advance-raid': (state) => advanceRaid(state),
+  'continue-raid': (state) => continueRaid(state),
+  'cast-spell': (state, payload) => castRaidSpell(state, payload.spellId),
+  'shadow-strike': (state) => shadowStrike(state),
+  'end-battle-turn': (state) => resolveBattleEndTurn(state),
+  'battle-command': (state, payload) => applyBattleCommand(state, payload),
+  'resolve-capture': (state, payload) => resolveCapture(state, payload.choice),
+  'perform-domination': (state, payload) => performDomination(state, payload),
+  'return-to-dungeon': (state) => {
+    if (state.activeRaid === null || !state.activeRaid.complete) {
+      throw new Error('The active raid must finish before returning to the dungeon.');
+    }
+    state.activeRaid = null;
+    state.activeView = 'main-menu';
+    return undefined;
+  },
+});
+
+export function applyGlobalAction(
+  state: GameState,
+  actionId: string,
+  payload: Readonly<Record<string, unknown>> = {},
+) {
+  if (actionId === 'set-difficulty') {
+    const difficulty = payload.difficulty;
+    if (state.setupComplete || (difficulty !== 'casual' && difficulty !== 'normal' && difficulty !== 'brutal')) {
+      throw new Error('Choose a valid difficulty before beginning the game.');
+    }
+    state.difficulty = difficulty;
+    return { dungeon: dungeonDto(state) };
+  }
+  if (actionId === 'end-day') {
+    return resolveEndDay(state);
+  }
+  if (actionId === 'narrative-continue') {
+    const current = state.narrativeStepId === null ? undefined : PROLOGUE_STEPS[state.narrativeStepId];
+    if (current === undefined) {
+      throw new Error('There is no active narrative step to continue.');
+    }
+    if (current.next !== null) {
+      setNarrativeStep(state, current.next);
+    } else {
+      if (current.id === 'prologue-abduction') {
+        setStoryFlag(state, PROLOGUE_COMPLETED_FLAG);
+      }
+      state.narrativeStepId = null;
+    }
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  }
+  if (actionId === 'narrative-choice') {
+    if (state.narrativeStepId !== 'prologue-choice') {
+      throw new Error('This narrative step offers no choice.');
+    }
+    const choiceId = payload.choice;
+    const step = PROLOGUE_STEPS['prologue-choice'];
+    const choice = step?.choices?.find((item) => item.id === choiceId);
+    if (choice === undefined) {
+      throw new TypeError('An unknown narrative choice was selected.');
+    }
+    setStoryFlag(state, choice.flag);
+    if (choice.id === 'pragmatic') {
+      state.services.ledger.apply(state.dungeon, 10n, 'story-choice:pragmatic');
+    } else {
+      state.storyClues += 1;
+    }
+    setNarrativeStep(state, 'prologue-abduction');
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  }
+  if (actionId === 'skip-tutorial') {
+    if (state.activeRaid !== null) {
+      throw new Error('Finish the active raid before skipping the tutorial.');
+    }
+    setStoryFlag(state, TUTORIAL_SKIPPED_FLAG);
+    setStoryFlag(state, PROLOGUE_COMPLETED_FLAG);
+    state.narrativeStepId = null;
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  }
+  if (actionId === 'start-game') {
+    if (state.setupComplete || !hasStarterDefenses(state)) {
+      throw new Error('Choose one trap and one monster in different rooms first.');
+    }
+    if (payload.name !== undefined || payload.classId !== undefined) {
+      updateHero(state, payload);
+    }
+    state.setupComplete = true;
+    state.activeView = 'main-menu';
+    if (!hasStoryFlag(state, TUTORIAL_SKIPPED_FLAG)) {
+      setStoryFlag(state, 'PROLOGUE_STARTED');
+      setNarrativeStep(state, PROLOGUE_FIRST_STEP);
+    }
+  } else if (Object.hasOwn(RAID_COMMANDS, actionId)) {
+    return dispatchCommand(RAID_COMMANDS, actionId, state, payload);
+  } else if (gamePhaseOf(state) === 'raid') {
+    throw new Error('Finish the active raid before using other dungeon actions.');
+  } else if (!state.setupComplete) {
+    throw new Error('Choose your starting trap and monster first.');
+  } else {
+    const handler = managementCommands.get(actionId);
+    if (!handler) throw new Error('Unknown dungeon action.');
+    const result = handler(state, payload, actionId);
+    if (result) return result;
+  }
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
+}
+
+const managementCommands = new Map<string, (state: GameState, payload: Readonly<Record<string, unknown>>, actionId: string) => void | { dungeon: ReturnType<typeof dungeonDto> }>([
+  ['edit-layout', editLayoutCommand],
+  ['set-hero', setHeroCommand],
+  ['open-hero', openHeroCommand],
+  ['open-dungeon-manager', openDungeonManagerCommand],
+  ['open-slave-rooms', openDungeonManagerCommand],
+  ['open-amenities', openDungeonManagerCommand],
+  ['open-buildings', openDungeonManagerCommand],
+  ['open-town', openDungeonManagerCommand],
+  ['open-guidebook', openDungeonManagerCommand],
+  ['open-slave-packs', openDungeonManagerCommand],
+  ['save-load', openDungeonManagerCommand],
+  ['enter-town-location', enterTownLocationCommand],
+  ['back-to-town', backToTownCommand],
+  ['purchase-market-slave', purchaseMarketSlaveCommand],
+  ['purchase-spell', purchaseSpellCommand],
+  ['purchase-treasure', purchaseTreasureCommand],
+  ['toggle-prepared-spell', togglePreparedSpellCommand],
+  ['allocate-stat', allocateStatCommand],
+  ['unlock-skill', unlockSkillCommand],
+  ['upgrade-skill', unlockSkillCommand],
+  ['equip-skill', equipSkillCommand],
+  ['unequip-skill', equipSkillCommand],
+  ['equip-equipment', equipEquipmentCommand],
+  ['unequip-equipment', equipEquipmentCommand],
+  ['set-portrait', setPortraitCommand],
+  ['upgrade-spell', upgradeSpellCommand],
+  ['assign-slave-job', assignSlaveJobCommand],
+  ['toggle-slave-raid', toggleSlaveRaidCommand],
+  ['recover-slave', recoverSlaveCommand],
+  ['train-slave-lust', trainSlaveLustCommand],
+  ['assign-slave-task', assignSlaveTaskCommand],
+  ['give-slave-item', giveSlaveItemCommand],
+  ['remove-slave-item', removeSlaveItemCommand],
+  ['recall-slave', recallSlaveCommand],
+  ['hold-scene', holdSceneCommand],
+  ['train-slave-skill', trainSlaveSkillCommand],
+  ['train-slave-stat', trainSlaveStatCommand],
+  ['upgrade-research', upgradeResearchCommand],
+  ['build-amenity', buildAmenityCommand],
+  ['enter-amenity', buildAmenityCommand],
+  ['back-to-amenities', backToAmenitiesCommand],
+  ['construct-building', constructBuildingCommand],
+  ['upgrade-building', constructBuildingCommand],
+  ['craft-item', craftItemCommand],
+  ['open-raid-diary', openRaidDiaryCommand],
+  ['main-menu', mainMenuCommand],
+  ['quick-menu', quickMenuCommand],
+]);

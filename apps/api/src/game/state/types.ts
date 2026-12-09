@@ -1,0 +1,177 @@
+import type { PrimaryStatId, PrimaryStats, Affinities } from '../../../../../packages/domain/src/stats.js';
+import type {
+  HeroClassId,
+  GameView,
+  RaidReportDto,
+  RaidDefeatedRaiderDto,
+  DominationSceneDto,
+} from '../../../../../packages/contracts/src/rooms.js';
+import type { Dungeon, RaidActor } from '../../../../../packages/domain/src/models.js';
+import type { DayEventDef } from '../../../../../packages/content/src/index.js';
+import type { DemonAlly, RaidState } from '../../../../../packages/sim/src/raidSim.js';
+import type { DomainEvent } from '../../../../../packages/sim/src/world.js';
+import { createOccupantPolicies } from '../../../../../packages/domain/src/occupants.js';
+import {
+  RoomPlacementService,
+  LedgerService,
+  SlaveAssignmentService,
+  SlaveJobService,
+  TrainingService,
+  UpgradeService,
+  DayEconomyService,
+} from '../../../../../packages/domain/src/services.js';
+import { World, RaidSim, SeededRandom } from '../../../../../packages/sim/src/index.js';
+import { Domination } from '../../../../../packages/lust/src/domination.js';
+
+export interface RoomSlot {
+  id: string;
+  title: string;
+  roomId: string;
+  built: boolean;
+  cost: bigint;
+}
+
+export interface DungeonFloorSlot {
+  id: string;
+  title: string;
+  roomId: string;
+  built: boolean;
+  cost: bigint;
+  requiredRank: number;
+}
+
+export type HeroStatId = PrimaryStatId;
+
+type PlayerStats = PrimaryStats;
+
+export interface HeroBonus {
+  upkeepDiscountPercent: number;
+  manaPerNight: number;
+  energyPerNight: number;
+  captureExperienceBonusPercent: number;
+  spellMagnitudePercent: number;
+  shadowStrikeDamagePercent: number;
+  preparedSpellSlots: number;
+}
+
+export interface PlayerResources {
+  name: string;
+  classId: HeroClassId;
+  level: number;
+  experience: number;
+  le: number;
+  energy: number;
+  mana: number;
+  stats: PlayerStats;
+  affinities: Affinities;
+  statPoints: number;
+  skillPoints: number;
+  skills: Record<string, number>;
+  equippedSkillIds: string[];
+  equippedEquipmentId: string | null;
+  portraitId: string | null;
+  customPortraitUrl: string | null;
+  customPortraitDataUrl?: string | null;
+  spellRanks: Record<string, number>;
+}
+
+export interface MarketSlaveOffer {
+  id: string;
+  name: string;
+  price: bigint;
+  charm: number;
+  obedience: number;
+  corruption: number;
+  fatigue: number;
+}
+
+export interface GameState {
+  dungeon: Dungeon;
+  player: PlayerResources;
+  day: number;
+  reputationGoal: number;
+  threat: number;
+  researchLevel: number;
+  /** Persistent external attention; distinct from immediate threat and reputation. */
+  searchHeat: number;
+
+  rank: number;
+  difficulty: 'casual' | 'normal' | 'brutal';
+  dayEvent: DayEventDef | null;
+  knownSpellIds: Set<string>;
+  preparedSpellIds: Set<string>;
+  slaveRooms: RoomSlot[];
+  floorSlots: DungeonFloorSlot[];
+  floorRoomIds: string[];
+  builtAmenities: Set<string>;
+  /** Niveau des bâtiments du donjon (0 = non construit). */
+  buildings: Map<string, number>;
+  /** Stock d'items fabriqués à l'atelier, prêts à être équipés gratuitement. */
+  itemStock: Record<string, number>;
+  layoutEditing: boolean;
+  activeView: GameView;
+  activeTownLocationId: string | null;
+  activeAmenityId: string | null;
+  setupComplete: boolean;
+  storyFlags: Record<string, boolean>;
+  storyClues: number;
+  narrativeStepId: string | null;
+  activeRaid: ActiveRaid | null;
+  pendingDemon: DemonAlly | null;
+  marketStock: MarketSlaveOffer[];
+  raidEvents: Map<string, DomainEvent[]>;
+  raidReports: Map<string, RaidReportDto>;
+  services: GameServices;
+  nextId(): string;
+  idSequence(): number;
+  clockTick(): number;
+  now(): number;
+  advanceClock(): void;
+  restoreCounters(sequence: number, tick: number): void;
+}
+
+export interface GameServices {
+  policies: ReturnType<typeof createOccupantPolicies>;
+  placement: RoomPlacementService;
+  ledger: LedgerService;
+  assignment: SlaveAssignmentService;
+  jobs: SlaveJobService;
+  training: TrainingService;
+  upgrade: UpgradeService;
+  economy: DayEconomyService;
+}
+
+export type RaidReport = RaidReportDto;
+
+export interface ActiveRaid {
+  id: string;
+  day: number;
+  world: World;
+  sim: RaidSim;
+  rng: SeededRandom;
+  raid: RaidState;
+  raiderCount: number;
+  raiderIndex: number;
+  raiderLevels: number[];
+  raiderProfileIndexes: number[];
+  raiderLevel: number;
+  defeated: number;
+  captured: number;
+  kissed: number;
+  enslaved: number;
+  goldStolen: bigint;
+  goldEarned: bigint;
+  experienceEarned: number;
+  reputationChange: number;
+  defeatedRaiders: RaidDefeatedRaiderDto[];
+  pendingCapture: RaidDefeatedRaiderDto | null;
+  domination: Domination | null;
+  dominationResult: DominationSceneDto | null;
+  complete: boolean;
+  report: RaidReport | null;
+  raiderHealthPercent: number;
+  demonAlly: DemonAlly | null;
+  demonSummoned: boolean;
+  raiderProfileId: string;
+  allies: RaidActor[];
+}

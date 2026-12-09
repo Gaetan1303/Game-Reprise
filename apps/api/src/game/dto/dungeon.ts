@@ -1,0 +1,159 @@
+import type { GameState } from '../state/types.js';
+import { RESEARCH_LEVEL_COSTS, MAX_RESEARCH_LEVEL } from '../state/definitions.js';
+import { makeDungeonAction } from './actions.js';
+import { hasStarterDefenses } from '../state/rooms.js';
+import { raidActions, raidView } from './raid.js';
+import { heroDto } from './hero.js';
+import { dungeonMaterials, materialsCap } from '../systems/materials.js';
+import { listBuildingDtos, listCraftRecipeDtos } from './workshop.js';
+import { narrativeStepDto } from '../systems/narrative.js';
+import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
+
+export function dungeonDto(state: GameState) {
+  const researchCost = RESEARCH_LEVEL_COSTS[state.researchLevel] ?? 0n;
+  const menuActions = [
+    makeDungeonAction(
+      'upgrade-research',
+      state.researchLevel >= MAX_RESEARCH_LEVEL
+        ? `Research · Mastered (${MAX_RESEARCH_LEVEL})`
+        : `Research · Level ${state.researchLevel + 1} (${researchCost} Gold)`,
+      state.researchLevel < MAX_RESEARCH_LEVEL && state.dungeon.gold >= researchCost,
+      state.researchLevel >= MAX_RESEARCH_LEVEL
+        ? 'Research is already mastered.'
+        : 'Not enough Gold.',
+    ),
+    makeDungeonAction('open-dungeon-manager', 'Dungeon Manager', true, ''),
+    makeDungeonAction('open-slave-rooms', 'Slave Rooms', true, ''),
+    makeDungeonAction('open-buildings', 'Buildings & Workshop', true, ''),
+    makeDungeonAction('open-amenities', 'Amenities', true, ''),
+    makeDungeonAction('open-town', 'Town', true, ''),
+    makeDungeonAction('open-guidebook', 'Guidebook', true, ''),
+    makeDungeonAction('open-slave-packs', 'Slave Packs', true, ''),
+    makeDungeonAction('save-load', 'Save / Load', true, ''),
+    makeDungeonAction('end-day', 'End Day', true, ''),
+  ];
+  const actions = !state.setupComplete
+    ? [
+        ...(['casual', 'normal', 'brutal'] as const).map((difficulty) =>
+          makeDungeonAction(
+            'set-difficulty',
+            `${difficulty[0]!.toUpperCase()}${difficulty.slice(1)}${state.difficulty === difficulty ? ' · Selected' : ''}`,
+            true,
+            '',
+            { difficulty },
+          ),
+        ),
+        makeDungeonAction(
+          'start-game',
+          'Begin Game',
+          hasStarterDefenses(state),
+          'Choose one trap and one monster in two different rooms first.',
+        ),
+      ]
+    : state.activeRaid !== null && !state.activeRaid.complete
+      ? raidActions(state)
+      : state.activeView === 'main-menu'
+        ? menuActions
+        : state.activeView === 'quick-menu'
+          ? [
+              ...menuActions.slice(0, 4),
+              makeDungeonAction('main-menu', 'Main Menu', true, ''),
+            ]
+          : state.activeView === 'hero'
+            ? [
+                makeDungeonAction('main-menu', 'Main Menu', true, ''),
+                makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+              ]
+            : state.activeView === 'amenities'
+              ? [
+                  makeDungeonAction('main-menu', 'Main Menu', true, ''),
+                  makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+                ]
+              : state.activeView === 'amenity-room'
+                ? [
+                    makeDungeonAction('back-to-amenities', 'Back to Amenities', true, ''),
+                    makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+                  ]
+                : state.activeView === 'town'
+                  ? [
+                      makeDungeonAction('main-menu', 'Main Menu', true, ''),
+                      makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+                    ]
+                  : state.activeView === 'town-location'
+                    ? [
+                        makeDungeonAction('back-to-town', 'Back to Town', true, ''),
+                        makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+                      ]
+                    : [
+                        ...(state.activeView === 'dungeon-manager' || state.activeView === 'slave-room-manager'
+                          ? [makeDungeonAction('edit-layout', state.layoutEditing ? 'Finish Layout' : 'Edit Layout', true, '')]
+                          : []),
+                        makeDungeonAction('main-menu', 'Main Menu', true, ''),
+                        makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+                        makeDungeonAction('end-day', 'End Day', true, ''),
+                      ];
+  const navigation = !state.setupComplete || (state.activeRaid !== null && !state.activeRaid.complete)
+    ? []
+    : [
+        makeDungeonAction('main-menu', 'Main Menu', true, ''),
+        makeDungeonAction('open-dungeon-manager', 'Dungeon', true, ''),
+          makeDungeonAction('open-hero', 'Character', true, ''),
+        makeDungeonAction('open-slave-rooms', 'Slave Rooms', true, ''),
+        makeDungeonAction('open-buildings', 'Buildings', true, ''),
+        makeDungeonAction('open-amenities', 'Amenities', true, ''),
+        makeDungeonAction('open-town', 'Town', true, ''),
+        makeDungeonAction('open-raid-diary', 'Raid Diary', true, ''),
+      ];
+  return {
+    id: state.dungeon.id,
+    name: state.dungeon.name,
+    gold: state.dungeon.gold.toString(),
+    reputation: state.dungeon.reputation,
+    version: state.dungeon.version,
+    level: state.player.level,
+    experience: state.player.experience,
+    le: state.player.le,
+    energy: state.player.energy,
+    mana: state.player.mana,
+    hero: heroDto(state),
+    day: state.day,
+    threat: state.threat,
+    researchLevel: state.researchLevel,
+    searchHeat: state.searchHeat,
+    rank: state.rank,
+    difficulty: state.difficulty,
+    event: state.dayEvent === null
+      ? { id: 'none', title: 'No Events', description: '' }
+      : {
+          id: state.dayEvent.id,
+          title: state.dayEvent.title,
+          description: state.dayEvent.description,
+        },
+    reputationGoal: state.reputationGoal,
+    materials: dungeonMaterials(state),
+    materialsCap: materialsCap(state),
+    buildings: listBuildingDtos(state),
+    crafting: listCraftRecipeDtos(state),
+    view: state.activeView,
+    narrative:
+      state.narrativeStepId === null
+        ? null
+        : narrativeStepDto(PROLOGUE_STEPS[state.narrativeStepId]!),
+    storyFlags: { ...state.storyFlags },
+    storyClues: state.storyClues,
+    raid: state.activeRaid === null ? null : raidView(state),
+    capturePending:
+      state.activeRaid?.pendingCapture === null || state.activeRaid === null
+        ? null
+        : {
+            ...state.activeRaid.pendingCapture!,
+            domination: state.activeRaid.dominationResult,
+          },
+    news: [
+      'The Slave Market has new slaves and classes available.',
+      'The Quest Board in the Adventurers’ Guild has new postings.',
+    ],
+    actions,
+    navigation,
+  };
+}

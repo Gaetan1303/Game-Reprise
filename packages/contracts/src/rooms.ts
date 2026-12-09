@@ -187,6 +187,8 @@ export type GameView =
   | 'quick-menu';
 
 export type DungeonActionId =
+  | 'train-slave-lust'
+  | 'perform-domination'
   | 'allocate-stat'
   | 'unlock-skill'
   | 'upgrade-skill'

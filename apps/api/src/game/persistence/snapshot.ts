@@ -1,0 +1,143 @@
+import type { Dungeon } from '../../../../../packages/domain/src/models.js';
+import type {
+  PlayerResources,
+  GameState,
+  RoomSlot,
+  DungeonFloorSlot,
+  MarketSlaveOffer,
+} from '../state/types.js';
+import type { DayEventDef } from '../../../../../packages/content/src/index.js';
+import type { DomainEvent } from '../../../../../packages/sim/src/world.js';
+import type { RaidReportDto } from '../../../../../packages/contracts/src/rooms.js';
+import type { DemonAlly } from '../../../../../packages/sim/src/raidSim.js';
+import { isRecord, isInteger } from '../state/validation.js';
+import { decodeSaveValue } from './codec.js';
+import { HERO_CLASSES } from '../state/definitions.js';
+
+export interface SaveSnapshot {
+  format: 'game-reprise-save';
+  version: 1;
+  dungeon: Dungeon;
+  player: PlayerResources;
+  day: number;
+  reputationGoal: number;
+  threat: number;
+  researchLevel?: number;
+  searchHeat?: number;
+  rank: number;
+  difficulty: GameState['difficulty'];
+  dayEvent: DayEventDef | null;
+  knownSpellIds: Set<string>;
+  preparedSpellIds: Set<string>;
+  slaveRooms: RoomSlot[];
+  floorSlots: DungeonFloorSlot[];
+  floorRoomIds: string[];
+  builtAmenities: Set<string>;
+  buildings?: Map<string, number>;
+  itemStock?: Record<string, number>;
+  layoutEditing: boolean;
+  setupComplete: boolean;
+  storyFlags?: Record<string, boolean>;
+  storyClues?: number;
+  narrativeStepId?: string | null;
+  marketStock: MarketSlaveOffer[];
+  raidEvents: Map<string, DomainEvent[]>;
+  raidReports: Map<string, RaidReportDto>;
+  pendingDemon?: DemonAlly | null;
+  idSequence: number;
+  clockTick: number;
+}
+
+function isDemonAlly(value: unknown): value is DemonAlly {
+  return (
+    isRecord(value) &&
+    typeof value.id === 'string' &&
+    typeof value.name === 'string' &&
+    isInteger(value.hp) &&
+    isInteger(value.maxHp) &&
+    value.maxHp > 0 &&
+    value.hp > 0 &&
+    value.hp <= value.maxHp &&
+    isInteger(value.attack) &&
+    value.attack > 0 &&
+    isInteger(value.roomIndex) &&
+    value.roomIndex >= 0
+  );
+}
+
+export function readSnapshot(serialized: unknown): SaveSnapshot {
+  if (typeof serialized !== 'string' || serialized.length === 0 || serialized.length > 5_000_000) {
+    throw new TypeError('Save data must be a non-empty string under 5 MB.');
+  }
+
+  let decoded: unknown;
+  try {
+    decoded = JSON.parse(serialized, decodeSaveValue) as unknown;
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof TypeError || error instanceof RangeError) {
+      throw new TypeError(`Save data is invalid: ${error.message}`, { cause: error });
+    }
+    throw error;
+  }
+  if (!isRecord(decoded)) {
+    throw new TypeError('Save data must be an object.');
+  }
+  const value = decoded;
+  const dungeon = value.dungeon;
+  const player = value.player;
+  const validDungeon =
+    isRecord(dungeon) &&
+    typeof dungeon.id === 'string' &&
+    typeof dungeon.name === 'string' &&
+    typeof dungeon.gold === 'bigint' &&
+    isInteger(dungeon.reputation) &&
+    isInteger(dungeon.version) &&
+    dungeon.rooms instanceof Map &&
+    dungeon.slaves instanceof Map &&
+    dungeon.upgrades instanceof Map &&
+    Array.isArray(dungeon.ledger);
+  const validPlayer =
+    isRecord(player) &&
+    typeof player.name === 'string' &&
+    typeof player.classId === 'string' &&
+    HERO_CLASSES.some((heroClass) => heroClass.id === player.classId) &&
+    isInteger(player.level) &&
+    isInteger(player.experience) &&
+    isInteger(player.le) &&
+    isInteger(player.energy) &&
+    isInteger(player.mana);
+  if (
+    value.format !== 'game-reprise-save' ||
+    value.version !== 1 ||
+    !validDungeon ||
+    !validPlayer ||
+    !isInteger(value.day) ||
+    !isInteger(value.reputationGoal) ||
+    !isInteger(value.threat) ||
+    !isInteger(value.rank) ||
+    (value.difficulty !== 'casual' && value.difficulty !== 'normal' && value.difficulty !== 'brutal') ||
+    !(value.knownSpellIds instanceof Set) ||
+    !(value.preparedSpellIds instanceof Set) ||
+    !Array.isArray(value.slaveRooms) ||
+    !Array.isArray(value.floorSlots) ||
+    !Array.isArray(value.floorRoomIds) ||
+    !(value.builtAmenities instanceof Set) ||
+    (value.buildings !== undefined && !(value.buildings instanceof Map)) ||
+    (value.itemStock !== undefined && !isRecord(value.itemStock)) ||
+    typeof value.layoutEditing !== 'boolean' ||
+    value.setupComplete !== true ||
+    !Array.isArray(value.marketStock) ||
+    !(value.raidEvents instanceof Map) ||
+    !(value.raidReports instanceof Map) ||
+    (value.pendingDemon !== undefined &&
+      value.pendingDemon !== null &&
+      !isDemonAlly(value.pendingDemon)) ||
+    !isInteger(value.idSequence) ||
+    !isInteger(value.clockTick)
+  ) {
+    throw new TypeError('Save data has an unsupported format or invalid game state.');
+  }
+
+  // Legacy optional fields are normalized by restoreSave after validating the v1 envelope.
+  return value as unknown as SaveSnapshot;
+}

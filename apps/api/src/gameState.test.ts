@@ -1822,6 +1822,46 @@ describe('invasion composition', () => {
 });
 
 describe('buildings, crafting and management loops', () => {
+  it('rolls back a failed night setup including the ledger and deterministic counters', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.floorRoomIds.push('missing-room');
+    const before = exportSave(state);
+    expect(() => resolveEndDay(state)).toThrow();
+    expect(exportSave(state)).toBe(before);
+  });
+
+  it('applies workshop guards before spending either currency', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.materials = 0;
+    const workshop = requireValue(dungeonDto(state).buildings.find(b => b.id === 'workshop'));
+    expect(workshop.upkeep).toBe('0');
+    expect(workshop.action.enabled).toBe(false);
+    const before = exportSave(state);
+    expect(() => applyGlobalAction(state, workshop.action.id, workshop.action.payload)).toThrow('Materials');
+    expect(exportSave(state)).toBe(before);
+  });
+
+  it('replays three invasions across successive save and load cycles', () => {
+    const initial = createGameState();
+    startReadyGame(initial);
+    let restored = restoreSave(initial, exportSave(initial));
+    for (let day = 0; day < 3; day++) {
+      for (const state of [initial, restored]) {
+        resolveEndDay(state);
+        const balance = state.dungeon.gold;
+        const tick = state.clockTick();
+        expect(() => resolveEndDay(state)).toThrow('active raid');
+        expect(state.dungeon.gold).toBe(balance);
+        expect(state.clockTick()).toBe(tick);
+        finishActiveRaid(state);
+        applyGlobalAction(state, 'return-to-dungeon');
+      }
+      expect(exportSave(restored)).toBe(exportSave(initial));
+      restored = restoreSave(restored, exportSave(restored));
+    }
+  });
   it('constructs and upgrades buildings with gold and materials', () => {
     const state = createGameState();
     startReadyGame(state);
@@ -1859,6 +1899,22 @@ describe('buildings, crafting and management loops', () => {
     expect(() => applyGlobalAction(state, 'construct-building', { buildingId: 'workshop' })).toThrow(
       'not available',
     );
+  });
+
+  it('refuses upgrading a building that has not been constructed', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.gold = 10_000n;
+    state.dungeon.materials = 1_000;
+    const gold = state.dungeon.gold;
+    const materials = state.dungeon.materials;
+
+    expect(() => applyGlobalAction(state, 'upgrade-building', { buildingId: 'workshop' })).toThrow(
+      'not available',
+    );
+    expect(state.dungeon.gold).toBe(gold);
+    expect(state.dungeon.materials).toBe(materials);
+    expect(state.buildings.get('workshop')).toBe(0);
   });
 
   it('crafts items into the workshop stock and equips them for free', () => {
@@ -1947,5 +2003,15 @@ describe('buildings, crafting and management loops', () => {
     const migrated = restoreSave(state, JSON.stringify(parsed));
     expect(migrated.buildings.get('workshop')).toBe(0);
     expect(migrated.dungeon.materials).toBe(0);
+  });
+
+  it('drops unknown or unsafe item-stock entries during restoration', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const snapshot = JSON.parse(exportSave(state)) as Record<string, unknown>;
+    snapshot.itemStock = { 'silk-collar': 2, unknown: 9, 'warding-talisman': -1, perfume: 1.5 };
+
+    const restored = restoreSave(state, JSON.stringify(snapshot));
+    expect(restored.itemStock).toEqual({ 'silk-collar': 2 });
   });
 });

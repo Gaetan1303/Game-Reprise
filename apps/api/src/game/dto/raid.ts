@@ -1,0 +1,229 @@
+import type { GameState } from '../state/types.js';
+import type { RaidViewDto, DungeonAction } from '../../../../../packages/contracts/src/rooms.js';
+import { raiderStatusImage } from '../raid/images.js';
+import { raiderCharacterSheetDto } from './characters.js';
+import { battleDto } from './battle.js';
+import { roomOccupantDto } from './rooms.js';
+import { MASTER_DOMINATION_ACTS } from '../raid/dominationActs.js';
+import { makeDungeonAction } from './actions.js';
+import { ACT_LABELS } from '../../../../../packages/lust/src/domination.js';
+import { monsters } from '../../../../../packages/content/src/index.js';
+
+export function raidView(state: GameState): RaidViewDto {
+  const active = state.activeRaid;
+  if (active === null) {
+    throw new Error('There is no active raid to display.');
+  }
+  const roomId = active.raid.enteredRoomId;
+  const room = roomId == null ? undefined : state.dungeon.rooms.get(roomId);
+  return {
+    id: active.id,
+    day: active.day,
+    raiderNumber: Math.min(active.raiderIndex + 1, active.raiderCount),
+    raiderCount: active.raiderCount,
+    currentRaider: {
+      id: active.raid.raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
+      name: active.raid.raider.name ?? `Raider ${active.raiderIndex + 1}`,
+      image: raiderStatusImage(active, active.raid.raider.lust, active.raid.raider.maxLust),
+      level: active.raiderLevel,
+      damage: active.raid.raider.damage,
+      mana: active.raid.raider.mana ?? 0,
+      maxMana: active.raid.raider.maxMana ?? active.raid.raider.mana ?? 0,
+      traits: [...active.raid.raider.traits],
+      resistances: { ...active.raid.raider.resistances },
+      sheet: raiderCharacterSheetDto(active.raiderProfileId, active.raiderLevel, state.player.level),
+    },
+    raiderHp: active.raid.raider.hp,
+    maxRaiderHp: active.raid.maxRaiderHp,
+    raiderMana: active.raid.raider.mana ?? 0,
+    maxRaiderMana: active.raid.raider.maxMana ?? active.raid.raider.mana ?? 0,
+    round: active.raid.round,
+    roundWinner: active.raid.roundWinner,
+    violation: active.raid.violation,
+    captureCause: active.raid.captureCause,
+    playerActionUsed: active.raid.playerActionUsed,
+    raiderLust: active.raid.raider.lust,
+    maxRaiderLust: active.raid.raider.maxLust,
+    raiderStatuses: active.raid.raider.statuses
+      .filter((status) => status.endsAt > active.world.tick)
+      .map((status) => ({
+        id: status.id,
+        magnitude: status.magnitude,
+        remainingTicks: status.endsAt - active.world.tick,
+      })),
+    battle: battleDto(state),
+    trapEncounter: active.raid.trapEncounter,
+    steps: active.raid.steps,
+    currentRoom:
+      room === undefined
+        ? null
+        : {
+            id: room.id,
+            title: room.title,
+            occupant: roomOccupantDto(state, room.occupants[0] ?? null, room.tier),
+            occupants: room.occupants.map((occupant) => roomOccupantDto(state, occupant, room.tier)!),
+            ...(room.occupants.find((occupant) => occupant.kind === 'monster')?.kind === 'monster'
+              ? { monsterHp: room.occupants.find((occupant) => occupant.kind === 'monster')!.hp }
+              : {}),
+          },
+    demonAlly:
+      active.raid.demonAlly === null
+        ? null
+        : {
+            name: active.raid.demonAlly.name,
+            hp: active.raid.demonAlly.hp,
+            maxHp: active.raid.demonAlly.maxHp,
+            attack: active.raid.demonAlly.attack,
+            lustAttack: active.raid.demonAlly.lustAttack ?? 0,
+          },
+    blockedReason: active.world.blocked?.reason ?? null,
+    complete: active.complete,
+    report:
+      active.report === null
+        ? null
+        : {
+            defeated: active.report.defeated,
+            captured: active.report.captured,
+            goldStolen: active.report.goldStolen,
+          },
+    defeatedRaiders: [...active.defeatedRaiders],
+    events: [...active.world.events],
+  };
+}
+
+export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'player'>): DungeonAction[] {
+  const active = state.activeRaid;
+  if (active === null) {
+    return [];
+  }
+  if (active.pendingCapture !== null) {
+    const captureActions: DungeonAction[] = [];
+    if (
+      active.raid.captureCause === 'lust' &&
+      active.domination !== null &&
+      active.dominationResult === null
+    ) {
+      for (const act of MASTER_DOMINATION_ACTS) {
+        captureActions.push(
+          makeDungeonAction(
+            'perform-domination',
+            `Dominate · ${ACT_LABELS[act] ?? act}`,
+            true,
+            '',
+            { act },
+          ),
+        );
+      }
+    }
+    if (active.raid.captureCause !== 'lust') captureActions.push(
+      makeDungeonAction('resolve-capture', 'Kiss · +75 Gold, +20 XP', true, '', { choice: 'kiss' }),
+      makeDungeonAction('resolve-capture', 'Enslave · +30 XP', true, '', { choice: 'enslave' }),
+    );
+    if (active.raid.captureCause === 'lust') captureActions.push(
+      makeDungeonAction('resolve-capture', 'Complete LUST Sequence', true, '', { choice: 'enslave' }),
+    );
+    if (active.raid.captureCause === 'health') {
+      captureActions.push(
+        makeDungeonAction(
+          'resolve-capture',
+          'Resurrect · +15 XP, joins your troops',
+          true,
+          '',
+          { choice: 'resurrect' },
+        ),
+      );
+    }
+    return captureActions;
+  }
+  if (active.complete) {
+    return [makeDungeonAction('return-to-dungeon', 'Return to Dungeon', true, '')];
+  }
+  if (active.world.blocked !== null) {
+    return [makeDungeonAction('continue-raid', 'Continue Raid', true, '')];
+  }
+
+  const startsAtEntrance =
+    active.raiderIndex === 0 &&
+    active.raid.enteredRoomId === null &&
+    active.raid.steps === 0;
+  const roomId = active.raid.enteredRoomId;
+  const room = roomId === null ? undefined : state.dungeon.rooms.get(roomId);
+  const lordActive =
+    active.raid.battle === null ||
+    active.raid.battle.activeActorId === active.raid.battle.lord.id;
+  const canTakeBonusAction = !active.raid.playerActionUsed && lordActive;
+  const hasRoom = room !== undefined;
+  const encounterActive = active.raid.battle !== null || active.raid.trapEncounter !== null;
+  const actions = [
+    makeDungeonAction(
+      'advance-raid',
+      startsAtEntrance ? 'Start Raid' : 'Advance Raiders',
+      !encounterActive,
+      'Resolve the current encounter before advancing.',
+    ),
+  ];
+  const shadowEnabled = hasRoom && canTakeBonusAction && state.player.energy >= 1;
+  actions.push(
+    makeDungeonAction(
+      'shadow-strike',
+      'Shadow Strike · 1 Energy',
+      shadowEnabled,
+      !hasRoom
+        ? 'Advance the raider into a room first.'
+        : !canTakeBonusAction
+          ? 'Your bonus action is already spent this round.'
+          : 'Not enough Energy.',
+    ),
+  );
+  for (const spell of active.raid.spells) {
+    const lastCastAt = active.raid.lastSpellAt.get(spell.id) ?? -spell.cooldownTicks;
+    const coolingDown = active.world.tick - lastCastAt < spell.cooldownTicks;
+    const battleDefender = active.raid.battle?.actors.find(
+      (actor) => actor.side === 'dungeon' && actor.hp > 0,
+    );
+    const monster = room?.occupants.find((occupant) => occupant.kind === 'monster');
+    const needsMonster =
+      (spell.effect === 'heal' || spell.effect === 'buff') &&
+      (battleDefender !== undefined
+        ? spell.effect === 'heal' && battleDefender.hp >= battleDefender.maxHp
+        : (monster?.kind !== 'monster' ||
+          (spell.effect === 'heal' &&
+            monster.hp >= (monsters.find((definition) => definition.id === monster.monsterId)?.hp ?? 0))));
+    const needsManaToSteal =
+      spell.manaSteal !== undefined && (active.raid.raider.mana ?? 0) <= 0;
+    const enabled =
+      room !== undefined &&
+      state.player.mana >= spell.manaCost &&
+      !coolingDown &&
+      canTakeBonusAction &&
+      !needsMonster &&
+      !needsManaToSteal;
+    const disabledReason =
+      room === undefined
+        ? 'Advance the raiders into a room first.'
+        : state.player.mana < spell.manaCost
+          ? 'Not enough Mana.'
+          : coolingDown
+            ? 'This spell is still on cooldown.'
+            : !canTakeBonusAction
+              ? 'Your bonus action is already spent this round.'
+            : needsMonster
+              ? 'This spell needs an injured monster in the current room.'
+              : needsManaToSteal
+                ? 'The raider has no Mana left to steal.'
+              : '';
+    actions.push(
+      makeDungeonAction(
+        'cast-spell',
+        `${spell.title} · ${spell.manaCost} Mana`,
+        enabled,
+        disabledReason,
+        { spellId: spell.id },
+      ),
+    );
+  }
+  if (encounterActive) {
+    actions.push(makeDungeonAction('end-battle-turn', 'End Turn', true, ''));
+  }
+  return actions;
+}

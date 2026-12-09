@@ -1,0 +1,39 @@
+import type { BUILDING_DEFINITIONS, CRAFT_RECIPES } from '../../../../../packages/content/src/index.js';
+import type { GameState } from '../state/types.js';
+import { buildingLevel, craftGoldCost, dungeonMaterials } from './materials.js';
+
+type WorkshopState = Pick<GameState, 'buildings' | 'dungeon' | 'activeRaid' | 'setupComplete' | 'itemStock'>;
+
+function spendingError(state: WorkshopState, gold: bigint, materials: number) {
+  if (state.dungeon.gold < gold) return 'Not enough Gold.';
+  if (dungeonMaterials(state) < materials) return 'Not enough Materials.';
+  return '';
+}
+
+function managementError(state: WorkshopState) {
+  if (state.activeRaid && !state.activeRaid.complete) return 'Finish the active raid before using other dungeon actions.';
+  if (!state.setupComplete) return 'Choose your starting trap and monster first.';
+  return '';
+}
+
+export function buildingQuote(state: WorkshopState, building: (typeof BUILDING_DEFINITIONS)[number]) {
+  const level = buildingLevel(state, building.id);
+  const goldCost = BigInt(building.goldCost[level] ?? 0);
+  const materialCost = building.materialCost[level] ?? 0;
+  const reason = managementError(state) || (level >= building.maxLevel
+    ? 'This building is already at its maximum level.'
+    : building.id !== 'workshop' && buildingLevel(state, 'workshop') < 1
+      ? 'Build the Workshop first — it anchors the rest of the dungeon.'
+      : spendingError(state, goldCost, materialCost));
+  return { level, goldCost, materialCost, reason };
+}
+
+export function craftQuote(state: WorkshopState, recipe: (typeof CRAFT_RECIPES)[number]) {
+  const goldCost = craftGoldCost(state, recipe);
+  const reason = managementError(state) || (buildingLevel(state, 'workshop') < recipe.requiredWorkshopLevel
+    ? `Requires Workshop level ${recipe.requiredWorkshopLevel}.`
+    : !Number.isSafeInteger((state.itemStock[recipe.itemId] ?? 0) + 1)
+      ? 'Item stock is full.'
+      : spendingError(state, goldCost, recipe.materialCost));
+  return { goldCost, reason };
+}

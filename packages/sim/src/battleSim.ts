@@ -25,6 +25,8 @@ export interface BattleLord {
 }
 
 export interface BattleActor {
+  mana?: number;
+  maxMana?: number;
   id: string;
   name: string;
   kind: BattleActorKind;

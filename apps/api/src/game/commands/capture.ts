@@ -1,0 +1,139 @@
+import { MASTER_DOMINATION_ACTS } from '../raid/dominationActs.js';
+import type { GameState } from '../state/types.js';
+import { heroCaptureExperienceBonusPercent, addPlayerExperience } from '../systems/hero.js';
+import { createCapturedSlave } from '../raid/captives.js';
+import { getAvailableSlaveRoom } from '../state/rooms.js';
+import type { RaidDefeatedRaiderDto } from '../../../../../packages/contracts/src/rooms.js';
+import { DEFEAT_IMAGE } from '../state/definitions.js';
+import { emitRaidEvent } from '../raid/events.js';
+import { advanceRaider } from '../raid/raiders.js';
+import { dungeonDto } from '../dto/dungeon.js';
+import type { DominationTag } from '../../../../../packages/lust/src/domination.js';
+
+export function resolveCapture(state: GameState, choice: unknown) {
+  const active = state.activeRaid;
+  const pending = active?.pendingCapture;
+  if (
+    active === null ||
+    pending == null ||
+    (choice !== 'kiss' && choice !== 'enslave' && choice !== 'resurrect')
+  ) {
+    throw new Error('Choose a valid resolution for the captured raider.');
+  }
+  const baseExperienceReward = choice === 'kiss' ? 20 : choice === 'resurrect' ? 15 : 30;
+  const experienceReward = Math.floor(
+    baseExperienceReward * (100 + heroCaptureExperienceBonusPercent(state)) / 100,
+  );
+  const goldReward = choice === 'kiss' ? 75n : 0n;
+  let capturedRoomId: string | null = null;
+  if (choice === 'enslave') {
+    const slave = createCapturedSlave(state, active);
+    state.dungeon.slaves.set(slave.id, slave);
+    const room = getAvailableSlaveRoom(state);
+    if (room !== undefined) {
+      state.services.assignment.assign(state.dungeon, slave.id, room.roomId);
+      capturedRoomId = room.roomId;
+    }
+    active.enslaved += 1;
+  } else if (choice === 'resurrect') {
+    const raider = active.raid.raider;
+    active.allies.push({
+      ...raider,
+      hp: raider.maxHp,
+      lust: 0,
+      statuses: [],
+    });
+  } else {
+    active.kissed += 1;
+  }
+  if (goldReward > 0n) {
+    state.services.ledger.apply(state.dungeon, goldReward, 'raid-capture-reward');
+    active.goldEarned += goldReward;
+  }
+  active.captured += 1;
+  active.experienceEarned += experienceReward;
+  addPlayerExperience(state, experienceReward);
+  const resolvedCapture: RaidDefeatedRaiderDto = {
+    ...pending,
+    image: DEFEAT_IMAGE,
+    status: 'defeat',
+    capturedRoomId,
+    captureMethod: choice,
+    goldReward: goldReward.toString(),
+    experienceReward,
+    domination: active.dominationResult,
+  };
+  active.defeatedRaiders.push(resolvedCapture);
+  active.pendingCapture = null;
+  active.domination = null;
+  active.dominationResult = null;
+  emitRaidEvent(state, active, 'CAPTURE_RESOLVED', {
+    choice,
+    gold: goldReward.toString(),
+    experience: experienceReward,
+    capturedRoomId: capturedRoomId ?? 'unassigned',
+  });
+  advanceRaider(state, active);
+  if (active.complete) {
+    // Keep the report in memory, but release navigation and room management.
+    state.activeView = 'main-menu';
+  }
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
+}
+
+
+/**
+ * Le maître domine la raider brisée par la LUST, dans la salle de sa capture :
+ * la scène fetch les assets de la raider pour chaque tag réalisé.
+ */
+export function performDomination(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  const active = state.activeRaid;
+  if (active === null || active.pendingCapture === null) {
+    throw new Error('There is no captured raider to dominate.');
+  }
+  if (active.raid.captureCause !== 'lust' || active.domination === null) {
+    throw new Error('Only a raider broken by LUST can be dominated.');
+  }
+  if (active.dominationResult !== null) {
+    throw new Error('She has already been dominated.');
+  }
+  const act = payload.act;
+  if (
+    typeof act !== 'string' ||
+    !MASTER_DOMINATION_ACTS.includes(act as DominationTag)
+  ) {
+    throw new Error('Choose a valid domination act.');
+  }
+  const result = active.domination.open({
+    dominator: {
+      id: `lord-${state.dungeon.id}`,
+      name: state.player.name,
+      kind: 'master',
+    },
+    outcome: 'raider-captured',
+    act: act as DominationTag,
+    roll: active.rng.next(),
+  });
+  const record = active.domination.records.at(-1);
+  active.dominationResult = {
+    sceneId: result.sceneId,
+    tag: result.tag,
+    tags: [...result.tags],
+    asset: result.asset,
+    assetSource: result.assetSource,
+    beat: result.beat,
+    acts: (record?.acts ?? []).map((act) => ({
+      tag: act.tag,
+      text: act.text,
+      asset: act.asset,
+      assetSource: act.assetSource,
+    })),
+  };
+  emitRaidEvent(state, active, 'MASTER_DOMINATION', {
+    tag: result.tag,
+    asset: result.asset,
+  });
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
+}

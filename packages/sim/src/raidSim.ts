@@ -473,7 +473,7 @@ export class RaidSim {
       const damage = resistanceAdjusted(magnitude, raid.raider.resistances.damage);
       raid.raider.hp = Math.max(0, raid.raider.hp - damage);
       this.emit('SHADOW_STRIKE', {
-        roomId: raid.enteredRoomId,
+        roomId: room.id,
         damage,
       }, raid.raider);
       this.checkCapture(room, raid);

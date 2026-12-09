@@ -1,0 +1,145 @@
+import type { GameState } from '../state/types.js';
+import { slaveMaxHp } from '../systems/allies.js';
+import { dungeonDto } from '../dto/dungeon.js';
+import {
+  SLAVE_CARE_COST,
+  SLAVE_LUST_TRAIN_COST,
+  SLAVE_LUST_TRAIN_AMOUNT,
+  SLAVE_LUST_TRAIN_XP,
+  SLAVE_TASKS,
+} from '../state/definitions.js';
+import {
+  slaveLustStage,
+  slaveEquipmentEffects,
+  slaveLust,
+  addSlaveExperience,
+} from '../systems/characters.js';
+
+export function assignSlaveJobCommand(state: Pick<GameState, 'services' | 'dungeon'>, payload: Readonly<Record<string, unknown>>) {
+  const slaveId = payload.slaveId;
+  const job = payload.job;
+  if (
+    typeof slaveId !== 'string' ||
+    (job !== 'idle' && job !== 'courtesan' && job !== 'caretaker' && job !== 'maintenance')
+  ) {
+    throw new TypeError('A valid slave and duty are required.');
+  }
+  state.services.jobs.assign(state.dungeon, slaveId, job);
+}
+
+export function toggleSlaveRaidCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  const slaveId = payload.slaveId;
+  if (typeof slaveId !== 'string') {
+    throw new TypeError('A slave id is required.');
+  }
+  if (state.activeRaid !== null) {
+    throw new Error('The defense team cannot change during an invasion.');
+  }
+  const slave = state.dungeon.slaves.get(slaveId);
+  if (slave === undefined) {
+    throw new Error('Slave not found.');
+  }
+  slave.raidEquipped = slave.raidEquipped !== true;
+  if (slave.raidEquipped) {
+    slave.raidMaxHp = slaveMaxHp(slave);
+    slave.raidHp = slave.raidMaxHp;
+  }
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
+}
+
+export function recoverSlaveCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  const slaveId = payload.slaveId;
+  if (typeof slaveId !== 'string') {
+    throw new TypeError('A slave id is required.');
+  }
+  if (state.activeRaid !== null) {
+    throw new Error('Recovery is not available during an invasion.');
+  }
+  const slave = state.dungeon.slaves.get(slaveId);
+  if (slave === undefined) {
+    throw new Error('Slave not found.');
+  }
+  const maxHp = slave.raidMaxHp ?? slaveMaxHp(slave);
+  if (slave.raidEquipped !== true) {
+    throw new Error('Equip this slave for defense before caring for her.');
+  }
+  if ((slave.raidHp ?? maxHp) >= maxHp) {
+    throw new Error('This slave does not need recovery.');
+  }
+  if (state.dungeon.gold < SLAVE_CARE_COST) {
+    throw new Error('Not enough Gold.');
+  }
+  state.services.ledger.apply(state.dungeon, -SLAVE_CARE_COST, `recover-slave:${slave.id}`);
+  slave.raidMaxHp = maxHp;
+  slave.raidHp = maxHp;
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
+}
+
+export function trainSlaveLustCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  const slaveId = payload.slaveId;
+  if (typeof slaveId !== 'string') {
+    throw new TypeError('A slave id is required.');
+  }
+  if (state.activeRaid !== null && !state.activeRaid.complete) {
+    throw new Error('Training is unavailable during an invasion.');
+  }
+  const slave = state.dungeon.slaves.get(slaveId);
+  if (slave === undefined) {
+    throw new Error('Slave not found.');
+  }
+  if (slave.roomId === null) {
+    throw new Error('Assign this slave to a room before training her.');
+  }
+  if (state.dungeon.gold < SLAVE_LUST_TRAIN_COST) {
+    throw new Error('Not enough Gold.');
+  }
+  if (slaveLustStage(slave).stage === 'broken') {
+    throw new Error('She is completely overwhelmed — let her lust cool down first.');
+  }
+  state.services.ledger.apply(state.dungeon, -SLAVE_LUST_TRAIN_COST, `train-slave-lust:${slave.id}`);
+  const stage = slaveLustStage(slave);
+  const lustGainMultiplier = 1 + (slaveEquipmentEffects(slave).lustGainPercent ?? 0) / 100;
+  const resistance = Math.min(60, slave.obedience * 2);
+  const applied = stage.adjust(SLAVE_LUST_TRAIN_AMOUNT * lustGainMultiplier, resistance);
+  slave.lust = Math.min(100, slaveLust(slave) + applied);
+  const newStage = slaveLustStage(slave);
+  addSlaveExperience(slave, Math.round(SLAVE_LUST_TRAIN_XP * newStage.multiplier));
+  if (newStage.stage === 'horny' || newStage.stage === 'edging') {
+    slave.charm += 1;
+  }
+  if (newStage.stage === 'edging' || newStage.stage === 'broken') {
+    slave.corruption += 1;
+  }
+  if (newStage.stage === 'broken') {
+    slave.obedience = Math.max(0, slave.obedience - 1);
+    slave.fatigue = Math.min(100, slave.fatigue + 15);
+  } else {
+    slave.fatigue = Math.min(100, slave.fatigue + 10);
+  }
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
+}
+
+export function assignSlaveTaskCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  const slaveId = payload.slaveId;
+  const taskId = payload.taskId;
+  if (typeof slaveId !== 'string' || typeof taskId !== 'string') {
+    throw new TypeError('A slave and a task are required.');
+  }
+  if (state.activeRaid !== null) {
+    throw new Error('Tasks cannot change during an invasion.');
+  }
+  const slave = state.dungeon.slaves.get(slaveId);
+  if (slave === undefined) {
+    throw new Error('Slave not found.');
+  }
+  const task = SLAVE_TASKS[slave.job].find((item) => item.id === taskId);
+  if (task === undefined) {
+    throw new Error('This task does not match her current duty.');
+  }
+  slave.task = taskId;
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
+}

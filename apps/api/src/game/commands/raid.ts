@@ -1,0 +1,142 @@
+import type { GameState } from '../state/types.js';
+import { finishCurrentRaider } from '../raid/raiders.js';
+import { updatePrologueNarrativeFromRaid } from '../systems/narrative.js';
+import { dungeonDto } from '../dto/dungeon.js';
+import { spellMagnitudeBonusPercent, shadowStrikeDamage } from '../systems/hero.js';
+import { battleDto } from '../dto/battle.js';
+
+function resolveCurrentRaidStep(state: GameState): void {
+  const active = state.activeRaid;
+  if (
+    active !== null &&
+    active.pendingCapture === null &&
+    active.raid.complete &&
+    active.world.blocked === null
+  ) {
+    finishCurrentRaider(state, active);
+  }
+  updatePrologueNarrativeFromRaid(state);
+}
+
+export function advanceRaid(state: GameState) {
+  const active = state.activeRaid;
+  if (active === null || active.complete) {
+    throw new Error('There is no active raid to advance.');
+  }
+  if (active.pendingCapture !== null) {
+    throw new Error('Resolve the captured raider before advancing the raid.');
+  }
+  if (active.world.blocked !== null) {
+    throw new Error('Continue the paused raid before advancing.');
+  }
+  if (active.raid.battle !== null || active.raid.trapEncounter !== null) {
+    throw new Error('Resolve the current encounter before advancing.');
+  }
+  active.sim.step(state.dungeon, active.raid);
+  active.demonAlly = active.raid.demonAlly;
+  state.pendingDemon = active.demonAlly;
+  state.raidEvents.set(active.id, [...active.world.events]);
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { dungeon: dungeonDto(state) };
+}
+
+export function continueRaid(state: GameState) {
+  const active = state.activeRaid;
+  if (active === null || active.world.blocked === null) {
+    throw new Error('The raid is not paused.');
+  }
+  active.world.dispatch({ type: 'CLEAR_BLOCKED' });
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { dungeon: dungeonDto(state) };
+}
+
+export function castRaidSpell(state: GameState, spellId: unknown) {
+  const active = state.activeRaid;
+  if (active === null || active.complete) {
+    throw new Error('There is no active raid to cast a spell in.');
+  }
+  if (active.raid.playerActionUsed) {
+    throw new Error('You have already taken a bonus action this round.');
+  }
+  if (typeof spellId !== 'string') {
+    throw new TypeError('A spell id is required.');
+  }
+  const spell = active.raid.spells.find((item) => item.id === spellId);
+  if (spell === undefined) {
+    throw new Error(`Unknown raid spell "${spellId}".`);
+  }
+  if (spell.manaSteal !== undefined && (active.raid.raider.mana ?? 0) <= 0) {
+    throw new Error('The raider has no Mana left to steal.');
+  }
+  if (state.player.mana < spell.manaCost) {
+    throw new Error('Not enough Mana.');
+  }
+  const manaAfterCost = state.player.mana - spell.manaCost;
+  const manaStealLimit = Math.min(
+    spell.manaSteal ?? 0,
+    Math.max(0, 10 - manaAfterCost),
+  );
+  const raiderManaBefore = active.raid.raider.mana ?? 0;
+  active.sim.castSpell(state.dungeon, active.raid, spellId, {
+    magnitudeBonusPercent: spellMagnitudeBonusPercent(state, spellId),
+    manaStealLimit,
+  });
+  const manaStolen = Math.max(0, raiderManaBefore - (active.raid.raider.mana ?? 0));
+  state.player.mana = Math.min(10, manaAfterCost + manaStolen);
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { dungeon: dungeonDto(state) };
+}
+
+export function shadowStrike(state: GameState) {
+  const active = state.activeRaid;
+  if (active === null || active.complete) {
+    throw new Error('There is no active raid for a shadow strike.');
+  }
+  if (active.raid.playerActionUsed) {
+    throw new Error('You have already taken a bonus action this round.');
+  }
+  if (state.player.energy < 1) {
+    throw new Error('Not enough Energy for a shadow strike.');
+  }
+  active.sim.shadowStrike(state.dungeon, active.raid, shadowStrikeDamage(state));
+  state.player.energy -= 1;
+  active.demonAlly = active.raid.demonAlly;
+  state.pendingDemon = active.demonAlly;
+  state.raidEvents.set(active.id, [...active.world.events]);
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { dungeon: dungeonDto(state) };
+}
+
+export function resolveBattleEndTurn(state: GameState) {
+  const active = state.activeRaid;
+  if (active === null || active.complete) {
+    throw new Error('There is no active invasion.');
+  }
+  active.sim.endTurn(state.dungeon, active.raid);
+  active.demonAlly = active.raid.demonAlly;
+  state.pendingDemon = active.demonAlly;
+  state.raidEvents.set(active.id, [...active.world.events]);
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { battle: battleDto(state), dungeon: dungeonDto(state) };
+}
+
+export function applyBattleCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  const active = state.activeRaid;
+  if (active === null || active.complete) {
+    throw new Error('There is no active invasion.');
+  }
+  const actorId = payload.actorId;
+  const targetId = payload.targetId;
+  if (typeof actorId !== 'string' || typeof targetId !== 'string') {
+    throw new TypeError('An actor id and a target id are required.');
+  }
+  active.sim.command(state.dungeon, active.raid, actorId, targetId);
+  state.raidEvents.set(active.id, [...active.world.events]);
+  state.dungeon.version += 1;
+  return { battle: battleDto(state), dungeon: dungeonDto(state) };
+}

@@ -658,7 +658,7 @@ export function aggregateCharacterSkillEffects(
   );
 }
 
-const EFFECT_LABELS: readonly { key: keyof CharacterTraitEffects & keyof CharacterSkillEffects; label: string }[] = [
+const EFFECT_LABELS: readonly { key: keyof CharacterTraitEffects | keyof CharacterSkillEffects; label: string }[] = [
   { key: 'charmTrainingPercent', label: 'charm training' },
   { key: 'obedienceTrainingPercent', label: 'obedience training' },
   { key: 'incomePercent', label: 'income' },

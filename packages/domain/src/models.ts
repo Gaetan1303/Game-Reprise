@@ -66,7 +66,7 @@ export interface Slave {
   stats: Record<string, number>;
   charmed?: boolean;
   originRaiderId?: string;
-  portrait?: string;
+  portrait?: string | null;
   archetypeId?: string;
   level?: number;
   experience?: number;

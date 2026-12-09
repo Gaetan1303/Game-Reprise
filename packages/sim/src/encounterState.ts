@@ -4,7 +4,7 @@ export type EncounterState = 'idle' | 'battle' | 'trap' | 'corridor' | 'complete
 
 export const ENCOUNTER_TRANSITIONS: Readonly<
   Record<EncounterState, readonly EncounterState[]>
-> = Object.freeze({
+> = Object.freeze<Record<EncounterState, readonly EncounterState[]>>({
   idle: Object.freeze(['idle', 'battle', 'trap', 'corridor', 'complete']),
   battle: Object.freeze(['idle', 'corridor', 'complete']),
   trap: Object.freeze(['corridor', 'battle', 'complete']),

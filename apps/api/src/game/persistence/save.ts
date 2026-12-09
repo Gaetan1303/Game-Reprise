@@ -1,0 +1,135 @@
+import type { GameState } from '../state/types.js';
+import { BUILDING_DEFINITIONS, MAX_BUILDING_LEVEL, buildingFor, itemFor } from '../../../../../packages/content/src/index.js';
+import { readSnapshot, type SaveSnapshot } from './snapshot.js';
+import { isRecord, isInteger } from '../state/validation.js';
+import { encodeSaveValue } from './codec.js';
+import { MAX_RESEARCH_LEVEL } from '../state/definitions.js';
+import { createGameState } from '../state/factory.js';
+import { normalizeSlave, normalizePlayer } from './migrations.js';
+import { normalizeItemStock } from './saveValidator.js';
+import { materialsCap } from '../systems/materials.js';
+
+export function exportSave(state: GameState): string {
+  if (state.activeRaid !== null) {
+    throw new Error('Save and load are only available between raids.');
+  }
+  const snapshot: SaveSnapshot = {
+    format: 'game-reprise-save',
+    version: 1,
+    dungeon: state.dungeon,
+    player: state.player,
+    day: state.day,
+    reputationGoal: state.reputationGoal,
+    threat: state.threat,
+    researchLevel: state.researchLevel,
+    searchHeat: state.searchHeat,
+    rank: state.rank,
+    difficulty: state.difficulty,
+    dayEvent: state.dayEvent,
+    knownSpellIds: state.knownSpellIds,
+    preparedSpellIds: state.preparedSpellIds,
+    slaveRooms: state.slaveRooms,
+    floorSlots: state.floorSlots,
+    floorRoomIds: state.floorRoomIds,
+    builtAmenities: state.builtAmenities,
+    buildings: state.buildings,
+    itemStock: state.itemStock,
+    layoutEditing: state.layoutEditing,
+    setupComplete: state.setupComplete,
+    storyFlags: state.storyFlags,
+    storyClues: state.storyClues,
+    narrativeStepId: state.narrativeStepId,
+    marketStock: state.marketStock,
+    raidEvents: state.raidEvents,
+    raidReports: state.raidReports,
+    pendingDemon: state.pendingDemon,
+    idSequence: state.idSequence(),
+    clockTick: state.clockTick(),
+  };
+  return JSON.stringify(snapshot, encodeSaveValue);
+}
+
+export function restoreSave(currentState: GameState, serialized: unknown): GameState {
+  if (currentState.activeRaid !== null) {
+    throw new Error('Finish the active raid before loading a save.');
+  }
+  const snapshot = readSnapshot(serialized);
+  const state = createGameState();
+  for (const [slaveId, slave] of snapshot.dungeon.slaves) {
+    snapshot.dungeon.slaves.set(slaveId, normalizeSlave(slave));
+  }
+  state.dungeon = snapshot.dungeon;
+  state.player = normalizePlayer(snapshot.player);
+  state.day = snapshot.day;
+  state.reputationGoal = snapshot.reputationGoal;
+  state.threat = snapshot.threat;
+  state.researchLevel = Math.max(
+    0,
+    Math.min(MAX_RESEARCH_LEVEL, isInteger(snapshot.researchLevel) ? snapshot.researchLevel : 0),
+  );
+  state.searchHeat = typeof snapshot.searchHeat === 'number'
+    ? Math.max(0, Math.min(4, Math.floor(snapshot.searchHeat)))
+    : 0;
+  state.rank = snapshot.rank;
+  state.difficulty = snapshot.difficulty;
+  state.dayEvent = snapshot.dayEvent;
+  state.knownSpellIds = snapshot.knownSpellIds;
+  state.preparedSpellIds = snapshot.preparedSpellIds;
+  // Give old saves the starter mana-drain spell without removing any choice.
+  state.knownSpellIds.add('spank');
+  state.slaveRooms = snapshot.slaveRooms;
+  state.floorSlots = snapshot.floorSlots;
+  state.floorRoomIds = snapshot.floorRoomIds;
+  state.builtAmenities = snapshot.builtAmenities;
+  state.buildings =
+    snapshot.buildings instanceof Map
+      ? new Map(
+          [...snapshot.buildings].filter(
+            (entry): entry is [string, number] =>
+              typeof entry[0] === 'string' &&
+              buildingFor(entry[0]) !== undefined &&
+              isInteger(entry[1]) &&
+              entry[1] >= 0 &&
+              entry[1] <= (buildingFor(entry[0])?.maxLevel ?? MAX_BUILDING_LEVEL),
+          ),
+        )
+      : new Map(BUILDING_DEFINITIONS.map((building) => [building.id, 0]));
+  // Les bâtiments manquants d'une vieille sauvegarde démarrent au niveau 0.
+  for (const building of BUILDING_DEFINITIONS) {
+    if (!state.buildings.has(building.id)) {
+      state.buildings.set(building.id, 0);
+    }
+  }
+  state.itemStock = normalizeItemStock(snapshot.itemStock, (itemId) => itemFor(itemId) !== undefined);
+  // Les matériaux d'une vieille sauvegarde démarrent vides, plafonnés par l'entrepôt.
+  snapshot.dungeon.materials = Math.max(
+    0,
+    Math.min(
+      materialsCap(state),
+      isInteger(snapshot.dungeon.materials) ? snapshot.dungeon.materials! : 0,
+    ),
+  );
+  state.layoutEditing = snapshot.layoutEditing;
+  state.setupComplete = snapshot.setupComplete;
+  state.storyFlags =
+    snapshot.storyFlags !== undefined && isRecord(snapshot.storyFlags)
+      ? Object.fromEntries(
+          Object.entries(snapshot.storyFlags).filter((entry) => typeof entry[1] === 'boolean'),
+        )
+      : {};
+  state.storyClues =
+    snapshot.storyClues !== undefined && isInteger(snapshot.storyClues) ? snapshot.storyClues : 0;
+  state.narrativeStepId =
+    snapshot.narrativeStepId !== undefined && typeof snapshot.narrativeStepId === 'string'
+      ? snapshot.narrativeStepId
+      : null;
+  state.marketStock = snapshot.marketStock;
+  state.raidEvents = snapshot.raidEvents;
+  state.raidReports = snapshot.raidReports;
+  state.pendingDemon = snapshot.pendingDemon ? { ...snapshot.pendingDemon, lustAttack: snapshot.pendingDemon.lustAttack ?? 0 } : null;
+  state.activeView = 'main-menu';
+  state.activeTownLocationId = null;
+  state.activeAmenityId = null;
+  state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
+  return state;
+}
