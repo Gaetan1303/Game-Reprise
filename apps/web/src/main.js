@@ -7,7 +7,7 @@ import {
 } from './ui/dom.js';
 import { createActionControls } from './ui/action-controls.js';
 import { createToastHost } from './ui/feedback.js';
-import { createGameApi, DUNGEON_ID } from './game-api.js';
+import { createGameApi, DUNGEON_ID, resolveApiAssetUrl } from './game-api.js';
 import { createCombatRenderer } from './ui/combat.js';
 import { createNarrativeOverlay } from './ui/narrative.js';
 
@@ -239,7 +239,7 @@ function renderHeroPage(dungeon) {
   const portraitPreview = createElement('img', 'hero-portrait-preview');
   portraitPreview.alt = `${hero.name} portrait`;
   if (hero.portrait.url !== null) {
-    portraitPreview.src = hero.portrait.url;
+    portraitPreview.src = resolveApiAssetUrl(hero.portrait.url);
   } else {
     portraitPreview.hidden = true;
   }

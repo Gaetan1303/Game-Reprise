@@ -1,5 +1,8 @@
 {
   "name": "@game-reprise/api",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "sharp": "^0.35.6"
+  }
 }

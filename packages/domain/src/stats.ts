@@ -47,15 +47,89 @@ export function normalizeAffinities(value: unknown): Affinities {
 export type EffectUnit = 'points' | 'percent' | 'multiplier';
 export type EffectStacking = 'additive' | 'multiplicative' | 'best' | 'non-stackable';
 export interface StatEffect { id: string; target: string; value: number; unit: EffectUnit; source: string; duration: number | 'permanent'; stacking: EffectStacking; }
-/** Applies flat effects, then percentages/multipliers, then bounds, exactly once. */
-export function resolveEffectValue(base: number, effects: readonly StatEffect[], bounds: { min?: number; max?: number } = {}): number {
-  const applicable = effects.filter((effect) => Number.isFinite(effect.value));
-  const select = (stacking: EffectStacking) => {
-    const entries = applicable.filter((effect) => effect.stacking === stacking);
-    return stacking === 'best' || stacking === 'non-stackable' ? (entries.length === 0 ? [] : [entries.reduce((best, entry) => Math.abs(entry.value) > Math.abs(best.value) ? entry : best)]) : entries;
-  };
-  const flat = [...select('additive'), ...select('best'), ...select('non-stackable')].filter((effect) => effect.unit === 'points').reduce((value, effect) => value + effect.value, base);
-  const percent = applicable.filter((effect) => effect.unit === 'percent').reduce((value, effect) => value * (1 + effect.value / 100), flat);
-  const multiplied = applicable.filter((effect) => effect.unit === 'multiplier').reduce((value, effect) => value * effect.value, percent);
-  return Math.min(bounds.max ?? Infinity, Math.max(bounds.min ?? -Infinity, Math.round(multiplied)));
+export type EffectDirection = 'higher' | 'lower';
+export interface EffectTargetRule { id: string; favorable: EffectDirection; }
+
+const EFFECT_UNITS: readonly EffectUnit[] = ['points', 'percent', 'multiplier'];
+const EFFECT_STACKING_ORDER: readonly EffectStacking[] = [
+  'additive',
+  'multiplicative',
+  'best',
+  'non-stackable',
+];
+
+function applyEffectGroup(
+  value: number,
+  effects: readonly StatEffect[],
+  unit: EffectUnit,
+  stacking: 'additive' | 'multiplicative',
+): number {
+  if (effects.length === 0) return value;
+  if (unit === 'points') {
+    const points = effects.reduce(
+      (total, effect) => stacking === 'additive' ? total + effect.value : total * effect.value,
+      stacking === 'additive' ? 0 : 1,
+    );
+    return value + points;
+  }
+  const factor = stacking === 'additive'
+    ? unit === 'percent'
+      ? 1 + effects.reduce((total, effect) => total + effect.value, 0) / 100
+      : effects.reduce((total, effect) => total + effect.value, 0)
+    : effects.reduce(
+        (total, effect) => total * (unit === 'percent' ? 1 + effect.value / 100 : effect.value),
+        1,
+      );
+  return value * factor;
+}
+
+function applyEffect(effect: StatEffect, value: number): number {
+  if (effect.unit === 'points') return value + effect.value;
+  if (effect.unit === 'percent') return value * (1 + effect.value / 100);
+  return value * effect.value;
+}
+
+function stableNonStackableEffect(effects: readonly StatEffect[]): StatEffect | undefined {
+  return [...effects].sort(
+    (left, right) =>
+      left.id.localeCompare(right.id) ||
+      left.source.localeCompare(right.source) ||
+      left.value - right.value,
+  )[0];
+}
+
+/** Applies exact-target effects by unit (points, percent, multiplier), then clamps once. */
+export function resolveEffectValue(
+  base: number,
+  target: EffectTargetRule,
+  effects: readonly StatEffect[],
+  bounds: { min?: number; max?: number } = {},
+): number {
+  let value = base;
+  for (const unit of EFFECT_UNITS) {
+    const matching = effects.filter(
+      (effect) => effect.target === target.id && effect.unit === unit && Number.isFinite(effect.value),
+    );
+    for (const stacking of EFFECT_STACKING_ORDER) {
+      const group = matching.filter((effect) => effect.stacking === stacking);
+      if (stacking === 'additive') {
+        value = applyEffectGroup(value, group, unit, stacking);
+      } else if (stacking === 'multiplicative') {
+        value = applyEffectGroup(value, group, unit, stacking);
+      } else if (stacking === 'best' && group.length > 0) {
+        const best = group.reduce((selected, candidate) => {
+          const selectedValue = applyEffect(selected, value);
+          const candidateValue = applyEffect(candidate, value);
+          return target.favorable === 'higher'
+            ? candidateValue > selectedValue ? candidate : selected
+            : candidateValue < selectedValue ? candidate : selected;
+        });
+        value = applyEffect(best, value);
+      } else if (stacking === 'non-stackable') {
+        const selected = stableNonStackableEffect(group);
+        if (selected !== undefined) value = applyEffect(selected, value);
+      }
+    }
+  }
+  return Math.min(bounds.max ?? Infinity, Math.max(bounds.min ?? -Infinity, Math.round(value)));
 }

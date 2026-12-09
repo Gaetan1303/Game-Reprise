@@ -18,6 +18,7 @@ import {
   townLocationDto,
 } from './gameState.js';
 import { sumLedger } from '../../../packages/domain/src/services.js';
+import { invasionThreatBudget, raiderThreatCost } from '../../../packages/domain/src/invasion.js';
 import type { DomainEvent } from '../../../packages/sim/src/world.js';
 
 function eventIsForRoom(event: DomainEvent, type: string, roomId: string): boolean {
@@ -698,23 +699,39 @@ describe('character management', () => {
   it('accepts safe custom portraits and preserves them in saved games', () => {
     const state = createGameState();
     startReadyGame(state);
-    const portraitDataUrl = 'data:image/png;base64,AAAA';
+    const portraitUrl = '/uploads/portraits/00000000-0000-4000-8000-000000000001.webp';
     applyGlobalAction(state, 'set-hero', {
       name: 'Loki',
       classId: 'warden',
-      portraitDataUrl,
+      portraitUrl,
     });
 
-    expect(dungeonDto(state).hero?.portrait).toEqual({ id: null, url: portraitDataUrl });
+    expect(dungeonDto(state).hero?.portrait).toEqual({ id: null, url: portraitUrl });
     const restored = restoreSave(createGameState(), exportSave(state));
-    expect(dungeonDto(restored).hero?.portrait).toEqual({ id: null, url: portraitDataUrl });
+    expect(dungeonDto(restored).hero?.portrait).toEqual({ id: null, url: portraitUrl });
     expect(() => applyGlobalAction(state, 'set-hero', {
       name: 'Changed',
       classId: 'arcanist',
-      portraitDataUrl: 'data:image/svg+xml;base64,PHN2Zz4=',
-    })).toThrow('Choose a PNG, JPEG or WebP portrait under 750 KB.');
+      portraitUrl: 'https://example.invalid/portrait.webp',
+    })).toThrow('Choose a normalized custom portrait.');
     expect(state.player.name).toBe('Loki');
     expect(state.player.classId).toBe('warden');
+  });
+
+  it('restores legacy custom portrait Data URLs from existing saves', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const save = JSON.parse(exportSave(state)) as {
+      player: Record<string, unknown>;
+    };
+    delete save.player.customPortraitUrl;
+    save.player.customPortraitDataUrl = 'data:image/png;base64,AAAA';
+
+    const restored = restoreSave(createGameState(), JSON.stringify(save));
+    expect(dungeonDto(restored).hero?.portrait).toEqual({
+      id: null,
+      url: 'data:image/png;base64,AAAA',
+    });
   });
 
   it('improves learned spells with gold up to their maximum rank', () => {
@@ -1162,6 +1179,11 @@ describe('turn-based invasion battles', () => {
     monsterActor.hp = 20;
     const raiderActor = requireValue(firstBattle.actors.find((actor) => actor.kind === 'raider'));
     raiderActor.hp = 1;
+    raiderActor.initiative = 11;
+    firstBattle.round = 3;
+    firstBattle.turnOrder = [firstBattle.lord.id, raiderActor.id, monsterActor.id];
+    firstBattle.turnIndex = 0;
+    firstBattle.activeActorId = firstBattle.lord.id;
     applyGlobalAction(state, 'end-battle-turn');
 
     expect(state.activeRaid?.pendingCapture).not.toBeNull();
@@ -1170,7 +1192,8 @@ describe('turn-based invasion battles', () => {
         .get('floor-2')
         ?.occupants.find((item) => item.kind === 'monster'),
     );
-    expect(occupant.kind === 'monster' && occupant.hp).toBe(20 - raiderActor.attack);
+    expect(occupant.kind === 'monster' && occupant.hp)
+      .toBe(20 - raiderActor.attack);
 
     applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
     expect(state.activeRaid?.complete).toBe(false);
@@ -1183,7 +1206,8 @@ describe('turn-based invasion battles', () => {
     const secondMonster = requireValue(
       secondBattle.actors.find((actor) => actor.kind === 'monster'),
     );
-    expect(secondMonster.hp).toBe(20 - raiderActor.attack);
+    expect(secondMonster.hp)
+      .toBe(20 - raiderActor.attack);
     expect(secondMonster.maxHp).toBe(45);
 
     secondMonster.hp = 0;
@@ -1708,6 +1732,21 @@ describe('invasion composition', () => {
     expect(state.activeRaid).not.toBeNull();
     expect(state.activeRaid!.raiderLevel).toBeLessThanOrEqual(state.player.level + 2);
     expect(state.activeRaid!.raiderLevel).toBe(3);
+    const plannedLevels = state.activeRaid!.raiderLevels.map((bonus) => bonus + 1);
+    expect(plannedLevels.every((level) => level <= state.player.level + 2)).toBe(true);
+    expect(plannedLevels.reduce((total, level) => total + raiderThreatCost(level), 0))
+      .toBeLessThanOrEqual(invasionThreatBudget({
+        playerLevel: state.player.level,
+        difficulty: state.difficulty,
+        searchHeat: state.searchHeat,
+        researchLevel: state.researchLevel,
+      }));
+    expect(state.activeRaid!.world.events.find((event) => event.type === 'RAID_STARTED')?.payload)
+      .toMatchObject({
+        threatBudget: expect.any(Number),
+        threatCost: expect.any(Number),
+        levels: expect.any(String),
+      });
   });
 
   it('spends the threat budget to field stronger raiders', () => {

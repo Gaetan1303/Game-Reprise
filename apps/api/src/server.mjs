@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import {
   actionIdFrom,
   applyGlobalAction,
@@ -20,8 +21,12 @@ import {
   townDto,
   townLocationDto,
 } from './gameState.ts';
+import { createPortraitStorage } from './portraitStorage.mjs';
 
 let state = createGameState();
+const portraitStorage = createPortraitStorage(
+  fileURLToPath(new globalThis.URL('../data/portraits/', import.meta.url)),
+);
 const server = createServer(async (request, response) => {
   response.setHeader('Access-Control-Allow-Origin', '*');
   response.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
@@ -41,6 +46,20 @@ const server = createServer(async (request, response) => {
     }
     if (
       request.method === 'GET' &&
+      /^\/uploads\/portraits\/[0-9a-f-]{36}\.webp$/i.test(url.pathname)
+    ) {
+      const image = await portraitStorage.read(url.pathname);
+      response.writeHead(200, {
+        'Content-Type': 'image/webp',
+        'Content-Length': image.length,
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      response.end(image);
+      return;
+    }
+    if (
+      request.method === 'GET' &&
       segments[0] === 'dungeons' &&
       segments[1] === 'demo' &&
       segments[2] === 'save' &&
@@ -56,7 +75,24 @@ const server = createServer(async (request, response) => {
       segments.length === 3
     ) {
       const payload = await readJson(request);
-      state = restoreSave(state, payload.save);
+      const previousPortraitUrl = state.player.customPortraitUrl;
+      const normalizedSave = await normalizePortraitInSave(payload.save);
+      let restoredState;
+      try {
+        restoredState = restoreSave(state, normalizedSave.save);
+      } catch (error) {
+        if (normalizedSave.storedPortrait !== undefined) {
+          await portraitStorage.remove(normalizedSave.storedPortrait.url);
+        }
+        throw error;
+      }
+      state = restoredState;
+      if (
+        previousPortraitUrl !== null &&
+        previousPortraitUrl !== state.player.customPortraitUrl
+      ) {
+        await portraitStorage.remove(previousPortraitUrl);
+      }
       return sendJson(response, 200, { dungeon: dungeonDto(state) });
     }
     if (request.method === 'GET' && segments[0] === 'dungeons' && segments[1] === 'demo') {
@@ -137,8 +173,38 @@ const server = createServer(async (request, response) => {
       segments[2] === 'actions' &&
       segments.length === 4
     ) {
-      const payload = await readJson(request);
-      return sendJson(response, 200, applyGlobalAction(state, segments[3], payload));
+      const actionId = segments[3];
+      const payload = await readJson(request, actionId === 'set-hero' ? 1_050_000 : 5_000_000);
+      const previousPortraitUrl = state.player.customPortraitUrl;
+      let actionPayload = payload;
+      let storedPortrait;
+      if (actionId === 'set-hero' && Object.hasOwn(payload, 'portraitDataUrl')) {
+        const { portraitDataUrl, ...otherPayload } = payload;
+        if (portraitDataUrl === null) {
+          actionPayload = { ...otherPayload, portraitUrl: null };
+        } else {
+          storedPortrait = await portraitStorage.store(portraitDataUrl);
+          actionPayload = { ...otherPayload, portraitUrl: storedPortrait.url };
+        }
+      } else if (actionId === 'set-hero' && Object.hasOwn(payload, 'portraitUrl')) {
+        throw new TypeError('Portraits must be uploaded through the normalization pipeline.');
+      }
+      let result;
+      try {
+        result = applyGlobalAction(state, actionId, actionPayload);
+      } catch (error) {
+        if (storedPortrait !== undefined) {
+          await portraitStorage.remove(storedPortrait.url);
+        }
+        throw error;
+      }
+      if (
+        previousPortraitUrl !== null &&
+        previousPortraitUrl !== state.player.customPortraitUrl
+      ) {
+        await portraitStorage.remove(previousPortraitUrl);
+      }
+      return sendJson(response, 200, result);
     }
     if (
       request.method === 'POST' &&
@@ -174,20 +240,72 @@ const server = createServer(async (request, response) => {
     return sendJson(response, 404, { error: 'Route not found' });
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Unexpected server error';
-    const status = message.includes('not found') ? 404 : 400;
+    const status = error?.statusCode ?? (error?.code === 'ENOENT' || message.includes('not found') ? 404 : 400);
     return sendJson(response, status, { error: message });
   }
 });
+
+async function normalizePortraitInSave(serialized) {
+  if (typeof serialized !== 'string') {
+    return { save: serialized, storedPortrait: undefined };
+  }
+  const snapshot = JSON.parse(serialized);
+  const player = snapshot?.player;
+  if (typeof player !== 'object' || player === null || Array.isArray(player)) {
+    return { save: serialized, storedPortrait: undefined };
+  }
+  if (
+    Object.hasOwn(player, 'customPortraitDataUrl') &&
+    player.customPortraitDataUrl !== null &&
+    typeof player.customPortraitDataUrl !== 'string'
+  ) {
+    throw new TypeError('Save data contains an invalid custom hero portrait.');
+  }
+  const legacyPortrait = player.customPortraitUrl ?? player.customPortraitDataUrl;
+  if (typeof legacyPortrait === 'string' && legacyPortrait.startsWith('data:image/')) {
+    const storedPortrait = await portraitStorage.store(legacyPortrait);
+    player.customPortraitUrl = storedPortrait.url;
+    delete player.customPortraitDataUrl;
+    return { save: JSON.stringify(snapshot), storedPortrait };
+  }
+  if (
+    typeof player.customPortraitDataUrl === 'string' &&
+    !player.customPortraitUrl?.startsWith('/uploads/portraits/')
+  ) {
+    throw new TypeError('Save data contains an invalid custom hero portrait.');
+  }
+  if (
+    typeof player.customPortraitUrl === 'string' &&
+    player.customPortraitUrl.startsWith('/uploads/portraits/')
+  ) {
+    await portraitStorage.read(player.customPortraitUrl);
+  }
+  delete player.customPortraitDataUrl;
+  return { save: JSON.stringify(snapshot), storedPortrait: undefined };
+}
 
 function sendJson(response, status, body) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
   response.end(JSON.stringify(body));
 }
 
-async function readJson(request) {
+async function readJson(request, maximumBytes = 5_000_000) {
   const chunks = [];
+  let receivedBytes = 0;
+  let oversized = false;
   for await (const chunk of request) {
-    chunks.push(chunk);
+    receivedBytes += chunk.length;
+    if (receivedBytes > maximumBytes) {
+      oversized = true;
+      chunks.length = 0;
+    } else if (!oversized) {
+      chunks.push(chunk);
+    }
+  }
+  if (oversized) {
+    const error = new RangeError('Request body exceeds the allowed size.');
+    error.statusCode = 413;
+    throw error;
   }
   const text = globalThis.Buffer.concat(chunks).toString('utf8');
   if (text.length === 0) {

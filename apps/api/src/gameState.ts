@@ -91,7 +91,12 @@ import {
   type PrimaryStatId,
   type PrimaryStats,
 } from '../../../packages/domain/src/stats.js';
-import { invasionThreatBudget, maxRaiderLevel } from '../../../packages/domain/src/invasion.js';
+import {
+  MAX_RAIDER_GROUP_SIZE,
+  invasionThreatBudget,
+  maxRaiderLevel,
+  validRaiderComposition,
+} from '../../../packages/domain/src/invasion.js';
 import { createOccupantPolicies } from '../../../packages/domain/src/occupants.js';
 import {
   DayEconomyService,
@@ -405,7 +410,8 @@ interface PlayerResources {
   equippedSkillIds: string[];
   equippedEquipmentId: string | null;
   portraitId: string | null;
-  customPortraitDataUrl: string | null;
+  customPortraitUrl: string | null;
+  customPortraitDataUrl?: string | null;
   spellRanks: Record<string, number>;
 }
 
@@ -485,6 +491,7 @@ interface ActiveRaid {
   raiderCount: number;
   raiderIndex: number;
   raiderLevels: number[];
+  raiderProfileIndexes: number[];
   raiderLevel: number;
   defeated: number;
   captured: number;
@@ -518,15 +525,37 @@ const RESEARCH_LEVEL_COSTS: readonly bigint[] = [1500n, 4000n, 9000n];
 const RAIDER_LEVEL_RESISTANCE_BONUS = 2;
 const RAIDER_MAX_RESISTANCE = 80;
 
-function planRaiderLevelBonuses(raiderCount: number, threatBudget: number): number[] {
-  const bonuses: number[] = [];
-  let consumed = 0;
-  for (let index = 0; index < raiderCount; index += 1) {
-    const nextConsumed = Math.floor((threatBudget * (index + 1)) / raiderCount);
-    bonuses.push(nextConsumed - consumed);
-    consumed = nextConsumed;
+function planRaiderLevelBonuses(
+  raiderCount: number,
+  threatBudget: number,
+  maxLevel: number,
+): number[] {
+  const levels = Array.from({ length: raiderCount }, () => 1);
+  let remaining = Math.max(0, Math.floor(threatBudget) - raiderCount);
+  let nextIndex = 0;
+  while (remaining > 0) {
+    const availableIndex = levels.findIndex(
+      (level, offset) => offset >= nextIndex && level < maxLevel,
+    );
+    const wrappedIndex = availableIndex === -1
+      ? levels.findIndex((level) => level < maxLevel)
+      : availableIndex;
+    if (wrappedIndex === -1) break;
+    levels[wrappedIndex] = levels[wrappedIndex]! + 1;
+    remaining -= 1;
+    nextIndex = (wrappedIndex + 1) % levels.length;
   }
-  return bonuses;
+  return levels.map((level) => level - 1);
+}
+
+function planRaiderProfileIndexes(raiderCount: number, seed: number): number[] {
+  const rng = new SeededRandom(seed);
+  const selected: number[] = [];
+  while (selected.length < raiderCount) {
+    selected.push(Math.floor(rng.next() * raiderProfiles.length));
+    rng.next();
+  }
+  return selected;
 }
 
 function createRoom(id: string, title: string, dungeonId: string, kind: Room['kind'], mediaId: string): Room {
@@ -664,7 +693,7 @@ export function createGameState(): GameState {
       equippedSkillIds: [],
       equippedEquipmentId: null,
       portraitId: null,
-      customPortraitDataUrl: null,
+      customPortraitUrl: null,
       spellRanks: {},
     },
     day: 1,
@@ -822,17 +851,32 @@ function isCustomPortraitDataUrl(value: unknown): value is string {
   );
 }
 
+function isManagedPortraitUrl(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    /^\/uploads\/portraits\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.webp$/i
+      .test(value)
+  );
+}
+
+function validateManagedPortraitUrl(value: unknown): string | null {
+  if (value === null) return null;
+  if (isManagedPortraitUrl(value)) return value;
+  throw new TypeError('Choose a normalized custom portrait.');
+}
+
 function normalizePlayer(value: PlayerResources): PlayerResources {
-  const customPortraitDataUrl = value.customPortraitDataUrl;
+  const { customPortraitDataUrl: legacyPortrait, ...player } = value;
+  const customPortraitUrl = value.customPortraitUrl ?? legacyPortrait ?? null;
   if (
-    customPortraitDataUrl !== undefined &&
-    customPortraitDataUrl !== null &&
-    !isCustomPortraitDataUrl(customPortraitDataUrl)
+    customPortraitUrl !== null &&
+    !isManagedPortraitUrl(customPortraitUrl) &&
+    !isCustomPortraitDataUrl(customPortraitUrl)
   ) {
     throw new TypeError('Save data contains an invalid custom hero portrait.');
   }
   return {
-    ...value,
+    ...player,
     // v1 saves used might/cunning/arcane. The normalizers perform the idempotent mapping.
     stats: normalizePrimaryStats(value.stats),
     affinities: normalizeAffinities(value.affinities),
@@ -854,7 +898,7 @@ function normalizePlayer(value: PlayerResources): PlayerResources {
       typeof value.portraitId === 'string' && portraitById(value.portraitId) !== undefined
         ? value.portraitId
         : null,
-    customPortraitDataUrl: customPortraitDataUrl ?? null,
+    customPortraitUrl,
   };
 }
 
@@ -1401,15 +1445,9 @@ function updateHero(state: GameState, payload: Readonly<Record<string, unknown>>
   ) {
     throw new TypeError('Choose a valid hero class.');
   }
-  const hasPortraitUpdate = Object.hasOwn(payload, 'portraitDataUrl');
-  const portraitDataUrl = payload.portraitDataUrl;
-  if (
-    hasPortraitUpdate &&
-    portraitDataUrl !== null &&
-    !isCustomPortraitDataUrl(portraitDataUrl)
-  ) {
-    throw new TypeError('Choose a PNG, JPEG or WebP portrait under 750 KB.');
-  }
+  const portraitUpdate = Object.hasOwn(payload, 'portraitUrl')
+    ? { url: validateManagedPortraitUrl(payload.portraitUrl) }
+    : undefined;
   state.player.name = name.trim();
   const previousClassId = state.player.classId;
   state.player.classId = classId as HeroClassId;
@@ -1426,9 +1464,9 @@ function updateHero(state: GameState, payload: Readonly<Record<string, unknown>>
       return skill?.classId === 'any' || skill?.classId === state.player.classId;
     });
   }
-  if (hasPortraitUpdate) {
-    state.player.customPortraitDataUrl = portraitDataUrl;
-    if (portraitDataUrl !== null) {
+  if (portraitUpdate !== undefined) {
+    state.player.customPortraitUrl = portraitUpdate.url;
+    if (portraitUpdate.url !== null) {
       state.player.portraitId = null;
     }
   }
@@ -1566,7 +1604,7 @@ function heroDto(state: GameState) {
     }),
     portrait: {
       id: state.player.portraitId,
-      url: state.player.customPortraitDataUrl ?? selectedPortrait?.url ?? null,
+      url: state.player.customPortraitUrl ?? selectedPortrait?.url ?? null,
     },
     portraits: portraits.map((portrait) => ({
       id: portrait.id,
@@ -2136,7 +2174,7 @@ function trapSummary(trap: TrapDef): string {
 
 function monsterSummary(monster: MonsterDef): string {
   const style = COMBAT_STYLE_LABELS[monster.combatStyle] ?? monster.combatStyle;
-  const attack = Math.max(1, monster.initiative);
+  const attack = Math.max(1, monster.attack);
   const lust = monster.lustAttack > 0 ? ` · Lust ${monster.lustAttack}` : '';
   return `HP ${monster.hp} · Attack ${attack}${lust} · ${style}`;
 }
@@ -2701,7 +2739,7 @@ export function applyRoomAction(
       evolutionId: null,
       hp: definition.hp,
       maxHp: definition.hp,
-      attack: Math.max(1, definition.initiative),
+      attack: Math.max(1, definition.attack),
       effects: [],
     };
     state.services.placement.place(state.dungeon, roomId, occupant);
@@ -3191,10 +3229,11 @@ function identifyRaider(active: ActiveRaid, profileIndex: number, levelBonus: nu
 }
 
 function createRaider(state: GameState, active: ActiveRaid): void {
-  const profileIndex = Math.floor(active.rng.next() * raiderProfiles.length);
+  active.rng.next();
+  const profileIndex = active.raiderProfileIndexes[active.raiderIndex];
   const profile = raiderProfiles[profileIndex];
   if (profile === undefined) {
-    throw new Error('No raider profiles are available.');
+    throw new Error(`Unknown planned raider profile at index ${profileIndex}.`);
   }
   const maxLevel = maxRaiderLevel(state.player.level, MAX_PLAYER_LEVEL);
   const levelBonus = active.raiderLevels[active.raiderIndex] ?? 0;
@@ -4115,7 +4154,8 @@ function startNightRaid(state: GameState): ActiveRaid {
       }
     }
   }
-  const rng = new SeededRandom(state.day * 7919 + state.dungeon.version);
+  const raidSeed = state.day * 7919 + state.dungeon.version;
+  const rng = new SeededRandom(raidSeed);
   const world = new World({ next: state.nextId });
   const dayEvent = state.dayEvent;
   if (dayEvent === null) {
@@ -4128,17 +4168,53 @@ function startNightRaid(state: GameState): ActiveRaid {
     searchHeat: state.searchHeat,
     researchLevel: state.researchLevel,
   });
-  const raiderCount = Math.max(
+  if (raiderProfiles.length === 0) {
+    throw new Error('No raider profiles are available to build an invasion.');
+  }
+  let raiderCount = Math.max(
     1,
     Math.min(
-      3,
+      MAX_RAIDER_GROUP_SIZE,
       1 +
         Math.floor(state.dungeon.reputation / 100) +
         Math.floor(state.threat / 35) +
         difficulty.extraRaiders,
-        budget,
+      budget,
+      raiderProfiles.length,
     ),
   );
+  const raiderProfileIndexes = planRaiderProfileIndexes(raiderCount, raidSeed);
+  const maxLevel = maxRaiderLevel(state.player.level, MAX_PLAYER_LEVEL);
+  let raiderLevels = planRaiderLevelBonuses(raiderCount, budget, maxLevel);
+  const threatInput = {
+    playerLevel: state.player.level,
+    difficulty: state.difficulty,
+    searchHeat: state.searchHeat,
+    researchLevel: state.researchLevel,
+  };
+  const validComposition = () => validRaiderComposition(
+    raiderProfileIndexes.slice(0, raiderCount).map((profileIndex, index) => {
+      const profile = raiderProfiles[profileIndex];
+      if (profile === undefined) {
+        throw new Error(`Unknown planned raider profile at index ${profileIndex}.`);
+      }
+      return {
+        archetypeId: profile.id,
+        level: 1 + (raiderLevels[index] ?? 0),
+      };
+    }),
+    threatInput,
+    MAX_PLAYER_LEVEL,
+    raiderProfiles.map((profile) => profile.id),
+  );
+  while (!validComposition() && raiderCount > 1) {
+    raiderCount -= 1;
+    raiderLevels = planRaiderLevelBonuses(raiderCount, budget, maxLevel);
+  }
+  if (!validComposition()) {
+    throw new Error('Could not generate a valid raider composition within the threat budget.');
+  }
+  const plannedThreatCost = raiderLevels.reduce((total, bonus) => total + bonus + 1, 0);
   const raiderHealthPercent = difficulty.raiderHealthPercent * dayEvent.raiderHealthPercent / 100;
   const raid = createRaidState(state.floorRoomIds);
   raid.spells = spells.filter((spell) => state.preparedSpellIds.has(spell.id));
@@ -4151,7 +4227,8 @@ function startNightRaid(state: GameState): ActiveRaid {
     raid,
     raiderCount,
     raiderIndex: 0,
-    raiderLevels: planRaiderLevelBonuses(raiderCount, Math.max(0, budget - raiderCount)),
+    raiderLevels,
+    raiderProfileIndexes,
     raiderLevel: 1,
     defeated: 0,
     captured: 0,
@@ -4181,6 +4258,9 @@ function startNightRaid(state: GameState): ActiveRaid {
     raiders: raiderCount,
     difficulty: state.difficulty,
     dayEvent: dayEvent.id,
+    threatBudget: budget,
+    threatCost: plannedThreatCost,
+    levels: raiderLevels.map((bonus) => bonus + 1).join(','),
   });
   announceRaider(state, active);
   return active;
@@ -4654,7 +4734,7 @@ export function applyGlobalAction(
       throw new TypeError('Choose a valid portrait.');
     }
     state.player.portraitId = portraitId;
-    state.player.customPortraitDataUrl = null;
+    state.player.customPortraitUrl = null;
   } else if (actionId === 'upgrade-spell') {
     const spellId = payload.spellId;
     if (typeof spellId !== 'string' || !state.knownSpellIds.has(spellId)) {

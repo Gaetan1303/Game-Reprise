@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { monsters } from './monsters.js';
+import {
+  calculateMonsterPowerBudget,
+  MONSTER_POWER_BUDGETS,
+  monsters,
+} from './monsters.js';
 
 describe('monster balance', () => {
   it('gives every monster usable combat values and evolutions', () => {
     for (const monster of monsters) {
       expect(monster.hp, monster.id).toBeGreaterThan(0);
+      expect(monster.attack, monster.id).toBeGreaterThan(0);
       expect(monster.attackTicks, monster.id).toBeGreaterThanOrEqual(1);
       expect(monster.initiative, monster.id).toBeGreaterThanOrEqual(1);
       expect(monster.lustAttack, monster.id).toBeGreaterThanOrEqual(0);
@@ -48,6 +53,41 @@ describe('monster balance', () => {
           maxPowerByLevel.get(levels[index]!),
           `${monster.id}: level ${levels[index]}`,
         ).toBeGreaterThanOrEqual(maxPowerByLevel.get(levels[index - 1]!)!);
+      }
+    }
+  });
+
+  it('keeps base monsters within the documented tier budget, including non-HP pressure', () => {
+    const target = MONSTER_POWER_BUDGETS[1]!.target;
+    for (const monster of monsters) {
+      const { power } = monster;
+      expect(power.tier, monster.id).toBe(1);
+      expect(power.defense, monster.id).toBeGreaterThanOrEqual(0);
+      expect(Object.values(power.resistances).every((value) => value >= 0 && value <= 100))
+        .toBe(true);
+      for (const component of [
+        power.control,
+        power.alterations,
+        power.triggers,
+        power.conditions,
+        power.special,
+      ]) {
+        expect(component, monster.id).toBeGreaterThanOrEqual(0);
+      }
+      const budget = calculateMonsterPowerBudget(monster);
+      expect(budget, monster.id).toBeGreaterThanOrEqual(target * (1 - MONSTER_POWER_BUDGETS[1]!.tolerance));
+      expect(budget, monster.id).toBeLessThanOrEqual(target * (1 + MONSTER_POWER_BUDGETS[1]!.tolerance));
+    }
+  });
+
+  it('makes each evolution increase its explicit power budget', () => {
+    for (const monster of monsters) {
+      const base = calculateMonsterPowerBudget(monster);
+      for (const evolution of monster.evolutions) {
+        expect(calculateMonsterPowerBudget(monster, evolution), evolution.id)
+          .toBeGreaterThan(base);
+        expect(calculateMonsterPowerBudget(monster, evolution), evolution.id)
+          .toBeLessThan(base * 1.5);
       }
     }
   });

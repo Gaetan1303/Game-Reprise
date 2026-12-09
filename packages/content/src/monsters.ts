@@ -15,6 +15,17 @@ export interface MonsterEvolutionDef {
   attackBonus: number;
 }
 
+export interface MonsterPowerProfile {
+  tier: number;
+  defense: number;
+  resistances: { damage: number; lust: number; control: number };
+  control: number;
+  alterations: number;
+  triggers: number;
+  conditions: number;
+  special: number;
+}
+
 export interface MonsterDef {
   id: string;
   title: string;
@@ -24,10 +35,43 @@ export interface MonsterDef {
   violationLines: readonly string[];
   evolutions: readonly MonsterEvolutionDef[];
   tags: string[];
+  attack: number;
   initiative: number;
   hp: number;
   attackTicks: number;
   behavior: MonsterBehavior;
+  power: MonsterPowerProfile;
+}
+
+export const MONSTER_POWER_BUDGETS = Object.freeze({
+  1: { target: 26.6, tolerance: 0.1 },
+});
+
+/** Shared combat budget: durability, attack cadence, initiative, pressure and mechanics. */
+export function calculateMonsterPowerBudget(
+  monster: MonsterDef,
+  evolution?: MonsterEvolutionDef,
+): number {
+  const { power } = monster;
+  const resistanceBudget =
+    (power.resistances.damage + power.resistances.lust + power.resistances.control) * 0.02;
+  const base =
+    monster.hp * 0.16 +
+    power.defense * 1.5 +
+    resistanceBudget +
+    (monster.attack / monster.attackTicks) * 2.8 +
+    monster.initiative * 0.25 +
+    (1 / monster.attackTicks) * 2 +
+    (monster.lustAttack / monster.attackTicks) * 0.25 +
+    power.control * 1.2 +
+    power.alterations * 0.8 +
+    power.triggers * 0.5 +
+    power.conditions * 0.5 +
+    power.special;
+  if (evolution === undefined) return base;
+  return base +
+    evolution.hpBonus * 0.16 +
+    (evolution.attackBonus / monster.attackTicks) * 2.8;
 }
 
 function steadyAttack(attackTicks: number, style: CombatStyle): MonsterBehavior {
@@ -55,10 +99,21 @@ export const monsters: readonly MonsterDef[] = [
       { id: 'horny-slime', title: 'Horny Slime', image: '/images/creatures/slime/horny_slime/profile.webp', requiredLevel: 3, hpBonus: 5, attackBonus: 3 },
     ],
     tags: ['slime', 'guard'],
+    attack: 5,
     initiative: 5,
     hp: 45,
     attackTicks: 2,
     behavior: steadyAttack(2, 'physical'),
+    power: {
+      tier: 1,
+      defense: 2,
+      resistances: { damage: 10, lust: 10, control: 10 },
+      control: 1,
+      alterations: 1,
+      triggers: 1,
+      conditions: 1,
+      special: 1,
+    },
   },
   {
     id: 'goblin-guard',
@@ -74,10 +129,21 @@ export const monsters: readonly MonsterDef[] = [
       { id: 'goblin-brute', title: 'Goblin Brute', image: '/images/creatures/goblin/basic_goblin/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 4 },
     ],
     tags: ['goblin', 'guard'],
-    initiative: 8,
+    attack: 8,
+    initiative: 9,
     hp: 45,
     attackTicks: 2,
     behavior: steadyAttack(2, 'physical'),
+    power: {
+      tier: 1,
+      defense: 0,
+      resistances: { damage: 0, lust: 0, control: 0 },
+      control: 0,
+      alterations: 0,
+      triggers: 0,
+      conditions: 0,
+      special: 2.5,
+    },
   },
   {
     id: 'stone-sentinel',
@@ -93,10 +159,21 @@ export const monsters: readonly MonsterDef[] = [
       { id: 'obsidian-sentinel', title: 'Obsidian Sentinel', image: '/images/creatures/stonesentinel/obsidian_sentinel/profile.webp', requiredLevel: 3, hpBonus: 40, attackBonus: 5 },
     ],
     tags: ['construct', 'guard'],
+    attack: 3,
     initiative: 3,
     hp: 90,
     attackTicks: 3,
     behavior: steadyAttack(3, 'physical'),
+    power: {
+      tier: 1,
+      defense: 4,
+      resistances: { damage: 20, lust: 10, control: 20 },
+      control: 0,
+      alterations: 0,
+      triggers: 0,
+      conditions: 0,
+      special: 1,
+    },
   },
   {
     id: 'wizard',
@@ -114,10 +191,21 @@ export const monsters: readonly MonsterDef[] = [
       { id: 'wizard-overlord', title: 'Wizard Overlord', image: '/images/creatures/wizard/wizard_overlord/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 5 },
     ],
     tags: ['arcane', 'guard'],
+    attack: 7,
     initiative: 7,
     hp: 38,
     attackTicks: 2,
     behavior: steadyAttack(2, 'arcane'),
+    power: {
+      tier: 1,
+      defense: 0,
+      resistances: { damage: 0, lust: 0, control: 10 },
+      control: 1,
+      alterations: 2,
+      triggers: 1,
+      conditions: 1,
+      special: 2.5,
+    },
   },
   {
     id: 'spider',
@@ -135,10 +223,21 @@ export const monsters: readonly MonsterDef[] = [
       { id: 'cocoon-spinner', title: 'Cocoon Spinner', image: '/images/creatures/spider/cocoon_spinner/profile.webp', requiredLevel: 3, hpBonus: 15, attackBonus: 3 },
     ],
     tags: ['spider', 'control'],
+    attack: 8,
     initiative: 8,
     hp: 50,
     attackTicks: 3,
     behavior: steadyAttack(3, 'control'),
+    power: {
+      tier: 1,
+      defense: 0,
+      resistances: { damage: 5, lust: 10, control: 20 },
+      control: 3,
+      alterations: 3,
+      triggers: 1,
+      conditions: 1,
+      special: 1,
+    },
   },
   {
     id: 'tentacle-horror',
@@ -157,10 +256,21 @@ export const monsters: readonly MonsterDef[] = [
       { id: 'inseminator', title: 'Cultist Inseminator', image: '/images/creatures/flagelleurmental/inseminator/profile.webp', requiredLevel: 3, hpBonus: 35, attackBonus: 5 },
     ],
     tags: ['tentacle', 'lust', 'guard'],
+    attack: 6,
     initiative: 6,
     hp: 55,
     attackTicks: 2,
     behavior: steadyAttack(2, 'lust'),
+    power: {
+      tier: 1,
+      defense: 1,
+      resistances: { damage: 5, lust: 15, control: 5 },
+      control: 2,
+      alterations: 2,
+      triggers: 1,
+      conditions: 1,
+      special: 0.25,
+    },
   },
   {
     id: 'incubus',
@@ -178,9 +288,20 @@ export const monsters: readonly MonsterDef[] = [
       { id: 'incubus-lord', title: 'Incubus Lord', image: '/images/creatures/incubus/incubus_lord/profile.webp', requiredLevel: 3, hpBonus: 15, attackBonus: 6 },
     ],
     tags: ['demon', 'lust'],
+    attack: 9,
     initiative: 9,
     hp: 42,
     attackTicks: 2,
     behavior: steadyAttack(2, 'lust'),
+    power: {
+      tier: 1,
+      defense: 0,
+      resistances: { damage: 0, lust: 5, control: 0 },
+      control: 1,
+      alterations: 1,
+      triggers: 1,
+      conditions: 0,
+      special: 0,
+    },
   },
 ];

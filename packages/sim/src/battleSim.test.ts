@@ -383,6 +383,34 @@ describe('BattleSim', () => {
     )).toBe(true);
   });
 
+  it('uses monster defense, resistances, initiative and attack cadence', () => {
+    const { sim, battle } = setup([
+      raiderSeed({ attack: 10, initiative: 6 }),
+      monsterSeed({
+        hp: 100,
+        maxHp: 100,
+        attack: 10,
+        initiative: 8,
+        attackInterval: 2,
+        defense: 2,
+        resistances: { damage: 20, lust: 0, control: 0 },
+      }),
+    ]);
+    const monster = battle.actors.find((actor) => actor.kind === 'monster')!;
+    const raider = battle.actors.find((actor) => actor.kind === 'raider')!;
+    expect(monster.initiative).toBe(8);
+
+    sim.endTurn(battle);
+    expect(monster.hp).toBe(94);
+    expect(raider.hp).toBe(90);
+    sim.endTurn(battle);
+    expect(monster.hp).toBe(88);
+    expect(raider.hp).toBe(90);
+    sim.endTurn(battle);
+    expect(monster.hp).toBe(82);
+    expect(raider.hp).toBe(80);
+  });
+
   it('wounds the raider on the killing blow according to the overkill', () => {
     const { world, sim, battle } = setup([raiderSeed({ hp: 10, maxHp: 10 }), monsterSeed()]);
 

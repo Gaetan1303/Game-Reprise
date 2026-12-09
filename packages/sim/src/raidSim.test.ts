@@ -237,6 +237,8 @@ describe('RaidSim', () => {
     sim.endTurn(dungeon, raid);
     expect(raid.complete).toBe(false);
     sim.endTurn(dungeon, raid);
+    expect(raid.complete).toBe(false);
+    sim.endTurn(dungeon, raid);
 
     expect(raid.complete).toBe(true);
     expect(raid.captured).toBe(true);
@@ -333,6 +335,7 @@ describe('RaidSim', () => {
     const raid = createRaidState(['guard'], 100);
 
     sim.step(dungeon, raid);
+    sim.endTurn(dungeon, raid);
     sim.endTurn(dungeon, raid);
     sim.endTurn(dungeon, raid);
 

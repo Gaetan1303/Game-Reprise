@@ -1,4 +1,5 @@
 export * from './battleSim.js';
+export * from './monsterBalance.js';
 export * from './clock.js';
 export * from './effects.js';
 export * from './gameLoop.js';

@@ -33,6 +33,8 @@ export interface BattleActor {
   hp: number;
   maxHp: number;
   attack: number;
+  attackInterval: number;
+  defense: number;
   combatStyle: CombatStyle;
   lustAttack: number;
   lust: number;
@@ -83,6 +85,9 @@ export interface BattleSeedActor {
   hp: number;
   maxHp: number;
   attack: number;
+  attackInterval?: number;
+  defense?: number;
+  initiative?: number;
   combatStyle: CombatStyle;
   lustAttack: number;
   lust?: number;
@@ -100,27 +105,32 @@ export function createBattle(
   rng: Rng,
   lord: BattleLord = { id: LORD_ID, name: 'Dungeon Lord' },
 ): BattleState {
-  const actors: BattleActor[] = seeds.map((seed) => ({
-    id: seed.id,
-    name: seed.name,
-    kind: seed.kind,
-    side: seed.side,
-    ...(seed.image === undefined ? {} : { image: seed.image }),
-    hp: seed.hp,
-    maxHp: seed.maxHp,
-    attack: seed.attack,
-    combatStyle: seed.combatStyle,
-    lustAttack: seed.lustAttack,
-    lust: seed.lust ?? 0,
-    maxLust: seed.maxLust ?? MAX_LUST,
-    tags: seed.tags ?? [],
-    dominated: false,
-    resistances: seed.resistances ?? { damage: 0, lust: 0, control: 0 },
-    statuses: [...(seed.statuses ?? [])],
-    initiative: Math.floor(rng.next() * 12),
-    commandedTargetId: null,
-    violationLines: seed.violationLines ?? [],
-  }));
+  const actors: BattleActor[] = seeds.map((seed) => {
+    const rolledInitiative = Math.floor(rng.next() * 12);
+    return {
+      id: seed.id,
+      name: seed.name,
+      kind: seed.kind,
+      side: seed.side,
+      ...(seed.image === undefined ? {} : { image: seed.image }),
+      hp: seed.hp,
+      maxHp: seed.maxHp,
+      attack: seed.attack,
+      attackInterval: Math.max(1, Math.floor(seed.attackInterval ?? 1)),
+      defense: Math.max(0, Math.floor(seed.defense ?? 0)),
+      combatStyle: seed.combatStyle,
+      lustAttack: seed.lustAttack,
+      lust: seed.lust ?? 0,
+      maxLust: seed.maxLust ?? MAX_LUST,
+      tags: seed.tags ?? [],
+      dominated: false,
+      resistances: seed.resistances ?? { damage: 0, lust: 0, control: 0 },
+      statuses: [...(seed.statuses ?? [])],
+      initiative: seed.initiative ?? rolledInitiative,
+      commandedTargetId: null,
+      violationLines: seed.violationLines ?? [],
+    };
+  });
   const lordInitiative = 12 + Math.floor(rng.next() * 4);
   const turnOrder = [
     ...actors.map((actor, index) => ({ actor, index })),
@@ -787,7 +797,12 @@ export class BattleSim {
       battle.outcome = { type: 'room-cleared', raiderId: invader.id };
       return;
     }
-    const damage = Math.max(1, Math.floor(invader.attack * (1 - this.weaknessOf(invader))));
+    const weakenedDamage = Math.floor(invader.attack * (1 - this.weaknessOf(invader)));
+    const damageAfterResistance = resistanceAdjusted(
+      weakenedDamage,
+      target.resistances.damage,
+    );
+    const damage = Math.max(1, damageAfterResistance - target.defense);
     target.hp = Math.max(0, target.hp - damage);
     this.emit('RAIDER_ATTACKED', {
       actorId: invader.id,
@@ -802,6 +817,12 @@ export class BattleSim {
 
   resolveDefenderTurn(battle: BattleState, defender: BattleActor): void {
     if (battle.outcome !== null) {
+      return;
+    }
+    if (
+      defender.kind === 'monster' &&
+      (battle.round - 1) % defender.attackInterval !== 0
+    ) {
       return;
     }
     const pending = this.#pendingDomination.get(battle);

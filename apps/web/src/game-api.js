@@ -2,6 +2,10 @@ const API_BASE = 'http://127.0.0.1:3001';
 
 export const DUNGEON_ID = 'demo';
 
+export function resolveApiAssetUrl(url) {
+  return url.startsWith('/uploads/portraits/') ? `${API_BASE}${url}` : url;
+}
+
 export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId }) {
   async function request(path, options = {}) {
     const response = await globalThis.fetch(`${API_BASE}${path}`, {
