@@ -14,6 +14,9 @@ export type RoomActionId =
   | 'place-trap'
   | 'place-monster'
   | 'train-slave'
+  | 'train-slave-lust'
+  | 'post-slave'
+  | 'recall-slave'
   | 'train-monster'
   | 'evolve-monster'
   | 'recover-slave';
@@ -108,6 +111,18 @@ export interface CharacterStatTrainingDto {
   max: number;
   effectSummary: string;
   trainAction: DungeonAction | null;
+export interface SlaveEquipmentDto {
+  id: string;
+  title: string;
+  description: string;
+  rarity: 'common' | 'rare' | 'mythic' | 'legendary';
+  image: string;
+}
+
+export interface LustActDto {
+  id: string;
+  title: string;
+  action: DungeonAction;
 }
 
 export interface CharacterSheetDto {
@@ -134,12 +149,19 @@ export interface SlaveDto extends CharacterSheetDto {
   obedience: number;
   corruption: number;
   fatigue: number;
+  lust?: number;
+  lustStage?: 'calm' | 'horny' | 'edging' | 'broken';
+  task?: string | null;
+  equipment?: string[];
+  equippedItems: SlaveEquipmentDto[];
+  profileVideo?: string | null;
   raidEquipped?: boolean;
   raidHp?: number;
   raidMaxHp?: number;
   charmed?: boolean;
   originRaiderId?: string;
   scenes: SlaveSceneDto[];
+  lustActs: LustActDto[];
   actions: DungeonAction[];
 }
 
@@ -167,6 +189,8 @@ export type DungeonActionId =
   | 'upgrade-skill'
   | 'equip-skill'
   | 'unequip-skill'
+  | 'equip-equipment'
+  | 'unequip-equipment'
   | 'set-portrait'
   | 'upgrade-spell'
   | 'train-slave-skill'
@@ -174,6 +198,9 @@ export type DungeonActionId =
   | 'upgrade-research'
   | 'toggle-slave-raid'
   | 'recover-slave'
+  | 'narrative-continue'
+  | 'narrative-choice'
+  | 'skip-tutorial'
   | 'hold-scene'
   | 'end-battle-turn'
   | 'battle-command'
@@ -204,12 +231,30 @@ export type DungeonActionId =
   | 'enter-town-location'
   | 'purchase-market-slave'
   | 'assign-slave-job'
+  | 'assign-slave-task'
+  | 'give-slave-item'
+  | 'remove-slave-item'
+  | 'recall-slave'
   | 'purchase-spell'
   | 'purchase-treasure'
   | 'toggle-prepared-spell'
   | 'build-amenity'
   | 'enter-amenity'
   | 'back-to-amenities';
+
+export interface NarrativeChoiceDto {
+  id: string;
+  label: string;
+  flag: string;
+}
+
+export interface NarrativeStepDto {
+  stepId: string;
+  speaker: string;
+  text: string;
+  choices: NarrativeChoiceDto[];
+  skippable: boolean;
+}
 
 export interface DungeonAction {
   id: DungeonActionId;
@@ -244,6 +289,7 @@ export interface TownOfferDto {
   title: string;
   description: string;
   cost: string;
+  image?: string;
   action: DungeonAction;
 }
 
@@ -271,6 +317,7 @@ export interface AmenityDetailDto {
     title: string;
     known: boolean;
     prepared: boolean;
+    image: string;
     rank: number;
     maxRank: number;
     requiredLevel: number;
@@ -294,6 +341,7 @@ export interface DungeonSummaryDto {
   day?: number;
   threat?: number;
   researchLevel?: number;
+  searchHeat?: number;
   difficulty?: 'casual' | 'normal' | 'brutal';
   reputationGoal?: number;
   rank?: number;
@@ -315,7 +363,9 @@ export interface DungeonSummaryDto {
     statPoints: number;
     skillPoints: number;
     stats: HeroStatDto[];
+    affinities: Array<{ id: 'ESP' | 'ESE' | 'TRA'; value: number }>;
     skills: HeroSkillDto[];
+    equipment: HeroEquipmentDto[];
     portrait: {
       id: string | null;
       url: string | null;
@@ -324,6 +374,8 @@ export interface DungeonSummaryDto {
   };
   actions?: DungeonAction[];
   navigation?: DungeonAction[];
+  narrative?: NarrativeStepDto | null;
+  storyFlags?: Record<string, boolean>;
   raid?: RaidViewDto | null;
   capturePending?: RaidDefeatedRaiderDto | null;
   event?: {
@@ -335,7 +387,7 @@ export interface DungeonSummaryDto {
 
 export type HeroClassId = 'warden' | 'arcanist' | 'tactician';
 
-export type HeroStatId = 'might' | 'cunning' | 'arcane';
+export type HeroStatId = 'strength' | 'magic' | 'espionage' | 'craft' | 'diplomacy' | 'command';
 
 export interface HeroStatDto {
   id: HeroStatId;
@@ -349,6 +401,7 @@ export interface HeroSkillDto {
   id: string;
   title: string;
   description: string;
+  image: string;
   classId: HeroClassId | 'any';
   requiredLevel: number;
   rank: number;
@@ -356,6 +409,16 @@ export interface HeroSkillDto {
   unlocked: boolean;
   equipped: boolean;
   actions: DungeonAction[];
+}
+
+export interface HeroEquipmentDto {
+  id: string;
+  title: string;
+  description: string;
+  image: string;
+  classId: HeroClassId;
+  equipped: boolean;
+  action: DungeonAction;
 }
 
 export interface HeroPortraitDto {
@@ -437,6 +500,8 @@ export interface BattleActorDto {
   image: string | null;
   hp: number;
   maxHp: number;
+  mana: number;
+  maxMana: number;
   attack: number;
   combatStyle: string;
   lust: number;
@@ -478,6 +543,8 @@ export interface RaidViewDto {
     image: string;
     level: number;
     damage: number;
+    mana: number;
+    maxMana: number;
     traits: string[];
     resistances: {
       damage: number;
@@ -488,6 +555,8 @@ export interface RaidViewDto {
   };
   raiderHp: number;
   maxRaiderHp: number;
+  raiderMana: number;
+  maxRaiderMana: number;
   round: number;
   playerActionUsed: boolean;
   raiderLust: number;
@@ -656,6 +725,9 @@ function isRoomActionId(value: unknown): value is RoomActionId {
     value === 'place-trap' ||
     value === 'place-monster' ||
     value === 'train-slave' ||
+    value === 'train-slave-lust' ||
+    value === 'post-slave' ||
+    value === 'recall-slave' ||
     value === 'train-monster' ||
     value === 'evolve-monster' ||
     value === 'recover-slave'

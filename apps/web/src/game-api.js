@@ -58,6 +58,12 @@ export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId })
       post(`/rooms/${roomId}/actions/place-monster`, action.payload),
     'train-slave': (roomId, action) =>
       post(`/rooms/${roomId}/actions/train-slave`, action.payload),
+    'train-slave-lust': (roomId, action) =>
+      post(`/rooms/${roomId}/actions/train-slave-lust`, action.payload),
+    'post-slave': (roomId, action) =>
+      post(`/rooms/${roomId}/actions/post-slave`, action.payload),
+    'recall-slave': (roomId, action) =>
+      post(`/rooms/${roomId}/actions/recall-slave`, action.payload),
     'train-monster': (roomId) => post(`/rooms/${roomId}/actions/train-monster`),
     'recover-slave': (roomId, action) =>
       post(`/rooms/${roomId}/actions/recover-slave`, action.payload),
@@ -81,6 +87,9 @@ export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId })
     'return-to-dungeon': (action) => postDungeonAction(action),
     'toggle-slave-raid': (action) => postDungeonAction(action),
     'recover-slave': (action) => postDungeonAction(action),
+    'narrative-continue': (action) => postDungeonAction(action),
+    'narrative-choice': (action) => postDungeonAction(action),
+    'skip-tutorial': (action) => postDungeonAction(action),
     'open-dungeon-manager': (action) => postDungeonAction(action),
     'open-hero': (action) => postDungeonAction(action),
     'open-slave-rooms': (action) => postDungeonAction(action),
@@ -96,6 +105,11 @@ export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId })
     'enter-town-location': (action) => postDungeonAction(action),
     'purchase-market-slave': (action) => postDungeonAction(action),
     'assign-slave-job': (action) => postDungeonAction(action),
+    'assign-slave-task': (action) => postDungeonAction(action),
+    'give-slave-item': (action) => postDungeonAction(action),
+    'remove-slave-item': (action) => postDungeonAction(action),
+    'train-slave-lust': (action) => postDungeonAction(action),
+    'recall-slave': (action) => postDungeonAction(action),
     'train-slave-skill': (action) => postDungeonAction(action),
     'hold-scene': (action) => postDungeonAction(action),
     'purchase-spell': (action) => postDungeonAction(action),
@@ -105,6 +119,8 @@ export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId })
     'upgrade-skill': (action) => postDungeonAction(action),
     'equip-skill': (action) => postDungeonAction(action),
     'unequip-skill': (action) => postDungeonAction(action),
+    'equip-equipment': (action) => postDungeonAction(action),
+    'unequip-equipment': (action) => postDungeonAction(action),
     'set-portrait': (action) => postDungeonAction(action),
     'purchase-treasure': (action) => postDungeonAction(action),
     'toggle-prepared-spell': (action) => postDungeonAction(action),
