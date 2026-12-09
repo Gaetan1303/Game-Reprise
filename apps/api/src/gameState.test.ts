@@ -37,6 +37,14 @@ function startReadyGame(state: ReturnType<typeof createGameState>): void {
   applyGlobalAction(state, 'start-game');
 }
 
+function startSpankRaid(state: ReturnType<typeof createGameState>): void {
+  state.knownSpellIds.add('spank');
+  state.preparedSpellIds.add('spank');
+  startReadyGame(state);
+  resolveEndDay(state);
+  applyGlobalAction(state, 'advance-raid');
+}
+
 function finishActiveRaid(state: ReturnType<typeof createGameState>): void {
   for (let command = 0; command < 1_024; command += 1) {
     const active = state.activeRaid;
@@ -233,6 +241,35 @@ describe('game state and room actions', () => {
     expect(dungeonDto(state).view).toBe('main-menu');
   });
 
+  it('returns stolen raider mana to the player without exceeding the mana cap', () => {
+    const state = createGameState();
+    startSpankRaid(state);
+    state.player.mana = 10;
+    state.activeRaid!.raid.raider.resistances.lust = 0;
+
+    applyGlobalAction(state, 'cast-spell', { spellId: 'spank' });
+
+    expect(state.activeRaid!.raid.raider.mana).toBe(2);
+    expect(dungeonDto(state).mana).toBe(10);
+    expect(dungeonDto(state).raid?.raiderMana).toBe(2);
+  });
+
+  it('disables and rejects mana-steal spells when the raider is empty', () => {
+    const state = createGameState();
+    startSpankRaid(state);
+    state.activeRaid!.raid.raider.mana = 0;
+
+    const action = dungeonDto(state).actions.find(
+      (candidate) => candidate.payload?.spellId === 'spank',
+    );
+    expect(action).toMatchObject({
+      enabled: false,
+      disabledReason: 'The raider has no Mana left to steal.',
+    });
+    expect(() => applyGlobalAction(state, 'cast-spell', { spellId: 'spank' }))
+      .toThrow('The raider has no Mana left to steal.');
+  });
+
   it('navigates between the main menu, town and an available location', () => {
     const state = createGameState();
     startReadyGame(state);
@@ -336,7 +373,12 @@ describe('game state and room actions', () => {
     const spellOffer = requireValue(townLocationDto(state).offers?.find(
       (offer) => offer.id === 'siren-call',
     ));
-    expect(spellOffer.action.enabled).toBe(true);
+    expect(spellOffer).toMatchObject({
+      image: '/images/icons/lust_icon.webp',
+      action: { enabled: true },
+    });
+    expect(townLocationDto(state).offers?.find((offer) => offer.id === 'jolt'))
+      .toMatchObject({ image: '/images/spells/jolt/pic.webp' });
     applyGlobalAction(state, spellOffer.action.id, spellOffer.action.payload);
     expect(state.knownSpellIds.has('siren-call')).toBe(true);
 
@@ -349,7 +391,12 @@ describe('game state and room actions', () => {
     const spell = requireValue(amenityDetailDto(state).spellbook?.find(
       (entry) => entry.id === 'siren-call',
     ));
-    expect(spell.action.enabled).toBe(true);
+    expect(spell).toMatchObject({
+      image: '/images/icons/lust_icon.webp',
+      action: { enabled: true },
+    });
+    expect(amenityDetailDto(state).spellbook?.find((entry) => entry.id === 'hypnosis'))
+      .toMatchObject({ image: '/images/spells/hypnosis/pic.webp', known: false });
     applyGlobalAction(state, spell.action.id, spell.action.payload);
 
     expect(amenityDetailDto(state).spellbook?.find((entry) => entry.id === 'siren-call'))
@@ -415,6 +462,29 @@ describe('game state and room actions', () => {
   });
 });
 
+it('combines the Arcanist class bonus with equipped spell gear in combat', () => {
+  const state = createGameState();
+  startReadyGame(state);
+  applyGlobalAction(state, 'set-hero', { name: 'Loki', classId: 'arcanist' });
+  applyGlobalAction(state, 'equip-equipment', { equipmentId: 'arcanist-focus' });
+  applyRoomAction(state, 'floor-3', 'place-trap', { occupantId: 'dart-wall' });
+  resolveEndDay(state);
+  applyGlobalAction(state, 'advance-raid');
+  applyGlobalAction(state, 'end-battle-turn');
+  applyGlobalAction(state, 'advance-raid');
+  while (state.activeRaid!.raid.battle !== null) {
+    applyGlobalAction(state, 'end-battle-turn');
+  }
+  applyGlobalAction(state, 'advance-raid');
+
+  const damageResistance = state.activeRaid!.raid.raider.resistances.damage;
+  const beforeSpell = state.activeRaid!.raid.raider.hp;
+  applyGlobalAction(state, 'cast-spell', { spellId: 'ember-bolt' });
+  expect(state.activeRaid!.raid.raider.hp).toBe(
+    beforeSpell - Math.floor(14 * 1.25 * (100 - damageResistance) / 100),
+  );
+});
+
 describe('character management', () => {
   function enterPlayerQuarters(state: ReturnType<typeof createGameState>): void {
     applyGlobalAction(state, 'open-amenities');
@@ -435,17 +505,31 @@ describe('character management', () => {
       level: 1,
       experience: 0,
       experienceToNextLevel: 100,
-      statPoints: 0,
+      statPoints: 10,
       skillPoints: 0,
       portrait: { id: null, url: null },
     });
-    expect(hero.stats.map((stat) => stat.id)).toEqual(['might', 'cunning', 'arcane']);
-    expect(hero.stats.every((stat) => stat.value === 2)).toBe(true);
-    expect(hero.portraits.find((portrait) => portrait.id === 'knight')).toMatchObject({
-      url: '/images/classes/knight/average/0.webp',
+    expect(hero.stats.map((stat) => stat.id)).toEqual([
+      'strength', 'magic', 'espionage', 'craft', 'diplomacy', 'command',
+    ]);
+    expect(hero.stats.every((stat) => stat.value === 8)).toBe(true);
+    expect(hero.portraits).toHaveLength(3);
+    expect(hero.portraits.map((portrait) => portrait.id)).toEqual([
+      'warden',
+      'arcanist',
+      'tactician',
+    ]);
+    expect(hero.portraits.find((portrait) => portrait.id === 'warden')).toMatchObject({
+      url: '/images/icons/knight_icon.webp',
       selected: false,
       action: expect.objectContaining({ id: 'set-portrait', enabled: true }),
     });
+    expect(hero.portraits.find((portrait) => portrait.id === 'arcanist')?.url)
+      .toBe('/images/icons/sorcerer_icon.webp');
+    expect(hero.portraits.find((portrait) => portrait.id === 'tactician')?.url)
+      .toBe('/images/icons/warrior_icon.webp');
+    expect(hero.portraits.every((portrait) => portrait.url.startsWith('/images/icons/')))
+      .toBe(true);
     const lockedSkill = requireValue(hero.skills.find((skill) => skill.id === 'iron-logistics'));
     expect(lockedSkill).toMatchObject({
       unlocked: false,
@@ -453,6 +537,7 @@ describe('character management', () => {
       rank: 0,
       maxRank: 3,
       requiredLevel: 2,
+      image: '/images/icons/maintenance_icon.webp',
     });
     expect(lockedSkill.actions[0]).toMatchObject({
       id: 'unlock-skill',
@@ -464,9 +549,9 @@ describe('character management', () => {
   it('grants stat and skill points on level up and allocates them to stats', () => {
     const state = createGameState();
     startReadyGame(state);
-    expect(() => applyGlobalAction(state, 'allocate-stat', { stat: 'might' })).toThrow(
-      'No Stat Points are available. Level up to gain more.',
-    );
+    applyGlobalAction(state, 'allocate-stat', { stat: 'strength' });
+    expect(state.player.stats.strength).toBe(9);
+    expect(state.player.statPoints).toBe(9);
 
     state.player.experience = 90;
     resolveEndDay(state);
@@ -477,15 +562,15 @@ describe('character management', () => {
 
     expect(dungeonDto(state).hero).toMatchObject({
       level: 2,
-      statPoints: 2,
+      statPoints: 11,
       skillPoints: 1,
     });
-    const mightAction = requireValue(
-      dungeonDto(state).hero?.stats.find((stat) => stat.id === 'might'),
+    const strengthAction = requireValue(
+      dungeonDto(state).hero?.stats.find((stat) => stat.id === 'strength'),
     ).action;
-    applyGlobalAction(state, mightAction.id, mightAction.payload);
-    expect(state.player.stats.might).toBe(3);
-    expect(state.player.statPoints).toBe(1);
+    applyGlobalAction(state, strengthAction.id, strengthAction.payload);
+    expect(state.player.stats.strength).toBe(10);
+    expect(state.player.statPoints).toBe(10);
     expect(() => applyGlobalAction(state, 'allocate-stat', { stat: 'charisma' })).toThrow(
       'Choose a valid stat to improve.',
     );
@@ -549,7 +634,7 @@ describe('character management', () => {
     const captureState = createGameState();
     startReadyGame(captureState);
     captureState.player.level = 2;
-    captureState.player.stats.cunning = 4;
+    captureState.player.stats.espionage = 10;
     captureState.player.skillPoints = 3;
     applyGlobalAction(captureState, 'unlock-skill', { skillId: 'hunters-instinct' });
     applyGlobalAction(captureState, 'upgrade-skill', { skillId: 'hunters-instinct' });
@@ -565,15 +650,71 @@ describe('character management', () => {
   it('sets and validates the hero portrait', () => {
     const state = createGameState();
     startReadyGame(state);
-    applyGlobalAction(state, 'set-portrait', { portraitId: 'knight' });
-    expect(state.player.portraitId).toBe('knight');
+    applyGlobalAction(state, 'set-portrait', { portraitId: 'warden' });
+    expect(state.player.portraitId).toBe('warden');
     expect(dungeonDto(state).hero?.portrait).toEqual({
-      id: 'knight',
-      url: '/images/classes/knight/average/0.webp',
+      id: 'warden',
+      url: '/images/icons/knight_icon.webp',
     });
     expect(() => applyGlobalAction(state, 'set-portrait', { portraitId: 'unknown' })).toThrow(
       'Choose a valid portrait.',
     );
+  });
+
+  it('clears portrait ids from the retired raider-class portrait list when loading a save', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.player.portraitId = 'knight';
+
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(restored.player.portraitId).toBeNull();
+    expect(dungeonDto(restored).hero?.portraits.map((portrait) => portrait.id)).toEqual([
+      'warden',
+      'arcanist',
+      'tactician',
+    ]);
+  });
+
+  it('equips class-specific gear and clears it when the hero changes class', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const hero = requireValue(dungeonDto(state).hero);
+    expect(hero.equipment.find((item) => item.id === 'warden-oathblade')).toMatchObject({
+      image: '/images/icons/warrior_icon.webp',
+      action: expect.objectContaining({ id: 'equip-equipment', enabled: true }),
+    });
+
+    applyGlobalAction(state, 'equip-equipment', { equipmentId: 'warden-oathblade' });
+    expect(state.player.equippedEquipmentId).toBe('warden-oathblade');
+    expect(() => applyGlobalAction(state, 'equip-equipment', { equipmentId: 'arcanist-focus' }))
+      .toThrow('Requires the Arcanist class.');
+
+    applyGlobalAction(state, 'set-hero', { name: 'Loki', classId: 'arcanist' });
+    expect(state.player.equippedEquipmentId).toBeNull();
+    expect(requireValue(dungeonDto(state).hero).passiveDescription)
+      .toContain('spells are 15% stronger');
+  });
+
+  it('accepts safe custom portraits and preserves them in saved games', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const portraitDataUrl = 'data:image/png;base64,AAAA';
+    applyGlobalAction(state, 'set-hero', {
+      name: 'Loki',
+      classId: 'warden',
+      portraitDataUrl,
+    });
+
+    expect(dungeonDto(state).hero?.portrait).toEqual({ id: null, url: portraitDataUrl });
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(dungeonDto(restored).hero?.portrait).toEqual({ id: null, url: portraitDataUrl });
+    expect(() => applyGlobalAction(state, 'set-hero', {
+      name: 'Changed',
+      classId: 'arcanist',
+      portraitDataUrl: 'data:image/svg+xml;base64,PHN2Zz4=',
+    })).toThrow('Choose a PNG, JPEG or WebP portrait under 750 KB.');
+    expect(state.player.name).toBe('Loki');
+    expect(state.player.classId).toBe('warden');
   });
 
   it('improves learned spells with gold up to their maximum rank', () => {
@@ -650,12 +791,14 @@ describe('character management', () => {
     const state = createGameState();
     startReadyGame(state);
     state.player.level = 5;
-    state.player.stats = { might: 4, cunning: 3, arcane: 5 };
+    state.player.stats = {
+      strength: 10, magic: 11, espionage: 9, craft: 8, diplomacy: 8, command: 8,
+    };
     state.player.statPoints = 2;
     state.player.skillPoints = 1;
     state.player.skills = { 'iron-logistics': 2 };
     state.player.equippedSkillIds = ['iron-logistics'];
-    state.player.portraitId = 'knight';
+    state.player.portraitId = 'warden';
     state.player.spellRanks = { 'ember-bolt': 2 };
 
     const restored = restoreSave(createGameState(), exportSave(state));
@@ -665,10 +808,12 @@ describe('character management', () => {
       skillPoints: 1,
       skills: { 'iron-logistics': 2 },
       equippedSkillIds: ['iron-logistics'],
-      portraitId: 'knight',
+      portraitId: 'warden',
       spellRanks: { 'ember-bolt': 2 },
     });
-    expect(restored.player.stats).toEqual({ might: 4, cunning: 3, arcane: 5 });
+    expect(restored.player.stats).toEqual({
+      strength: 10, magic: 11, espionage: 9, craft: 8, diplomacy: 8, command: 8,
+    });
 
     const legacy = JSON.parse(exportSave(state)) as Record<string, unknown>;
     const legacyPlayer = legacy.player as Record<string, unknown>;
@@ -684,7 +829,9 @@ describe('character management', () => {
       delete legacyPlayer[field];
     }
     const migrated = restoreSave(createGameState(), JSON.stringify(legacy));
-    expect(migrated.player.stats).toEqual({ might: 2, cunning: 2, arcane: 2 });
+    expect(migrated.player.stats).toEqual({
+      strength: 8, magic: 8, espionage: 8, craft: 8, diplomacy: 8, command: 8,
+    });
     expect(migrated.player.statPoints).toBe(0);
     expect(migrated.player.skillPoints).toBe(0);
     expect(migrated.player.skills).toEqual({});
@@ -712,7 +859,8 @@ describe('raider and slave character sheets', () => {
     expect(captured.charmed).toBe(false);
     expect(captured.archetype).toBeTruthy();
     expect(captured.portrait).toBeTruthy();
-    expect(captured.level).toBeGreaterThanOrEqual(2);
+    expect(captured.level).toBeGreaterThanOrEqual(1);
+    expect(captured.level).toBeLessThanOrEqual(state.player.level + 2);
     expect(captured.physicalTraits.length).toBeGreaterThanOrEqual(1);
     expect(captured.kinks.length).toBeGreaterThanOrEqual(1);
     expect(captured.turnOffs.length).toBeGreaterThanOrEqual(1);
@@ -1212,6 +1360,186 @@ describe('turn-based invasion battles', () => {
       'Finish the active raid before using other dungeon actions.',
     );
   });
+
+  it('opens the prologue narrative after start-game and walks the day beats', () => {
+    const state = createGameState();
+    startReadyGame(state);
+
+    let narrative = requireValue(dungeonDto(state).narrative);
+    expect(narrative).toMatchObject({ stepId: 'prologue-awakening', speaker: 'Kael' });
+    expect(dungeonDto(state).storyFlags?.PROLOGUE_STARTED).toBe(true);
+
+    applyGlobalAction(state, 'narrative-continue');
+    narrative = requireValue(dungeonDto(state).narrative);
+    expect(narrative.stepId).toBe('prologue-bastion');
+
+    applyGlobalAction(state, 'narrative-continue');
+    narrative = requireValue(dungeonDto(state).narrative);
+    expect(narrative.stepId).toBe('prologue-inspection');
+
+    applyGlobalAction(state, 'narrative-continue');
+    expect(dungeonDto(state).narrative).toBeNull();
+
+    applyGlobalAction(state, 'end-day');
+    applyGlobalAction(state, 'advance-raid');
+    narrative = requireValue(dungeonDto(state).narrative);
+    expect(narrative.stepId).toBe('prologue-trap');
+
+    applyGlobalAction(state, 'narrative-continue');
+    finishActiveRaid(state);
+    narrative = requireValue(dungeonDto(state).narrative);
+    expect(narrative.stepId).toBe('prologue-report');
+    expect(narrative.speaker).toBe('Sœur Sylas');
+  });
+
+  it('resolves the narrative choice, plays the abduction and completes the prologue', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    for (let step = 0; step < 3; step += 1) {
+      applyGlobalAction(state, 'narrative-continue');
+    }
+    resolveEndDay(state);
+    finishActiveRaid(state);
+    applyGlobalAction(state, 'narrative-continue');
+
+    const choiceStep = requireValue(dungeonDto(state).narrative);
+    expect(choiceStep.stepId).toBe('prologue-choice');
+    expect(choiceStep.choices.map((choice) => choice.id)).toEqual(['pragmatic', 'investigate']);
+
+    const goldBefore = state.dungeon.gold;
+    applyGlobalAction(state, 'narrative-choice', { choice: 'pragmatic' });
+    expect(state.dungeon.gold).toBe(goldBefore + 10n);
+    expect(dungeonDto(state).storyFlags?.FLAG_PRAGMATIC_LORD).toBe(true);
+
+    const narrative = requireValue(dungeonDto(state).narrative);
+    expect(narrative.stepId).toBe('prologue-abduction');
+    expect(dungeonDto(state).storyFlags?.FLAG_KAEL_TAKEN).toBe(true);
+    expect(dungeonDto(state).storyFlags?.FLAG_NTR_UNLOCKED).toBe(true);
+
+    applyGlobalAction(state, 'narrative-continue');
+    expect(dungeonDto(state).narrative).toBeNull();
+    expect(dungeonDto(state).storyFlags?.PROLOGUE_DONE).toBe(true);
+
+    expect(() => applyGlobalAction(state, 'narrative-continue')).toThrow(
+      'There is no active narrative step to continue.',
+    );
+  });
+
+  it('lets the player skip the tutorial and never replays the prologue beats', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    expect(dungeonDto(state).narrative).not.toBeNull();
+
+    applyGlobalAction(state, 'skip-tutorial');
+
+    expect(dungeonDto(state).narrative).toBeNull();
+    expect(dungeonDto(state).storyFlags?.TUTORIAL_SKIPPED).toBe(true);
+    expect(dungeonDto(state).storyFlags?.PROLOGUE_DONE).toBe(true);
+
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    expect(dungeonDto(state).narrative).toBeNull();
+    finishActiveRaid(state);
+    expect(dungeonDto(state).narrative).toBeNull();
+  });
+
+  it('persists story flags and the narrative step through a save round-trip', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyGlobalAction(state, 'narrative-continue');
+
+    const restored = restoreSave(state, exportSave(state));
+
+    expect(dungeonDto(restored).narrative?.stepId).toBe('prologue-bastion');
+    expect(dungeonDto(restored).storyFlags?.PROLOGUE_STARTED).toBe(true);
+  });
+
+  it('trains a slave with lust sessions that grant experience through the lust stages', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
+
+    applyGlobalAction(state, 'train-slave-lust', { slaveId: 'slave-1' });
+    applyGlobalAction(state, 'train-slave-lust', { slaveId: 'slave-1' });
+
+    const slave = listSlaveDtos(state).find((item) => item.id === 'slave-1');
+    expect(slave).toBeDefined();
+    // Mira has 71 obedience (60% resistance): each calm session adds floor(25 * 0.4) = 10 lust.
+    expect(slave?.lust).toBe(20);
+    expect(slave?.lustStage).toBe('calm');
+    // Experience: 40 + 2 sessions * 20 XP (calm multiplier 1).
+    expect(slave?.experience).toBe(80);
+    expect(slave?.fatigue).toBe(44);
+    expect(dungeonDto(state).gold).toBe('500');
+  });
+
+  it('resolves the daily task of a courtesan into gold, lust and experience', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
+    applyGlobalAction(state, 'assign-slave-job', { slaveId: 'slave-1', job: 'courtesan' });
+    applyGlobalAction(state, 'assign-slave-task', { slaveId: 'slave-1', taskId: 'entertain-guests' });
+
+    resolveEndDay(state);
+
+    const taskDelta = state.dungeon.ledger
+      .filter((entry) => entry.reason === 'task:slave-1:entertain-guests')
+      .reduce((total, entry) => total + entry.delta, 0n);
+    // Charm 62 -> 80 + 10 * 62 gold.
+    expect(taskDelta).toBe(700n);
+    const slave = listSlaveDtos(state).find((item) => item.id === 'slave-1');
+    expect(slave?.experience).toBe(55);
+    // +15 lust from the task, -5 overnight decay.
+    expect(slave?.lust).toBe(10);
+  });
+
+  it('equips items with passive bonuses and enforces the two-item limit', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyGlobalAction(state, 'toggle-slave-raid', { slaveId: 'slave-1' });
+
+    applyGlobalAction(state, 'give-slave-item', { slaveId: 'slave-1', itemId: 'warding-talisman' });
+
+    let slave = listSlaveDtos(state).find((item) => item.id === 'slave-1');
+    expect(slave?.equipment).toEqual(['warding-talisman']);
+    // 30 + 10 * level 2 + 3 * will 6 + 15 defense HP.
+    expect(slave?.raidMaxHp).toBe(83);
+    expect(dungeonDto(state).gold).toBe('400');
+
+    applyGlobalAction(state, 'give-slave-item', { slaveId: 'slave-1', itemId: 'perfume-vial' });
+    expect(() =>
+      applyGlobalAction(state, 'give-slave-item', { slaveId: 'slave-1', itemId: 'silk-collar' }),
+    ).toThrow('at most 2 items');
+
+    applyGlobalAction(state, 'remove-slave-item', { slaveId: 'slave-1', itemId: 'warding-talisman' });
+    slave = listSlaveDtos(state).find((item) => item.id === 'slave-1');
+    expect(slave?.equipment).toEqual(['perfume-vial']);
+    expect(slave?.raidMaxHp).toBe(68);
+  });
+
+  it('posts a slave to a lust monster room for nightly lust experience and recalls her', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'floor-3', 'place-monster', { occupantId: 'wizard' });
+    applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
+    applyRoomAction(state, 'floor-3', 'post-slave', { slaveId: 'slave-1' });
+
+    expect(state.dungeon.slaves.get('slave-1')?.roomId).toBe('floor-3');
+
+    resolveEndDay(state);
+
+    const slave = listSlaveDtos(state).find((item) => item.id === 'slave-1');
+    // Wizard lustAttack 8 -> max(5, round(8 / 2)) = 5 lust, no overnight decay while posted.
+    expect(slave?.lust).toBe(5);
+    expect(slave?.corruption).toBe(19);
+    // 10 XP + 5 * calm multiplier 1.
+    expect(slave?.experience).toBe(55);
+
+    finishActiveRaid(state);
+    applyGlobalAction(state, 'return-to-dungeon');
+    applyRoomAction(state, 'floor-3', 'recall-slave', {});
+    expect(state.dungeon.slaves.get('slave-1')?.roomId).toBeNull();
+  });
 });
 
 describe('rpg rules reliability', () => {
@@ -1252,15 +1580,17 @@ describe('rpg rules reliability', () => {
     const state = createGameState();
     startReadyGame(state);
     state.player.statPoints = 3;
-    applyGlobalAction(state, 'allocate-stat', { stat: 'might' });
-    applyGlobalAction(state, 'allocate-stat', { stat: 'cunning' });
+    const strengthBefore = state.player.stats.strength;
+    const magicBefore = state.player.stats.magic;
+    applyGlobalAction(state, 'allocate-stat', { stat: 'strength' });
+    applyGlobalAction(state, 'allocate-stat', { stat: 'magic' });
     state.dungeon.gold += 10_000n;
     applyGlobalAction(state, 'upgrade-research');
 
     const restored = restoreSave(state, exportSave(state));
 
-    expect(restored.player.stats.might).toBe(3);
-    expect(restored.player.stats.cunning).toBe(3);
+    expect(restored.player.stats.strength).toBe(strengthBefore + 1);
+    expect(restored.player.stats.magic).toBe(magicBefore + 1);
     expect(restored.player.statPoints).toBe(1);
     expect(restored.researchLevel).toBe(1);
     expect(
@@ -1363,7 +1693,7 @@ describe('invasion composition', () => {
   });
 
   it('plans raiders of different levels across one invasion', () => {
-    const state = seededRaidState(12, 2);
+    const state = seededRaidState(12, 0);
     resolveEndDay(state);
 
     const levels = state.activeRaid!.raiderLevels;
@@ -1372,6 +1702,7 @@ describe('invasion composition', () => {
     for (const bonus of levels) {
       expect(bonus).toBeGreaterThanOrEqual(0);
     }
+    expect(state.activeRaid!.raiderLevel).toBeLessThanOrEqual(state.player.level + 2);
   });
 
   it('charges gold for research and exposes it in the dungeon summary', () => {

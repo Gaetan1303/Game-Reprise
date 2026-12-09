@@ -6,7 +6,7 @@ import {
   createOccupantIcon,
 } from './ui/dom.js';
 import { createActionControls } from './ui/action-controls.js';
-import { createConfirmDialog, createToastHost } from './ui/feedback.js';
+import { createToastHost } from './ui/feedback.js';
 import { createGameApi, DUNGEON_ID } from './game-api.js';
 import { createCombatRenderer } from './ui/combat.js';
 import { createNarrativeOverlay } from './ui/narrative.js';
@@ -34,9 +34,6 @@ const roomDialog = globalThis.document.querySelector('#room-dialog');
 const roomDetail = globalThis.document.querySelector('#room-detail');
 
 const toast = createToastHost();
-const confirmDialog = createConfirmDialog();
-const narrative = createNarrativeOverlay({ createElement });
-globalThis.document.body.append(narrative.root);
 
 function showToast(message, kind = 'success') {
   toast.show(message, kind);
@@ -49,7 +46,8 @@ const {
 } = createActionControls({
   createElement,
   createArtwork,
-  confirmAction: confirmDialog,
+  // Destructive actions are server-validated; do not interrupt play with alerts.
+  confirmAction: async () => true,
   showToast,
   refresh,
   roomDialog,
@@ -63,8 +61,9 @@ const { renderBattle } = createCombatRenderer({
   createArtwork,
   createDungeonAction,
 });
+const { renderNarrativeOverlay } = createNarrativeOverlay({ createElement });
 
-function createRoomCard(room, detailed = false) {
+function createRoomCard(room, detailed = false, skipActions = false) {
   const card = createElement('article', 'room-card');
   card.dataset.roomId = room.id;
   card.append(createElement('h3', undefined, room.title));
@@ -81,7 +80,7 @@ function createRoomCard(room, detailed = false) {
         ? '/images/icons/trap_icon.webp'
         : occupant.kind === 'monster'
           ? '/images/icons/creature_icon.webp'
-          : undefined;
+          : '/images/icons/captured_icon.webp';
       item.append(createArtwork(occupant.image, occupant.label, 'occupant-art', fallback));
     }
     const details = createElement('div', 'occupant-details');
@@ -99,10 +98,28 @@ function createRoomCard(room, detailed = false) {
       details.append(createElement('span', 'occupant-evolution', occupant.evolution));
     }
     if (occupant.kind === 'monster' && occupant.hp !== undefined && occupant.attack !== undefined) {
-      details.append(createElement('span', 'occupant-progress', `HP ${occupant.hp} · Attack ${occupant.attack}`));
+      const style = typeof occupant.combatStyle === 'string'
+        ? occupant.combatStyle.charAt(0).toUpperCase() + occupant.combatStyle.slice(1)
+        : null;
+      const lust = typeof occupant.lustAttack === 'number' && occupant.lustAttack > 0
+        ? ` · Lust ${occupant.lustAttack}`
+        : '';
+      details.append(createElement(
+        'span',
+        'occupant-progress',
+        `HP ${occupant.hp} · Attack ${occupant.attack}${lust}${style === null ? '' : ` · ${style}`}`,
+      ));
     }
     if (occupant.kind === 'trap' && occupant.effect !== undefined && occupant.magnitude !== undefined) {
-      details.append(createElement('span', 'occupant-progress', `${occupant.effect} · ${occupant.magnitude}`));
+      const effect = occupant.effect === 'damage'
+        ? `Damage ${occupant.magnitude}`
+        : occupant.effect === 'lust'
+          ? `Lust ${occupant.magnitude}`
+          : occupant.effect === 'slow'
+            ? `Slow ${occupant.magnitude}%`
+            : `Stun ${occupant.magnitude}`;
+      const state = occupant.armed === false ? ' · Disarmed' : '';
+      details.append(createElement('span', 'occupant-progress', effect + state));
     }
     if (occupant.evolutions?.length > 0) {
       details.append(createElement(
@@ -128,14 +145,16 @@ function createRoomCard(room, detailed = false) {
     card.append(createElement('p', 'room-meta', `Tier ${room.tier}`));
   }
 
-  const actions = createElement('div', 'room-actions');
-  for (const action of room.actions) {
-    if (detailed && action.id === 'open-room') {
-      continue;
+  if (!skipActions) {
+    const actions = createElement('div', 'room-actions');
+    for (const action of room.actions) {
+      if (detailed && action.id === 'open-room') {
+        continue;
+      }
+      actions.append(createRoomAction(action, room.id));
     }
-    actions.append(createRoomAction(action, room.id));
+    card.append(actions);
   }
-  card.append(actions);
   return card;
 }
 
@@ -217,12 +236,14 @@ function renderHeroPage(dungeon) {
   const section = createElement('section', 'game-section');
   section.append(createHeading('Character', `Level ${dungeon.level}`));
   const card = createElement('article', 'hero-profile-card');
+  const portraitPreview = createElement('img', 'hero-portrait-preview');
+  portraitPreview.alt = `${hero.name} portrait`;
   if (hero.portrait.url !== null) {
-    const portrait = createElement('img', 'hero-portrait-preview');
-    portrait.src = hero.portrait.url;
-    portrait.alt = `${hero.name} portrait`;
-    card.append(portrait);
+    portraitPreview.src = hero.portrait.url;
+  } else {
+    portraitPreview.hidden = true;
   }
+  card.append(portraitPreview);
   const nameLabel = createElement('label', 'field-label', 'Hero name');
   const nameInput = createElement('input', 'text-input');
   nameInput.maxLength = 24;
@@ -240,6 +261,36 @@ function renderHeroPage(dungeon) {
   }
   classLabel.append(classSelect);
   card.append(classLabel);
+  let uploadedPortraitDataUrl;
+  const portraitLabel = createElement('label', 'field-label', 'Upload portrait');
+  const portraitInput = createElement('input', 'text-input');
+  portraitInput.type = 'file';
+  portraitInput.accept = 'image/png,image/jpeg,image/webp';
+  portraitLabel.append(portraitInput);
+  portraitLabel.append(createElement('span', 'field-help', 'PNG, JPEG or WebP · maximum 750 KB'));
+  portraitInput.addEventListener('change', async () => {
+    const file = portraitInput.files?.[0];
+    if (file === undefined) {
+      return;
+    }
+    if (
+      file.size > 750 * 1024 ||
+      !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)
+    ) {
+      portraitInput.value = '';
+      showToast('Choose a PNG, JPEG or WebP image smaller than 750 KB.', 'error');
+      return;
+    }
+    try {
+      uploadedPortraitDataUrl = await readFileAsDataUrl(file);
+      portraitPreview.src = uploadedPortraitDataUrl;
+      portraitPreview.hidden = false;
+    } catch (error) {
+      portraitInput.value = '';
+      showToast(error instanceof Error ? error.message : 'Could not read the portrait.', 'error');
+    }
+  });
+  card.append(portraitLabel);
   const passiveTitle = createElement('h3', undefined, hero.passiveTitle);
   const passiveDescription = createElement('p', 'hero-passive-description', hero.passiveDescription);
   const saveButton = createElement('button', 'primary-button', 'Save Character');
@@ -250,6 +301,9 @@ function renderHeroPage(dungeon) {
       await post(`/dungeons/${DUNGEON_ID}/actions/set-hero`, {
         name: nameInput.value,
         classId: classSelect.value,
+        ...(uploadedPortraitDataUrl === undefined
+          ? {}
+          : { portraitDataUrl: uploadedPortraitDataUrl }),
       });
       await refresh();
       showToast('Character updated.');
@@ -300,6 +354,12 @@ function renderHeroPage(dungeon) {
   const skillGrid = createElement('div', 'spellbook-grid');
   for (const skill of hero.skills) {
     const skillCard = createElement('article', 'spell-card skill-card');
+    skillCard.append(createArtwork(
+      skill.image,
+      `${skill.title} icon`,
+      'hero-content-icon',
+      '/images/icons/spell_icon.webp',
+    ));
     skillCard.append(createElement('h3', undefined, skill.title));
     skillCard.append(createElement('p', undefined, skill.description));
     skillCard.append(createElement(
@@ -319,6 +379,29 @@ function renderHeroPage(dungeon) {
   skillsSection.append(skillGrid);
   section.append(skillsSection);
 
+  const equipmentSection = createElement('section', 'hero-equipment');
+  equipmentSection.append(createHeading('Equipment', 'Class signature gear'));
+  const equipmentGrid = createElement('div', 'spellbook-grid');
+  for (const item of hero.equipment) {
+    const itemCard = createElement(
+      'article',
+      `spell-card equipment-card${item.equipped ? ' is-equipped' : ''}`,
+    );
+    itemCard.append(createArtwork(
+      item.image,
+      `${item.title} icon`,
+      'hero-content-icon',
+      '/images/icons/treasure_icon.webp',
+    ));
+    itemCard.append(createElement('h3', undefined, item.title));
+    itemCard.append(createElement('p', undefined, item.description));
+    itemCard.append(createElement('p', 'skill-status', classTitleFor(hero, item.classId)));
+    itemCard.append(createDungeonAction(item.action));
+    equipmentGrid.append(itemCard);
+  }
+  equipmentSection.append(equipmentGrid);
+  section.append(equipmentSection);
+
   const portraitSection = createElement('section', 'hero-portraits');
   portraitSection.append(createHeading('Portrait', 'Choose your appearance'));
   const portraitGrid = createElement('div', 'portrait-grid');
@@ -333,6 +416,23 @@ function renderHeroPage(dungeon) {
   portraitSection.append(portraitGrid);
   section.append(portraitSection);
   return section;
+}
+
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new globalThis.FileReader();
+    reader.addEventListener('load', () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Could not read the selected portrait.'));
+      }
+    });
+    reader.addEventListener('error', () => {
+      reject(reader.error ?? new Error('Could not read the selected portrait.'));
+    });
+    reader.readAsDataURL(file);
+  });
 }
 
 function classTitleFor(hero, classId) {
@@ -562,10 +662,17 @@ function renderDungeonManager(floors, dungeon) {
       ));
     } else {
       const occupants = room.occupants ?? (room.occupant === null ? [] : [room.occupant]);
-      const roomStatus = occupants.length === 0
-        ? 'Empty Room'
-        : occupants.map((occupant) => occupant.label).join(' · ');
-      const openButton = createElement('button', 'action-button', roomStatus);
+      const summary = createElement('p', 'dungeon-room-summary');
+      if (occupants.length === 0) {
+        summary.append(createElement('span', 'dungeon-room-summary-empty', 'Empty · click to add a trap or a creature'));
+      } else {
+        summary.append(createElement('span', 'dungeon-room-summary-label', occupants.map((occupant) => occupant.label).join(' + ')));
+        if (occupants.length === 1) {
+          summary.append(createElement('span', 'dungeon-room-summary-hint', 'Click to add the missing defense'));
+        }
+      }
+      tile.append(summary);
+      const openButton = createElement('button', 'action-button', 'Open Room');
       openButton.type = 'button';
       openButton.addEventListener('click', () => {
         selectedDungeonRoomId = room.id;
@@ -611,20 +718,72 @@ function renderDungeonRoomDetail(room, dungeon) {
 
   const occupants = room.occupants ?? (room.occupant === null ? [] : [room.occupant]);
   if (occupants.length > 0) {
-    const card = createRoomCard(room, true);
+    const card = createRoomCard(room, true, true);
     card.classList.add('dungeon-room-occupant-card');
     section.append(card);
-    return section;
   }
 
+  const placementIds = new Set(['place-monster', 'place-trap']);
+  const placementActions = room.actions.filter((action) => placementIds.has(action.id));
+  const layoutIds = new Set(['move-room-up', 'move-room-down']);
+  const layoutActions = room.actions.filter((action) => layoutIds.has(action.id));
+  const managementActions = room.actions.filter(
+    (action) => !placementIds.has(action.id) && !layoutIds.has(action.id) && action.id !== 'open-room',
+  );
+
+  if (placementActions.length > 0) {
+    const empty = occupants.length === 0;
+    const panel = createElement('article', 'dungeon-room-choice-panel');
+    panel.append(createElement(
+      'p',
+      'room-meta',
+      empty
+        ? 'This floor is empty. A floor can hold one trap AND one monster.'
+        : 'This floor can host one trap AND one monster. Add the missing defense:',
+    ));
+    panel.append(createPlacementChoices(room, placementActions));
+    section.append(panel);
+  }
+
+  if (managementActions.length > 0) {
+    const group = createElement('section', 'dungeon-room-section');
+    group.append(createElement('h3', undefined, 'Room management'));
+    group.append(createElement(
+      'p',
+      'room-meta',
+      'Upgrade the room, train or evolve its creature, arm or remove its defenses.',
+    ));
+    const actions = createElement('div', 'room-actions room-actions-grouped');
+    for (const action of managementActions) {
+      actions.append(createRoomAction(action, room.id));
+    }
+    group.append(actions);
+    section.append(group);
+  }
+
+  if (layoutActions.length > 0) {
+    const group = createElement('section', 'dungeon-room-section');
+    group.append(createElement('h3', undefined, 'Layout'));
+    group.append(createElement('p', 'room-meta', 'Reorder this floor within the invasion path (requires Edit Layout).'));
+    const actions = createElement('div', 'room-actions room-actions-grouped');
+    for (const action of layoutActions) {
+      actions.append(createRoomAction(action, room.id));
+    }
+    group.append(actions);
+    section.append(group);
+  }
+
+  return section;
+}
+
+function createPlacementChoices(room, placementActions) {
   const panel = createElement('article', 'dungeon-room-choice-panel');
   panel.append(createMedia(room.media));
-  panel.append(createElement('p', 'room-meta', 'Choose what to place on this floor.'));
   for (const [actionId, title] of [
-    ['place-monster', 'Creatures'],
     ['place-trap', 'Traps'],
+    ['place-monster', 'Creatures'],
   ]) {
-    const choices = room.actions.filter((action) => action.id === actionId);
+    const choices = placementActions.filter((action) => action.id === actionId);
     if (choices.length === 0) {
       continue;
     }
@@ -645,12 +804,15 @@ function renderDungeonRoomDetail(room, dungeon) {
       details.append(createElement('h4', undefined, occupantName));
       const price = action.label.match(/\d+\s+Gold$/);
       if (price !== null) {
-        details.append(createElement('p', undefined, `Cost: ${price[0]}`));
+        details.append(createElement('p', 'dungeon-room-choice-cost', `Cost: ${price[0]}`));
+      }
+      if (typeof action.payload?.description === 'string') {
+        details.append(createElement('p', 'dungeon-room-choice-desc', action.payload.description));
       }
       card.append(
         details,
         createActionButton(
-          { ...action, label: 'Summon' },
+          { ...action, label: 'Place here' },
           () => ROOM_ACTION_HANDLERS[action.id](room.id, action),
           'primary-button',
         ),
@@ -660,8 +822,7 @@ function renderDungeonRoomDetail(room, dungeon) {
     group.append(grid);
     panel.append(group);
   }
-  section.append(panel);
-  return section;
+  return panel;
 }
 
 function createDefeatedRaiderList(raiders, emptyMessage = 'No raiders have been defeated yet.') {
@@ -834,7 +995,7 @@ function renderRaid(raid, event, hero, slaves) {
     const traits = createElement(
       'p',
       'raider-traits',
-      `Level: ${raid.currentRaider.level ?? '?'} · Attack: ${raid.currentRaider.damage} · Traits: ${raid.currentRaider.traits.join(', ')} · Resistances: damage ${raid.currentRaider.resistances.damage}%, lust ${raid.currentRaider.resistances.lust}%, control ${raid.currentRaider.resistances.control}%`,
+      `Level ${raid.currentRaider.level} · Attack: ${raid.currentRaider.damage} · Traits: ${raid.currentRaider.traits.join(', ')} · Resistances: damage ${raid.currentRaider.resistances.damage}%, lust ${raid.currentRaider.resistances.lust}%, control ${raid.currentRaider.resistances.control}%`,
     );
     if (atEntrance) {
       identity.classList.add('raid-arrival-identity');
@@ -861,6 +1022,7 @@ function renderRaid(raid, event, hero, slaves) {
     for (const [label, value, max, kind] of [
       ['Health', raid.raiderHp, raid.maxRaiderHp, 'health'],
       ['Lust', raid.raiderLust, raid.maxRaiderLust, 'lust'],
+      ['Mana', raid.raiderMana, raid.maxRaiderMana, 'mana'],
     ]) {
       const meter = createElement('div', `raid-meter raid-meter-${kind}`);
       const details = createElement(
@@ -973,8 +1135,8 @@ function renderRaid(raid, event, hero, slaves) {
   defeatDiary.append(createDefeatedRaiderList(raid.defeatedRaiders));
   section.append(defeatDiary);
 
-  const journal = createElement('article', 'raid-journal info-card');
-  journal.append(createElement('h3', undefined, 'Combat Log'));
+  const journal = createElement('details', 'raid-journal raid-journal-drawer');
+  journal.append(createElement('summary', undefined, 'Combat Log'));
   const events = createElement('ol', 'raid-events');
   for (const event of raid.events) {
     const payload = event.payload;
@@ -1158,6 +1320,14 @@ function renderTownLocation(location) {
     const offers = createElement('div', 'market-offer-grid');
     for (const offer of location.offers) {
       const offerCard = createElement('article', 'info-card');
+      if (offer.image !== undefined) {
+        offerCard.append(createArtwork(
+          offer.image,
+          `${offer.title} icon`,
+          'hero-content-icon',
+          '/images/icons/spell_icon.webp',
+        ));
+      }
       offerCard.append(createElement('h3', undefined, offer.title));
       offerCard.append(createElement('p', undefined, offer.description));
       offerCard.append(createElement('p', 'room-meta', `Price: ${offer.cost} Gold`));
@@ -1217,6 +1387,12 @@ function renderAmenityDetail(amenity) {
     const grid = createElement('div', 'spellbook-grid');
     for (const spell of amenity.spellbook) {
       const spellCard = createElement('article', 'spell-card');
+      spellCard.append(createArtwork(
+        spell.image,
+        `${spell.title} icon`,
+        'hero-content-icon',
+        '/images/icons/spell_icon.webp',
+      ));
       spellCard.append(createElement('h3', undefined, spell.title));
       spellCard.append(createElement(
         'p',
@@ -1292,20 +1468,23 @@ function renderSlaveSheet(slave) {
     sheet.append(createElement('p', 'slave-stats-line', statsLine));
   }
 
-  const statTrainings = createElement('div', 'slave-sheet-row');
-  statTrainings.append(createElement('span', 'slave-sheet-label', 'Characteristics'));
-  const statList = createElement('div', 'slave-skill-list');
-  for (const stat of slave.statTrainings ?? []) {
-    const statCard = createElement('article', 'slave-skill-card');
-    statCard.append(createElement('h5', undefined, `${stat.label} · ${stat.value}/${stat.max}`));
-    statCard.append(createElement('p', 'skill-status', stat.effectSummary));
-    if (stat.trainAction) {
-      statCard.append(createDungeonAction(stat.trainAction));
+  const statTrainings = slave.statTrainings ?? [];
+  if (statTrainings.length > 0) {
+    const statRow = createElement('div', 'slave-sheet-row');
+    statRow.append(createElement('span', 'slave-sheet-label', 'Characteristics'));
+    const statList = createElement('div', 'slave-skill-list');
+    for (const stat of statTrainings) {
+      const statCard = createElement('article', 'slave-skill-card');
+      statCard.append(createElement('h5', undefined, `${stat.label} ${stat.value}/${stat.max}`));
+      statCard.append(createElement('p', 'skill-status', stat.effectSummary));
+      if (stat.trainAction) {
+        statCard.append(createDungeonAction(stat.trainAction));
+      }
+      statList.append(statCard);
     }
-    statList.append(statCard);
+    statRow.append(statList);
+    sheet.append(statRow);
   }
-  statTrainings.append(statList);
-  sheet.append(statTrainings);
 
   const traits = createElement('div', 'slave-sheet-row');
   traits.append(createElement('span', 'slave-sheet-label', 'Traits'));
@@ -1358,6 +1537,75 @@ function renderSlaveSheet(slave) {
   return sheet;
 }
 
+function renderSlaveDiabloSheet(slave) {
+  // Kept as a compatibility renderer while older save/UI snapshots are supported.
+  void renderSlaveSheet;
+  const sheet = createElement('article', 'slave-diablo-sheet');
+  const identity = createElement('header', 'slave-diablo-identity');
+  identity.append(createElement('p', 'slave-kicker', slave.archetype ?? 'Unknown Archetype'));
+  identity.append(createElement('h3', undefined, slave.name));
+  identity.append(createElement('p', undefined, `Level ${slave.level} · ${slave.job} · XP ${slave.experience}/${slave.experienceToNextLevel}`));
+
+  const body = createElement('div', 'slave-diablo-body');
+  const equipment = createElement('aside', 'slave-equipment');
+  equipment.append(createElement('h4', undefined, 'Equipment'));
+  const equipped = [...(slave.equippedItems ?? [])];
+  for (const slot of ['Head', 'Weapon', 'Armor', 'Relic', 'Boots', 'Charm']) {
+    const item = equipped.shift();
+    const card = createElement('div', `equipment-slot equipment-${item?.rarity ?? 'empty'}`);
+    if (item) {
+      card.style.backgroundImage = `linear-gradient(180deg, transparent 35%, rgba(8, 4, 18, .94)), url("${item.image}")`;
+      card.title = item.description;
+      card.append(createElement('span', 'equipment-slot-name', item.title));
+      card.append(createElement('span', 'equipment-slot-rarity', item.rarity));
+    } else {
+      card.append(createElement('span', 'equipment-slot-empty', slot));
+    }
+    equipment.append(card);
+  }
+  const profile = createElement('div', 'slave-profile-stage');
+  if (slave.profileVideo) {
+    const video = globalThis.document.createElement('video');
+    video.className = 'slave-profile-video';
+    video.src = slave.profileVideo;
+    video.muted = true;
+    video.loop = true;
+    video.autoplay = true;
+    video.playsInline = true;
+    profile.append(video);
+  } else if (slave.portrait) {
+    const portrait = createElement('img', 'slave-profile-portrait');
+    portrait.src = slave.portrait;
+    portrait.alt = `${slave.name} profile`;
+    profile.append(portrait);
+  }
+  profile.append(createElement('span', 'slave-profile-badge', `LUST ${slave.lust ?? 0}/100`));
+  body.append(equipment, profile);
+  sheet.append(identity, body);
+
+  const stats = createElement('section', 'slave-panel');
+  stats.append(createElement('h4', undefined, 'Attributes'));
+  const statGrid = createElement('div', 'slave-stat-grid');
+  for (const [id, value] of Object.entries(slave.stats)) statGrid.append(createElement('span', undefined, `${id} ${value}`));
+  stats.append(statGrid);
+  sheet.append(stats);
+
+  const nav = createElement('nav', 'slave-bottom-nav');
+  const lustButton = createElement('button', 'slave-lust-action', 'LUST Acts');
+  lustButton.type = 'button';
+  const lustPanel = createElement('section', 'slave-lust-panel');
+  lustPanel.hidden = true;
+  lustPanel.append(createElement('h4', undefined, 'LUST actions'));
+  for (const act of slave.lustActs ?? []) lustPanel.append(createDungeonAction(act.action));
+  lustButton.addEventListener('click', () => {
+    lustPanel.hidden = !lustPanel.hidden;
+    lustButton.classList.toggle('is-active', !lustPanel.hidden);
+  });
+  nav.append(lustButton, createElement('span', undefined, 'Profile'), createElement('span', undefined, 'Traits'), createElement('span', undefined, 'Skills'));
+  sheet.append(nav, lustPanel);
+  return sheet;
+}
+
 function renderSlaves(slaves) {
   const section = createElement('section', 'game-section');
   section.append(createHeading('Slave Roster', 'Residents and assignments'));
@@ -1372,6 +1620,18 @@ function renderSlaves(slaves) {
       undefined,
       `Charm ${slave.charm} · Obedience ${slave.obedience} · Corruption ${slave.corruption} · Fatigue ${slave.fatigue}`,
     ));
+    if (typeof slave.lust === 'number') {
+      const stage = slave.lustStage ?? 'calm';
+      const lustBar = createElement('div', 'slave-lust-bar');
+      const lustFill = createElement('div', `slave-lust-fill slave-lust-${stage}`);
+      lustFill.style.width = `${Math.max(0, Math.min(100, slave.lust))}%`;
+      lustBar.append(lustFill);
+      card.append(createElement('p', 'tag-hint', `Lust: ${slave.lust}/100 · ${stage.charAt(0).toUpperCase() + stage.slice(1)}`));
+      card.append(lustBar);
+    }
+    if (slave.task) {
+      card.append(createElement('p', 'tag-hint', `Task: ${slave.task.replace(/-/g, ' ')}`));
+    }
     if (slave.raidEquipped === true) {
       const raidHp = slave.raidHp ?? slave.raidMaxHp ?? 0;
       const raidMaxHp = slave.raidMaxHp ?? raidHp;
@@ -1382,7 +1642,7 @@ function renderSlaves(slaves) {
       card.append(createElement('p', 'tag-hint', `Defense HP: ${raidHp}/${raidMaxHp}`));
       card.append(bar);
     }
-    card.append(renderSlaveSheet(slave));
+    card.append(renderSlaveDiabloSheet(slave));
     const actions = createElement('div', 'slave-actions');
     for (const action of slave.actions) {
       actions.append(createDungeonAction(action));
@@ -1556,14 +1816,29 @@ async function refresh() {
       dungeon.raid?.battle !== null &&
       dungeon.raid?.battle !== undefined,
   );
-  narrative.update({
-    view: dungeon.view,
-    setupComplete: dungeon.view !== 'starter-setup',
-    day: dungeon.day,
-    battle: dungeon.raid?.battle ?? null,
-    trapEncounter: dungeon.raid?.trapEncounter ?? null,
-    capturePending: dungeon.capturePending,
-  });
+  const previousOverlay = globalThis.document.querySelector('.narrative-overlay');
+  if (previousOverlay !== null) {
+    previousOverlay.remove();
+  }
+  if (dungeon.narrative !== null && dungeon.narrative !== undefined) {
+    screen.append(
+      renderNarrativeOverlay(dungeon.narrative, {
+        onContinue: () => runDungeonAction({ id: 'narrative-continue' }),
+        onChoice: (choiceId) =>
+          runDungeonAction({ id: 'narrative-choice', payload: { choice: choiceId } }),
+        onSkip: () => runDungeonAction({ id: 'skip-tutorial' }),
+      }),
+    );
+  }
+}
+
+async function runDungeonAction(action) {
+  try {
+    await post(`/dungeons/${DUNGEON_ID}/actions/${action.id}`, action.payload);
+  } catch (error) {
+    showToast(error instanceof Error ? error.message : 'Action failed.', 'error');
+  }
+  await refresh();
 }
 
 globalThis.document.querySelector('#close-room-dialog').addEventListener('click', () => {

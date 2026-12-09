@@ -322,6 +322,25 @@ h2 {
   margin: 0;
 }
 
+.field-help {
+  color: #a99fb4;
+  font-size: 0.82rem;
+}
+
+.hero-content-icon {
+  background: rgb(16 17 23 / 70%);
+  border: 1px solid #49414e;
+  border-radius: 9px;
+  height: 56px;
+  object-fit: contain;
+  padding: 5px;
+  width: 56px;
+}
+
+.equipment-card.is-equipped {
+  border-color: #b08ad1;
+}
+
 .hero-portrait-preview {
   border: 1px solid #49414e;
   border-radius: 10px;
@@ -629,12 +648,20 @@ h2 {
   background: #bd62a4;
 }
 
+.raid-meter-mana progress::-webkit-progress-value {
+  background: #6099d6;
+}
+
 .raid-meter-health progress::-moz-progress-bar {
   background: #b94a53;
 }
 
 .raid-meter-lust progress::-moz-progress-bar {
   background: #bd62a4;
+}
+
+.raid-meter-mana progress::-moz-progress-bar {
+  background: #6099d6;
 }
 
 .raid-statuses {
@@ -972,6 +999,19 @@ button:disabled {
 
 .spell-card h3 {
   margin-bottom: 8px;
+}
+
+.battle-action-with-icon {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+}
+
+.battle-action-icon {
+  flex: 0 0 28px;
+  height: 28px;
+  object-fit: contain;
+  width: 28px;
 }
 
 .spell-card p {
@@ -1687,6 +1727,35 @@ dialog > button {
   height: 100%;
   background: linear-gradient(90deg, #7dd88f, #4cae6b);
   transition: width 0.2s ease;
+}
+
+/* Slave lust bar — stages du package lust (calm/horny/edging/broken). */
+.slave-lust-bar {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.slave-lust-fill {
+  height: 100%;
+  transition: width 0.2s ease;
+}
+
+.slave-lust-calm {
+  background: linear-gradient(90deg, #8fb6e8, #6d95c9);
+}
+
+.slave-lust-horny {
+  background: linear-gradient(90deg, #e8a7c3, #d97ba3);
+}
+
+.slave-lust-edging {
+  background: linear-gradient(90deg, #e87a9b, #c94f78);
+}
+
+.slave-lust-broken {
+  background: linear-gradient(90deg, #b44fd9, #7d2f9e);
 }
 
 .battle-actors {
@@ -3671,75 +3740,228 @@ dialog::backdrop {
   }
 }
 
+/* NarrativeOverlay — prologue tutorial (*Royaume Déchu*) */
+
 .narrative-overlay {
-  bottom: 18px;
-  display: flex;
-  justify-content: flex-end;
-  left: 18px;
-  pointer-events: none;
   position: fixed;
-  right: 18px;
-  top: 18px;
+  inset: 0;
   z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(8, 6, 10, 0.82);
+  backdrop-filter: blur(3px);
 }
 
-.narrative-panel {
-  backdrop-filter: blur(4px);
-  background: rgba(24, 19, 28, 0.94);
-  border: 1px solid #703b66;
-  border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  bottom: 18px;
-  left: auto;
-  margin: 0;
-  max-width: 460px;
-  padding: 16px 18px;
-  pointer-events: auto;
-  position: absolute;
-  right: 18px;
-  top: auto;
-  width: min(460px, calc(100vw - 36px));
+.narrative-card {
+  max-width: 640px;
+  width: 100%;
+  padding: 28px 30px;
+  border: 1px solid rgba(190, 160, 255, 0.35);
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(28, 20, 36, 0.98), rgba(16, 12, 22, 0.98));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
 }
 
 .narrative-speaker {
-  color: #c98fb8;
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
-  margin: 0 0 4px;
+  margin: 0 0 12px;
+  font-size: 0.85rem;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
+  color: #c9b8ff;
+  font-weight: 700;
 }
 
-.narrative-title {
-  color: #f0edf5;
-  font-size: 1.02rem;
-  margin: 0 0 10px;
-}
-
-.narrative-body {
-  color: #d8d2de;
-  display: grid;
-  font-size: 0.88rem;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.narrative-line {
-  margin: 0;
+.narrative-text {
+  margin: 0 0 20px;
+  line-height: 1.65;
+  color: #efeaf7;
+  white-space: pre-line;
 }
 
 .narrative-actions {
   display: flex;
-  gap: 8px;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
 }
 
-.narrative-continue {
-  background: #703b66;
-  border-color: #9e638e;
-  font-weight: 700;
+.narrative-continue,
+.narrative-choice {
+  padding: 10px 18px;
+  border: 1px solid rgba(201, 184, 255, 0.5);
+  border-radius: 8px;
+  background: rgba(201, 184, 255, 0.12);
+  color: #efeaf7;
+  cursor: pointer;
+  text-align: left;
+}
+
+.narrative-continue:hover,
+.narrative-choice:hover {
+  background: rgba(201, 184, 255, 0.22);
 }
 
 .narrative-skip {
+  margin-left: auto;
+  padding: 8px 12px;
+  border: none;
+  border-radius: 8px;
   background: transparent;
-  color: #b7aeba;
+  color: rgba(239, 234, 247, 0.6);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.narrative-skip:hover {
+  color: rgba(239, 234, 247, 0.9);
+}
+
+/* Dungeon room detail — clear sections and readable summaries */
+
+.dungeon-room-section {
+  margin-top: 24px;
+  padding: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.dungeon-room-section h3 {
+  margin: 0 0 4px;
+}
+
+.dungeon-room-section .room-meta {
+  margin: 0 0 12px;
+}
+
+.room-actions-grouped {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.dungeon-room-summary {
+  margin: 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dungeon-room-summary-empty {
+  color: rgba(255, 255, 255, 0.55);
+  font-style: italic;
+}
+
+.dungeon-room-summary-label {
+  font-weight: 600;
+}
+
+.dungeon-room-summary-hint {
+  font-size: 0.8rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.dungeon-room-choice-desc {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.dungeon-room-choice-cost {
+  margin: 2px 0 0;
+  font-weight: 600;
+  color: #e8c66a;
+}
+
+/* Diablo-inspired slave profile: the same component accepts a profile.webm
+   when content provides one and otherwise uses the existing portrait. */
+.slave-diablo-sheet {
+  --panel: #18072d;
+  --violet: #a65ddb;
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid rgba(193, 112, 255, .58);
+  background: radial-gradient(circle at 60% 18%, rgba(133, 55, 190, .25), transparent 42%), var(--panel);
+  box-shadow: inset 0 0 45px rgba(83, 24, 133, .25);
+}
+.slave-diablo-identity { display: grid; gap: 2px; }
+.slave-diablo-identity h3, .slave-diablo-identity p, .slave-equipment h4, .slave-panel h4, .slave-lust-panel h4 { margin: 0; }
+.slave-kicker, .equipment-slot-rarity { color: #e8c66a; font-size: .72rem; letter-spacing: .12em; text-transform: uppercase; }
+.slave-diablo-body { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(190px, 1.35fr); gap: 14px; }
+.slave-equipment { display: grid; grid-template-columns: repeat(2, minmax(70px, 1fr)); gap: 8px; align-content: start; }
+.slave-equipment h4 { grid-column: 1 / -1; text-transform: uppercase; letter-spacing: .08em; }
+.equipment-slot { position: relative; min-height: 96px; display: flex; flex-direction: column; justify-content: end; padding: 7px; border: 2px solid #66506f; background-color: #2a1930; background-position: center; background-size: cover; overflow: hidden; }
+.equipment-slot-name { font-size: .75rem; font-weight: 700; line-height: 1.1; }
+.equipment-slot-empty { align-self: center; margin: auto; opacity: .45; font-size: .72rem; text-transform: uppercase; }
+.equipment-common { border-color: #c6c8cc; }.equipment-rare { border-color: #4d9dff; }.equipment-mythic { border-color: #b55cff; }.equipment-legendary { border-color: #f1a33c; }
+.slave-profile-stage { position: relative; min-height: 320px; background: radial-gradient(circle, rgba(161, 69, 223, .34), #08040e 67%); border: 1px solid rgba(211, 158, 255, .65); display: grid; place-items: center; overflow: hidden; }
+.slave-profile-portrait, .slave-profile-video { width: 100%; height: 100%; min-height: 320px; object-fit: contain; }
+.slave-profile-badge { position: absolute; right: 10px; bottom: 10px; padding: 4px 8px; background: rgba(31, 6, 45, .86); color: #ff75ce; border: 1px solid currentColor; font-size: .75rem; }
+.slave-panel { padding: 10px; border: 1px solid rgba(193, 112, 255, .25); background: rgba(0, 0, 0, .18); }
+.slave-stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }.slave-stat-grid span { padding: 5px; background: rgba(166, 93, 219, .13); text-transform: capitalize; font-size: .8rem; }
+.slave-bottom-nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid rgba(193, 112, 255, .45); background: #10031e; }.slave-bottom-nav > * { min-height: 42px; display: grid; place-items: center; padding: 6px; color: #dfc7ff; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; border-right: 1px solid rgba(193, 112, 255, .22); }.slave-lust-action { border: 0; background: rgba(160, 39, 133, .35); color: #ffd3f0; cursor: pointer; }.slave-lust-action.is-active { background: #b83a91; }
+.slave-lust-panel { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px; border: 1px solid rgba(255, 93, 191, .42); }.slave-lust-panel h4 { width: 100%; color: #ff9adb; }
+@media (max-width: 650px) { .slave-diablo-body { grid-template-columns: 1fr; }.slave-profile-stage, .slave-profile-portrait, .slave-profile-video { min-height: 240px; }.slave-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Global navigation deliberately lives at the bottom, like the supplied frame. */
+body { padding-bottom: 92px; }
+.primary-navigation {
+  position: fixed;
+  z-index: 45;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: max(16px, env(safe-area-inset-left));
+  width: auto;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 7px 12px;
+  border-color: rgba(193, 112, 255, .6);
+  background: linear-gradient(90deg, rgba(20, 4, 39, .98), rgba(48, 11, 76, .98));
+  box-shadow: 0 -8px 30px rgba(0, 0, 0, .38);
+}
+.primary-navigation-links { justify-content: center; }
+@media (max-width: 650px) {
+  body { padding-bottom: 118px; }
+  .primary-navigation { overflow-x: auto; border-radius: 10px; }
+  .primary-navigation-links { justify-content: flex-start; }
+}
+
+/* Notifications never compete with the bottom navigation. */
+.toast-host {
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: auto;
+}
+
+/* Collapsible combat log drawer, pinned to the right on desktop. */
+.raid-journal-drawer {
+  position: fixed;
+  z-index: 35;
+  top: 108px;
+  right: 18px;
+  width: min(280px, calc(100vw - 36px));
+  max-height: min(72vh, 680px);
+  overflow: hidden;
+  border: 1px solid rgba(193, 112, 255, .52);
+  border-radius: 10px;
+  background: rgba(18, 6, 31, .97);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, .38);
+}
+.raid-journal-drawer summary {
+  cursor: pointer;
+  padding: 9px 12px;
+  color: #f1d9ff;
+  font-weight: 700;
+  list-style: none;
+}
+.raid-journal-drawer summary::after { content: '▾'; float: right; }
+.raid-journal-drawer:not([open]) summary::after { content: '▸'; }
+.raid-journal-drawer .raid-events { max-height: calc(min(72vh, 680px) - 54px); padding: 0 12px 12px; }
+@media (max-width: 850px) {
+  .raid-journal-drawer { position: relative; top: auto; right: auto; width: 100%; max-height: none; margin-top: 16px; }
+  .raid-journal-drawer .raid-events { max-height: 300px; }
 }
