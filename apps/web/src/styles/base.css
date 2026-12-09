@@ -1972,6 +1972,10 @@ h4 {
   color: var(--accent-gold);
 }
 
+.resource-materials strong {
+  color: var(--accent-earth, #b98c5a);
+}
+
 .resource-le strong,
 .resource-mana strong {
   color: var(--accent-magic);
@@ -3964,4 +3968,57 @@ body { padding-bottom: 92px; }
 @media (max-width: 850px) {
   .raid-journal-drawer { position: relative; top: auto; right: auto; width: 100%; max-height: none; margin-top: 16px; }
   .raid-journal-drawer .raid-events { max-height: 300px; }
+}
+
+/* Buildings & Workshop — construction, upgrades and crafting */
+
+.building-level {
+  margin: 0 0 6px;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #c9b8ff;
+  font-weight: 700;
+}
+
+.building-effects {
+  margin: 8px 0 12px;
+  padding-left: 18px;
+  color: #d8d2de;
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.building-effects li {
+  margin: 2px 0;
+}
+
+.craft-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.craft-card {
+  display: flex;
+  gap: 14px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.craft-card-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.craft-card-content h3 {
+  margin: 0 0 6px;
+}
+
+.craft-card-content p {
+  margin: 0 0 8px;
+  font-size: 0.9rem;
+  color: #d8d2de;
 }

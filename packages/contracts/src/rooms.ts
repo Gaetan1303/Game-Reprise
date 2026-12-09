@@ -178,6 +178,7 @@ export type GameView =
   | 'slave-room-manager'
   | 'amenities'
   | 'amenity-room'
+  | 'buildings'
   | 'town'
   | 'town-location'
   | 'guidebook'
@@ -242,7 +243,11 @@ export type DungeonActionId =
   | 'toggle-prepared-spell'
   | 'build-amenity'
   | 'enter-amenity'
-  | 'back-to-amenities';
+  | 'back-to-amenities'
+  | 'open-buildings'
+  | 'construct-building'
+  | 'upgrade-building'
+  | 'craft-item';
 
 export interface NarrativeChoiceDto {
   id: string;
@@ -306,6 +311,34 @@ export interface AmenityDto {
   image: string;
   built: boolean;
   cost?: string;
+  action: DungeonAction;
+}
+
+export interface BuildingDto {
+  id: string;
+  title: string;
+  description: string;
+  image: string;
+  level: number;
+  maxLevel: number;
+  built: boolean;
+  /** Entretien quotidien en or du niveau courant. */
+  upkeep: string;
+  effects: string[];
+  action: DungeonAction;
+}
+
+export interface CraftRecipeDto {
+  id: string;
+  title: string;
+  description: string;
+  image: string;
+  itemId: string;
+  goldCost: string;
+  materialCost: number;
+  requiredWorkshopLevel: number;
+  /** Exemplaires déjà fabriqués et en stock à l'atelier. */
+  inStock: number;
   action: DungeonAction;
 }
 
@@ -380,6 +413,11 @@ export interface DungeonSummaryDto {
   storyFlags?: Record<string, boolean>;
   raid?: RaidViewDto | null;
   capturePending?: RaidDefeatedRaiderDto | null;
+  /** Stock de matériaux du donjon et capacité de stockage. */
+  materials?: number;
+  materialsCap?: number;
+  buildings?: BuildingDto[];
+  crafting?: CraftRecipeDto[];
   event?: {
     id: string;
     title: string;

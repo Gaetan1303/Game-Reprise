@@ -98,6 +98,8 @@ export interface Dungeon {
   id: string;
   name: string;
   gold: bigint;
+  /** Stock de matériaux (production des bâtiments/tâches, consommé par craft/construction). */
+  materials?: number;
   reputation: number;
   version: number;
   rooms: Map<string, Room>;

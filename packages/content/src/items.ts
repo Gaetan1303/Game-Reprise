@@ -27,6 +27,8 @@ export interface ItemDef {
   rarity: 'common' | 'rare' | 'mythic' | 'legendary';
   /** Card background. Replaceable without changing the equipment UI contract. */
   image: string;
+  /** Uniquement obtenable par le craft de l'atelier — jamais à l'achat. */
+  craftOnly?: boolean;
   effects: ItemEffects;
 }
 
@@ -86,6 +88,16 @@ export const items: readonly ItemDef[] = [
     rarity: 'common',
     image: '/images/icons/restoration.webp',
     effects: { fatigueRecoveryPercent: 20 },
+  },
+  {
+    id: 'iron-cincture',
+    title: 'Iron Cincture',
+    description: 'A blackened steel corset, forged only in the workshop. +25 defense HP.',
+    cost: 0,
+    rarity: 'rare',
+    image: '/images/icons/strength_icon.webp',
+    effects: { defenseHp: 25 },
+    craftOnly: true,
   },
 ];
 
