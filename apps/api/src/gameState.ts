@@ -1,11 +1,12 @@
 import {
-  aggregateCharacterSkillEffects,
-  aggregateTraitEffects,
   archetypes,
   characterExperienceToNextLevel,
   characterScenes,
   characterSkillFor,
   characterSkills,
+  CHARACTER_STAT_EFFECTS,
+  characterStatCombatBonuses,
+  characterStats,
   dayEvents,
   describeEffects,
   equipment,
@@ -25,6 +26,8 @@ import {
   skillById,
   spells,
   traps,
+  MAX_CHARACTER_STAT,
+  resolveEffectValue,
   items,
   itemFor,
   describeItemEffects,
@@ -32,6 +35,8 @@ import {
   PROLOGUE_FIRST_STEP,
   PROLOGUE_STEPS,
   type CharacterTraitEffects,
+  type CharacterEffectKey,
+  type CharacterStatId,
   type DayEventDef,
   type ItemEffects,
   type MonsterDef,
@@ -284,7 +289,7 @@ const MONSTER_COSTS: Record<string, bigint> = {
   wizard: 500n,
   spider: 800n,
   'tentacle-horror': 900n,
-  incubus: 1_200n,
+  incubus: 1200n,
 };
 const SPELL_COSTS: Record<string, bigint> = {
   'siren-call': 350n,
@@ -423,6 +428,7 @@ export interface GameState {
   day: number;
   reputationGoal: number;
   threat: number;
+  researchLevel: number;
   /** Persistent external attention; distinct from immediate threat and reputation. */
   searchHeat: number;
   rank: number;
@@ -478,6 +484,8 @@ interface ActiveRaid {
   raid: RaidState;
   raiderCount: number;
   raiderIndex: number;
+  raiderLevels: number[];
+  raiderLevel: number;
   defeated: number;
   captured: number;
   kissed: number;
@@ -505,6 +513,26 @@ const DIFFICULTY_SETTINGS = {
   normal: { raiderHealthPercent: 100, extraRaiders: 0 },
   brutal: { raiderHealthPercent: 120, extraRaiders: 1 },
 } as const;
+
+const MAX_RESEARCH_LEVEL = 3;
+const RESEARCH_LEVEL_COSTS: readonly bigint[] = [1500n, 4000n, 9000n];
+const RAIDER_THREAT_BUDGET_DIVISOR = 20;
+const RAIDER_REPUTATION_BUDGET_DIVISOR = 80;
+const RAIDER_MAX_LEVEL_OVER_PLAYER = 2;
+const RAIDER_LEVEL_HP_BONUS = 10;
+const RAIDER_LEVEL_RESISTANCE_BONUS = 2;
+const RAIDER_MAX_RESISTANCE = 80;
+
+function planRaiderLevelBonuses(raiderCount: number, threatBudget: number): number[] {
+  const bonuses: number[] = [];
+  let consumed = 0;
+  for (let index = 0; index < raiderCount; index += 1) {
+    const nextConsumed = Math.floor((threatBudget * (index + 1)) / raiderCount);
+    bonuses.push(nextConsumed - consumed);
+    consumed = nextConsumed;
+  }
+  return bonuses;
+}
 
 function createRoom(id: string, title: string, dungeonId: string, kind: Room['kind'], mediaId: string): Room {
   return {
@@ -647,6 +675,7 @@ export function createGameState(): GameState {
     day: 1,
     reputationGoal: 200,
     threat: 0,
+    researchLevel: 0,
     searchHeat: 0,
     rank: 1,
     difficulty: 'normal',
@@ -716,6 +745,7 @@ interface SaveSnapshot {
   day: number;
   reputationGoal: number;
   threat: number;
+  researchLevel?: number;
   searchHeat?: number;
   rank: number;
   difficulty: GameState['difficulty'];
@@ -760,6 +790,41 @@ function isCustomPortraitDataUrl(value: unknown): value is string {
     value.length <= 1_000_100 &&
     /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
   );
+}
+
+function normalizeSlaveStats(value: unknown): Record<string, number> {
+  if (!isRecord(value)) {
+    return {};
+  }
+  const stats: Record<string, number> = {};
+  for (const definition of characterStats) {
+    const stat = value[definition.id];
+    if (isInteger(stat) && stat >= 0) {
+      stats[definition.id] = stat;
+    }
+  }
+  return stats;
+}
+
+function normalizeSlavePreferences(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string' && item.length > 0)
+    : [];
+}
+
+function normalizeSlave(slave: Slave): Slave {
+  return {
+    ...slave,
+    stats: normalizeSlaveStats(slave.stats),
+    level: isInteger(slave.level) && slave.level >= 1 ? slave.level : 1,
+    experience: isInteger(slave.experience) && slave.experience >= 0 ? slave.experience : 0,
+    trainingPoints:
+      isInteger(slave.trainingPoints) && slave.trainingPoints >= 0 ? slave.trainingPoints : 0,
+    skills: isRankRecord(slave.skills) ? slave.skills : {},
+    physicalTraits: normalizeSlavePreferences(slave.physicalTraits),
+    kinks: normalizeSlavePreferences(slave.kinks),
+    turnOffs: normalizeSlavePreferences(slave.turnOffs),
+  };
 }
 
 function normalizePlayer(value: PlayerResources): PlayerResources {
@@ -856,6 +921,7 @@ export function exportSave(state: GameState): string {
     day: state.day,
     reputationGoal: state.reputationGoal,
     threat: state.threat,
+    researchLevel: state.researchLevel,
     searchHeat: state.searchHeat,
     rank: state.rank,
     difficulty: state.difficulty,
@@ -957,11 +1023,18 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
 
   const snapshot = value as unknown as SaveSnapshot;
   const state = createGameState();
+  for (const [slaveId, slave] of snapshot.dungeon.slaves) {
+    snapshot.dungeon.slaves.set(slaveId, normalizeSlave(slave));
+  }
   state.dungeon = snapshot.dungeon;
   state.player = normalizePlayer(snapshot.player);
   state.day = snapshot.day;
   state.reputationGoal = snapshot.reputationGoal;
   state.threat = snapshot.threat;
+  state.researchLevel = Math.max(
+    0,
+    Math.min(MAX_RESEARCH_LEVEL, isInteger(snapshot.researchLevel) ? snapshot.researchLevel : 0),
+  );
   state.searchHeat = typeof snapshot.searchHeat === 'number'
     ? Math.max(0, Math.min(4, Math.floor(snapshot.searchHeat)))
     : 0;
@@ -1517,7 +1590,18 @@ function heroDto(state: GameState) {
 }
 
 export function dungeonDto(state: GameState) {
+  const researchCost = RESEARCH_LEVEL_COSTS[state.researchLevel] ?? 0n;
   const menuActions = [
+    makeDungeonAction(
+      'upgrade-research',
+      state.researchLevel >= MAX_RESEARCH_LEVEL
+        ? `Research · Mastered (${MAX_RESEARCH_LEVEL})`
+        : `Research · Level ${state.researchLevel + 1} (${researchCost} Gold)`,
+      state.researchLevel < MAX_RESEARCH_LEVEL && state.dungeon.gold >= researchCost,
+      state.researchLevel >= MAX_RESEARCH_LEVEL
+        ? 'Research is already mastered.'
+        : 'Not enough Gold.',
+    ),
     makeDungeonAction('open-dungeon-manager', 'Dungeon Manager', true, ''),
     makeDungeonAction('open-slave-rooms', 'Slave Rooms', true, ''),
     makeDungeonAction('open-amenities', 'Amenities', true, ''),
@@ -1612,6 +1696,7 @@ export function dungeonDto(state: GameState) {
     hero: heroDto(state),
     day: state.day,
     threat: state.threat,
+    researchLevel: state.researchLevel,
     searchHeat: state.searchHeat,
     rank: state.rank,
     difficulty: state.difficulty,
@@ -2711,6 +2796,15 @@ function slaveTrainingPoints(slave: Slave): number {
   return slave.trainingPoints ?? 0;
 }
 
+function slaveCharacterStats(slave: Slave): Partial<Record<CharacterStatId, number>> {
+  const stats: Partial<Record<CharacterStatId, number>> = {};
+  for (const definition of characterStats) {
+    const value = slave.stats[definition.id];
+    if (typeof value === 'number' && value > 0) {
+      stats[definition.id] = value;
+    }
+  }
+  return stats;
 function slaveTraitEffects(slave: Slave): CharacterTraitEffects {
   return aggregateTraitEffects(slave.physicalTraits ?? []);
 }
@@ -2755,14 +2849,20 @@ function slaveTrainingCharmPercent(slave: Slave): number {
   return slaveTraitEffects(slave).charmTrainingPercent + slaveSkillEffects(slave).charmTrainingPercent;
 }
 
-function slaveTrainingObediencePercent(slave: Slave): number {
-  return (
-    slaveTraitEffects(slave).obedienceTrainingPercent +
-    slaveSkillEffects(slave).obedienceTrainingPercent
-  );
+function slaveEffectPercent(slave: Slave, key: CharacterEffectKey): number {
+  return resolveEffectValue(key, {
+    traits: slave.physicalTraits ?? [],
+    skills: slave.skills ?? {},
+    stats: slaveCharacterStats(slave),
+  });
 }
 
 function slaveIncomePercent(slave: Slave): number {
+  return slaveEffectPercent(slave, 'incomePercent');
+}
+
+function slaveFatigueRecoveryPercent(slave: Slave): number {
+  return slaveEffectPercent(slave, 'fatigueRecoveryPercent');
   return (
     slaveTraitEffects(slave).incomePercent +
     slaveSkillEffects(slave).incomePercent +
@@ -2891,6 +2991,43 @@ function slaveSceneDtos(state: GameState, slave: Slave) {
   });
 }
 
+function characterStatTrainingDtos(state: GameState, slave: Slave) {
+  return characterStats.map((definition) => {
+    const value = slave.stats[definition.id] ?? 0;
+    const trainable =
+      state.activeRaid === null &&
+      value < MAX_CHARACTER_STAT &&
+      slaveTrainingPoints(slave) >= 1;
+    return {
+      id: definition.id,
+      label: definition.label,
+      description: definition.description,
+      value,
+      max: MAX_CHARACTER_STAT,
+      effectSummary: describeEffects(CHARACTER_STAT_EFFECTS[definition.id]),
+      trainAction: trainable
+        ? makeDungeonAction(
+            'train-slave-stat',
+            `Train · ${definition.label} ${value + 1}`,
+            true,
+            '',
+            { slaveId: slave.id, stat: definition.id },
+          )
+        : makeDungeonAction(
+            'train-slave-stat',
+            `Train · ${definition.label} ${value + 1}`,
+            false,
+            state.activeRaid !== null
+              ? 'Training is unavailable during a raid.'
+              : value >= MAX_CHARACTER_STAT
+                ? 'This characteristic is already at its maximum.'
+                : 'Requires 1 Training Point.',
+            { slaveId: slave.id, stat: definition.id },
+          ),
+    };
+  });
+}
+
 function characterSheetDto(state: GameState, slave: Slave) {
   const archetype = archetypes.find((item) => item.id === slave.archetypeId);
   return {
@@ -2900,6 +3037,7 @@ function characterSheetDto(state: GameState, slave: Slave) {
     experienceToNextLevel: characterExperienceToNextLevel(slaveLevel(slave)),
     trainingPoints: slaveTrainingPoints(slave),
     stats: { ...slave.stats },
+    statTrainings: characterStatTrainingDtos(state, slave),
     physicalTraits: (slave.physicalTraits ?? []).flatMap((traitId) => {
       const dto = characterTraitDto(traitId);
       return dto === null ? [] : [dto];
@@ -2921,6 +3059,7 @@ function raiderCharacterSheetDto(profileId: string, raiderLevel: number, playerL
   if (sheet === undefined) {
     throw new Error(`No character sheet is defined for raider profile ${profileId}.`);
   }
+  const level = levelOverride ?? sheet.level;
   const archetype = archetypes.find((item) => item.id === sheet.archetypeId);
   return {
     archetype: archetype?.title ?? null,
@@ -2930,9 +3069,10 @@ function raiderCharacterSheetDto(profileId: string, raiderLevel: number, playerL
       maxRaiderLevel(playerLevel, MAX_PLAYER_LEVEL),
     ),
     experience: sheet.experience,
-    experienceToNextLevel: characterExperienceToNextLevel(sheet.level),
+    experienceToNextLevel: characterExperienceToNextLevel(level),
     trainingPoints: 0,
     stats: { ...sheet.stats },
+    statTrainings: [],
     physicalTraits: sheet.physicalTraits.flatMap((traitId) => {
       const dto = characterTraitDto(traitId);
       return dto === null ? [] : [dto];
@@ -2996,7 +3136,7 @@ function createCapturedSlave(state: GameState, active: ActiveRaid): Slave {
       maxRaiderLevel(state.player.level, MAX_PLAYER_LEVEL),
     ),
     experience: sheet.experience,
-    trainingPoints: 0,
+    trainingPoints: Math.max(0, active.raiderLevel - sheet.level),
     physicalTraits: [...sheet.physicalTraits],
     kinks: [...sheet.kinks],
     turnOffs: [...sheet.turnOffs],
@@ -3024,19 +3164,25 @@ function emitRaidEvent(
   state.raidEvents.set(active.id, [...active.world.events]);
 }
 
-function identifyRaider(active: ActiveRaid, profileIndex: number): void {
+function identifyRaider(active: ActiveRaid, profileIndex: number, levelBonus: number): void {
   const number = active.raiderIndex + 1;
   const profile = raiderProfiles[profileIndex];
   if (profile === undefined) {
     throw new Error(`Unknown raider profile at index ${profileIndex}.`);
   }
+  const sheet = raiderSheetFor(profile.id);
+  const combat = sheet === undefined ? undefined : characterStatCombatBonuses(sheet.stats);
   active.raiderProfileId = profile.id;
   active.raid.raider.id = `${active.id}-raider-${number}`;
   active.raid.raider.name = `${profile.title} ${number}`;
   active.raid.raider.image = profile.image;
-  active.raid.raider.damage = profile.damage;
+  active.raid.raider.damage = profile.damage + (combat?.damage ?? 0) + levelBonus;
   active.raid.raider.traits = [...profile.traits];
-  active.raid.raider.resistances = { ...profile.resistances };
+  active.raid.raider.resistances = {
+    damage: Math.min(RAIDER_MAX_RESISTANCE, profile.resistances.damage + RAIDER_LEVEL_RESISTANCE_BONUS * levelBonus),
+    lust: Math.min(RAIDER_MAX_RESISTANCE, profile.resistances.lust + RAIDER_LEVEL_RESISTANCE_BONUS * levelBonus),
+    control: Math.min(RAIDER_MAX_RESISTANCE, profile.resistances.control + RAIDER_LEVEL_RESISTANCE_BONUS * levelBonus),
+  };
 }
 
 function createRaider(state: GameState, active: ActiveRaid): void {
@@ -3045,6 +3191,24 @@ function createRaider(state: GameState, active: ActiveRaid): void {
   if (profile === undefined) {
     throw new Error('No raider profiles are available.');
   }
+  const sheet = raiderSheetFor(profile.id);
+  if (sheet === undefined) {
+    throw new Error(`No character sheet is defined for raider profile ${profile.id}.`);
+  }
+  const levelBonus = active.raiderLevels[active.raiderIndex] ?? 0;
+  const maxLevel = state.player.level + RAIDER_MAX_LEVEL_OVER_PLAYER;
+  active.raiderLevel = Math.max(1, Math.min(maxLevel, sheet.level + levelBonus));
+  const combat = characterStatCombatBonuses(sheet.stats);
+  const healthVariancePercent = 90 + Math.floor(active.rng.next() * 21);
+  const hp = Math.floor(
+    profile.hp * healthVariancePercent * active.raiderHealthPercent / 10_000,
+  ) +
+    combat.maxHp +
+    RAIDER_LEVEL_HP_BONUS * levelBonus;
+  active.raid = createRaidState(state.floorRoomIds, hp, state.player.name);
+  active.raid.demonAlly = active.demonAlly;
+  active.raid.allies = active.allies;
+  identifyRaider(active, profileIndex, levelBonus);
   const budget = invasionThreatBudget({ playerLevel: state.player.level, difficulty: state.difficulty, searchHeat: state.searchHeat });
   const maxLevel = Math.min(maxRaiderLevel(state.player.level, 20), Math.max(1, Math.floor(budget / active.raiderCount)));
   // Content currently exposes only level-one Raider profiles. Keep the generated level
@@ -3068,6 +3232,7 @@ function announceRaider(state: GameState, active: ActiveRaid): void {
   emitRaidEvent(state, active, 'RAIDER_APPROACHES', {
     raider: active.raiderIndex + 1,
     raiderCount: active.raiderCount,
+    level: active.raiderLevel,
     hp: active.raid.raider.hp,
     traits: active.raid.raider.traits.join(', '),
     damageResistance: active.raid.raider.resistances.damage,
@@ -3104,6 +3269,7 @@ function finishCurrentRaider(state: GameState, active: ActiveRaid): void {
       id: raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
       name: raider.name ?? `Raider ${active.raiderIndex + 1}`,
       image: DEFEAT_IMAGE,
+      level: active.raiderLevel,
       status: 'defeat',
       roomId: active.raid.enteredRoomId,
       captured: true,
@@ -3160,6 +3326,7 @@ function finishCurrentRaider(state: GameState, active: ActiveRaid): void {
       image: capturedByLust
         ? raiderStatusImage(active, raider.lust, raider.maxLust)
         : raider.image ?? RAIDER_IMAGE,
+      level: active.raiderLevel,
       status: 'defeat',
       roomId: active.raid.enteredRoomId ?? null,
       captured: true,
@@ -3432,6 +3599,7 @@ function raidView(state: GameState): RaidViewDto {
       id: active.raid.raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
       name: active.raid.raider.name ?? `Raider ${active.raiderIndex + 1}`,
       image: raiderStatusImage(active, active.raid.raider.lust, active.raid.raider.maxLust),
+      level: active.raiderLevel,
       damage: active.raid.raider.damage,
       mana: active.raid.raider.mana ?? 0,
       maxMana: active.raid.raider.maxMana ?? active.raid.raider.mana ?? 0,
@@ -3898,6 +4066,17 @@ function slaveMaxHp(slave: Slave): number {
   return 30 + 10 * (slave.level ?? 1) + 3 * (slave.stats.will ?? 0) + (slaveEquipmentEffects(slave).defenseHp ?? 0);
 }
 
+function refreshSlaveRaidVitals(slave: Slave): void {
+  if (slave.raidEquipped !== true) {
+    return;
+  }
+  const maxHp = slaveMaxHp(slave);
+  const previousMax = slave.raidMaxHp ?? maxHp;
+  const ratio = previousMax > 0 ? (slave.raidHp ?? previousMax) / previousMax : 1;
+  slave.raidMaxHp = maxHp;
+  slave.raidHp = Math.max(0, Math.min(maxHp, Math.round(maxHp * ratio)));
+}
+
 function slaveAttackPower(slave: Slave): number {
   return 4 + 2 * (slave.level ?? 1) + (slave.stats.might ?? 0);
 }
@@ -3908,6 +4087,7 @@ function equippedSlaveAllies(state: GameState): RaidActor[] {
     .sort((left, right) => left.id.localeCompare(right.id))
     .map((slave) => {
       const maxHp = slave.raidMaxHp ?? slaveMaxHp(slave);
+      const combat = characterStatCombatBonuses(slaveCharacterStats(slave));
       return {
         id: slave.id,
         name: slave.name,
@@ -3918,9 +4098,13 @@ function equippedSlaveAllies(state: GameState): RaidActor[] {
         maxHp,
         damage: slaveAttackPower(slave),
         lust: 0,
-        maxLust: 100,
+        maxLust: 60 + Math.floor(slave.charm / 2),
         traits: [...(slave.physicalTraits ?? [])],
-        resistances: { damage: 0, lust: 0, control: 0 },
+        resistances: {
+          damage: Math.min(80, combat.damageResistance),
+          lust: Math.min(80, combat.lustResistance + Math.floor(slave.charm / 5)),
+          control: Math.min(80, combat.controlResistance + Math.floor(slave.obedience / 4)),
+        },
         statuses: [],
         exp: 0,
         gold: 0n,
@@ -3982,6 +4166,14 @@ function startNightRaid(state: GameState): ActiveRaid {
     raid,
     raiderCount,
     raiderIndex: 0,
+    raiderLevels: planRaiderLevelBonuses(
+      raiderCount,
+      Math.floor(state.threat / RAIDER_THREAT_BUDGET_DIVISOR) +
+        Math.floor(state.dungeon.reputation / RAIDER_REPUTATION_BUDGET_DIVISOR) +
+        state.researchLevel * 2 +
+        difficulty.extraRaiders,
+    ),
+    raiderLevel: 1,
     defeated: 0,
     captured: 0,
     kissed: 0,
@@ -4727,12 +4919,13 @@ export function applyGlobalAction(
       { kinks: slave.kinks ?? [], turnOffs: slave.turnOffs ?? [] },
       scene.tags,
     );
-    const charmPercent = reaction.charmPercent + slaveTrainingCharmPercent(slave);
-    const obediencePercent = reaction.obediencePercent + slaveTrainingObediencePercent(slave);
+    const charmPercent = reaction.charmPercent + slaveEffectPercent(slave, 'charmTrainingPercent');
+    const obediencePercent =
+      reaction.obediencePercent + slaveEffectPercent(slave, 'obedienceTrainingPercent');
     const corruptionPercent =
       reaction.corruptionPercent +
-      slaveTraitEffects(slave).corruptionPercent +
-      slaveSkillEffects(slave).corruptionPercent;
+      slaveEffectPercent(slave, 'corruptionPercent') -
+      Math.floor(slave.obedience / 4);
     const charmDelta = Math.max(1, Math.round((SCENE_CHARM_BASE * (100 + charmPercent)) / 100));
     const obedienceDelta = Math.max(
       0,
@@ -4743,7 +4936,7 @@ export function applyGlobalAction(
       Math.round((SCENE_CORRUPTION_BASE * (100 + corruptionPercent)) / 100),
     );
     const experiencePercent =
-      reaction.experiencePercent + slaveSkillEffects(slave).sceneExperiencePercent;
+      reaction.experiencePercent + slaveEffectPercent(slave, 'sceneExperiencePercent');
     const experienceDelta = Math.max(
       1,
       Math.round((SCENE_EXPERIENCE * (100 + experiencePercent)) / 100),
@@ -4752,7 +4945,9 @@ export function applyGlobalAction(
     slave.obedience = Math.min(100, slave.obedience + obedienceDelta);
     slave.corruption = Math.min(100, slave.corruption + corruptionDelta);
     slave.fatigue = Math.min(SCENE_MAX_FATIGUE, slave.fatigue + SCENE_FATIGUE_COST);
-    addSlaveExperience(slave, experienceDelta);
+    if (addSlaveExperience(slave, experienceDelta) > 0) {
+      refreshSlaveRaidVitals(slave);
+    }
     state.dungeon.version += 1;
     return { dungeon: dungeonDto(state) };
   } else if (actionId === 'train-slave-skill') {
@@ -4790,6 +4985,47 @@ export function applyGlobalAction(
     state.services.ledger.apply(state.dungeon, -cost, `slave-skill-training:${slaveId}:${skillId}`);
     slave.skills = { ...(slave.skills ?? {}), [skillId]: nextRank };
     slave.trainingPoints = slaveTrainingPoints(slave) - nextRank;
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  } else if (actionId === 'train-slave-stat') {
+    const slaveId = payload.slaveId;
+    const stat = payload.stat;
+    if (
+      typeof slaveId !== 'string' ||
+      typeof stat !== 'string' ||
+      !characterStats.some((definition) => definition.id === stat)
+    ) {
+      throw new TypeError('A slave and a valid characteristic are required.');
+    }
+    if (state.activeRaid !== null) {
+      throw new Error('Training is unavailable during a raid.');
+    }
+    const slave = state.dungeon.slaves.get(slaveId);
+    if (slave === undefined) {
+      throw new Error('Slave not found.');
+    }
+    const value = slave.stats[stat] ?? 0;
+    if (value >= MAX_CHARACTER_STAT) {
+      throw new Error('This characteristic is already at its maximum.');
+    }
+    if (slaveTrainingPoints(slave) < 1) {
+      throw new Error('Not enough Training Points. Level up to gain more.');
+    }
+    slave.stats[stat] = value + 1;
+    slave.trainingPoints = slaveTrainingPoints(slave) - 1;
+    refreshSlaveRaidVitals(slave);
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  } else if (actionId === 'upgrade-research') {
+    if (state.researchLevel >= MAX_RESEARCH_LEVEL) {
+      throw new Error('Research is already mastered.');
+    }
+    const cost = RESEARCH_LEVEL_COSTS[state.researchLevel]!;
+    if (state.dungeon.gold < cost) {
+      throw new Error('Not enough Gold.');
+    }
+    state.services.ledger.apply(state.dungeon, -cost, `research:${state.researchLevel + 1}`);
+    state.researchLevel += 1;
     state.dungeon.version += 1;
     return { dungeon: dungeonDto(state) };
   } else if (actionId === 'build-amenity' || actionId === 'enter-amenity') {

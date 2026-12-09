@@ -15,6 +15,97 @@ export const characterStats: readonly CharacterStatDef[] = [
   { id: 'presence', label: 'Presence', description: 'Commanding aura and confidence.' },
 ];
 
+export type CharacterEffectKey =
+  | 'charmTrainingPercent'
+  | 'obedienceTrainingPercent'
+  | 'incomePercent'
+  | 'fatigueRecoveryPercent'
+  | 'corruptionPercent'
+  | 'sceneExperiencePercent';
+
+export interface CharacterEffectSource {
+  traits?: readonly string[];
+  skills?: Readonly<Record<string, number>>;
+  stats?: Partial<Record<CharacterStatId, number>>;
+  base?: number;
+}
+
+export const CHARACTER_STAT_EFFECTS: Record<
+  CharacterStatId,
+  Partial<Record<CharacterEffectKey, number>>
+> = {
+  might: { fatigueRecoveryPercent: 1 },
+  agility: {},
+  wits: { sceneExperiencePercent: 1 },
+  will: { corruptionPercent: -1 },
+  charm: { incomePercent: 2, charmTrainingPercent: 1 },
+  presence: { obedienceTrainingPercent: 1 },
+};
+
+export const MAX_CHARACTER_STAT = 10;
+
+export function characterStatEffects(
+  stats: Partial<Record<CharacterStatId, number>>,
+): Record<CharacterEffectKey, number> {
+  const totals: Record<CharacterEffectKey, number> = {
+    charmTrainingPercent: 0,
+    obedienceTrainingPercent: 0,
+    incomePercent: 0,
+    fatigueRecoveryPercent: 0,
+    corruptionPercent: 0,
+    sceneExperiencePercent: 0,
+  };
+  for (const stat of characterStats) {
+    const value = stats[stat.id];
+    if (typeof value !== 'number' || value <= 0) {
+      continue;
+    }
+    const effects = CHARACTER_STAT_EFFECTS[stat.id];
+    for (const key of Object.keys(effects) as CharacterEffectKey[]) {
+      totals[key] += (effects[key] ?? 0) * value;
+    }
+  }
+  return totals;
+}
+
+export function resolveEffectValue(key: CharacterEffectKey, source: CharacterEffectSource): number {
+  const traits = aggregateTraitEffects(source.traits ?? []) as Record<
+    CharacterEffectKey,
+    number | undefined
+  >;
+  const skills = aggregateCharacterSkillEffects(source.skills ?? {});
+  const stats = characterStatEffects(source.stats ?? {});
+  return (source.base ?? 0) + (traits[key] ?? 0) + skills[key] + stats[key];
+}
+
+export interface CharacterStatCombatBonuses {
+  damage: number;
+  maxHp: number;
+  damageResistance: number;
+  lustResistance: number;
+  controlResistance: number;
+  trapAvoidancePercent: number;
+}
+
+export function characterStatCombatBonuses(
+  stats: Partial<Record<CharacterStatId, number>>,
+): CharacterStatCombatBonuses {
+  const might = stats.might ?? 0;
+  const agility = stats.agility ?? 0;
+  const wits = stats.wits ?? 0;
+  const will = stats.will ?? 0;
+  const charm = stats.charm ?? 0;
+  const presence = stats.presence ?? 0;
+  return {
+    damage: Math.floor(might / 2),
+    maxHp: might * 2 + presence * 2,
+    damageResistance: Math.floor(agility / 3) + Math.floor(charm / 4),
+    lustResistance: will + Math.floor(charm / 3),
+    controlResistance: will + Math.floor(wits / 3) + Math.floor(presence / 3),
+    trapAvoidancePercent: agility * 2 + wits * 2,
+  };
+}
+
 export interface CharacterTraitEffects {
   charmTrainingPercent: number;
   obedienceTrainingPercent: number;

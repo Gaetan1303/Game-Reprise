@@ -275,6 +275,7 @@ describe('game state and room actions', () => {
     startReadyGame(state);
 
     expect(dungeonDto(state).actions.map((action) => action.label)).toEqual([
+      'Research · Level 1 (1500 Gold)',
       'Dungeon Manager',
       'Slave Rooms',
       'Amenities',
@@ -907,9 +908,9 @@ describe('raider and slave character sheets', () => {
     );
     expect(delighted.charm).toBe(mira.charm + 6);
     expect(delighted.obedience).toBe(mira.obedience + 2);
-    expect(delighted.corruption).toBe(mira.corruption + 3);
+    expect(delighted.corruption).toBe(mira.corruption + 2);
     expect(delighted.fatigue).toBe(mira.fatigue + 8);
-    expect(delighted.experience).toBe(mira.experience + 17);
+    expect(delighted.experience).toBe(mira.experience + 18);
 
     applyGlobalAction(state, 'hold-scene', { slaveId: mira.id, sceneId: 'degrading-display' });
     const disliked = requireValue(
@@ -917,7 +918,7 @@ describe('raider and slave character sheets', () => {
     );
     expect(disliked.charm).toBe(delighted.charm + 5);
     expect(disliked.obedience).toBe(delighted.obedience + 2);
-    expect(disliked.corruption).toBe(delighted.corruption + 4);
+    expect(disliked.corruption).toBe(delighted.corruption + 3);
     expect(disliked.fatigue).toBe(delighted.fatigue + 8);
   });
 
@@ -936,7 +937,7 @@ describe('raider and slave character sheets', () => {
       listSlaveDtos(state).find((slave) => slave.id === sera.id),
     );
     expect(leveled.level).toBe(2);
-    expect(leveled.experience).toBe(16);
+    expect(leveled.experience).toBe(17);
     expect(leveled.trainingPoints).toBe(1);
   });
 
@@ -1537,5 +1538,211 @@ describe('turn-based invasion battles', () => {
     applyGlobalAction(state, 'return-to-dungeon');
     applyRoomAction(state, 'floor-3', 'recall-slave', {});
     expect(state.dungeon.slaves.get('slave-1')?.roomId).toBeNull();
+  });
+});
+
+describe('rpg rules reliability', () => {
+  it('migrates legacy saves missing stat points, skills and training points', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const legacy = JSON.parse(exportSave(state)) as Record<string, unknown>;
+    const player = legacy.player as Record<string, unknown>;
+    delete player.statPoints;
+    delete player.skillPoints;
+    delete player.skills;
+    delete player.spellRanks;
+    delete player.equippedSkillIds;
+    delete legacy.researchLevel;
+    const dungeon = legacy.dungeon as Record<string, unknown>;
+    const slaveEntries = (dungeon.slaves as { value: Array<[string, Record<string, unknown>]> }).value;
+    for (const [, slave] of slaveEntries) {
+      delete slave.skills;
+      delete slave.trainingPoints;
+      delete slave.experience;
+      delete slave.level;
+    }
+
+    const restored = restoreSave(state, JSON.stringify(legacy));
+
+    expect(restored.player.statPoints).toBe(0);
+    expect(restored.player.skillPoints).toBe(0);
+    expect(restored.player.skills).toEqual({});
+    expect(restored.researchLevel).toBe(0);
+    for (const slave of restored.dungeon.slaves.values()) {
+      expect(slave.skills).toEqual({});
+      expect(slave.trainingPoints).toBe(0);
+      expect(slave.level ?? 1).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('keeps allocated hero stats and research through a save roundtrip', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.player.statPoints = 3;
+    applyGlobalAction(state, 'allocate-stat', { stat: 'might' });
+    applyGlobalAction(state, 'allocate-stat', { stat: 'cunning' });
+    state.dungeon.gold += 10_000n;
+    applyGlobalAction(state, 'upgrade-research');
+
+    const restored = restoreSave(state, exportSave(state));
+
+    expect(restored.player.stats.might).toBe(3);
+    expect(restored.player.stats.cunning).toBe(3);
+    expect(restored.player.statPoints).toBe(1);
+    expect(restored.researchLevel).toBe(1);
+    expect(
+      sumLedger(restored.dungeon.ledger.filter((entry) => entry.reason === 'research:1')),
+    ).toBe(-1500n);
+  });
+
+  it('rejects saves with an unsupported version', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const future = JSON.parse(exportSave(state)) as Record<string, unknown>;
+    future.version = 2;
+    expect(() => restoreSave(state, JSON.stringify(future))).toThrow(TypeError);
+  });
+
+  it('spends slave training points on characteristics and refreshes raid vitals', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const mira = requireValue(state.dungeon.slaves.get('slave-1'));
+    expect(mira.stats.will).toBe(6);
+    applyGlobalAction(state, 'toggle-slave-raid', { slaveId: mira.id });
+    const maxHpBefore = requireValue(mira.raidMaxHp);
+
+    applyGlobalAction(state, 'train-slave-stat', { slaveId: mira.id, stat: 'will' });
+
+    expect(mira.stats.will).toBe(7);
+    expect(mira.trainingPoints).toBe(0);
+    expect(mira.raidMaxHp).toBe(maxHpBefore + 3);
+
+    expect(() =>
+      applyGlobalAction(state, 'train-slave-stat', { slaveId: mira.id, stat: 'will' }),
+    ).toThrow('Not enough Training Points');
+    expect(() =>
+      applyGlobalAction(state, 'train-slave-stat', { slaveId: mira.id, stat: 'charisma' }),
+    ).toThrow('A slave and a valid characteristic are required.');
+  });
+
+  it('resets the current task when a slave changes duty', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'cell-1', 'assign-slave');
+    const mira = requireValue(state.dungeon.slaves.get('slave-1'));
+    expect(mira.assignedAt).not.toBeNull();
+
+    state.services.jobs.assign(state.dungeon, mira.id, 'courtesan');
+
+    expect(mira.job).toBe('courtesan');
+    expect(mira.assignedAt).toBeNull();
+  });
+
+  it('derives ally lust capacity and resistances from charm, obedience and stats', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyGlobalAction(state, 'toggle-slave-raid', { slaveId: 'slave-1' });
+    resolveEndDay(state);
+    const ally = requireValue(state.activeRaid?.allies.find((item) => item.id === 'slave-1'));
+    const mira = requireValue(state.dungeon.slaves.get('slave-1'));
+
+    expect(ally.maxLust).toBe(60 + Math.floor(mira.charm / 2));
+    expect(ally.resistances.control).toBe(
+      Math.min(80, 6 + Math.floor(7 / 3) + Math.floor(7 / 3) + Math.floor(mira.obedience / 4)),
+    );
+    expect(ally.resistances.lust).toBe(
+      Math.min(80, 6 + Math.floor(8 / 3) + Math.floor(mira.charm / 5)),
+    );
+  });
+});
+
+describe('invasion composition', () => {
+  function seededRaidState(playerLevel: number, researchLevel: number): ReturnType<typeof createGameState> {
+    const state = createGameState();
+    startReadyGame(state);
+    state.player.level = playerLevel;
+    state.researchLevel = researchLevel;
+    state.threat = 100;
+    state.dungeon.reputation = 300;
+    state.difficulty = 'brutal';
+    return state;
+  }
+
+  it('never lets raiders exceed the player level plus two', () => {
+    const state = seededRaidState(1, 3);
+    resolveEndDay(state);
+
+    expect(state.activeRaid).not.toBeNull();
+    expect(state.activeRaid!.raiderLevel).toBeLessThanOrEqual(state.player.level + 2);
+    expect(state.activeRaid!.raiderLevel).toBe(3);
+  });
+
+  it('spends the threat budget to field stronger raiders', () => {
+    const state = seededRaidState(12, 0);
+    resolveEndDay(state);
+    const baseLevel = state.activeRaid!.raiderLevel;
+
+    const stronger = seededRaidState(12, 2);
+    resolveEndDay(stronger);
+
+    expect(baseLevel).toBeGreaterThanOrEqual(6);
+    expect(stronger.activeRaid!.raiderLevel).toBeGreaterThan(baseLevel);
+  });
+
+  it('plans raiders of different levels across one invasion', () => {
+    const state = seededRaidState(12, 2);
+    resolveEndDay(state);
+
+    const levels = state.activeRaid!.raiderLevels;
+    expect(state.activeRaid!.raiderCount).toBe(3);
+    expect(new Set(levels).size).toBeGreaterThan(1);
+    for (const bonus of levels) {
+      expect(bonus).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it('charges gold for research and exposes it in the dungeon summary', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.gold = 1_000n;
+
+    expect(() => applyGlobalAction(state, 'upgrade-research')).toThrow('Not enough Gold.');
+
+    state.dungeon.gold = 2_000n;
+    applyGlobalAction(state, 'upgrade-research');
+    expect(state.researchLevel).toBe(1);
+    expect(state.dungeon.gold).toBe(500n);
+    expect(dungeonDto(state).researchLevel).toBe(1);
+
+    expect(dungeonDto(state).actions.map((action) => action.label)).toContain(
+      'Research · Level 2 (4000 Gold)',
+    );
+
+    state.researchLevel = 3;
+    expect(() => applyGlobalAction(state, 'upgrade-research')).toThrow(
+      'Research is already mastered.',
+    );
+  });
+
+  it('lets every monster be purchased with a positive cost', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.gold = 5_000n;
+    for (const room of state.dungeon.rooms.values()) {
+      room.occupants = [];
+    }
+    applyGlobalAction(state, 'open-dungeon-manager');
+    for (const title of ['Tentacle Horror', 'Incubus']) {
+      const roomDto = listDungeonRoomDtos(state).find((item) => item.occupants.length === 0);
+      const actions = requireValue(roomDto).actions;
+      const action = requireValue(
+        actions.find(
+          (item) => item.id === 'place-monster' && item.label.startsWith(`${title} ·`),
+        ),
+      );
+      expect(action.label).toMatch(/Gold$/);
+      expect(action.label).not.toContain('undefined');
+      expect(action.enabled).toBe(true);
+    }
   });
 });

@@ -1,18 +1,23 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  CHARACTER_STAT_EFFECTS,
   aggregateCharacterSkillEffects,
   aggregateTraitEffects,
   archetypes,
   characterExperienceToNextLevel,
   characterScenes,
   characterSkills,
+  characterStatCombatBonuses,
+  characterStatEffects,
   characterStats,
   describeEffects,
+  MAX_CHARACTER_STAT,
   physicalTraits,
   preferences,
   raiderSheets,
   raiderSheetFor,
+  resolveEffectValue,
   sceneReactionFor,
 } from './index.js';
 
@@ -163,5 +168,61 @@ describe('character content', () => {
     expect(raiderSheetFor('unknown')).toBeUndefined();
     expect(characterExperienceToNextLevel(2)).toBe(200);
     expect(characterExperienceToNextLevel(5)).toBe(500);
+  });
+
+  it('resolves effect values from traits, skills and stats in one place', () => {
+    expect(resolveEffectValue('charmTrainingPercent', { traits: ['velvet-voice'] })).toBe(15);
+    expect(
+      resolveEffectValue('charmTrainingPercent', {
+        traits: ['velvet-voice'],
+        skills: { 'erotic-dance': 2 },
+        stats: { charm: 5 },
+        base: 10,
+      }),
+    ).toBe(50);
+    expect(resolveEffectValue('incomePercent', {})).toBe(0);
+    expect(resolveEffectValue('obedienceTrainingPercent', { traits: ['unknown-trait'] })).toBe(0);
+    expect(resolveEffectValue('corruptionPercent', { skills: { 'veil-of-secrets': 0 } })).toBe(0);
+  });
+
+  it('derives management effects from the six characteristics', () => {
+    expect(characterStatEffects({ charm: 5, presence: 4 })).toEqual({
+      charmTrainingPercent: 5,
+      obedienceTrainingPercent: 4,
+      incomePercent: 10,
+      fatigueRecoveryPercent: 0,
+      corruptionPercent: 0,
+      sceneExperiencePercent: 0,
+    });
+    expect(characterStatEffects({ will: 6 })).toMatchObject({ corruptionPercent: -6 });
+    expect(characterStatEffects({ wits: 7 })).toMatchObject({ sceneExperiencePercent: 7 });
+    expect(characterStatEffects({ might: 8 })).toMatchObject({ fatigueRecoveryPercent: 8 });
+    expect(characterStatEffects({})).toMatchObject({ incomePercent: 0 });
+  });
+
+  it('derives combat bonuses from the six characteristics', () => {
+    expect(characterStatCombatBonuses({ might: 5, agility: 8, wits: 6, will: 4, charm: 4, presence: 4 })).toEqual({
+      damage: 2,
+      maxHp: 18,
+      damageResistance: 3,
+      lustResistance: 5,
+      controlResistance: 7,
+      trapAvoidancePercent: 28,
+    });
+    expect(characterStatCombatBonuses({})).toEqual({
+      damage: 0,
+      maxHp: 0,
+      damageResistance: 0,
+      lustResistance: 0,
+      controlResistance: 0,
+      trapAvoidancePercent: 0,
+    });
+  });
+
+  it('defines stat effects for every characteristic and caps them', () => {
+    expect(MAX_CHARACTER_STAT).toBeGreaterThan(0);
+    for (const stat of characterStats) {
+      expect(CHARACTER_STAT_EFFECTS[stat.id]).toBeDefined();
+    }
   });
 });

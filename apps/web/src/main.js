@@ -34,6 +34,9 @@ const roomDialog = globalThis.document.querySelector('#room-dialog');
 const roomDetail = globalThis.document.querySelector('#room-detail');
 
 const toast = createToastHost();
+const confirmDialog = createConfirmDialog();
+const narrative = createNarrativeOverlay({ createElement });
+globalThis.document.body.append(narrative.root);
 
 function showToast(message, kind = 'success') {
   toast.show(message, kind);
@@ -995,7 +998,7 @@ function renderRaid(raid, event, hero, slaves) {
     const traits = createElement(
       'p',
       'raider-traits',
-      `Attack: ${raid.currentRaider.damage} · Traits: ${raid.currentRaider.traits.join(', ')} · Resistances: damage ${raid.currentRaider.resistances.damage}%, lust ${raid.currentRaider.resistances.lust}%, control ${raid.currentRaider.resistances.control}%`,
+      `Level: ${raid.currentRaider.level ?? '?'} · Attack: ${raid.currentRaider.damage} · Traits: ${raid.currentRaider.traits.join(', ')} · Resistances: damage ${raid.currentRaider.resistances.damage}%, lust ${raid.currentRaider.resistances.lust}%, control ${raid.currentRaider.resistances.control}%`,
     );
     if (atEntrance) {
       identity.classList.add('raid-arrival-identity');
@@ -1468,6 +1471,21 @@ function renderSlaveSheet(slave) {
     sheet.append(createElement('p', 'slave-stats-line', statsLine));
   }
 
+  const statTrainings = createElement('div', 'slave-sheet-row');
+  statTrainings.append(createElement('span', 'slave-sheet-label', 'Characteristics'));
+  const statList = createElement('div', 'slave-skill-list');
+  for (const stat of slave.statTrainings ?? []) {
+    const statCard = createElement('article', 'slave-skill-card');
+    statCard.append(createElement('h5', undefined, `${stat.label} · ${stat.value}/${stat.max}`));
+    statCard.append(createElement('p', 'skill-status', stat.effectSummary));
+    if (stat.trainAction) {
+      statCard.append(createDungeonAction(stat.trainAction));
+    }
+    statList.append(statCard);
+  }
+  statTrainings.append(statList);
+  sheet.append(statTrainings);
+
   const traits = createElement('div', 'slave-sheet-row');
   traits.append(createElement('span', 'slave-sheet-label', 'Traits'));
   traits.append(renderChips(slave.physicalTraits, 'tag-list'));
@@ -1798,6 +1816,14 @@ async function refresh() {
       dungeon.raid?.battle !== null &&
       dungeon.raid?.battle !== undefined,
   );
+  narrative.update({
+    view: dungeon.view,
+    setupComplete: dungeon.view !== 'starter-setup',
+    day: dungeon.day,
+    battle: dungeon.raid?.battle ?? null,
+    trapEncounter: dungeon.raid?.trapEncounter ?? null,
+    capturePending: dungeon.capturePending,
+  });
   const previousOverlay = globalThis.document.querySelector('.narrative-overlay');
   if (previousOverlay !== null) {
     previousOverlay.remove();

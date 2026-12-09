@@ -223,6 +223,7 @@ export class SlaveJobService {
       return;
     }
     slave.job = job;
+    slave.assignedAt = null;
     dungeon.version += 1;
   }
 }
