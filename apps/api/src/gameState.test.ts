@@ -1493,6 +1493,36 @@ describe('turn-based invasion battles', () => {
     expect(slave?.lust).toBe(10);
   });
 
+  it('clears the daily task when the slave changes duty', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
+    applyGlobalAction(state, 'assign-slave-job', { slaveId: 'slave-1', job: 'courtesan' });
+    applyGlobalAction(state, 'assign-slave-task', { slaveId: 'slave-1', taskId: 'entertain-guests' });
+
+    applyGlobalAction(state, 'assign-slave-job', { slaveId: 'slave-1', job: 'caretaker' });
+
+    const slave = listSlaveDtos(state).find((item) => item.id === 'slave-1');
+    expect(slave?.task ?? null).toBeNull();
+    expect(slave?.job).toBe('caretaker');
+  });
+
+  it('refuses lust training while the slave is broken at 100 lust', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
+    const entity = state.dungeon.slaves.get('slave-1');
+    if (entity === undefined) {
+      throw new Error('Slave not found.');
+    }
+    entity.lust = 100;
+
+    expect(() => applyGlobalAction(state, 'train-slave-lust', { slaveId: 'slave-1' })).toThrow(
+      'completely overwhelmed',
+    );
+    expect(dungeonDto(state).gold).toBe('1000');
+  });
+
   it('equips items with passive bonuses and enforces the two-item limit', () => {
     const state = createGameState();
     startReadyGame(state);

@@ -2049,14 +2049,33 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
     makeAction(
       'train-slave-lust',
       `Train Lust · ${SLAVE_LUST_TRAIN_COST} Gold`,
-      room.occupants.some((occupant) => occupant.kind === 'slave') &&
-        state.activeRaid === null &&
-        state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
-      !room.occupants.some((occupant) => occupant.kind === 'slave')
-        ? 'Assign a slave first.'
-        : state.activeRaid !== null
-          ? 'Training is unavailable during a raid.'
-          : 'Not enough Gold.',
+      (() => {
+        const occupant = room.occupants.find((item) => item.kind === 'slave');
+        if (occupant?.kind !== 'slave') {
+          return false;
+        }
+        const slave = state.dungeon.slaves.get(occupant.slaveId);
+        return (
+          slave !== undefined &&
+          slaveLustStage(slave).stage !== 'broken' &&
+          state.activeRaid === null &&
+          state.dungeon.gold >= SLAVE_LUST_TRAIN_COST
+        );
+      })(),
+      (() => {
+        const occupant = room.occupants.find((item) => item.kind === 'slave');
+        const slave = occupant?.kind === 'slave' ? state.dungeon.slaves.get(occupant.slaveId) : undefined;
+        if (slave === undefined) {
+          return 'Assign a slave first.';
+        }
+        if (slaveLustStage(slave).stage === 'broken') {
+          return 'She is completely overwhelmed — let her lust cool down first.';
+        }
+        if (state.activeRaid !== null) {
+          return 'Training is unavailable during a raid.';
+        }
+        return 'Not enough Gold.';
+      })(),
       (() => {
         const occupant = room.occupants.find((item) => item.kind === 'slave');
         return occupant?.kind === 'slave' ? { slaveId: occupant.slaveId } : undefined;
@@ -2386,12 +2405,17 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
         action: makeDungeonAction(
           'train-slave-lust',
           `LUST · ${title}`,
-          !managementLocked && slave.roomId !== null && state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
+          !managementLocked &&
+            slave.roomId !== null &&
+            slaveLustStage(slave).stage !== 'broken' &&
+            state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
           managementLocked
             ? 'Training is unavailable during an invasion.'
             : slave.roomId === null
               ? 'Assign her to a room first.'
-              : 'Not enough Gold.',
+              : slaveLustStage(slave).stage === 'broken'
+                ? 'She is completely overwhelmed — let her lust cool down first.'
+                : 'Not enough Gold.',
           { slaveId: slave.id, act: id },
         ),
       })),
@@ -2426,12 +2450,15 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
           `Train Lust · ${SLAVE_LUST_TRAIN_COST} Gold`,
           !managementLocked &&
             slave.roomId !== null &&
+            slaveLustStage(slave).stage !== 'broken' &&
             state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
           managementLocked
             ? 'Training is unavailable during an invasion.'
             : slave.roomId === null
               ? 'Assign her to a room first.'
-              : 'Not enough Gold.',
+              : slaveLustStage(slave).stage === 'broken'
+                ? 'She is completely overwhelmed — let her lust cool down first.'
+                : 'Not enough Gold.',
           { slaveId: slave.id },
         ),
         ...(postedInFloor
@@ -4142,7 +4169,6 @@ function startNightRaid(state: GameState): ActiveRaid {
     demonAlly: state.pendingDemon,
     demonSummoned: state.pendingDemon !== null,
     raiderProfileId: '',
-    raiderLevel: 1,
     allies: equippedSlaveAllies(state),
   };
   createRaider(state, active);
@@ -4721,6 +4747,9 @@ export function applyGlobalAction(
     }
     if (state.dungeon.gold < SLAVE_LUST_TRAIN_COST) {
       throw new Error('Not enough Gold.');
+    }
+    if (slaveLustStage(slave).stage === 'broken') {
+      throw new Error('She is completely overwhelmed — let her lust cool down first.');
     }
     state.services.ledger.apply(state.dungeon, -SLAVE_LUST_TRAIN_COST, `train-slave-lust:${slave.id}`);
     const stage = slaveLustStage(slave);
