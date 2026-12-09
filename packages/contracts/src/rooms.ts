@@ -100,6 +100,16 @@ export interface SlaveSceneDto {
   action: DungeonAction;
 }
 
+export interface CharacterStatTrainingDto {
+  id: string;
+  label: string;
+  description: string;
+  value: number;
+  max: number;
+  effectSummary: string;
+  trainAction: DungeonAction | null;
+}
+
 export interface CharacterSheetDto {
   archetype: string | null;
   level: number;
@@ -107,6 +117,7 @@ export interface CharacterSheetDto {
   experienceToNextLevel: number;
   trainingPoints: number;
   stats: Record<string, number>;
+  statTrainings: CharacterStatTrainingDto[];
   physicalTraits: CharacterTraitDto[];
   kinks: CharacterPreferenceDto[];
   turnOffs: CharacterPreferenceDto[];
@@ -159,6 +170,8 @@ export type DungeonActionId =
   | 'set-portrait'
   | 'upgrade-spell'
   | 'train-slave-skill'
+  | 'train-slave-stat'
+  | 'upgrade-research'
   | 'toggle-slave-raid'
   | 'recover-slave'
   | 'hold-scene'
@@ -280,6 +293,7 @@ export interface DungeonSummaryDto {
   mana?: number;
   day?: number;
   threat?: number;
+  researchLevel?: number;
   difficulty?: 'casual' | 'normal' | 'brutal';
   reputationGoal?: number;
   rank?: number;
@@ -373,6 +387,7 @@ export interface RaidDefeatedRaiderDto {
   id: string;
   name: string;
   image: string;
+  level?: number;
   status: 'defeat';
   roomId: string | null;
   captured: boolean;
@@ -461,6 +476,7 @@ export interface RaidViewDto {
     id: string;
     name: string;
     image: string;
+    level: number;
     damage: number;
     traits: string[];
     resistances: {

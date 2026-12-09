@@ -831,7 +831,7 @@ function renderRaid(raid, event, hero, slaves) {
     const traits = createElement(
       'p',
       'raider-traits',
-      `Attack: ${raid.currentRaider.damage} · Traits: ${raid.currentRaider.traits.join(', ')} · Resistances: damage ${raid.currentRaider.resistances.damage}%, lust ${raid.currentRaider.resistances.lust}%, control ${raid.currentRaider.resistances.control}%`,
+      `Level: ${raid.currentRaider.level ?? '?'} · Attack: ${raid.currentRaider.damage} · Traits: ${raid.currentRaider.traits.join(', ')} · Resistances: damage ${raid.currentRaider.resistances.damage}%, lust ${raid.currentRaider.resistances.lust}%, control ${raid.currentRaider.resistances.control}%`,
     );
     if (atEntrance) {
       identity.classList.add('raid-arrival-identity');
@@ -1288,6 +1288,21 @@ function renderSlaveSheet(slave) {
   if (statsLine) {
     sheet.append(createElement('p', 'slave-stats-line', statsLine));
   }
+
+  const statTrainings = createElement('div', 'slave-sheet-row');
+  statTrainings.append(createElement('span', 'slave-sheet-label', 'Characteristics'));
+  const statList = createElement('div', 'slave-skill-list');
+  for (const stat of slave.statTrainings ?? []) {
+    const statCard = createElement('article', 'slave-skill-card');
+    statCard.append(createElement('h5', undefined, `${stat.label} · ${stat.value}/${stat.max}`));
+    statCard.append(createElement('p', 'skill-status', stat.effectSummary));
+    if (stat.trainAction) {
+      statCard.append(createDungeonAction(stat.trainAction));
+    }
+    statList.append(statCard);
+  }
+  statTrainings.append(statList);
+  sheet.append(statTrainings);
 
   const traits = createElement('div', 'slave-sheet-row');
   traits.append(createElement('span', 'slave-sheet-label', 'Traits'));
