@@ -278,6 +278,7 @@ describe('game state and room actions', () => {
       'Research · Level 1 (1500 Gold)',
       'Dungeon Manager',
       'Slave Rooms',
+      'Buildings & Workshop',
       'Amenities',
       'Town',
       'Guidebook',
@@ -1778,5 +1779,134 @@ describe('invasion composition', () => {
       expect(action.label).not.toContain('undefined');
       expect(action.enabled).toBe(true);
     }
+  });
+});
+
+describe('buildings, crafting and management loops', () => {
+  it('constructs and upgrades buildings with gold and materials', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.gold = 2_000n;
+    state.dungeon.materials = 100;
+
+    const dto = dungeonDto(state);
+    expect(dto.materials).toBe(100);
+    const workshop = requireValue(dto.buildings?.find((item) => item.id === 'workshop'));
+    expect(workshop.built).toBe(false);
+    expect(workshop.action.id).toBe('construct-building');
+    expect(workshop.action.enabled).toBe(true);
+
+    // Le Quarry est verrouillé tant que l'atelier n'est pas construit.
+    const quarry = requireValue(dto.buildings?.find((item) => item.id === 'quarry'));
+    expect(quarry.action.enabled).toBe(false);
+    expect(quarry.action.disabledReason).toContain('Workshop');
+
+    applyGlobalAction(state, 'construct-building', { buildingId: 'workshop' });
+    const afterBuild = requireValue(
+      dungeonDto(state).buildings?.find((item) => item.id === 'workshop'),
+    );
+    expect(afterBuild.built).toBe(true);
+    expect(afterBuild.level).toBe(1);
+    // 2000 - 400 or, 100 - 10 matériaux.
+    expect(state.dungeon.gold).toBe(1_600n);
+    expect(state.dungeon.materials).toBe(90);
+
+    applyGlobalAction(state, 'upgrade-building', { buildingId: 'workshop' });
+    expect(requireValue(dungeonDto(state).buildings?.find((item) => item.id === 'workshop')).level).toBe(2);
+    expect(state.dungeon.gold).toBe(1_000n);
+    expect(state.dungeon.materials).toBe(70);
+
+    // Déjà construit : construction refusée.
+    expect(() => applyGlobalAction(state, 'construct-building', { buildingId: 'workshop' })).toThrow(
+      'not available',
+    );
+  });
+
+  it('crafts items into the workshop stock and equips them for free', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.gold = 1_000n;
+    state.dungeon.materials = 50;
+
+    // Sans atelier : recette verrouillée.
+    expect(() =>
+      applyGlobalAction(state, 'craft-item', { recipeId: 'craft-silk-collar' }),
+    ).toThrow('Requires Workshop level 1.');
+
+    applyGlobalAction(state, 'construct-building', { buildingId: 'workshop' });
+
+    // Réduction or : 180 - 5% = 171.
+    applyGlobalAction(state, 'craft-item', { recipeId: 'craft-silk-collar' });
+    expect(state.dungeon.gold).toBe(1_000n - 400n - 171n);
+    expect(state.dungeon.materials).toBe(50 - 10 - 6);
+
+    // La recette de niveau 3 reste verrouillée au niveau 1.
+    expect(() =>
+      applyGlobalAction(state, 'craft-item', { recipeId: 'craft-iron-cincture' }),
+    ).toThrow('Requires Workshop level 3.');
+
+    // L'item crafté équipe gratuitement, via le stock.
+    applyGlobalAction(state, 'give-slave-item', { slaveId: 'slave-1', itemId: 'silk-collar' });
+    const slave = requireValue(state.dungeon.slaves.get('slave-1'));
+    expect(slave.equipment).toContain('silk-collar');
+    expect(state.dungeon.gold).toBe(1_000n - 400n - 171n);
+
+    // Épuisement du stock : l'achat classique reprend (or restant 429 ≥ 300).
+    applyGlobalAction(state, 'give-slave-item', { slaveId: 'slave-2', itemId: 'silk-collar' });
+    expect(state.dungeon.gold).toBe(1_000n - 400n - 171n - 300n);
+    expect(requireValue(state.dungeon.slaves.get('slave-2')).equipment).toContain('silk-collar');
+  });
+
+  it('runs the daily building loops: production, gather task, upkeep and storage cap', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.gold = 5_000n;
+    state.dungeon.materials = 100;
+
+    applyGlobalAction(state, 'construct-building', { buildingId: 'workshop' });
+    applyGlobalAction(state, 'construct-building', { buildingId: 'quarry' });
+    applyGlobalAction(state, 'construct-building', { buildingId: 'storeroom' });
+    applyGlobalAction(state, 'construct-building', { buildingId: 'bathhouse' });
+
+    // Une slave maintenance récolte des matériaux.
+    applyGlobalAction(state, 'assign-slave-job', { slaveId: 'slave-2', job: 'maintenance' });
+    const rooms = listSlaveRoomDtos(state);
+    const slaveRoom = rooms.find((room) => room.built !== false && room.category === 'slave_room');
+    applyRoomAction(state, requireValue(slaveRoom).id, 'assign-slave', { slaveId: 'slave-2' });
+    applyGlobalAction(state, 'assign-slave-task', { slaveId: 'slave-2', taskId: 'gather-materials' });
+
+    // Entretien des bâtiments tracé dans le ledger (1 niveau chacun : 12+10+8+10 = 40).
+    const result = resolveEndDay(state);
+    const buildingUpkeepEntries = state.dungeon.ledger.filter((entry) =>
+      entry.reason === 'building-upkeep',
+    );
+    expect(buildingUpkeepEntries.length).toBeGreaterThan(0);
+    expect(buildingUpkeepEntries.at(-1)?.delta).toBe(-40n);
+    // Production : quarry 4 + workshop 2 + gather-materials 3 = 9 matériaux.
+    expect(result.dungeon.materials).toBe(100 - 28 + 9);
+  });
+
+  it('keeps buildings and materials through a save round-trip', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.gold = 2_000n;
+    state.dungeon.materials = 80;
+    applyGlobalAction(state, 'construct-building', { buildingId: 'workshop' });
+    applyGlobalAction(state, 'craft-item', { recipeId: 'craft-silk-collar' });
+
+    const restored = restoreSave(state, exportSave(state));
+    expect(requireValue(restored.buildings.get('workshop'))).toBe(1);
+    expect(restored.dungeon.materials).toBe(state.dungeon.materials);
+    expect(restored.itemStock['silk-collar']).toBe(1);
+
+    // Une vieille sauvegarde sans bâtiments démarre au niveau 0.
+    const legacy = exportSave(state);
+    const parsed = JSON.parse(legacy, (key, value) => value) as Record<string, unknown>;
+    delete parsed.buildings;
+    delete parsed.itemStock;
+    parsed.dungeon = { ...(parsed.dungeon as Record<string, unknown>), materials: undefined };
+    const migrated = restoreSave(state, JSON.stringify(parsed));
+    expect(migrated.buildings.get('workshop')).toBe(0);
+    expect(migrated.dungeon.materials).toBe(0);
   });
 });

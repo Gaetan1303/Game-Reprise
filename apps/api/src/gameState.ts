@@ -31,6 +31,11 @@ import {
   describeItemEffects,
   MAX_CHARACTER_STAT,
   MAX_SLAVE_EQUIPPED,
+  BUILDING_DEFINITIONS,
+  CRAFT_RECIPES,
+  MAX_BUILDING_LEVEL,
+  buildingFor,
+  craftRecipeFor,
   PROLOGUE_FIRST_STEP,
   PROLOGUE_STEPS,
   resolveEffectValue,
@@ -352,6 +357,11 @@ const SLAVE_TASKS: Readonly<Record<SlaveJob, readonly SlaveTaskDef[]>> = Object.
       title: 'Repair Traps',
       description: 'Rearm every disarmed trap; grants experience.',
     },
+    {
+      id: 'gather-materials',
+      title: 'Gather Materials',
+      description: 'Haul stone and timber for the workshop; grants materials and experience.',
+    },
   ],
 });
 
@@ -440,6 +450,10 @@ export interface GameState {
   floorSlots: DungeonFloorSlot[];
   floorRoomIds: string[];
   builtAmenities: Set<string>;
+  /** Niveau des bâtiments du donjon (0 = non construit). */
+  buildings: Map<string, number>;
+  /** Stock d'items fabriqués à l'atelier, prêts à être équipés gratuitement. */
+  itemStock: Record<string, number>;
   layoutEditing: boolean;
   activeView: GameView;
   activeTownLocationId: string | null;
@@ -620,6 +634,8 @@ export function createGameState(): GameState {
     },
   ];
   const dungeon = createDungeon(dungeonId, 'Helliyard', 1_000n, roomEntities, slaves);
+  // Stock de départ : de quoi construire l'atelier et amorcer la boucle de craft.
+  dungeon.materials = 20;
   for (const room of dungeon.rooms.values()) {
     dungeon.upgrades.set(`room:${room.id}`, room.tier);
   }
@@ -685,6 +701,8 @@ export function createGameState(): GameState {
         (amenity) => 'builtAtStart' in amenity && amenity.builtAtStart,
       ).map((amenity) => amenity.id),
     ),
+    buildings: new Map(BUILDING_DEFINITIONS.map((building) => [building.id, 0])),
+    itemStock: {},
     layoutEditing: false,
     activeView: 'starter-setup',
     activeTownLocationId: null,
@@ -927,6 +945,8 @@ export function exportSave(state: GameState): string {
     floorSlots: state.floorSlots,
     floorRoomIds: state.floorRoomIds,
     builtAmenities: state.builtAmenities,
+    buildings: state.buildings,
+    itemStock: state.itemStock,
     layoutEditing: state.layoutEditing,
     setupComplete: state.setupComplete,
     storyFlags: state.storyFlags,
@@ -1002,6 +1022,8 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
     !Array.isArray(value.floorSlots) ||
     !Array.isArray(value.floorRoomIds) ||
     !(value.builtAmenities instanceof Set) ||
+    (value.buildings !== undefined && !(value.buildings instanceof Map)) ||
+    (value.itemStock !== undefined && !isRecord(value.itemStock)) ||
     typeof value.layoutEditing !== 'boolean' ||
     value.setupComplete !== true ||
     !Array.isArray(value.marketStock) ||
@@ -1044,6 +1066,41 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.floorSlots = snapshot.floorSlots;
   state.floorRoomIds = snapshot.floorRoomIds;
   state.builtAmenities = snapshot.builtAmenities;
+  state.buildings =
+    snapshot.buildings instanceof Map
+      ? new Map(
+          [...snapshot.buildings].filter(
+            (entry): entry is [string, number] =>
+              typeof entry[0] === 'string' &&
+              buildingFor(entry[0]) !== undefined &&
+              isInteger(entry[1]) &&
+              entry[1] >= 0 &&
+              entry[1] <= (buildingFor(entry[0])?.maxLevel ?? MAX_BUILDING_LEVEL),
+          ),
+        )
+      : new Map(BUILDING_DEFINITIONS.map((building) => [building.id, 0]));
+  // Les bâtiments manquants d'une vieille sauvegarde démarrent au niveau 0.
+  for (const building of BUILDING_DEFINITIONS) {
+    if (!state.buildings.has(building.id)) {
+      state.buildings.set(building.id, 0);
+    }
+  }
+  state.itemStock =
+    snapshot.itemStock !== undefined && isRecord(snapshot.itemStock)
+      ? Object.fromEntries(
+          Object.entries(snapshot.itemStock).filter(
+            (entry) => typeof entry[1] === 'number' && isInteger(entry[1]) && entry[1] > 0,
+          ),
+        )
+      : {};
+  // Les matériaux d'une vieille sauvegarde démarrent vides, plafonnés par l'entrepôt.
+  snapshot.dungeon.materials = Math.max(
+    0,
+    Math.min(
+      BASE_MATERIALS_CAP + STOREROOM_CAP_PER_LEVEL * (state.buildings.get('storeroom') ?? 0),
+      isInteger(snapshot.dungeon.materials) ? snapshot.dungeon.materials! : 0,
+    ),
+  );
   state.layoutEditing = snapshot.layoutEditing;
   state.setupComplete = snapshot.setupComplete;
   state.storyFlags =
@@ -1599,6 +1656,7 @@ export function dungeonDto(state: GameState) {
     ),
     makeDungeonAction('open-dungeon-manager', 'Dungeon Manager', true, ''),
     makeDungeonAction('open-slave-rooms', 'Slave Rooms', true, ''),
+    makeDungeonAction('open-buildings', 'Buildings & Workshop', true, ''),
     makeDungeonAction('open-amenities', 'Amenities', true, ''),
     makeDungeonAction('open-town', 'Town', true, ''),
     makeDungeonAction('open-guidebook', 'Guidebook', true, ''),
@@ -1673,6 +1731,7 @@ export function dungeonDto(state: GameState) {
         makeDungeonAction('open-dungeon-manager', 'Dungeon', true, ''),
           makeDungeonAction('open-hero', 'Character', true, ''),
         makeDungeonAction('open-slave-rooms', 'Slave Rooms', true, ''),
+        makeDungeonAction('open-buildings', 'Buildings', true, ''),
         makeDungeonAction('open-amenities', 'Amenities', true, ''),
         makeDungeonAction('open-town', 'Town', true, ''),
         makeDungeonAction('open-raid-diary', 'Raid Diary', true, ''),
@@ -1703,6 +1762,10 @@ export function dungeonDto(state: GameState) {
           description: state.dayEvent.description,
         },
     reputationGoal: state.reputationGoal,
+    materials: dungeonMaterials(state),
+    materialsCap: materialsCap(state),
+    buildings: listBuildingDtos(state),
+    crafting: listCraftRecipeDtos(state),
     view: state.activeView,
     narrative:
       state.narrativeStepId === null
@@ -2360,6 +2423,135 @@ export function listDungeonRoomDtos(state: GameState): RoomDto[] {
   return [...builtRooms, ...unbuiltRooms];
 }
 
+// --- Bâtiments, matériaux et atelier (boucles de gestion) ---
+
+const BASE_MATERIALS_CAP = 120;
+const STOREROOM_CAP_PER_LEVEL = 80;
+const STOREROOM_UPKEEP_DISCOUNT_PER_LEVEL = 4;
+const GUARD_POST_RAIDER_HP_REDUCTION_PER_LEVEL = 4;
+const BATHHOUSE_FATIGUE_RECOVERY_PER_LEVEL = 5;
+const GATHER_MATERIALS_AMOUNT = 3;
+
+export function buildingLevel(state: GameState, buildingId: string): number {
+  return state.buildings.get(buildingId) ?? 0;
+}
+
+export function materialsCap(state: GameState): number {
+  return BASE_MATERIALS_CAP + buildingLevel(state, 'storeroom') * STOREROOM_CAP_PER_LEVEL;
+}
+
+export function dungeonMaterials(state: GameState): number {
+  return Math.max(0, state.dungeon.materials ?? 0);
+}
+
+function addMaterials(state: GameState, amount: number): void {
+  state.dungeon.materials = Math.min(materialsCap(state), dungeonMaterials(state) + amount);
+}
+
+function spendMaterials(state: GameState, amount: number): void {
+  if (dungeonMaterials(state) < amount) {
+    throw new Error('Not enough Materials.');
+  }
+  state.dungeon.materials = dungeonMaterials(state) - amount;
+}
+
+/** Remise or des recettes : -5% par niveau d'atelier (max -15%). */
+function craftGoldCost(state: GameState, recipe: { goldCost: number }): bigint {
+  const discount = buildingLevel(state, 'workshop') * 5;
+  return BigInt(Math.max(1, Math.round((recipe.goldCost * (100 - discount)) / 100)));
+}
+
+function buildingAction(
+  state: GameState,
+  building: (typeof BUILDING_DEFINITIONS)[number],
+) {
+  const level = buildingLevel(state, building.id);
+  const built = level > 0;
+  const nextLevel = built ? level + 1 : 1;
+  const maxed = level >= building.maxLevel;
+  const goldCost = BigInt(built ? building.goldCost[level] ?? 0 : building.goldCost[0] ?? 0);
+  const materialCost = built ? building.materialCost[level] ?? 0 : building.materialCost[0] ?? 0;
+  const affordable =
+    state.dungeon.gold >= goldCost && dungeonMaterials(state) >= materialCost;
+  const locked = building.id !== 'workshop' && buildingLevel(state, 'workshop') < 1;
+  const disabledReason = maxed
+    ? 'This building is already at its maximum level.'
+    : locked
+      ? 'Build the Workshop first — it anchors the rest of the dungeon.'
+      : affordable
+        ? ''
+        : 'Not enough Gold or Materials.';
+  return {
+    id: built ? 'upgrade-building' : 'construct-building',
+    label: maxed
+      ? `Level ${level} · Max`
+      : built
+        ? `Upgrade to Level ${nextLevel} · ${goldCost} Gold + ${materialCost} Materials`
+        : `Build · ${goldCost} Gold + ${materialCost} Materials`,
+    enabled: !maxed && !locked && affordable,
+    ...(disabledReason === '' ? {} : { disabledReason }),
+    payload: { buildingId: building.id },
+  } as DungeonAction;
+}
+
+function buildingDto(state: GameState, building: (typeof BUILDING_DEFINITIONS)[number]) {
+  const level = buildingLevel(state, building.id);
+  return {
+    id: building.id,
+    title: building.title,
+    description: building.description,
+    image: building.image,
+    level,
+    maxLevel: building.maxLevel,
+    built: level > 0,
+    upkeep: BigInt(building.upkeepPerLevel * Math.max(1, level)).toString(),
+    effects: building.effects,
+    action: buildingAction(state, building),
+  };
+}
+
+export function listBuildingDtos(state: GameState) {
+  return BUILDING_DEFINITIONS.map((building) => buildingDto(state, building));
+}
+
+function craftRecipeDto(state: GameState, recipe: (typeof CRAFT_RECIPES)[number]) {
+  const workshopLevel = buildingLevel(state, 'workshop');
+  const goldCost = craftGoldCost(state, recipe);
+  const craftable =
+    workshopLevel >= recipe.requiredWorkshopLevel &&
+    state.dungeon.gold >= goldCost &&
+    dungeonMaterials(state) >= recipe.materialCost;
+  const disabledReason = workshopLevel < recipe.requiredWorkshopLevel
+    ? `Requires Workshop level ${recipe.requiredWorkshopLevel}.`
+    : state.dungeon.gold < goldCost
+      ? 'Not enough Gold.'
+      : dungeonMaterials(state) < recipe.materialCost
+        ? 'Not enough Materials.'
+        : '';
+  return {
+    id: recipe.id,
+    title: recipe.title,
+    description: recipe.description,
+    image: recipe.image,
+    itemId: recipe.itemId,
+    goldCost: goldCost.toString(),
+    materialCost: recipe.materialCost,
+    requiredWorkshopLevel: recipe.requiredWorkshopLevel,
+    inStock: state.itemStock[recipe.itemId] ?? 0,
+    action: {
+      id: 'craft-item' as DungeonActionId,
+      label: `Craft · ${goldCost} Gold + ${recipe.materialCost} Materials`,
+      enabled: craftable,
+      ...(disabledReason === '' ? {} : { disabledReason }),
+      payload: { recipeId: recipe.id },
+    },
+  };
+}
+
+export function listCraftRecipeDtos(state: GameState) {
+  return CRAFT_RECIPES.map((recipe) => craftRecipeDto(state, recipe));
+}
+
 export function listSlaveDtos(state: GameState): SlaveDto[] {
   return [...state.dungeon.slaves.values()]
     .sort((left, right) => left.id.localeCompare(right.id))
@@ -2483,13 +2675,19 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
             ),
           ),
         ...items
-          .filter((item) => !(slave.equipment ?? []).includes(item.id))
+          .filter(
+            (item) =>
+              !(slave.equipment ?? []).includes(item.id) &&
+              (item.craftOnly !== true || (state.itemStock[item.id] ?? 0) > 0),
+          )
           .map((item) => {
             const slotsFree = (slave.equipment ?? []).length < MAX_SLAVE_EQUIPPED;
-            const affordable = state.dungeon.gold >= BigInt(item.cost);
+            const inStock = (state.itemStock[item.id] ?? 0) > 0;
+            const affordable = inStock || state.dungeon.gold >= BigInt(item.cost);
+            const label = inStock ? `Give · ${item.title} · Crafted (free)` : `Give · ${item.title} · ${item.cost} Gold`;
             return makeDungeonAction(
               'give-slave-item',
-              `Give · ${item.title} · ${item.cost} Gold`,
+              label,
               !managementLocked && slotsFree && affordable,
               managementLocked
                 ? 'Equipment cannot change during an invasion.'
@@ -3200,8 +3398,10 @@ function createRaider(state: GameState, active: ActiveRaid): void {
   const levelBonus = active.raiderLevels[active.raiderIndex] ?? 0;
   active.raiderLevel = Math.max(1, Math.min(maxLevel, 1 + levelBonus));
   const healthVariancePercent = 90 + Math.floor(active.rng.next() * 21);
+  const guardPostReduction = buildingLevel(state, 'guard-post') * GUARD_POST_RAIDER_HP_REDUCTION_PER_LEVEL;
   const hp = Math.floor(
-    profile.hp * (100 + (active.raiderLevel - 1) * 10) * healthVariancePercent * active.raiderHealthPercent / 1_000_000,
+    profile.hp * (100 + (active.raiderLevel - 1) * 10) * healthVariancePercent *
+      active.raiderHealthPercent * (100 - guardPostReduction) / 100_000_000,
   );
   active.raid = createRaidState(state.floorRoomIds, hp, state.player.name);
   active.raid.demonAlly = active.demonAlly;
@@ -4197,10 +4397,13 @@ export function resolveEndDay(state: GameState) {
   state.dayEvent = dayEvents[Math.floor(eventRng.next() * dayEvents.length)]!;
   const economy = state.services.economy.resolve(
     state.dungeon,
-    heroUpkeepDiscountPercent(state),
+    heroUpkeepDiscountPercent(state) + buildingLevel(state, 'storeroom') * STOREROOM_UPKEEP_DISCOUNT_PER_LEVEL,
   );
+  const bathhouseRecovery = buildingLevel(state, 'bathhouse') * BATHHOUSE_FATIGUE_RECOVERY_PER_LEVEL;
   for (const slave of state.dungeon.slaves.values()) {
-    const extraRecovery = Math.round((10 * slaveFatigueRecoveryPercent(slave)) / 100);
+    const extraRecovery = Math.round(
+      (10 * (slaveFatigueRecoveryPercent(slave) + bathhouseRecovery)) / 100,
+    );
     if (extraRecovery > 0) {
       slave.fatigue = Math.max(0, slave.fatigue - extraRecovery);
     }
@@ -4275,6 +4478,10 @@ export function resolveEndDay(state: GameState) {
         }
         addSlaveExperience(slave, 12);
         slave.fatigue = Math.min(100, slave.fatigue + 5);
+      } else if (task === 'gather-materials' && slave.job === 'maintenance') {
+        addMaterials(state, GATHER_MATERIALS_AMOUNT);
+        addSlaveExperience(slave, 10);
+        slave.fatigue = Math.min(100, slave.fatigue + 8);
       } else if (task === 'rest' && slave.job === 'idle') {
         slave.fatigue = Math.max(0, slave.fatigue - 10);
       }
@@ -4300,6 +4507,27 @@ export function resolveEndDay(state: GameState) {
     (economy.income * BigInt(state.dayEvent.incomeBonusPercent)) / 100n;
   if (eventIncome > 0n) {
     state.services.ledger.apply(state.dungeon, eventIncome, `daily-event:${state.dayEvent.id}`);
+  }
+  // Boucles de gestion des bâtiments : production de matériaux puis entretien.
+  const quarryLevel = buildingLevel(state, 'quarry');
+  const workshopLevel = buildingLevel(state, 'workshop');
+  const produced = quarryLevel * 4 + workshopLevel * 2;
+  if (produced > 0) {
+    addMaterials(state, produced);
+  }
+  const buildingUpkeep = BUILDING_DEFINITIONS.reduce(
+    (total, building) => total + buildingLevel(state, building.id) * building.upkeepPerLevel,
+    0,
+  );
+  // Comme l'upkeep quotidien, l'entretien des bâtiments ne peut pas rendre l'or négatif :
+  // on paie ce qui est possible, le reste est impayé.
+  const buildingUpkeepPaid = buildingUpkeep > 0
+    ? state.dungeon.gold < BigInt(buildingUpkeep)
+      ? Number(state.dungeon.gold)
+      : buildingUpkeep
+    : 0;
+  if (buildingUpkeepPaid > 0) {
+    state.services.ledger.apply(state.dungeon, -BigInt(buildingUpkeepPaid), 'building-upkeep');
   }
   state.player.mana = Math.min(10, state.player.mana + state.dayEvent.manaBonus);
   state.advanceClock();
@@ -4435,6 +4663,7 @@ export function applyGlobalAction(
     actionId === 'open-dungeon-manager' ||
     actionId === 'open-slave-rooms' ||
     actionId === 'open-amenities' ||
+    actionId === 'open-buildings' ||
     actionId === 'open-town' ||
     actionId === 'open-guidebook' ||
     actionId === 'open-slave-packs' ||
@@ -4445,6 +4674,7 @@ export function applyGlobalAction(
       'open-hero': 'hero',
       'open-slave-rooms': 'slave-room-manager',
       'open-amenities': 'amenities',
+      'open-buildings': 'buildings',
       'open-town': 'town',
       'open-guidebook': 'guidebook',
       'open-slave-packs': 'slave-packs',
@@ -4819,10 +5049,18 @@ export function applyGlobalAction(
     if (equipment.length >= MAX_SLAVE_EQUIPPED) {
       throw new Error(`A slave can wear at most ${MAX_SLAVE_EQUIPPED} items.`);
     }
-    if (state.dungeon.gold < BigInt(item.cost)) {
-      throw new Error('Not enough Gold.');
+    // Un exemplaire fabriqué à l'atelier est consommé d'abord, gratuitement.
+    if ((state.itemStock[itemId] ?? 0) > 0) {
+      state.itemStock[itemId] = (state.itemStock[itemId] ?? 0) - 1;
+    } else {
+      if (item.craftOnly === true) {
+        throw new Error('This item can only be crafted in the Workshop.');
+      }
+      if (state.dungeon.gold < BigInt(item.cost)) {
+        throw new Error('Not enough Gold.');
+      }
+      state.services.ledger.apply(state.dungeon, -BigInt(item.cost), `give-item:${slave.id}:${itemId}`);
     }
-    state.services.ledger.apply(state.dungeon, -BigInt(item.cost), `give-item:${slave.id}:${itemId}`);
     slave.equipment = [...equipment, itemId];
     if (slave.raidEquipped === true) {
       slave.raidMaxHp = slaveMaxHp(slave);
@@ -5032,6 +5270,57 @@ export function applyGlobalAction(
   } else if (actionId === 'back-to-amenities') {
     state.activeView = 'amenities';
     state.activeAmenityId = null;
+  } else if (actionId === 'construct-building' || actionId === 'upgrade-building') {
+    const buildingId = payload.buildingId;
+    if (typeof buildingId !== 'string') {
+      throw new TypeError('A building id is required.');
+    }
+    const building = buildingFor(buildingId);
+    if (building === undefined) {
+      throw new Error('Unknown building.');
+    }
+    const level = buildingLevel(state, buildingId);
+    const expected = actionId === 'construct-building' ? 0 : Math.min(level, building.maxLevel - 1);
+    if (level !== expected || level >= building.maxLevel) {
+      throw new Error('This building action is not available at its current level.');
+    }
+    const goldCost = BigInt(building.goldCost[level] ?? 0);
+    const materialCost = building.materialCost[level] ?? 0;
+    if (state.dungeon.gold < goldCost) {
+      throw new Error('Not enough Gold.');
+    }
+    if (dungeonMaterials(state) < materialCost) {
+      throw new Error('Not enough Materials.');
+    }
+    if (buildingId !== 'workshop' && buildingLevel(state, 'workshop') < 1) {
+      throw new Error('Build the Workshop first — it anchors the rest of the dungeon.');
+    }
+    state.services.ledger.apply(state.dungeon, -goldCost, `${actionId}:${buildingId}:level-${level + 1}`);
+    spendMaterials(state, materialCost);
+    state.buildings.set(buildingId, level + 1);
+  } else if (actionId === 'craft-item') {
+    const recipeId = payload.recipeId;
+    if (typeof recipeId !== 'string') {
+      throw new TypeError('A recipe id is required.');
+    }
+    const recipe = craftRecipeFor(recipeId);
+    if (recipe === undefined) {
+      throw new Error('Unknown recipe.');
+    }
+    const workshopLevel = buildingLevel(state, 'workshop');
+    if (workshopLevel < recipe.requiredWorkshopLevel) {
+      throw new Error(`Requires Workshop level ${recipe.requiredWorkshopLevel}.`);
+    }
+    const goldCost = craftGoldCost(state, recipe);
+    if (state.dungeon.gold < goldCost) {
+      throw new Error('Not enough Gold.');
+    }
+    if (dungeonMaterials(state) < recipe.materialCost) {
+      throw new Error('Not enough Materials.');
+    }
+    state.services.ledger.apply(state.dungeon, -goldCost, `craft:${recipe.itemId}`);
+    spendMaterials(state, recipe.materialCost);
+    state.itemStock[recipe.itemId] = (state.itemStock[recipe.itemId] ?? 0) + 1;
   } else if (actionId === 'open-raid-diary') {
     state.activeView = 'raid-diary';
   } else if (actionId === 'main-menu') {
