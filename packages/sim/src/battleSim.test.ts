@@ -601,4 +601,30 @@ describe('BattleSim', () => {
     ).toThrow('Unknown commanded act');
     expect(battle.playerActionUsed).toBe(false);
   });
+
+  it('refuses end turn outside the lord activation or after the battle ends', () => {
+    const { sim, battle } = setup([raiderSeed(), monsterSeed()]);
+    battle.activeActorId = 'raider-1';
+    expect(() => sim.endTurn(battle)).toThrow('Dungeon Lord activation');
+    battle.activeActorId = LORD_ID;
+    battle.outcome = { type: 'defeat', raiderId: 'raider-1' };
+    expect(() => sim.endTurn(battle)).toThrow('already over');
+  });
+
+  it('expires statuses and clears commanded targets exactly at the round rollover', () => {
+    const { sim, battle } = setup([raiderSeed(), monsterSeed()]);
+    const monster = battle.actors.find((actor) => actor.id === 'monster-1')!;
+    monster.statuses = [{ id: 'debuff', magnitude: 4, endsAt: 1 }];
+    monster.commandedTargetId = 'raider-1';
+
+    expect(battle.round).toBe(1);
+    expect(monster.statuses.some((status) => status.id === 'debuff')).toBe(true);
+    expect(monster.commandedTargetId).toBe('raider-1');
+
+    sim.endTurn(battle);
+    expect(battle.round).toBe(2);
+    expect(monster.commandedTargetId).toBeNull();
+    expect(monster.statuses.some((status) => status.id === 'debuff')).toBe(false);
+    expect(battle.activeActorId).toBe(LORD_ID);
+  });
 });
