@@ -1,4 +1,4 @@
-import type { Dungeon } from '../../../../../packages/domain/src/models.js';
+import type { Dungeon, LedgerEntry } from '../../../../../packages/domain/src/models.js';
 import type {
   PlayerResources,
   GameState,
@@ -51,6 +51,21 @@ export interface SaveSnapshot {
   clockTick: number;
 }
 
+function isLedger(value: unknown): value is LedgerEntry[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (entry) =>
+        isRecord(entry) &&
+        typeof entry.id === 'string' &&
+        typeof entry.dungeonId === 'string' &&
+        typeof entry.delta === 'bigint' &&
+        typeof entry.reason === 'string' &&
+        isInteger(entry.at),
+    )
+  );
+}
+
 function isDemonAlly(value: unknown): value is DemonAlly {
   return (
     isRecord(value) &&
@@ -93,12 +108,13 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     typeof dungeon.id === 'string' &&
     typeof dungeon.name === 'string' &&
     typeof dungeon.gold === 'bigint' &&
+    dungeon.gold >= 0n &&
     isInteger(dungeon.reputation) &&
     isInteger(dungeon.version) &&
     dungeon.rooms instanceof Map &&
     dungeon.slaves instanceof Map &&
     dungeon.upgrades instanceof Map &&
-    Array.isArray(dungeon.ledger);
+    isLedger(dungeon.ledger);
   const validPlayer =
     isRecord(player) &&
     typeof player.name === 'string' &&
@@ -107,8 +123,13 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     isInteger(player.level) &&
     isInteger(player.experience) &&
     isInteger(player.le) &&
+    player.le >= 0 &&
     isInteger(player.energy) &&
-    isInteger(player.mana);
+    player.energy >= 0 &&
+    isInteger(player.mana) &&
+    player.mana >= 0 &&
+    player.level >= 0 &&
+    player.experience >= 0;
   if (
     value.format !== 'game-reprise-save' ||
     value.version !== 1 ||

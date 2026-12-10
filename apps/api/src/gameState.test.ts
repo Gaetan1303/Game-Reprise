@@ -1691,6 +1691,29 @@ describe('rpg rules reliability', () => {
     ).toBe(-1500n);
   });
 
+  it('rejects saves with a negative gold balance', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const corrupted = JSON.parse(exportSave(state)) as {
+      dungeon: { gold: { value: string } };
+    };
+    corrupted.dungeon.gold.value = '-100';
+    expect(() => restoreSave(state, JSON.stringify(corrupted))).toThrow(TypeError);
+  });
+
+  it('rejects saves with malformed ledger entries', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const corrupted = JSON.parse(exportSave(state)) as {
+      dungeon: { ledger: Record<string, unknown>[] };
+    };
+    corrupted.dungeon.ledger = [
+      ...corrupted.dungeon.ledger.filter((entry) => typeof entry.id === 'string'),
+      { id: 'ghost', delta: 100n },
+    ];
+    expect(() => restoreSave(state, JSON.stringify(corrupted))).toThrow(TypeError);
+  });
+
   it('rejects saves with an unsupported version', () => {
     const state = createGameState();
     startReadyGame(state);
