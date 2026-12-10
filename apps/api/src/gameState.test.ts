@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { gamePhaseOf } from './game/lifecycle/gamePhase.js';
 import {
   amenityDetailDto,
   amenitiesDto,
@@ -2074,5 +2075,55 @@ describe('buildings, crafting and management loops', () => {
 
     const restored = restoreSave(state, JSON.stringify(snapshot));
     expect(restored.itemStock).toEqual({ 'silk-collar': 2 });
+  });
+
+  it('walks the real phase machine: setup, management, raid, raid-result, next management', () => {
+    const state = createGameState();
+    expect(gamePhaseOf(state)).toBe('setup');
+    expect(() => resolveEndDay(state)).toThrow('one trap');
+    expect(() => applyGlobalAction(state, 'advance-raid')).toThrow('no active raid');
+
+    startReadyGame(state);
+    expect(gamePhaseOf(state)).toBe('management');
+    expect(state.activeRaid).toBeNull();
+
+    resolveEndDay(state);
+    expect(gamePhaseOf(state)).toBe('raid');
+    expect(() => resolveEndDay(state)).toThrow('active raid');
+    expect(state.day).toBe(1);
+
+    finishActiveRaid(state);
+    expect(gamePhaseOf(state)).toBe('raid-result');
+    expect(() => resolveEndDay(state)).toThrow('raid');
+
+    applyGlobalAction(state, 'return-to-dungeon');
+    expect(gamePhaseOf(state)).toBe('management');
+    expect(state.day).toBe(2);
+    expect(state.activeRaid).toBeNull();
+
+    resolveEndDay(state);
+    expect(gamePhaseOf(state)).toBe('raid');
+    expect(state.day).toBe(2);
+  });
+
+  it('keeps the phase machine consistent through a save round trip between raids', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    resolveEndDay(state);
+    finishActiveRaid(state);
+    expect(gamePhaseOf(state)).toBe('raid-result');
+    expect(() => exportSave(state)).toThrow('only available between raids');
+
+    applyGlobalAction(state, 'return-to-dungeon');
+    expect(gamePhaseOf(state)).toBe('management');
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(gamePhaseOf(restored)).toBe('management');
+    expect(restored.day).toBe(state.day);
+    resolveEndDay(restored);
+    expect(gamePhaseOf(restored)).toBe('raid');
+    expect(restored.day).toBe(state.day);
+    finishActiveRaid(restored);
+    applyGlobalAction(restored, 'return-to-dungeon');
+    expect(restored.day).toBe(state.day + 1);
   });
 });
