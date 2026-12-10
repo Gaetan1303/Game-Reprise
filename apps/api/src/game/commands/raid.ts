@@ -1,4 +1,5 @@
 import { raiderActImage } from '../raid/images.js';
+import { requireString } from './validation.js';
 import type { GameState } from '../state/types.js';
 import {
   MONSTER_COMMAND_FAMILIES,
@@ -71,7 +72,7 @@ export function continueRaid(state: GameState) {
   return { dungeon: dungeonDto(state) };
 }
 
-export function castRaidSpell(state: GameState, spellId: unknown) {
+export function castRaidSpell(state: GameState, rawSpellId: unknown) {
   const active = state.activeRaid;
   if (active === null || active.complete) {
     throw new Error('There is no active raid to cast a spell in.');
@@ -79,9 +80,7 @@ export function castRaidSpell(state: GameState, spellId: unknown) {
   if (active.raid.playerActionUsed) {
     throw new Error('You have already taken a bonus action this round.');
   }
-  if (typeof spellId !== 'string') {
-    throw new TypeError('A spell id is required.');
-  }
+  const spellId = requireString(rawSpellId, 'A spell id is required.');
   const spell = active.raid.spells.find((item) => item.id === spellId);
   if (spell === undefined) {
     throw new Error(`Unknown raid spell "${spellId}".`);
@@ -154,11 +153,8 @@ export function applyBattleCommand(state: GameState, payload: Readonly<Record<st
   if (active === null || active.complete) {
     throw new Error('There is no active invasion.');
   }
-  const actorId = payload.actorId;
-  const targetId = payload.targetId;
-  if (typeof actorId !== 'string' || typeof targetId !== 'string') {
-    throw new TypeError('An actor id and a target id are required.');
-  }
+  const actorId = requireString(payload.actorId, 'An actor id and a target id are required.');
+  const targetId = requireString(payload.targetId, 'An actor id and a target id are required.');
   const act = payload.act;
   if (act === undefined) {
     active.sim.command(state.dungeon, active.raid, actorId, targetId);

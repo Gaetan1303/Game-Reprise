@@ -1,4 +1,5 @@
 import { residentActImage } from '../raid/images.js';
+import { requireString } from './validation.js';
 import type { GameState } from '../state/types.js';
 import { slaveMaxHp } from '../systems/allies.js';
 import { dungeonDto } from '../dto/dungeon.js';
@@ -17,22 +18,16 @@ import {
 } from '../systems/characters.js';
 
 export function assignSlaveJobCommand(state: Pick<GameState, 'services' | 'dungeon'>, payload: Readonly<Record<string, unknown>>) {
-  const slaveId = payload.slaveId;
+  const slaveId = requireString(payload.slaveId, 'A valid slave and duty are required.');
   const job = payload.job;
-  if (
-    typeof slaveId !== 'string' ||
-    (job !== 'idle' && job !== 'courtesan' && job !== 'caretaker' && job !== 'maintenance')
-  ) {
+  if (job !== 'idle' && job !== 'courtesan' && job !== 'caretaker' && job !== 'maintenance') {
     throw new TypeError('A valid slave and duty are required.');
   }
   state.services.jobs.assign(state.dungeon, slaveId, job);
 }
 
 export function toggleSlaveRaidCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const slaveId = payload.slaveId;
-  if (typeof slaveId !== 'string') {
-    throw new TypeError('A slave id is required.');
-  }
+  const slaveId = requireString(payload.slaveId, 'A slave id is required.');
   if (state.activeRaid !== null) {
     throw new Error('The defense team cannot change during an invasion.');
   }
@@ -50,10 +45,7 @@ export function toggleSlaveRaidCommand(state: GameState, payload: Readonly<Recor
 }
 
 export function recoverSlaveCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const slaveId = payload.slaveId;
-  if (typeof slaveId !== 'string') {
-    throw new TypeError('A slave id is required.');
-  }
+  const slaveId = requireString(payload.slaveId, 'A slave id is required.');
   if (state.activeRaid !== null) {
     throw new Error('Recovery is not available during an invasion.');
   }
@@ -79,10 +71,7 @@ export function recoverSlaveCommand(state: GameState, payload: Readonly<Record<s
 }
 
 export function trainSlaveLustCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const slaveId = payload.slaveId;
-  if (typeof slaveId !== 'string') {
-    throw new TypeError('A slave id is required.');
-  }
+  const slaveId = requireString(payload.slaveId, 'A slave id is required.');
   if (state.activeRaid !== null && !state.activeRaid.complete) {
     throw new Error('Training is unavailable during an invasion.');
   }
@@ -126,11 +115,8 @@ export function trainSlaveLustCommand(state: GameState, payload: Readonly<Record
 }
 
 export function assignSlaveTaskCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const slaveId = payload.slaveId;
-  const taskId = payload.taskId;
-  if (typeof slaveId !== 'string' || typeof taskId !== 'string') {
-    throw new TypeError('A slave and a task are required.');
-  }
+  const slaveId = requireString(payload.slaveId, 'A slave and a task are required.');
+  const taskId = requireString(payload.taskId, 'A slave and a task are required.');
   if (state.activeRaid !== null) {
     throw new Error('Tasks cannot change during an invasion.');
   }

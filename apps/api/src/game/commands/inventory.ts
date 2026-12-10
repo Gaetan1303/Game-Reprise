@@ -1,14 +1,12 @@
 import type { GameState } from '../state/types.js';
+import { requireString } from './validation.js';
 import { itemFor, MAX_SLAVE_EQUIPPED } from '../../../../../packages/content/src/index.js';
 import { slaveMaxHp } from '../systems/allies.js';
 import { dungeonDto } from '../dto/dungeon.js';
 
 export function giveSlaveItemCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const slaveId = payload.slaveId;
-  const itemId = payload.itemId;
-  if (typeof slaveId !== 'string' || typeof itemId !== 'string') {
-    throw new TypeError('A slave and an item are required.');
-  }
+  const slaveId = requireString(payload.slaveId, 'A slave and an item are required.');
+  const itemId = requireString(payload.itemId, 'A slave and an item are required.');
   if (state.activeRaid !== null) {
     throw new Error('Equipment cannot change during an invasion.');
   }
@@ -49,11 +47,8 @@ export function giveSlaveItemCommand(state: GameState, payload: Readonly<Record<
 }
 
 export function removeSlaveItemCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const slaveId = payload.slaveId;
-  const itemId = payload.itemId;
-  if (typeof slaveId !== 'string' || typeof itemId !== 'string') {
-    throw new TypeError('A slave and an item are required.');
-  }
+  const slaveId = requireString(payload.slaveId, 'A slave and an item are required.');
+  const itemId = requireString(payload.itemId, 'A slave and an item are required.');
   if (state.activeRaid !== null) {
     throw new Error('Equipment cannot change during an invasion.');
   }

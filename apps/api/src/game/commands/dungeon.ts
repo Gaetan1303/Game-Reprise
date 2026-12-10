@@ -2,6 +2,7 @@ import type { GameState } from '../state/types.js';
 import { MAX_RESEARCH_LEVEL, RESEARCH_LEVEL_COSTS, AMENITY_DEFINITIONS } from '../state/definitions.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { amenitiesDto } from '../dto/amenities.js';
+import { requireString } from './validation.js';
 
 export function upgradeResearchCommand(state: GameState) {
   if (state.researchLevel >= MAX_RESEARCH_LEVEL) {
@@ -18,10 +19,7 @@ export function upgradeResearchCommand(state: GameState) {
 }
 
 export function buildAmenityCommand(state: GameState, payload: Readonly<Record<string, unknown>>, actionId: string) {
-  const amenityId = payload.amenityId;
-  if (typeof amenityId !== 'string') {
-    throw new TypeError('An amenity id is required.');
-  }
+  const amenityId = requireString(payload.amenityId, 'An amenity id is required.');
   const amenity = amenitiesDto(state).find((item) => item.id === amenityId);
   if (amenity === undefined || !amenity.action.enabled || amenity.action.id !== actionId) {
     throw new Error(amenity?.action.disabledReason ?? 'Amenity action is not available.');
