@@ -1,0 +1,1123 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Royaumes Démoniques — Fiche de personnage (maquette FFT)</title>
+    <style>
+      :root {
+        --ink-950: #0b0910;
+        --ink-900: #12101a;
+        --ink-850: #171420;
+        --ink-800: #1e1a29;
+        --ink-700: #2a2436;
+        --ink-600: #3a3148;
+        --burgundy-900: #2c0f18;
+        --burgundy-800: #3c1520;
+        --burgundy-700: #4e1b29;
+        --burgundy-600: #63232f;
+        --gold-500: #c9a24b;
+        --gold-400: #d9b869;
+        --gold-300: #ecd397;
+        --gold-700: #8a6d2c;
+        --parchment: #f0e6d2;
+        --parchment-dim: #b9ad97;
+        --allied: #4fae7c;
+        --enemy: #c9484f;
+        --arcane: #9a6ad8;
+        --hp: #7fb95c;
+        --mp: #5f8fd8;
+        --lust: #d8688f;
+        --rarity-common: #9aa0ad;
+        --rarity-rare: #5f8fd8;
+        --rarity-mythic: #9a6ad8;
+        --rarity-legendary: #d9b045;
+        --serif: "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+        --sans: Inter, "Segoe UI", system-ui, sans-serif;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(ellipse 120% 60% at 50% -10%, rgb(99 35 47 / 35%), transparent 60%),
+          radial-gradient(ellipse 80% 50% at 85% 110%, rgb(154 106 216 / 12%), transparent 55%),
+          var(--ink-950);
+        color: var(--parchment);
+        font-family: var(--sans);
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+
+      .stage {
+        width: 1920px;
+        max-width: 100%;
+        transform-origin: top center;
+      }
+
+      /* ————— Bannière ————— */
+      .sheet-banner {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        padding: 18px 32px;
+        border: 1px solid var(--gold-700);
+        border-radius: 6px;
+        background:
+          linear-gradient(180deg, rgb(78 27 41 / 85%), rgb(44 15 24 / 92%)),
+          repeating-linear-gradient(135deg, rgb(201 162 75 / 5%) 0 14px, transparent 14px 28px);
+        box-shadow: 0 0 0 1px rgb(0 0 0 / 60%), 0 18px 40px rgb(0 0 0 / 45%), inset 0 1px 0 rgb(236 211 151 / 18%);
+      }
+
+      .sheet-banner::before,
+      .sheet-banner::after {
+        content: "";
+        position: absolute;
+        top: 6px;
+        bottom: 6px;
+        width: 6px;
+        border-radius: 3px;
+        background: linear-gradient(180deg, transparent, var(--gold-500), transparent);
+        opacity: 0.55;
+      }
+      .sheet-banner::before { left: 8px; }
+      .sheet-banner::after { right: 8px; }
+
+      .banner-crest {
+        width: 64px;
+        height: 64px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--gold-500);
+        border-radius: 50%;
+        background: radial-gradient(circle at 50% 30%, var(--burgundy-700), var(--ink-900));
+        color: var(--gold-300);
+        font-size: 26px;
+        box-shadow: 0 0 18px rgb(201 162 75 / 30%);
+      }
+
+      .banner-titles h1 {
+        margin: 0;
+        font-family: var(--serif);
+        font-size: 30px;
+        letter-spacing: 0.16em;
+        color: var(--gold-300);
+        text-shadow: 0 2px 10px rgb(0 0 0 / 70%);
+      }
+      .banner-titles p {
+        margin: 4px 0 0;
+        font-size: 14px;
+        letter-spacing: 0.24em;
+        text-transform: uppercase;
+        color: var(--parchment-dim);
+      }
+
+      .banner-state {
+        margin-left: auto;
+        display: flex;
+        gap: 14px;
+        align-items: stretch;
+      }
+      .banner-chip {
+        min-width: 148px;
+        padding: 10px 16px;
+        border: 1px solid var(--ink-600);
+        border-radius: 4px;
+        background: linear-gradient(180deg, rgb(30 26 41 / 90%), rgb(18 16 26 / 90%));
+        text-align: center;
+      }
+      .banner-chip .chip-label {
+        display: block;
+        font-size: 11px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--parchment-dim);
+      }
+      .banner-chip .chip-value {
+        display: block;
+        margin-top: 4px;
+        font-family: var(--serif);
+        font-size: 20px;
+        color: var(--gold-300);
+      }
+      .banner-chip.is-enemy .chip-value { color: var(--enemy); }
+      .banner-chip.is-allied .chip-value { color: var(--allied); }
+
+      /* ————— Disposition générale ————— */
+      .sheet-layout {
+        display: grid;
+        grid-template-columns: 430px minmax(0, 1fr) 360px;
+        gap: 22px;
+        margin-top: 22px;
+        align-items: stretch;
+      }
+
+      .panel {
+        border: 1px solid var(--gold-700);
+        border-radius: 6px;
+        background:
+          linear-gradient(180deg, rgb(23 20 32 / 94%), rgb(14 12 20 / 96%));
+        box-shadow: 0 16px 36px rgb(0 0 0 / 45%), inset 0 1px 0 rgb(236 211 151 / 10%);
+      }
+      .panel-title {
+        margin: 0;
+        padding: 12px 18px;
+        font-family: var(--serif);
+        font-size: 15px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+        color: var(--gold-300);
+        border-bottom: 1px solid var(--ink-600);
+        background: linear-gradient(180deg, rgb(78 27 41 / 55%), transparent);
+      }
+
+      /* ————— Colonne portrait ————— */
+      .portrait-column {
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+      }
+
+      .portrait-frame {
+        position: relative;
+        margin: 0;
+        padding: 14px;
+        border: 1px solid var(--gold-700);
+        border-radius: 6px;
+        background: linear-gradient(180deg, var(--burgundy-800), var(--ink-900));
+      }
+      .portrait-frame::after {
+        content: "";
+        position: absolute;
+        inset: 8px;
+        border: 1px solid rgb(201 162 75 / 35%);
+        border-radius: 4px;
+        pointer-events: none;
+      }
+      .portrait-frame img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 3 / 4;
+        object-fit: cover;
+        object-position: top;
+        border-radius: 3px;
+        filter: saturate(0.95) contrast(1.05);
+      }
+      .portrait-rank {
+        position: absolute;
+        top: -12px;
+        right: 18px;
+        padding: 6px 14px;
+        border: 1px solid var(--gold-500);
+        border-radius: 3px;
+        background: linear-gradient(180deg, var(--burgundy-700), var(--burgundy-900));
+        font-family: var(--serif);
+        font-size: 14px;
+        letter-spacing: 0.14em;
+        color: var(--gold-300);
+        box-shadow: 0 6px 16px rgb(0 0 0 / 50%);
+      }
+
+      .identity h2 {
+        margin: 0;
+        font-family: var(--serif);
+        font-size: 34px;
+        letter-spacing: 0.08em;
+        color: var(--parchment);
+        text-shadow: 0 2px 8px rgb(0 0 0 / 60%);
+      }
+      .identity-class {
+        margin: 4px 0 0;
+        font-size: 15px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--gold-400);
+      }
+      .identity-origin {
+        margin: 6px 0 0;
+        font-size: 13.5px;
+        color: var(--parchment-dim);
+      }
+
+      .vitals { display: grid; gap: 12px; }
+      .vital-row { display: grid; gap: 5px; }
+      .vital-head {
+        display: flex;
+        justify-content: space-between;
+        font-size: 12px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--parchment-dim);
+      }
+      .vital-head strong { color: var(--parchment); font-size: 14px; letter-spacing: 0.04em; }
+      .vital-bar {
+        height: 14px;
+        border: 1px solid var(--ink-600);
+        border-radius: 3px;
+        background: var(--ink-850);
+        overflow: hidden;
+        box-shadow: inset 0 2px 6px rgb(0 0 0 / 60%);
+      }
+      .vital-fill { height: 100%; border-radius: 2px; }
+      .vital-fill.hp { background: linear-gradient(180deg, #a5d97e, var(--hp) 55%, #4e7c34); }
+      .vital-fill.mp { background: linear-gradient(180deg, #8fb5ec, var(--mp) 55%, #35538a); }
+      .vital-fill.lust { background: linear-gradient(180deg, #ec93b4, var(--lust) 55%, #8c3a5a); }
+
+      .portrait-derived {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+      }
+      .derived-cell {
+        padding: 10px 8px;
+        text-align: center;
+        border: 1px solid var(--ink-600);
+        border-radius: 4px;
+        background: var(--ink-850);
+      }
+      .derived-cell .derived-value {
+        display: block;
+        font-family: var(--serif);
+        font-size: 24px;
+        color: var(--gold-300);
+      }
+      .derived-cell .derived-label {
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--parchment-dim);
+      }
+
+      /* ————— Panneau central à onglets ————— */
+      .sheet-panel { display: flex; flex-direction: column; min-height: 0; }
+
+      .tab-strip {
+        display: flex;
+        gap: 8px;
+        padding: 14px 18px 0;
+        border-bottom: 1px solid var(--ink-600);
+      }
+      .tab-strip button {
+        appearance: none;
+        border: 1px solid var(--ink-600);
+        border-bottom: none;
+        border-radius: 5px 5px 0 0;
+        padding: 12px 26px 10px;
+        background: linear-gradient(180deg, var(--ink-800), var(--ink-900));
+        color: var(--parchment-dim);
+        font-family: var(--serif);
+        font-size: 16px;
+        letter-spacing: 0.14em;
+        cursor: pointer;
+        transition: color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+      }
+      .tab-strip button:hover { color: var(--gold-300); background: var(--ink-800); }
+      .tab-strip button[aria-selected="true"] {
+        color: var(--gold-300);
+        background:
+          linear-gradient(180deg, rgb(78 27 41 / 85%), var(--ink-850));
+        border-color: var(--gold-700);
+        box-shadow: inset 0 2px 0 var(--gold-500), 0 -6px 18px rgb(201 162 75 / 12%);
+      }
+
+      .tab-panels { padding: 20px 22px 24px; }
+      .tab-panel[hidden] { display: none; }
+
+      .entry-list { display: grid; gap: 12px; }
+      .entry-row { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: start; }
+      .entry-label {
+        padding-top: 3px;
+        font-size: 12px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--gold-400);
+      }
+      .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        padding: 6px 12px;
+        border: 1px solid var(--ink-600);
+        border-radius: 999px;
+        background: var(--ink-850);
+        font-size: 13px;
+        color: var(--parchment);
+      }
+      .chip small { color: var(--parchment-dim); }
+      .chip.is-off { border-color: rgb(201 72 79 / 45%); color: #e2a0a4; }
+      .chip.is-empty { border-style: dashed; color: var(--parchment-dim); }
+
+      /* Stats */
+      .stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px 22px; }
+      .stat-row {
+        display: grid;
+        grid-template-columns: 96px 44px 1fr;
+        gap: 12px;
+        align-items: center;
+        padding: 10px 14px;
+        border: 1px solid var(--ink-600);
+        border-radius: 4px;
+        background: var(--ink-850);
+      }
+      .stat-name {
+        font-size: 12px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--parchment-dim);
+      }
+      .stat-value {
+        font-family: var(--serif);
+        font-size: 22px;
+        text-align: center;
+        color: var(--parchment);
+      }
+      .stat-bar {
+        height: 10px;
+        border-radius: 3px;
+        background: var(--ink-900);
+        border: 1px solid var(--ink-700);
+        overflow: hidden;
+      }
+      .stat-fill { height: 100%; background: linear-gradient(90deg, var(--gold-700), var(--gold-400)); }
+      .stat-note {
+        grid-column: 1 / -1;
+        margin: 4px 0 0;
+        font-size: 13px;
+        color: var(--parchment-dim);
+      }
+
+      /* Pouvoirs */
+      .skill-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+      .skill-card {
+        padding: 14px 16px;
+        border: 1px solid var(--ink-600);
+        border-left: 3px solid var(--arcane);
+        border-radius: 4px;
+        background: var(--ink-850);
+      }
+      .skill-card h4 {
+        margin: 0;
+        font-family: var(--serif);
+        font-size: 17px;
+        color: var(--parchment);
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      .skill-card h4 span { color: var(--arcane); font-size: 14px; letter-spacing: 0.08em; }
+      .skill-card p { margin: 6px 0 0; font-size: 13.5px; color: var(--parchment-dim); line-height: 1.5; }
+
+      /* Équipement */
+      .equipment-layout { display: grid; grid-template-columns: 340px 1fr; gap: 22px; }
+      .slot-list { display: grid; gap: 12px; }
+      .slot-card {
+        position: relative;
+        display: grid;
+        grid-template-columns: 74px 1fr;
+        gap: 14px;
+        align-items: center;
+        min-height: 84px;
+        padding: 10px;
+        border: 1px solid var(--gold-700);
+        border-radius: 5px;
+        background: linear-gradient(180deg, rgb(60 21 32 / 55%), var(--ink-900));
+        cursor: pointer;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      }
+      .slot-card:hover { border-color: var(--gold-500); box-shadow: 0 0 0 1px rgb(201 162 75 / 25%), 0 8px 20px rgb(0 0 0 / 40%); }
+      .slot-card.is-selected { border-color: var(--gold-400); box-shadow: 0 0 0 2px rgb(217 184 105 / 45%), 0 8px 20px rgb(0 0 0 / 40%); }
+      .slot-art {
+        width: 64px;
+        height: 64px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--ink-600);
+        border-radius: 4px;
+        background: var(--ink-850);
+        font-size: 26px;
+        overflow: hidden;
+      }
+      .slot-art img { width: 100%; height: 100%; object-fit: cover; }
+      .slot-name { font-family: var(--serif); font-size: 17px; color: var(--parchment); }
+      .slot-kind {
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        color: var(--parchment-dim);
+      }
+      .slot-effects { display: block; margin-top: 6px; font-size: 13px; color: var(--allied); }
+      .slot-empty-hint { font-size: 13px; font-style: italic; color: var(--parchment-dim); }
+
+      .inventory-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        margin-bottom: 12px;
+      }
+      .inventory-head h4 {
+        margin: 0;
+        font-family: var(--serif);
+        font-size: 16px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--gold-300);
+      }
+      .inventory-head p { margin: 0; font-size: 12.5px; color: var(--parchment-dim); }
+
+      .inventory-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+        gap: 12px;
+      }
+      .inventory-cell {
+        position: relative;
+        aspect-ratio: 1;
+        border: 1px solid var(--ink-600);
+        border-radius: 5px;
+        background:
+          radial-gradient(circle at 50% 30%, var(--ink-800), var(--ink-900));
+        display: grid;
+        place-items: center;
+        cursor: pointer;
+        transition: border-color 0.15s ease, transform 0.15s ease;
+      }
+      .inventory-cell:hover { border-color: var(--gold-500); transform: translateY(-2px); }
+      .inventory-cell.is-selected { border-color: var(--gold-400); box-shadow: 0 0 0 2px rgb(217 184 105 / 40%); }
+      .inventory-cell.is-equipped { border-color: var(--allied); box-shadow: 0 0 0 1px rgb(79 174 124 / 40%); }
+      .inventory-cell img { width: 72%; height: 72%; object-fit: cover; border-radius: 4px; }
+      .inventory-cell .cell-glyph { font-size: 34px; opacity: 0.9; }
+      .rarity-edge-common { border-bottom: 3px solid var(--rarity-common); }
+      .rarity-edge-rare { border-bottom: 3px solid var(--rarity-rare); }
+      .rarity-edge-mythic { border-bottom: 3px solid var(--rarity-mythic); }
+      .rarity-edge-legendary { border-bottom: 3px solid var(--rarity-legendary); }
+      .equipped-badge {
+        position: absolute;
+        top: 4px;
+        right: 4px;
+        padding: 2px 7px;
+        border-radius: 3px;
+        background: rgb(79 174 124 / 90%);
+        color: var(--ink-950);
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+      }
+
+      .item-detail {
+        margin-top: 16px;
+        padding: 14px 16px;
+        border: 1px solid var(--ink-600);
+        border-left: 3px solid var(--gold-500);
+        border-radius: 4px;
+        background: var(--ink-850);
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 6px 18px;
+        align-items: center;
+        min-height: 74px;
+      }
+      .item-detail h5 { margin: 0; font-family: var(--serif); font-size: 17px; color: var(--parchment); }
+      .item-detail .item-rarity { font-size: 12px; letter-spacing: 0.16em; text-transform: uppercase; }
+      .item-detail p { grid-column: 1; margin: 0; font-size: 13.5px; color: var(--parchment-dim); }
+      .item-detail .item-effects { color: var(--allied); }
+      .equip-button {
+        grid-column: 2;
+        grid-row: 1 / span 3;
+        appearance: none;
+        padding: 12px 22px;
+        border: 1px solid var(--gold-500);
+        border-radius: 4px;
+        background: linear-gradient(180deg, var(--burgundy-700), var(--burgundy-900));
+        color: var(--gold-300);
+        font-family: var(--serif);
+        font-size: 15px;
+        letter-spacing: 0.12em;
+        cursor: pointer;
+        transition: filter 0.15s ease, transform 0.1s ease;
+      }
+      .equip-button:hover { filter: brightness(1.2); }
+      .equip-button:active { transform: translateY(1px); }
+      .equip-button:disabled { opacity: 0.45; cursor: not-allowed; filter: none; }
+
+      /* ————— Colonne synthèse ————— */
+      .summary-column { display: flex; flex-direction: column; gap: 18px; }
+      .resist-list { display: grid; gap: 12px; padding: 16px 18px 18px; }
+      .resist-row { display: grid; gap: 5px; }
+      .resist-head { display: flex; justify-content: space-between; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--parchment-dim); }
+      .resist-head strong { color: var(--parchment); }
+      .resist-bar { height: 12px; border: 1px solid var(--ink-600); border-radius: 3px; background: var(--ink-850); overflow: hidden; }
+      .resist-fill { height: 100%; }
+      .resist-fill.damage { background: linear-gradient(90deg, #8a3d42, var(--enemy)); }
+      .resist-fill.lust { background: linear-gradient(90deg, #8c3a5a, var(--lust)); }
+      .resist-fill.control { background: linear-gradient(90deg, #4b3d7a, var(--arcane)); }
+
+      .synthesis-list { display: grid; gap: 10px; padding: 16px 18px 18px; }
+      .synthesis-row {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 12px;
+        border: 1px solid var(--ink-600);
+        border-radius: 4px;
+        background: var(--ink-850);
+        font-size: 13.5px;
+      }
+      .synthesis-row span:first-child { color: var(--parchment-dim); }
+      .synthesis-row span:last-child { color: var(--parchment); }
+      .synthesis-row.is-positive span:last-child { color: var(--allied); }
+      .synthesis-row.is-negative span:last-child { color: var(--enemy); }
+
+      .status-tags { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 18px 18px; }
+      .status-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 12px;
+        border: 1px solid var(--ink-600);
+        border-radius: 4px;
+        background: var(--ink-850);
+        font-size: 13px;
+      }
+      .status-tag::before { content: "◆"; font-size: 9px; color: var(--gold-400); }
+
+      /* ————— Infobulle ————— */
+      .tooltip {
+        position: fixed;
+        z-index: 30;
+        max-width: 320px;
+        padding: 12px 14px;
+        border: 1px solid var(--gold-700);
+        border-radius: 5px;
+        background: rgb(11 9 16 / 96%);
+        box-shadow: 0 14px 30px rgb(0 0 0 / 60%);
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.12s ease;
+      }
+      .tooltip.is-visible { opacity: 1; }
+      .tooltip h6 { margin: 0 0 4px; font-family: var(--serif); font-size: 15px; color: var(--gold-300); }
+      .tooltip p { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--parchment-dim); }
+      .tooltip p.is-effects { margin-top: 6px; color: var(--allied); }
+
+      .mockup-note {
+        margin-top: 18px;
+        text-align: center;
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: rgb(185 173 151 / 55%);
+      }
+
+      @media (max-width: 1500px) {
+        .sheet-layout { grid-template-columns: 360px minmax(0, 1fr); }
+        .summary-column { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); align-items: start; }
+      }
+      @media (max-width: 1100px) {
+        .sheet-layout { grid-template-columns: 1fr; }
+        .summary-column { grid-template-columns: 1fr; }
+        .equipment-layout { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="stage" id="stage">
+      <header class="sheet-banner">
+        <div class="banner-crest" aria-hidden="true">✦</div>
+        <div class="banner-titles">
+          <h1>ROYAUMES DÉMONIQUES</h1>
+          <p>Fiche de personnage · Raider capturée</p>
+        </div>
+        <div class="banner-state">
+          <div class="banner-chip"><span class="chip-label">Jour</span><span class="chip-value">12</span></div>
+          <div class="banner-chip is-allied"><span class="chip-label">Vague repoussée</span><span class="chip-value">03 / 05</span></div>
+          <div class="banner-chip is-enemy"><span class="chip-label">Intégrité du donjon</span><span class="chip-value">85 %</span></div>
+        </div>
+      </header>
+
+      <section class="sheet-layout">
+        <aside class="portrait-column">
+          <figure class="portrait-frame">
+            <span class="portrait-rank">Niveau 4</span>
+            <img src="../../images/classes/warrior/average/0.webp" alt="Portrait de Séraphine" />
+          </figure>
+          <div class="identity">
+            <h2>Séraphine</h2>
+            <p class="identity-class">Warrior · Archétype Guardian</p>
+            <p class="identity-origin">Capturée lors du raid nocturne du Jour 9 · soumise par la force</p>
+          </div>
+          <div class="vitals">
+            <div class="vital-row">
+              <div class="vital-head"><span>Points de vie</span><strong>96 / 96</strong></div>
+              <div class="vital-bar"><div class="vital-fill hp" style="width: 96%"></div></div>
+            </div>
+            <div class="vital-row">
+              <div class="vital-head"><span>Mana</span><strong>24 / 40</strong></div>
+              <div class="vital-bar"><div class="vital-fill mp" style="width: 60%"></div></div>
+            </div>
+            <div class="vital-row">
+              <div class="vital-head"><span>Lust</span><strong>35 / 100</strong></div>
+              <div class="vital-bar"><div class="vital-fill lust" style="width: 35%"></div></div>
+            </div>
+          </div>
+          <div class="portrait-derived">
+            <div class="derived-cell"><span class="derived-value">14</span><span class="derived-label">Attaque</span></div>
+            <div class="derived-cell"><span class="derived-value">9</span><span class="derived-label">Défense</span></div>
+            <div class="derived-cell"><span class="derived-value">6</span><span class="derived-label">Vitesse</span></div>
+          </div>
+        </aside>
+
+        <section class="sheet-panel panel">
+          <nav class="tab-strip" role="tablist" aria-label="Sections de la fiche">
+            <button type="button" role="tab" data-tab="perso" aria-selected="true">Perso</button>
+            <button type="button" role="tab" data-tab="stats" aria-selected="false">Stats</button>
+            <button type="button" role="tab" data-tab="pouvoirs" aria-selected="false">Pouvoirs</button>
+            <button type="button" role="tab" data-tab="equipement" aria-selected="false">Équipement</button>
+          </nav>
+
+          <div class="tab-panels">
+            <div class="tab-panel" data-panel="perso">
+              <div class="entry-list">
+                <div class="entry-row">
+                  <span class="entry-label">Traits physiques</span>
+                  <div class="chip-row">
+                    <span class="chip">Silhouette athlétique</span>
+                    <span class="chip">Constitution de fer</span>
+                    <span class="chip">Cicatrice troublante</span>
+                  </div>
+                </div>
+                <div class="entry-row">
+                  <span class="entry-label">Affinités</span>
+                  <div class="chip-row"><span class="chip">Domination</span><span class="chip">Éloges <small>+15 % charme</small></span></div>
+                </div>
+                <div class="entry-row">
+                  <span class="entry-label"> Répulsions</span>
+                  <div class="chip-row"><span class="chip is-off">Saleté</span></div>
+                </div>
+                <div class="entry-row">
+                  <span class="entry-label">Historique</span>
+                  <p style="margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--parchment-dim)">
+                    Ancienne capitaine de la garde de verre, Séraphine menait l’avant-garde des raids contre les
+                    donjons rivaux. Vaincue à l’entrée de votre salle du trône, elle sert désormais votre donjon —
+                    en attendant de retrouver son honneur perdu… ou de l’oublier.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-panel" data-panel="stats" hidden>
+              <div class="stat-grid">
+                <div class="stat-row">
+                  <span class="stat-name">Force</span><span class="stat-value">9</span>
+                  <div class="stat-bar"><div class="stat-fill" style="width: 90%"></div></div>
+                </div>
+                <div class="stat-row">
+                  <span class="stat-name">Agilité</span><span class="stat-value">5</span>
+                  <div class="stat-bar"><div class="stat-fill" style="width: 50%"></div></div>
+                </div>
+                <div class="stat-row">
+                  <span class="stat-name">Astuce</span><span class="stat-value">4</span>
+                  <div class="stat-bar"><div class="stat-fill" style="width: 40%"></div></div>
+                </div>
+                <div class="stat-row">
+                  <span class="stat-name">Volonté</span><span class="stat-value">6</span>
+                  <div class="stat-bar"><div class="stat-fill" style="width: 60%"></div></div>
+                </div>
+                <div class="stat-row">
+                  <span class="stat-name">Charme</span><span class="stat-value">3</span>
+                  <div class="stat-bar"><div class="stat-fill" style="width: 30%"></div></div>
+                </div>
+                <div class="stat-row">
+                  <span class="stat-name">Présence</span><span class="stat-value">5</span>
+                  <div class="stat-bar"><div class="stat-fill" style="width: 50%"></div></div>
+                </div>
+              </div>
+              <p class="stat-note">Caractéristiques maximales : 10 · +1 point d’entraînement disponible (2 or la séance).</p>
+            </div>
+
+            <div class="tab-panel" data-panel="pouvoirs" hidden>
+              <div class="skill-list">
+                <article class="skill-card">
+                  <h4>Discipline de fer <span>Rang 1 / 3</span></h4>
+                  <p>Réduit les dégâts subis de 10 % tant que ses points de vie dépassent la moitié. Se renforce à chaque rang.</p>
+                </article>
+                <article class="skill-card">
+                  <h4>Parade du garde de verre <span>Rang 0 / 3</span></h4>
+                  <p>Non entraîné · Requiert le niveau 6 · Chance d’annuler une attaque frontale par tour.</p>
+                </article>
+                <article class="skill-card">
+                  <h4>Présence écrasante <span>Rang 0 / 3</span></h4>
+                  <p>Non entraîné · Requiert le niveau 8 · Les monstres adverses perdent 2 de vitesse.</p>
+                </article>
+                <article class="skill-card">
+                  <h4>Scènes apprises <span>2</span></h4>
+                  <p>Séance de soumission · Marche du triomphe. Débloquées par la formation LUST en salle dédiée.</p>
+                </article>
+              </div>
+            </div>
+
+            <div class="tab-panel" data-panel="equipement" hidden>
+              <div class="equipment-layout">
+                <div class="slot-list" id="slot-list"></div>
+                <div>
+                  <div class="inventory-head">
+                    <h4>Inventaire du donjon</h4>
+                    <p>Cliquez sur un objet, puis « Équiper » sur l’emplacement visé.</p>
+                  </div>
+                  <div class="inventory-grid" id="inventory-grid"></div>
+                  <div class="item-detail" id="item-detail">
+                    <h5>Sélectionnez un objet</h5>
+                    <p>Les détails de l’objet s’afficheront ici : rareté, effets, conditions d’usage.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <aside class="summary-column">
+          <section class="panel">
+            <h3 class="panel-title">Résistances</h3>
+            <div class="resist-list">
+              <div class="resist-row">
+                <div class="resist-head"><span>Dégâts</span><strong>20 %</strong></div>
+                <div class="resist-bar"><div class="resist-fill damage" style="width: 20%"></div></div>
+              </div>
+              <div class="resist-row">
+                <div class="resist-head"><span>Lust</span><strong>0 %</strong></div>
+                <div class="resist-bar"><div class="resist-fill lust" style="width: 0%"></div></div>
+              </div>
+              <div class="resist-row">
+                <div class="resist-head"><span>Contrôle</span><strong>0 %</strong></div>
+                <div class="resist-bar"><div class="resist-fill control" style="width: 0%"></div></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h3 class="panel-title">Effets d’équipement</h3>
+            <div class="synthesis-list" id="synthesis-list"></div>
+          </section>
+
+          <section class="panel">
+            <h3 class="panel-title">Statut</h3>
+            <div class="status-tags">
+              <span class="status-tag">Entraînement · Charme</span>
+              <span class="status-tag">Affectée · Salle des garde</span>
+              <span class="status-tag">Fatigue 30 %</span>
+              <span class="status-tag">Défense du donjon</span>
+            </div>
+          </section>
+        </aside>
+      </section>
+
+      <p class="mockup-note">Maquette statique — référence UI/UX « Final Fantasy Tactics » · raider-profile &amp; gestion d’équipement</p>
+    </main>
+
+    <div class="tooltip" id="tooltip" role="tooltip"></div>
+
+    <script type="module">
+      const SLOTS = [
+        { id: "weapon", label: "Arme", glyph: "⚔️", equipped: "silk-blade" },
+        { id: "armor", label: "Armure", glyph: "🛡️", equipped: "warden-harness" },
+        { id: "relic", label: "Relique", glyph: "🔮", equipped: null },
+      ];
+
+      const ITEMS = [
+        {
+          id: "silk-blade",
+          title: "Lame de soie noire",
+          glyph: "⚔️",
+          rarity: "rare",
+          description: "Une lame d’escrime délicate, trempée dans l’ombre du donjon.",
+          effects: "+3 Attaque",
+        },
+        {
+          id: "warden-harness",
+          title: "Harnais du gardien",
+          glyph: "🛡️",
+          rarity: "common",
+          description: "Cuir renforcé porté par les premières custodiennes du donjon.",
+          effects: "+2 Défense",
+        },
+        {
+          id: "crystal-focus",
+          title: "Focus de cristal",
+          glyph: "🔮",
+          rarity: "mythic",
+          description: "Un cristal de concentration qui résonne avec les sorts de LUST.",
+          effects: "+10 % magnitude des sorts",
+        },
+        {
+          id: "riding-crop",
+          title: "Cravache de dressage",
+          glyph: "🪶",
+          rarity: "common",
+          description: "Un rappel ferme de qui commande ici.",
+          effects: "+2 Obéissance",
+        },
+        {
+          id: "silk-collar",
+          title: "Collier de soie",
+          glyph: "⬤",
+          rarity: "common",
+          description: "Une marque d’appartenance douce et discrète.",
+          effects: "+2 Charme",
+        },
+        {
+          id: "oathblade",
+          title: "Lame du serment",
+          glyph: "🗡️",
+          rarity: "legendary",
+          description: "Forgée pour un serment oublié. Elle chante au crépuscule.",
+          effects: "+6 Attaque · +1 Vitesse",
+          craftOnly: true,
+        },
+        {
+          id: "velvet-ribbon",
+          title: "Ruban de velours",
+          glyph: "🎀",
+          rarity: "rare",
+          description: "Attache les cheveux pendant l’entraînement. Sobre et élégant.",
+          effects: "+1 Charme · −5 % fatigue",
+        },
+        {
+          id: "iron-torc",
+          title: "Torsade de fer",
+          glyph: "⭕",
+          rarity: "rare",
+          description: "Un anneau rigide qui rappelle l’ancienne discipline militaire.",
+          effects: "+1 Volonté",
+        },
+      ];
+
+      const SLOT_TARGETS = ["weapon", "armor", "relic"];
+      const state = { selectedItem: null, selectedSlot: null, equipped: { ...Object.fromEntries(SLOTS.map((s) => [s.id, s.equipped])) } };
+
+      const itemById = (id) => ITEMS.find((item) => item.id === id) ?? null;
+      const rarityClass = (rarity) => `rarity-edge-${rarity}`;
+
+      const slotList = document.getElementById("slot-list");
+      const inventoryGrid = document.getElementById("inventory-grid");
+      const itemDetail = document.getElementById("item-detail");
+      const synthesisList = document.getElementById("synthesis-list");
+      const tooltip = document.getElementById("tooltip");
+
+      function renderSlots() {
+        slotList.replaceChildren();
+        for (const slot of SLOTS) {
+          const item = itemById(state.equipped[slot.id]);
+          const card = document.createElement("div");
+          card.className = "slot-card" + (state.selectedSlot === slot.id ? " is-selected" : "");
+          card.dataset.slot = slot.id;
+          card.tabIndex = 0;
+
+          const art = document.createElement("div");
+          art.className = "slot-art";
+          if (item) {
+            art.textContent = item.glyph;
+          } else {
+            art.textContent = "＋";
+            art.style.opacity = "0.4";
+          }
+          card.append(art);
+
+          const body = document.createElement("div");
+          const name = document.createElement("span");
+          name.className = "slot-name";
+          name.textContent = item ? item.title : "Emplacement vide";
+          const kind = document.createElement("span");
+          kind.className = "slot-kind";
+          kind.textContent = slot.label;
+          body.append(name, kind);
+
+          if (item) {
+            const effects = document.createElement("span");
+            effects.className = "slot-effects";
+            effects.textContent = item.effects;
+            body.append(effects);
+          } else {
+            const hint = document.createElement("span");
+            hint.className = "slot-empty-hint";
+            hint.textContent = "Sélectionnez un objet dans l’inventaire";
+            body.append(hint);
+          }
+          card.append(body);
+
+          card.addEventListener("click", () => {
+            state.selectedSlot = state.selectedSlot === slot.id ? null : slot.id;
+            if (state.selectedSlot && state.selectedItem) equip(state.selectedItem, state.selectedSlot);
+            renderAll();
+          });
+          slotList.append(card);
+        }
+      }
+
+      function renderInventory() {
+        inventoryGrid.replaceChildren();
+        for (const item of ITEMS) {
+          const isEquipped = Object.values(state.equipped).includes(item.id);
+          const cell = document.createElement("div");
+          cell.className =
+            "inventory-cell " + rarityClass(item.rarity) +
+            (state.selectedItem === item.id ? " is-selected" : "") +
+            (isEquipped ? " is-equipped" : "");
+          cell.dataset.itemId = item.id;
+          cell.tabIndex = 0;
+          const glyph = document.createElement("span");
+          glyph.className = "cell-glyph";
+          glyph.textContent = item.glyph;
+          cell.append(glyph);
+          if (isEquipped) {
+            const badge = document.createElement("span");
+            badge.className = "equipped-badge";
+            badge.textContent = "PORTÉ";
+            cell.append(badge);
+          }
+          cell.addEventListener("click", () => {
+            state.selectedItem = state.selectedItem === item.id ? null : item.id;
+            renderAll();
+          });
+          cell.addEventListener("mouseenter", (event) => showTooltip(event, item));
+          cell.addEventListener("mousemove", (event) => moveTooltip(event));
+          cell.addEventListener("mouseleave", hideTooltip);
+          inventoryGrid.append(cell);
+        }
+      }
+
+      function renderItemDetail() {
+        itemDetail.replaceChildren();
+        const item = itemById(state.selectedItem);
+        if (!item) {
+          const title = document.createElement("h5");
+          title.textContent = "Sélectionnez un objet";
+          const text = document.createElement("p");
+          text.textContent = "Les détails de l’objet s’afficheront ici : rareté, effets, conditions d’usage.";
+          itemDetail.append(title, text);
+          return;
+        }
+        const title = document.createElement("h5");
+        title.textContent = item.title;
+        const rarity = document.createElement("span");
+        rarity.className = "item-rarity";
+        rarity.style.color = `var(--rarity-${item.rarity})`;
+        rarity.textContent = item.rarity;
+        const description = document.createElement("p");
+        description.textContent = item.description;
+        const effects = document.createElement("p");
+        effects.className = "item-effects";
+        effects.textContent = item.effects + (item.craftOnly ? " · Atelier uniquement" : "");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "equip-button";
+        const equippedHere = Object.entries(state.equipped).find(([, id]) => id === item.id);
+        if (equippedHere) {
+          button.textContent = "Déséquiper";
+          button.addEventListener("click", () => {
+            state.equipped[equippedHere[0]] = null;
+            renderAll();
+          });
+        } else {
+          button.textContent = "Équiper";
+          button.disabled = !state.selectedSlot;
+          button.title = state.selectedSlot ? "" : "Choisissez d’abord un emplacement à gauche.";
+          button.addEventListener("click", () => {
+            if (state.selectedSlot) {
+              equip(item.id, state.selectedSlot);
+              renderAll();
+            }
+          });
+        }
+        itemDetail.append(title, rarity, description, effects, button);
+      }
+
+      function equip(itemId, slotId) {
+        state.equipped[slotId] = state.equipped[slotId] === itemId ? null : itemId;
+        state.selectedItem = null;
+        state.selectedSlot = null;
+      }
+
+      function renderSynthesis() {
+        synthesisList.replaceChildren();
+        const equippedIds = Object.values(state.equipped).filter(Boolean);
+        if (equippedIds.length === 0) {
+          const row = document.createElement("div");
+          row.className = "synthesis-row";
+          row.innerHTML = "<span>Aucun objet porté</span><span>—</span>";
+          synthesisList.append(row);
+          return;
+        }
+        for (const id of equippedIds) {
+          const item = itemById(id);
+          const row = document.createElement("div");
+          row.className = "synthesis-row is-positive";
+          const label = document.createElement("span");
+          label.textContent = item.title;
+          const value = document.createElement("span");
+          value.textContent = item.effects;
+          row.append(label, value);
+          synthesisList.append(row);
+        }
+      }
+
+      function showTooltip(event, item) {
+        tooltip.replaceChildren();
+        const title = document.createElement("h6");
+        title.textContent = item.title;
+        const text = document.createElement("p");
+        text.textContent = item.description;
+        const effects = document.createElement("p");
+        effects.className = "is-effects";
+        effects.textContent = item.effects;
+        tooltip.append(title, text, effects);
+        tooltip.classList.add("is-visible");
+        moveTooltip(event);
+      }
+      function moveTooltip(event) {
+        const pad = 16;
+        const x = Math.min(event.clientX + pad, window.innerWidth - tooltip.offsetWidth - pad);
+        const y = Math.min(event.clientY + pad, window.innerHeight - tooltip.offsetHeight - pad);
+        tooltip.style.left = `${x}px`;
+        tooltip.style.top = `${y}px`;
+      }
+      function hideTooltip() {
+        tooltip.classList.remove("is-visible");
+      }
+
+      function renderTabs() {
+        const tabs = document.querySelectorAll('[role="tab"]');
+        const panels = document.querySelectorAll(".tab-panel");
+        for (const tab of tabs) {
+          tab.addEventListener("click", () => {
+            for (const other of tabs) other.setAttribute("aria-selected", other === tab ? "true" : "false");
+            for (const panel of panels) panel.hidden = panel.dataset.panel !== tab.dataset.tab;
+          });
+        }
+      }
+
+      function renderAll() {
+        renderSlots();
+        renderInventory();
+        renderItemDetail();
+        renderSynthesis();
+      }
+
+      renderTabs();
+      renderAll();
+
+      function fitStage() {
+        const stage = document.getElementById("stage");
+        const scale = Math.min(1, (window.innerWidth - 48) / 1920);
+        stage.style.transform = `scale(${scale})`;
+        stage.style.marginBottom = `${-(1 - scale) * stage.offsetHeight}px`;
+      }
+      window.addEventListener("resize", fitStage);
+      fitStage();
+    </script>
+  </body>
+</html>
