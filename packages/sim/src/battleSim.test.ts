@@ -531,4 +531,74 @@ describe('BattleSim', () => {
       ),
     ).toHaveLength(1);
   });
+
+  it('lets the player command a real monster act: attack, magic, special and lust regen', () => {
+    const { world, sim, battle } = setup(
+      [
+        raiderSeed({ hp: 100, maxHp: 100, mana: 30, maxMana: 30 }),
+        monsterSeed({ id: 'monster-1', attack: 6, lustAttack: 5 }),
+      ],
+      [0.99, 0.99, 0.99, 0.99, 0.99],
+    );
+    const monster = battle.actors.find((actor) => actor.id === 'monster-1')!;
+    const raider = battle.actors.find((actor) => actor.id === 'raider-1')!;
+
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'attack');
+    expect(raider.hp).toBeLessThan(100);
+    expect(battle.playerActionUsed).toBe(true);
+    expect(
+      world.events.some(
+        (event) => event.type === 'MONSTER_COMMAND' && event.payload?.act === 'attack',
+      ),
+    ).toBe(true);
+
+    sim.endTurn(battle);
+    expect(battle.playerActionUsed).toBe(false);
+    const hpBeforeMagic = raider.hp;
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'magic');
+    expect(raider.hp).toBeLessThan(hpBeforeMagic);
+    expect(raider.mana ?? 0).toBeLessThan(30);
+
+    sim.endTurn(battle);
+    expect(() =>
+      sim.commandAct(battle, 'monster-1', 'raider-1', 'special'),
+    ).toThrow('Not enough Lust');
+    expect(battle.playerActionUsed).toBe(false);
+
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'lust');
+    expect(monster.lust).toBe(25);
+    expect(raider.lust).toBeGreaterThan(0);
+
+    sim.endTurn(battle);
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'special', {
+      specialEffect: 'drain',
+      specialLustCost: 20,
+    });
+    expect(monster.lust).toBe(5);
+    expect(
+      world.events.some(
+        (event) =>
+          event.type === 'MONSTER_COMMAND' &&
+          event.payload?.act === 'special' &&
+          event.payload?.effect === 'drain',
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects invalid commanded acts without consuming the turn', () => {
+    const { sim, battle } = setup([
+      raiderSeed(),
+      monsterSeed(),
+    ]);
+    expect(() => sim.commandAct(battle, 'ally-1', 'raider-1', 'attack')).toThrow(
+      'Only your monsters',
+    );
+    expect(() => sim.commandAct(battle, 'monster-1', 'monster-1', 'attack')).toThrow(
+      'living invader',
+    );
+    expect(() =>
+      sim.commandAct(battle, 'monster-1', 'raider-1', 'charm' as never),
+    ).toThrow('Unknown commanded act');
+    expect(battle.playerActionUsed).toBe(false);
+  });
 });

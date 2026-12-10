@@ -2,6 +2,12 @@ import type { CombatStyle, RaidActor, RaidStatus } from '../../domain/src/models
 import { lustAdjusted, resistanceAdjusted } from '../../domain/src/models.js';
 import type { Rng } from '../../domain/src/ports.js';
 import type { SpellDef } from '../../content/src/spells.js';
+import {
+  MONSTER_LUST_ACT_MAGNITUDE,
+  MONSTER_LUST_ACT_REGEN,
+  MONSTER_SPECIAL_LUST_COST,
+  type MonsterCommandAct,
+} from '../../content/src/monsters.js';
 import { LustMachine } from '../../lust/src/machine.js';
 import {
   Domination,
@@ -684,6 +690,147 @@ export class BattleSim {
     }
     actor.commandedTargetId = targetId;
     this.emit('TROOP_COMMAND', { actorId, targetId });
+  }
+
+  commandAct(
+    battle: BattleState,
+    actorId: string,
+    targetId: string,
+    act: MonsterCommandAct,
+    options: Readonly<{
+      specialEffect?: 'drain' | 'debuff' | 'stun';
+      specialLustCost?: number;
+      lustRegen?: number;
+      lustMagnitude?: number;
+      magicMagnitude?: number;
+      durationTicks?: number;
+    }> = {},
+  ): void {
+    if (battle.outcome !== null) {
+      throw new Error('The battle is already over.');
+    }
+    if (battle.activeActorId !== battle.lord.id) {
+      throw new Error('Wait for the Dungeon Lord activation to command.');
+    }
+    if (battle.playerActionUsed) {
+      throw new Error('You have already taken an action this turn.');
+    }
+    const actor = battle.actors.find((candidate) => candidate.id === actorId);
+    if (actor === undefined || actor.side !== 'dungeon' || actor.kind !== 'monster') {
+      throw new Error('Only your monsters can perform commanded acts.');
+    }
+    if (actor.hp <= 0) {
+      throw new Error('A defeated monster cannot act.');
+    }
+    const target = battle.actors.find((candidate) => candidate.id === targetId);
+    if (
+      target === undefined ||
+      target.side !== 'invader' ||
+      target.hp <= 0 ||
+      target.dominated
+    ) {
+      throw new Error('Commanded acts must target a living invader.');
+    }
+    if (act !== 'attack' && act !== 'magic' && act !== 'special' && act !== 'lust') {
+      throw new TypeError('Unknown commanded act.');
+    }
+    if (act === 'special') {
+      const cost = options.specialLustCost ?? MONSTER_SPECIAL_LUST_COST;
+      if (actor.lust < cost) {
+        throw new Error('Not enough Lust for the special ability.');
+      }
+    }
+    if (act === 'lust' && target.lust >= target.maxLust) {
+      throw new Error('The target can no longer receive Lust.');
+    }
+    battle.playerActionUsed = true;
+    actor.commandedTargetId = targetId;
+    if (act === 'attack') {
+      const damage = resistanceAdjusted(actor.attack, target.resistances.damage);
+      this.damageInvader(battle, target, damage);
+      this.emit('MONSTER_COMMAND', {
+        actorId,
+        targetId,
+        act,
+        damage,
+      });
+    } else if (act === 'magic') {
+      const damage = resistanceAdjusted(
+        Math.max(actor.attack, options.magicMagnitude ?? 0),
+        target.resistances.damage,
+      );
+      const previousHp = target.hp;
+      this.damageInvader(battle, target, damage);
+      const manaDrained = Math.min(target.mana ?? 0, damage);
+      if (manaDrained > 0) {
+        target.mana = (target.mana ?? 0) - manaDrained;
+      }
+      this.emit('MONSTER_COMMAND', {
+        actorId,
+        targetId,
+        act,
+        damage: previousHp - target.hp,
+        manaDrained,
+      });
+    } else if (act === 'special') {
+      const cost = options.specialLustCost ?? MONSTER_SPECIAL_LUST_COST;
+      actor.lust = Math.max(0, actor.lust - cost);
+      const effect = options.specialEffect ?? 'debuff';
+      if (effect === 'stun') {
+        const control = Math.max(0, 100 - target.resistances.control);
+        if (control > 0) {
+          target.statuses.push({
+            id: 'stun',
+            magnitude: control,
+            endsAt: this.world.tick + (options.durationTicks ?? 2),
+          });
+        }
+        this.emit('MONSTER_COMMAND', {
+          actorId,
+          targetId,
+          act,
+          status: control > 0 ? 'stun' : 'resisted',
+          lustSpent: cost,
+        });
+      } else {
+        const damage = resistanceAdjusted(actor.attack, target.resistances.damage);
+        const previousHp = target.hp;
+        this.damageInvader(battle, target, damage);
+        if (effect === 'debuff') {
+          target.statuses.push({
+            id: 'debuff',
+            magnitude: damage,
+            endsAt: this.world.tick + (options.durationTicks ?? 3),
+          });
+        }
+        const manaDrained = effect === 'drain' ? Math.min(target.mana ?? 0, damage) : 0;
+        if (manaDrained > 0) {
+          target.mana = (target.mana ?? 0) - manaDrained;
+        }
+        this.emit('MONSTER_COMMAND', {
+          actorId,
+          targetId,
+          act,
+          effect,
+          damage: previousHp - target.hp,
+          manaDrained,
+          lustSpent: cost,
+        });
+      }
+    } else {
+      const magnitude = options.lustMagnitude ?? MONSTER_LUST_ACT_MAGNITUDE;
+      const application = this.applyLust(battle, actor, target, magnitude);
+      const regen = options.lustRegen ?? MONSTER_LUST_ACT_REGEN;
+      actor.lust = Math.min(actor.maxLust, actor.lust + regen);
+      this.emit('MONSTER_COMMAND', {
+        actorId,
+        targetId,
+        act,
+        lust: application.applied,
+        lustRegained: regen,
+      });
+    }
+    this.evaluate(battle);
   }
 
   endTurn(battle: BattleState): void {

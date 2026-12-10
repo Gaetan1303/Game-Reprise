@@ -1,10 +1,28 @@
 import { raiderActImage } from '../raid/images.js';
 import type { GameState } from '../state/types.js';
+import {
+  MONSTER_COMMAND_FAMILIES,
+  MONSTER_MAGIC_MANA_COST,
+  monsterCommandFamily,
+  monsters,
+  type MonsterDef,
+} from '../../../../../packages/content/src/index.js';
 import { finishCurrentRaider } from '../raid/raiders.js';
 import { updatePrologueNarrativeFromRaid } from '../systems/narrative.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { spellMagnitudeBonusPercent, shadowStrikeDamage } from '../systems/hero.js';
 import { battleDto } from '../dto/battle.js';
+
+function commandedMonsterOf(state: GameState, actorId: string): MonsterDef | undefined {
+  for (const room of state.dungeon.rooms.values()) {
+    for (const occupant of room.occupants) {
+      if (occupant.kind === 'monster' && occupant.id === actorId) {
+        return monsters.find((item) => item.id === occupant.monsterId);
+      }
+    }
+  }
+  return undefined;
+}
 
 function resolveCurrentRaidStep(state: GameState): void {
   const active = state.activeRaid;
@@ -141,7 +159,39 @@ export function applyBattleCommand(state: GameState, payload: Readonly<Record<st
   if (typeof actorId !== 'string' || typeof targetId !== 'string') {
     throw new TypeError('An actor id and a target id are required.');
   }
-  active.sim.command(state.dungeon, active.raid, actorId, targetId);
+  const act = payload.act;
+  if (act === undefined) {
+    active.sim.command(state.dungeon, active.raid, actorId, targetId);
+    state.raidEvents.set(active.id, [...active.world.events]);
+    state.dungeon.version += 1;
+    return { battle: battleDto(state), dungeon: dungeonDto(state) };
+  }
+  if (
+    act !== 'attack' &&
+    act !== 'magic' &&
+    act !== 'special' &&
+    act !== 'lust'
+  ) {
+    throw new TypeError('Unknown commanded act.');
+  }
+  const battle = active.raid.battle;
+  const actor = battle?.actors.find((candidate) => candidate.id === actorId);
+  const monster = actor === undefined ? undefined : commandedMonsterOf(state, actorId);
+  if (actor === undefined || monster === undefined) {
+    throw new Error('Only your monsters can perform commanded acts.');
+  }
+  if (act === 'magic') {
+    if (state.player.mana < MONSTER_MAGIC_MANA_COST) {
+      throw new Error('Not enough Mana.');
+    }
+    state.player.mana -= MONSTER_MAGIC_MANA_COST;
+  }
+  const family = monsterCommandFamily(monster);
+  const familyDef = MONSTER_COMMAND_FAMILIES[family];
+  active.sim.commandAct(state.dungeon, active.raid, actorId, targetId, act, {
+    specialEffect: familyDef.specialEffect,
+    specialLustCost: familyDef.specialLustCost,
+  });
   state.raidEvents.set(active.id, [...active.world.events]);
   state.dungeon.version += 1;
   return { battle: battleDto(state), dungeon: dungeonDto(state) };

@@ -305,3 +305,60 @@ export const monsters: readonly MonsterDef[] = [
     },
   },
 ];
+
+export type MonsterCommandFamily = 'essence' | 'transfuge' | 'esprit';
+
+export type MonsterCommandAct = 'attack' | 'magic' | 'special' | 'lust';
+
+export interface MonsterCommandFamilyDef {
+  readonly title: string;
+  readonly tags: readonly string[];
+  readonly specialTitle: string;
+  readonly specialDescription: string;
+  readonly specialLustCost: number;
+  readonly specialEffect: 'drain' | 'debuff' | 'stun';
+}
+
+/** Command families group the roster so every monster answers to one special ability. */
+export const MONSTER_COMMAND_FAMILIES: Readonly<
+  Record<MonsterCommandFamily, MonsterCommandFamilyDef>
+> = {
+  essence: {
+    title: 'Essence',
+    tags: ['slime', 'construct', 'arcane'],
+    specialTitle: "Drain d'essence",
+    specialDescription: 'Absorbe la réserve de mana de la cible et la convertit en dégâts.',
+    specialLustCost: 30,
+    specialEffect: 'drain',
+  },
+  transfuge: {
+    title: 'Transfuge',
+    tags: ['goblin', 'spider'],
+    specialTitle: 'Assaut fuyant',
+    specialDescription: 'Frappe en retrait et affaiblit les coups suivants de la cible.',
+    specialLustCost: 30,
+    specialEffect: 'debuff',
+  },
+  esprit: {
+    title: 'Esprit',
+    tags: ['tentacle', 'demon'],
+    specialTitle: 'Emprise spirituelle',
+    specialDescription: 'Saisit l’esprit de la cible et l’empêche d’agir à son tour.',
+    specialLustCost: 40,
+    specialEffect: 'stun',
+  },
+};
+
+export function monsterCommandFamily(monster: MonsterDef): MonsterCommandFamily {
+  for (const [family, definition] of Object.entries(MONSTER_COMMAND_FAMILIES)) {
+    if (monster.tags.some((tag) => definition.tags.includes(tag))) {
+      return family as MonsterCommandFamily;
+    }
+  }
+  return 'transfuge';
+}
+
+export const MONSTER_MAGIC_MANA_COST = 20;
+export const MONSTER_SPECIAL_LUST_COST = 30;
+export const MONSTER_LUST_ACT_REGEN = 25;
+export const MONSTER_LUST_ACT_MAGNITUDE = 12;
