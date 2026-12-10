@@ -30,6 +30,23 @@ function request(overrides: Record<string, unknown> = {}): Record<string, unknow
   return { requestId: overrides.requestId ?? 'req-1', ...overrides };
 }
 
+function finishActiveRaid(state: GameState): void {
+  for (let command = 0; command < 1_024; command += 1) {
+    const active = state.activeRaid;
+    if (active?.complete) {
+      return;
+    }
+    if (active?.pendingCapture !== null && active?.pendingCapture !== undefined) {
+      applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
+    } else if (active?.raid.battle !== null || active?.raid.trapEncounter !== null) {
+      applyGlobalAction(state, 'end-battle-turn');
+    } else {
+      applyGlobalAction(state, active?.world.blocked === null ? 'advance-raid' : 'continue-raid');
+    }
+  }
+  throw new Error('Raid did not finish within the test command bound.');
+}
+
 describe('city clock', () => {
   it('explore consumes exactly one hour from 08:00', () => {
     const state = readyState();
@@ -362,6 +379,56 @@ describe('raid interplay', () => {
     resolveEndDay(state);
     expect(state.activeRaid).not.toBeNull();
     expect(() => applyCityCommand(state, 'city-explore', request())).toThrowError(/raid/i);
+  });
+
+  it('raises the dungeon search heat on the first city infamy incident of the day', () => {
+    const state = readyState();
+    state.player.mana = 10;
+    state.player.energy = 10;
+    state.dungeon.gold = 1_000n;
+    state.dungeon.materials = 50;
+    expect(state.searchHeat).toBe(0);
+
+    applyCityCommand(state, 'city-plant-chaos-seed', request({ requestId: 'seed-heat-1' }));
+    expect(state.city.infamy).toBe(3);
+    expect(state.searchHeat).toBe(1);
+
+    applyCityCommand(state, 'city-plant-chaos-seed', request({ requestId: 'seed-heat-2' }));
+    expect(state.city.infamy).toBe(6);
+    expect(state.searchHeat).toBe(1);
+  });
+
+  it('keeps the search heat untouched when a city command fails after an infamy effect', () => {
+    const state = readyState();
+    state.player.mana = 10;
+    state.player.energy = 10;
+    state.dungeon.gold = 1_000n;
+    applyCityCommand(state, 'city-plant-chaos-seed', request({ requestId: 'seed-ok' }));
+    expect(state.searchHeat).toBe(1);
+
+    const before = structuredClone(state.city);
+    state.player.mana = 0;
+    expect(() =>
+      applyCityCommand(state, 'city-plant-chaos-seed', request({ requestId: 'seed-fail' })),
+    ).toThrowError(/resources/i);
+    expect(state.searchHeat).toBe(1);
+    expect(state.city).toEqual(before);
+  });
+
+  it('moves city infamy with the raid outcome at the end of the night', () => {
+    const state = readyState();
+    resolveEndDay(state);
+    const infamyBefore = state.city.infamy;
+    finishActiveRaid(state);
+
+    const active = state.activeRaid!;
+    const escapedRaiders = Math.max(0, active.raiderCount - active.defeated - active.captured);
+    if (escapedRaiders > 0) {
+      expect(state.city.infamy).toBe(Math.min(100, infamyBefore + 2));
+      expect(state.searchHeat).toBeGreaterThan(0);
+    } else {
+      expect(state.city.infamy).toBe(Math.max(0, infamyBefore - 2));
+    }
   });
 
   it('resets the city clock exactly once when the day increments after the raid', () => {

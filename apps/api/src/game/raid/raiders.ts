@@ -19,7 +19,8 @@ import { emitRaidEvent } from './events.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
 import { actImages, raiderActImage, raiderStatusImage, stagePortrait } from './images.js';
 import { prologueNarrativeEnabled, hasStoryFlag, setNarrativeStep } from '../systems/narrative.js';
-import { resetCityClock } from '../city/state.js';
+import { resetCityClock, pushCityLog } from '../city/state.js';
+import { clampIndicator } from '../../../../../packages/domain/src/city.js';
 import { heroEnergyPerNight, heroManaPerNight } from '../systems/hero.js';
 
 function identifyRaider(active: ActiveRaid, profileIndex: number, levelBonus: number): void {
@@ -250,6 +251,16 @@ export function advanceRaider(state: GameState, active: ActiveRaid): void {
   // Escaped witnesses leave traces; a quiet, fully contained night lets attention cool.
   const escapedRaiders = Math.max(0, active.raiderCount - active.defeated - active.captured);
   state.searchHeat = Math.max(0, Math.min(4, state.searchHeat + escapedRaiders - (escapedRaiders === 0 ? 1 : 0)));
+  // Dungeon → City: escaped raiders spread rumors and inflame the town;
+  // a fully contained night lets the city calm down.
+  if (escapedRaiders > 0) {
+    state.city.infamy = clampIndicator(state.city.infamy + 2);
+    state.city.infamyIncidentToday = true;
+    pushCityLog(state.city, active.day, 'raid', `Escaped raiders spread word of the night assault.`, state.nextId);
+  } else {
+    state.city.infamy = clampIndicator(state.city.infamy - 2);
+    pushCityLog(state.city, active.day, 'raid', 'The contained raid keeps the streets quiet.', state.nextId);
+  }
   state.dungeon.reputation = Math.max(0, Math.min(500, state.dungeon.reputation + reputationChange));
   state.rank = state.dungeon.reputation >= 200 ? 2 : 1;
   state.reputationGoal = state.rank === 1 ? 200 : 500;

@@ -101,6 +101,7 @@ interface CityMutationSnapshot {
   energy: number;
   ledgerLength: number;
   activeView: GameState['activeView'];
+  searchHeat: number;
 }
 
 function snapshotMutation(state: GameState, city: CityState): CityMutationSnapshot {
@@ -112,6 +113,7 @@ function snapshotMutation(state: GameState, city: CityState): CityMutationSnapsh
     energy: state.player.energy,
     ledgerLength: state.dungeon.ledger.length,
     activeView: state.activeView,
+    searchHeat: state.searchHeat,
   };
 }
 
@@ -123,6 +125,7 @@ function restoreMutation(state: GameState, city: CityState, snapshot: CityMutati
   state.player.energy = snapshot.energy;
   state.dungeon.ledger.length = snapshot.ledgerLength;
   state.activeView = snapshot.activeView;
+  state.searchHeat = snapshot.searchHeat;
 }
 
 function cityMaterials(state: GameState): number {
@@ -191,7 +194,15 @@ export function applyCityEffects(
         }
         case 'infamy': {
           city.infamy = clampIndicator(city.infamy + effect.delta);
-          if (effect.delta > 0) city.infamyIncidentToday = true;
+          if (effect.delta > 0) {
+            // City → Dungeon: an infamy incident in town makes the guards
+            // more alert for the coming night raids.
+            const firstIncident = !city.infamyIncidentToday;
+            city.infamyIncidentToday = true;
+            if (firstIncident) {
+              state.searchHeat = Math.max(0, Math.min(4, state.searchHeat + 1));
+            }
+          }
           break;
         }
         case 'discover': {
