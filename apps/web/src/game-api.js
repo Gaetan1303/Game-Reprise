@@ -138,6 +138,14 @@ export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId })
     'enter-amenity': (action) => postDungeonAction(action),
     'back-to-amenities': (action) => postDungeonAction(action),
     'open-raid-diary': (action) => postDungeonAction(action),
+    'city-explore': (action) => postDungeonAction(action),
+    'city-resolve-event': (action) => postDungeonAction(action),
+    'city-infiltrate': (action) => postDungeonAction(action),
+    'city-adventure-choice': (action) => postDungeonAction(action),
+    'city-abandon-adventure': (action) => postDungeonAction(action),
+    'city-plant-chaos-seed': (action) => postDungeonAction(action),
+    'city-conquer': (action) => postDungeonAction(action),
+    'city-govern': (action) => postDungeonAction(action),
   });
 
   return {

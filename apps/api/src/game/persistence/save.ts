@@ -8,6 +8,7 @@ import { createGameState } from '../state/factory.js';
 import { normalizeSlave, normalizePlayer } from './migrations.js';
 import { normalizeItemStock } from './saveValidator.js';
 import { materialsCap } from '../systems/materials.js';
+import { ensureCityState } from '../city/state.js';
 
 export function exportSave(state: GameState): string {
   if (state.activeRaid !== null) {
@@ -43,6 +44,7 @@ export function exportSave(state: GameState): string {
     raidEvents: state.raidEvents,
     raidReports: state.raidReports,
     pendingDemon: state.pendingDemon,
+    city: state.city,
     idSequence: state.idSequence(),
     clockTick: state.clockTick(),
   };
@@ -127,6 +129,15 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.raidEvents = snapshot.raidEvents;
   state.raidReports = snapshot.raidReports;
   state.pendingDemon = snapshot.pendingDemon ? { ...snapshot.pendingDemon, lustAttack: snapshot.pendingDemon.lustAttack ?? 0 } : null;
+  // Old saves migrate into a fresh independent city without touching other fields.
+  const city = ensureCityState(state, snapshot.day);
+  if (snapshot.city === undefined) {
+    city.lastResolvedDay = snapshot.day - 1;
+    city.minuteOfDay = 480;
+    city.pendingEvent = null;
+  } else {
+    Object.assign(city, snapshot.city);
+  }
   state.activeView = 'main-menu';
   state.activeTownLocationId = null;
   state.activeAmenityId = null;

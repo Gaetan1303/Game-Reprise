@@ -6,6 +6,7 @@ import { currentBuildingUpkeep } from './buildingSystem.js';
 import { addSlaveExperience, slaveLust, slaveLustStage, slaveIncomePercent, slaveEffectiveCharm, slaveFatigueRecoveryPercent } from './characters.js';
 import { heroUpkeepDiscountPercent } from './hero.js';
 import { startNightRaid } from '../raid/start.js';
+import { resolveCityDay } from '../city/lifecycle.js';
 import { dungeonDto } from '../dto/dungeon.js';
 
 function recoverDefenders(state: GameState) {
@@ -159,6 +160,7 @@ export function resolveDaily(state: GameState) {
   runAssignedTasks(state);
   const eventIncome = payIncomeBonuses(state, economy.income, state.dayEvent);
   resolveBuildings(state);
+  resolveCityDay(state);
   state.player.mana = Math.min(10, state.player.mana + state.dayEvent.manaBonus);
   state.advanceClock();
   const active = startNightRaid(state);

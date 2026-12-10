@@ -1,4 +1,5 @@
 import { type Room, type Slave, createDungeon } from '../../../../../packages/domain/src/models.js';
+import { createCityState } from '../../../../../packages/domain/src/city.js';
 import type { GameState, RoomSlot, DungeonFloorSlot, GameServices } from './types.js';
 import {
   SLAVE_ROOM_NAMES,
@@ -217,6 +218,7 @@ export function createGameState(): GameState {
     ],
     raidEvents: new Map(),
     raidReports: new Map(),
+    city: createCityState(1),
     services,
     nextId: ids.next,
     idSequence: () => sequence,

@@ -19,6 +19,7 @@ import { emitRaidEvent } from './events.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
 import { actImages, raiderActImage, raiderStatusImage, stagePortrait } from './images.js';
 import { prologueNarrativeEnabled, hasStoryFlag, setNarrativeStep } from '../systems/narrative.js';
+import { resetCityClock } from '../city/state.js';
 import { heroEnergyPerNight, heroManaPerNight } from '../systems/hero.js';
 
 function identifyRaider(active: ActiveRaid, profileIndex: number, levelBonus: number): void {
@@ -243,6 +244,7 @@ export function advanceRaider(state: GameState, active: ActiveRaid): void {
   };
   state.raidReports.set(active.id, active.report);
   state.day += 1;
+  resetCityClock(state.city);
   state.player.energy = Math.min(10, state.player.energy + heroEnergyPerNight(state));
   state.player.mana = Math.min(10, state.player.mana + 1 + heroManaPerNight(state));
   state.threat = Math.max(0, Math.min(100, state.threat + active.raiderCount - active.defeated));

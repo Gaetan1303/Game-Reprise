@@ -17,6 +17,7 @@ import { createRaidView } from './pages/raid.js';
 import { renderRaidDiary } from './pages/raid-diary.js';
 import { renderCaptureResolution } from './pages/capture.js';
 import { createTownView } from './pages/town.js';
+import { createCityView } from './pages/city.js';
 import { createBuildingsView } from './pages/buildings.js';
 import { createAmenitiesView } from './pages/amenities.js';
 import { createResidentsView } from './pages/residents.js';
@@ -84,7 +85,16 @@ const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, re
 const { renderStarterSetup } = createStarterView({ createActionButton, ROOM_ACTION_HANDLERS });
 const { renderDungeonManager } = createDungeonManagerView({ createActionButton, createRoomAction, roomSelection, screen, refresh, ROOM_ACTION_HANDLERS, createRoomCard });
 const { renderRaid } = createRaidView({ renderBattle });
-const { renderTown, renderTownLocation } = createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS });
+const { renderCityPanel, renderCityEventOverlay } = createCityView({
+  createElement,
+  createActionButton,
+  DUNGEON_ACTION_HANDLERS,
+});
+const { renderTown, renderTownLocation } = createTownView({
+  createActionButton,
+  DUNGEON_ACTION_HANDLERS,
+  renderCityPanel,
+});
 const { renderBuildings } = createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const { renderAmenities, renderAmenityDetail } = createAmenitiesView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
 const { renderSlaves } = createResidentsView({ createDungeonAction, renderRaiderProfileSheet });
@@ -249,6 +259,17 @@ async function refresh() {
   const previousOverlay = globalThis.document.querySelector('.narrative-overlay');
   if (previousOverlay !== null) {
     previousOverlay.remove();
+  }
+  const blockedViews = new Set(['starter-setup', 'raid', 'raid-result', 'capture-resolution']);
+  if (
+    !blockedViews.has(dungeon.view) &&
+    town?.city?.pendingEvent !== null &&
+    town?.city?.pendingEvent !== undefined
+  ) {
+    const cityOverlay = renderCityEventOverlay(town.city);
+    if (cityOverlay !== null) {
+      screen.append(cityOverlay);
+    }
   }
   if (dungeon.narrative !== null && dungeon.narrative !== undefined) {
     screen.append(

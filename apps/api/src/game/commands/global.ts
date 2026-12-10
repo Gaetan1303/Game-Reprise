@@ -59,6 +59,7 @@ import {
 } from './characterTraining.js';
 import { upgradeResearchCommand, buildAmenityCommand, backToAmenitiesCommand } from './dungeon.js';
 import { constructBuildingCommand, craftItemCommand } from './workshop.js';
+import { applyCityCommand } from '../city/commands.js';
 
 type RaidCommand = (
   state: GameState,
@@ -221,6 +222,14 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['upgrade-building', constructBuildingCommand],
   ['craft-item', craftItemCommand],
   ['open-raid-diary', openRaidDiaryCommand],
+  ['city-explore', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
+  ['city-resolve-event', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
+  ['city-infiltrate', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
+  ['city-adventure-choice', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
+  ['city-abandon-adventure', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
+  ['city-plant-chaos-seed', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
+  ['city-conquer', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
+  ['city-govern', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['main-menu', mainMenuCommand],
   ['quick-menu', quickMenuCommand],
 ]);

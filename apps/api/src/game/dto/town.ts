@@ -4,6 +4,7 @@ import type {
   TownLocationDetailDto,
   TownOfferDto,
 } from '../../../../../packages/contracts/src/rooms.js';
+import { cityDto } from '../city/dto.js';
 import { makeDungeonAction } from './actions.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
 import { MANA_PHIAL_COST, SPELL_COSTS, spellDescription } from '../state/definitions.js';
@@ -61,8 +62,9 @@ const TOWN_LOCATIONS = [
   },
 ] as const;
 
-export function townDto(state: Pick<GameState, 'rank'>): TownDto {
+export function townDto(state: GameState): TownDto {
   return {
+    city: cityDto(state),
     locations: TOWN_LOCATIONS.map((location) => {
       const unlocked = location.id !== 'dragonscale-forge' || state.rank >= 100;
       const enabled = location.enabled && unlocked;
