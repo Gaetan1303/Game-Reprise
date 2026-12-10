@@ -18,6 +18,7 @@ import { renderRaidDiary } from './pages/raid-diary.js';
 import { renderCaptureResolution } from './pages/capture.js';
 import { createTownView } from './pages/town.js';
 import { createCityView } from './pages/city.js';
+import { createGuildView } from './pages/guild.js';
 import { createBuildingsView } from './pages/buildings.js';
 import { createAmenitiesView } from './pages/amenities.js';
 import { createResidentsView } from './pages/residents.js';
@@ -85,8 +86,12 @@ const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, re
 const { renderStarterSetup } = createStarterView({ createActionButton, ROOM_ACTION_HANDLERS });
 const { renderDungeonManager } = createDungeonManagerView({ createActionButton, createRoomAction, roomSelection, screen, refresh, ROOM_ACTION_HANDLERS, createRoomCard });
 const { renderRaid } = createRaidView({ renderBattle });
-const { renderCityPanel, renderCityEventOverlay, renderGuildBoard } = createCityView({
+const { renderCityPanel, renderCityEventOverlay } = createCityView({
   createElement,
+  createActionButton,
+  DUNGEON_ACTION_HANDLERS,
+});
+const { renderGuildBoard } = createGuildView({
   createActionButton,
   DUNGEON_ACTION_HANDLERS,
 });
