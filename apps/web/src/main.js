@@ -10,6 +10,7 @@ import { createToastHost } from './ui/feedback.js';
 import { createGameApi, DUNGEON_ID, resolveApiAssetUrl } from './game-api.js';
 import { createCombatRenderer } from './ui/combat.js';
 import { createNarrativeOverlay } from './ui/narrative.js';
+import { createRaiderProfileRenderer, isEquipmentAction } from './ui/raider-profile.js';
 
 let selectedDungeonRoomId = null;
 const {
@@ -62,6 +63,10 @@ const { renderBattle } = createCombatRenderer({
   createDungeonAction,
 });
 const { renderNarrativeOverlay } = createNarrativeOverlay({ createElement });
+const { renderRaiderProfileSheet } = createRaiderProfileRenderer({
+  createElement,
+  createDungeonAction,
+});
 
 function createRoomCard(room, detailed = false, skipActions = false) {
   const card = createElement('article', 'room-card');
@@ -1506,177 +1511,6 @@ function renderChips(items, className) {
   return wrap;
 }
 
-function renderSlaveSheet(slave) {
-  const sheet = createElement('div', 'slave-sheet');
-  const head = createElement('div', 'slave-sheet-head');
-  if (slave.portrait) {
-    const portrait = createElement('img', 'slave-portrait');
-    portrait.src = slave.portrait;
-    portrait.alt = `${slave.name} portrait`;
-    head.append(portrait);
-  }
-  const identity = createElement('div', 'slave-sheet-identity');
-  identity.append(createElement('h4', undefined, slave.archetype ?? 'Unknown Archetype'));
-  identity.append(createElement(
-    'p',
-    'slave-progression',
-    `Level ${slave.level} · Experience ${slave.experience}/${slave.experienceToNextLevel} · ${slave.trainingPoints} Training Point${slave.trainingPoints === 1 ? '' : 's'}`,
-  ));
-  if (slave.originRaiderId) {
-    identity.append(createElement(
-      'p',
-      'slave-origin',
-      `Captured raider · ${slave.charmed ? 'charmed by lust' : 'taken by force'}`,
-    ));
-  }
-  head.append(identity);
-  sheet.append(head);
-
-  const statsLine = Object.entries(slave.stats)
-    .map(([id, value]) => `${id} ${value}`)
-    .join(' · ');
-  if (statsLine) {
-    sheet.append(createElement('p', 'slave-stats-line', statsLine));
-  }
-
-  const statTrainings = slave.statTrainings ?? [];
-  if (statTrainings.length > 0) {
-    const statRow = createElement('div', 'slave-sheet-row');
-    statRow.append(createElement('span', 'slave-sheet-label', 'Characteristics'));
-    const statList = createElement('div', 'slave-skill-list');
-    for (const stat of statTrainings) {
-      const statCard = createElement('article', 'slave-skill-card');
-      statCard.append(createElement('h5', undefined, `${stat.label} ${stat.value}/${stat.max}`));
-      statCard.append(createElement('p', 'skill-status', stat.effectSummary));
-      if (stat.trainAction) {
-        statCard.append(createDungeonAction(stat.trainAction));
-      }
-      statList.append(statCard);
-    }
-    statRow.append(statList);
-    sheet.append(statRow);
-  }
-
-  const traits = createElement('div', 'slave-sheet-row');
-  traits.append(createElement('span', 'slave-sheet-label', 'Traits'));
-  traits.append(renderChips(slave.physicalTraits, 'tag-list'));
-  sheet.append(traits);
-
-  const kinks = createElement('div', 'slave-sheet-row');
-  kinks.append(createElement('span', 'slave-sheet-label', 'Kinks'));
-  kinks.append(renderChips(slave.kinks, 'tag-list'));
-  sheet.append(kinks);
-
-  const turnOffs = createElement('div', 'slave-sheet-row');
-  turnOffs.append(createElement('span', 'slave-sheet-label', 'Turn-offs'));
-  turnOffs.append(renderChips(slave.turnOffs, 'tag-list tag-list-off'));
-  sheet.append(turnOffs);
-
-  const skills = createElement('div', 'slave-sheet-row');
-  skills.append(createElement('span', 'slave-sheet-label', 'Skills'));
-  const skillList = createElement('div', 'slave-skill-list');
-  for (const skill of slave.skills) {
-    const skillCard = createElement('article', 'slave-skill-card');
-    skillCard.append(createElement('h5', undefined, skill.title));
-    skillCard.append(createElement(
-      'p',
-      'skill-status',
-      skill.rank > 0
-        ? `Rank ${skill.rank}/${skill.maxRank} · ${skill.effectSummary}`
-        : `Not trained · Requires level ${skill.requiredLevel} · ${skill.effectSummary}`,
-    ));
-    if (skill.trainAction) {
-      skillCard.append(createDungeonAction(skill.trainAction));
-    }
-    skillList.append(skillCard);
-  }
-  skills.append(skillList);
-  sheet.append(skills);
-
-  const scenes = createElement('div', 'slave-sheet-row');
-  scenes.append(createElement('span', 'slave-sheet-label', 'Scenes'));
-  const sceneList = createElement('div', 'slave-scene-list');
-  for (const scene of slave.scenes) {
-    const sceneCard = createElement('article', 'slave-scene-card');
-    sceneCard.append(createElement('h5', undefined, scene.title));
-    sceneCard.append(createElement('p', 'tag-hint', `Tags: ${scene.tags.join(', ')}`));
-    sceneCard.append(createDungeonAction(scene.action));
-    sceneList.append(sceneCard);
-  }
-  scenes.append(sceneList);
-  sheet.append(scenes);
-  return sheet;
-}
-
-function renderSlaveDiabloSheet(slave) {
-  // Kept as a compatibility renderer while older save/UI snapshots are supported.
-  void renderSlaveSheet;
-  const sheet = createElement('article', 'slave-diablo-sheet');
-  const identity = createElement('header', 'slave-diablo-identity');
-  identity.append(createElement('p', 'slave-kicker', slave.archetype ?? 'Unknown Archetype'));
-  identity.append(createElement('h3', undefined, slave.name));
-  identity.append(createElement('p', undefined, `Level ${slave.level} · ${slave.job} · XP ${slave.experience}/${slave.experienceToNextLevel}`));
-
-  const body = createElement('div', 'slave-diablo-body');
-  const equipment = createElement('aside', 'slave-equipment');
-  equipment.append(createElement('h4', undefined, 'Equipment'));
-  const equipped = [...(slave.equippedItems ?? [])];
-  for (const slot of ['Head', 'Weapon', 'Armor', 'Relic', 'Boots', 'Charm']) {
-    const item = equipped.shift();
-    const card = createElement('div', `equipment-slot equipment-${item?.rarity ?? 'empty'}`);
-    if (item) {
-      card.style.backgroundImage = `linear-gradient(180deg, transparent 35%, rgba(8, 4, 18, .94)), url("${item.image}")`;
-      card.title = item.description;
-      card.append(createElement('span', 'equipment-slot-name', item.title));
-      card.append(createElement('span', 'equipment-slot-rarity', item.rarity));
-    } else {
-      card.append(createElement('span', 'equipment-slot-empty', slot));
-    }
-    equipment.append(card);
-  }
-  const profile = createElement('div', 'slave-profile-stage');
-  if (slave.profileVideo) {
-    const video = globalThis.document.createElement('video');
-    video.className = 'slave-profile-video';
-    video.src = slave.profileVideo;
-    video.muted = true;
-    video.loop = true;
-    video.autoplay = true;
-    video.playsInline = true;
-    profile.append(video);
-  } else if (slave.portrait) {
-    const portrait = createElement('img', 'slave-profile-portrait');
-    portrait.src = slave.portrait;
-    portrait.alt = `${slave.name} profile`;
-    profile.append(portrait);
-  }
-  profile.append(createElement('span', 'slave-profile-badge', `LUST ${slave.lust ?? 0}/100`));
-  body.append(equipment, profile);
-  sheet.append(identity, body);
-
-  const stats = createElement('section', 'slave-panel');
-  stats.append(createElement('h4', undefined, 'Attributes'));
-  const statGrid = createElement('div', 'slave-stat-grid');
-  for (const [id, value] of Object.entries(slave.stats)) statGrid.append(createElement('span', undefined, `${id} ${value}`));
-  stats.append(statGrid);
-  sheet.append(stats);
-
-  const nav = createElement('nav', 'slave-bottom-nav');
-  const lustButton = createElement('button', 'slave-lust-action', 'LUST Acts');
-  lustButton.type = 'button';
-  const lustPanel = createElement('section', 'slave-lust-panel');
-  lustPanel.hidden = true;
-  lustPanel.append(createElement('h4', undefined, 'LUST actions'));
-  for (const act of slave.lustActs ?? []) lustPanel.append(createDungeonAction(act.action));
-  lustButton.addEventListener('click', () => {
-    lustPanel.hidden = !lustPanel.hidden;
-    lustButton.classList.toggle('is-active', !lustPanel.hidden);
-  });
-  nav.append(lustButton, createElement('span', undefined, 'Profile'), createElement('span', undefined, 'Traits'), createElement('span', undefined, 'Skills'));
-  sheet.append(nav, lustPanel);
-  return sheet;
-}
-
 function renderSlaves(slaves) {
   const section = createElement('section', 'game-section');
   section.append(createHeading('Slave Roster', 'Residents and assignments'));
@@ -1713,9 +1547,12 @@ function renderSlaves(slaves) {
       card.append(createElement('p', 'tag-hint', `Defense HP: ${raidHp}/${raidMaxHp}`));
       card.append(bar);
     }
-    card.append(renderSlaveDiabloSheet(slave));
+    card.append(renderRaiderProfileSheet(slave));
     const actions = createElement('div', 'slave-actions');
     for (const action of slave.actions) {
+      if (isEquipmentAction(action)) {
+        continue;
+      }
       actions.append(createDungeonAction(action));
     }
     card.append(actions);

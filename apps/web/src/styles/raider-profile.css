@@ -1,0 +1,357 @@
+.raider-profile {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #8a6d2c;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgb(44 15 24 / 35%), #12101a 34%);
+  overflow: hidden;
+}
+
+.raider-profile-head {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  border-bottom: 1px solid #34313c;
+  background:
+    linear-gradient(180deg, rgb(78 27 41 / 40%), transparent),
+    repeating-linear-gradient(135deg, rgb(201 162 75 / 4%) 0 14px, transparent 14px 28px);
+}
+
+.raider-portrait {
+  position: relative;
+  margin: 0;
+  padding: 5px;
+  border: 1px solid #8a6d2c;
+  border-radius: 5px;
+  background: linear-gradient(180deg, #3c1520, #12101a);
+}
+
+.raider-portrait::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 1px solid rgb(201 162 75 / 30%);
+  border-radius: 3px;
+  pointer-events: none;
+}
+
+.raider-portrait-image {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 2px;
+}
+
+.raider-portrait-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  font-size: 30px;
+  color: #ecd397;
+}
+
+.raider-portrait-level {
+  position: absolute;
+  top: -10px;
+  right: -6px;
+  padding: 3px 10px;
+  border: 1px solid #c9a24b;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #4e1b29, #2c0f18);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  color: #ecd397;
+  box-shadow: 0 4px 10px rgb(0 0 0 / 50%);
+}
+
+.raider-kicker {
+  margin: 0;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #d9b869;
+}
+
+.raider-name {
+  margin: 2px 0 0;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 24px;
+  letter-spacing: 0.06em;
+  color: #f0edf5;
+}
+
+.raider-progression,
+.raider-origin {
+  margin: 5px 0 0;
+  font-size: 12.5px;
+  color: #b9ad97;
+}
+
+.raider-origin {
+  color: #d9a0a6;
+}
+
+.raider-vitals {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.raider-vital-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #b9ad97;
+}
+
+.raider-vital-head strong {
+  color: #f0edf5;
+  letter-spacing: 0.02em;
+}
+
+.raider-vital-bar {
+  height: 10px;
+  margin-top: 3px;
+  border: 1px solid #34313c;
+  border-radius: 3px;
+  background: #171420;
+  overflow: hidden;
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 60%);
+}
+
+.raider-vital-fill {
+  height: 100%;
+  border-radius: 2px;
+}
+
+.raider-vital-hp { background: linear-gradient(180deg, #a5d97e, #7fb95c 55%, #4e7c34); }
+.raider-vital-lust { background: linear-gradient(180deg, #ec93b4, #d8688f 55%, #8c3a5a); }
+
+.raider-tab-strip {
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px 0;
+  border-bottom: 1px solid #34313c;
+}
+
+.raider-tab {
+  appearance: none;
+  border: 1px solid #34313c;
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+  padding: 9px 18px 7px;
+  background: linear-gradient(180deg, #1e1a29, #12101a);
+  color: #b9ad97;
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.raider-tab:hover { color: #ecd397; }
+
+.raider-tab[aria-selected='true'] {
+  color: #ecd397;
+  background: linear-gradient(180deg, rgb(78 27 41 / 70%), #171420);
+  border-color: #8a6d2c;
+  box-shadow: inset 0 2px 0 #c9a24b;
+}
+
+.raider-tab-panels { padding: 14px 16px 16px; }
+
+.raider-panel-entry-list { display: grid; gap: 10px; }
+
+.raider-entry-row {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 10px;
+  align-items: start;
+}
+
+.raider-entry-label {
+  padding-top: 3px;
+  font-size: 11px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #d9b869;
+}
+
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.raider-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.raider-stat-card {
+  padding: 10px 12px;
+  border: 1px solid #34313c;
+  border-radius: 4px;
+  background: #171420;
+}
+
+.raider-stat-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #b9ad97;
+}
+
+.raider-stat-head strong {
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  color: #f0edf5;
+}
+
+.raider-stat-bar {
+  height: 8px;
+  margin-top: 6px;
+  border: 1px solid #34313c;
+  border-radius: 3px;
+  background: #12101a;
+  overflow: hidden;
+}
+
+.raider-stat-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #8a6d2c, #d9b869);
+}
+
+.raider-stat-effects {
+  margin: 6px 0 8px;
+  font-size: 12px;
+  color: #b9ad97;
+}
+
+.raider-skill-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+}
+
+.raider-skill-card {
+  padding: 10px 12px;
+  border: 1px solid #34313c;
+  border-left: 3px solid #9a6ad8;
+  border-radius: 4px;
+  background: #171420;
+}
+
+.raider-skill-card h5 {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+  font-size: 14px;
+  color: #f0edf5;
+}
+
+.raider-skill-card h5 span {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: #9a6ad8;
+}
+
+.raider-skill-card p {
+  margin: 5px 0 8px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #b9ad97;
+}
+
+.raider-scene-card { border-left-color: #d9b869; }
+
+.raider-panel-empty {
+  margin: 0;
+  font-size: 12.5px;
+  font-style: italic;
+  color: #b9ad97;
+}
+
+.raider-equipment-layout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 14px;
+}
+
+.raider-equipment-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #ecd397;
+}
+
+.raider-slot-list,
+.raider-gift-list { display: grid; gap: 8px; align-content: start; }
+
+.raider-slot-card {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid #8a6d2c;
+  border-radius: 5px;
+  background: linear-gradient(180deg, rgb(60 21 32 / 40%), #12101a);
+}
+
+.raider-rarity-legendary { border-color: #d9b045; box-shadow: 0 0 12px rgb(217 176 69 / 25%); }
+.raider-rarity-mythic { border-color: #9a6ad8; }
+.raider-rarity-rare { border-color: #5f8fd8; }
+
+.raider-slot-art {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border: 1px solid #34313c;
+  border-radius: 4px;
+  background: #171420;
+}
+
+.raider-slot-body { display: grid; gap: 2px; }
+
+.raider-slot-name {
+  font-family: Georgia, 'Times New Roman', serif;
+  font-size: 15px;
+  color: #f0edf5;
+}
+
+.raider-slot-rarity {
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #b9ad97;
+}
+
+.raider-slot-effects {
+  font-size: 12px;
+  color: #4fae7c;
+}
+
+.raider-gift-card {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border: 1px solid #34313c;
+  border-radius: 5px;
+  background: #171420;
+}
+
+@media (max-width: 720px) {
+  .raider-profile-head { grid-template-columns: 96px minmax(0, 1fr); }
+  .raider-entry-row { grid-template-columns: 1fr; }
+  .raider-slot-card { grid-template-columns: 48px minmax(0, 1fr); }
+  .raider-slot-card .action-button { grid-column: 1 / -1; }
+}
