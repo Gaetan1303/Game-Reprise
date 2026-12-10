@@ -17,7 +17,7 @@ import { buildingLevel, GUARD_POST_RAIDER_HP_REDUCTION_PER_LEVEL } from '../syst
 import { createRaidState } from '../../../../../packages/sim/src/index.js';
 import { emitRaidEvent } from './events.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
-import { raiderStatusImage } from './images.js';
+import { actImages, raiderActImage, raiderStatusImage, stagePortrait } from './images.js';
 import { prologueNarrativeEnabled, hasStoryFlag, setNarrativeStep } from '../systems/narrative.js';
 import { heroEnergyPerNight, heroManaPerNight } from '../systems/hero.js';
 
@@ -32,7 +32,7 @@ function identifyRaider(active: ActiveRaid, profileIndex: number, levelBonus: nu
   active.raiderProfileId = profile.id;
   active.raid.raider.id = `${active.id}-raider-${number}`;
   active.raid.raider.name = `${profile.title} ${number}`;
-  active.raid.raider.image = profile.image;
+  active.raid.raider.image = stagePortrait(profile.id, 'calm', profile.image);
   active.raid.raider.damage = profile.damage + (combat?.damage ?? 0) + levelBonus;
   active.raid.raider.traits = [...profile.traits];
   active.raid.raider.resistances = {
@@ -138,6 +138,10 @@ export function finishCurrentRaider(state: GameState, active: ActiveRaid): void 
         id: raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
         name: raider.name ?? `Raider ${active.raiderIndex + 1}`,
         classId: active.raiderProfileId,
+        assets: Object.fromEntries(['anal', 'vaginal', 'oral', 'breast', 'bondage', 'cum', 'tentacle'].map(tag => {
+          const images = actImages(active.raiderProfileId, tag);
+          return [tag, images.length ? images : [raiderActImage(active, tag)]];
+        })),
         lust: raider.lust,
         maxLust: raider.maxLust,
       });
@@ -248,8 +252,7 @@ export function advanceRaider(state: GameState, active: ActiveRaid): void {
   state.dungeon.reputation = Math.max(0, Math.min(500, state.dungeon.reputation + reputationChange));
   state.rank = state.dungeon.reputation >= 200 ? 2 : 1;
   state.reputationGoal = state.rank === 1 ? 200 : 500;
-  // A raid ends immediately once the last raider has escaped or been resolved.
-  state.activeView = 'main-menu';
+  state.activeView = 'raid-result';
   state.dungeon.version += 1;
   state.raidEvents.set(active.id, [...active.world.events]);
 }

@@ -86,11 +86,11 @@ export function applyRoomAction(
       const refreshed = listSlaveRoomDtos(state)[state.slaveRooms.findIndex((item) => item.id === roomId)];
       return { room: refreshed, dungeon: dungeonDto(state) };
     } else if (actionId === 'train-slave-lust') {
-      applyGlobalAction(state, 'train-slave-lust', {
+      const result = applyGlobalAction(state, 'train-slave-lust', {
         slaveId: payload.slaveId ?? action.payload?.slaveId,
       });
       const refreshed = listSlaveRoomDtos(state)[state.slaveRooms.findIndex((item) => item.id === roomId)];
-      return { room: refreshed, dungeon: dungeonDto(state) };
+      return { ...result, room: refreshed, dungeon: dungeonDto(state) };
     } else if (actionId === 'move-room-up' || actionId === 'move-room-down') {
       const targetIndex = actionId === 'move-room-up' ? slotIndex - 1 : slotIndex + 1;
       [state.slaveRooms[slotIndex], state.slaveRooms[targetIndex]] = [

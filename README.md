@@ -95,17 +95,4 @@ data/           Données auxiliaires
 - L'état est conservé en mémoire côté serveur.
 - Les sauvegardes sont stockées dans le navigateur, pas sur un serveur ou une base de données.
 - L'interface est un ensemble de fichiers statiques ; elle n'utilise pas actuellement de bundler.
-## Patterns & architecture
 
-Les patterns de conception et de jeu (State, Strategy, Command, Event Queue,
-Game Loop, Update Method…) sont documentés dans
-[docs/design-patterns.md](docs/design-patterns.md), avec les règles à suivre
-pour étendre le combat et les invasions.
-
-Les mécaniques de soin des monstres et des Slaves, la santé mentale, les events
-de délivrance et les issues victoire/défaite de l'invasion sont détaillées dans
-[docs/invasion-roadmap.md](docs/invasion-roadmap.md).
-
-Le storyboard du prologue et du tutoriel (*Royaume Déchu*) — spécification UX &
-narrative en 5 séquences, avec annexe d'ancrage technique — se trouve dans
-[docs/storyboard-prologue-tutoriel.md](docs/storyboard-prologue-tutoriel.md).

@@ -4,7 +4,7 @@ import type {
   BattleActorDto,
   DungeonAction,
 } from '../../../../../packages/contracts/src/rooms.js';
-import { raiderStatusImage } from '../raid/images.js';
+import { raiderActImage, raiderStatusImage } from '../raid/images.js';
 import { makeDungeonAction } from './actions.js';
 
 export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'player'>): BattleDto | null {
@@ -118,6 +118,11 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
     }
     actions.push(makeDungeonAction('end-battle-turn', 'End Turn', true, ''));
   }
+  const source = battle.actors.find(actor => actor.id === battle.violation?.actorId);
+  const actByTag: Record<string, string> = {
+    tentacle: 'tentacle', spider: 'restraint', arcane: 'hypnosis', demon: 'overstim',
+  };
+  const act = source?.tags.map(tag => actByTag[tag]).find(Boolean) ?? 'tease';
   return {
     id: battle.id,
     roomId: battle.roomId,
@@ -129,7 +134,7 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
     lord: { id: battle.lord.id, name: battle.lord.name },
     actors,
     playerActionUsed: battle.playerActionUsed,
-    violation: battle.violation === null ? null : { ...battle.violation },
+    violation: battle.violation === null ? null : { ...battle.violation, image: raiderActImage(active, act) },
     outcome: battle.outcome === null ? null : { ...battle.outcome },
     actions,
   };

@@ -89,3 +89,20 @@ export function createMedia(media) {
   }
   return box;
 }
+
+export function renderChips(items, className) {
+  const wrap = createElement('div', className);
+  for (const item of items) {
+    const chip = createElement('span', 'tag-chip');
+    chip.title = `${item.description}${item.effectSummary ? ` (${item.effectSummary})` : ''}`;
+    chip.append(createElement('strong', undefined, item.label));
+    if (item.effectSummary && item.effectSummary !== 'No mechanical effect') {
+      chip.append(createElement('em', undefined, ` ${item.effectSummary}`));
+    }
+    wrap.append(chip);
+  }
+  if (items.length === 0) {
+    wrap.append(createElement('span', 'tag-chip tag-chip-empty', 'None'));
+  }
+  return wrap;
+}

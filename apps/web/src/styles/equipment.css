@@ -1,0 +1,54 @@
+.gear-sheet {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  align-items: start;
+  gap: clamp(.5rem, 1.5vw, 1.5rem);
+  background: #100917;
+  padding: clamp(.35rem, 1vw, 1rem);
+}
+.profile-sections:has(.raider-tab-panel:not([hidden]) > .gear-sheet) { grid-column: 1 / -1; }
+:is(.hero-sheet,.raider-profile):has(.raider-tab-panel:not([hidden]) > .gear-sheet) > :is(.sheet-identity,.raider-profile-head,.sheet-summary) { display: none; }
+.gear-figure {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) repeat(3,minmax(0, .9fr)) minmax(0, 1fr);
+  grid-template-areas: "s0 portrait portrait portrait s4" "s1 portrait portrait portrait s5"
+    "s2 portrait portrait portrait s6" "s3 portrait portrait portrait s7" ". s8 s9 s10 .";
+  gap: clamp(3px,.6vw,9px);
+  align-content: start;
+}
+.gear-portrait { grid-area: portrait; position: relative; margin: 0; min-height: 0; overflow: hidden; background: radial-gradient(ellipse at 50% 70%,#462744,#100d18 72%); }
+.gear-character { display: block; position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.gear-portrait figcaption { position: absolute; inset: auto 0 0; padding: .5rem; text-align: center; background: #110b19ce; color: #f3deb3; }
+.gear-slot, .gear-tile, .gear-empty { min-width: 0; border: 1px solid #795582; border-radius: 4px; background: linear-gradient(145deg,#84569a,#4c365d); color: #eadced; }
+.gear-slot { display: grid; place-items: center; position: relative; aspect-ratio: 1; padding: 3px; font-size: clamp(.8rem,2vw,2rem); }
+.gear-slot.is-equipped, .gear-tile.is-equipped { border-color: #e7ba60; }
+.gear-slot span { position: absolute; inset: auto 0 0; font-size: .65rem; background: #1b1124e0; }
+.gear-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: clamp(3px,.5vw,8px); }
+.gear-tile, .gear-empty { position: relative; aspect-ratio: 1; }
+.gear-empty { background: #49364e; }
+.gear-tile { display: grid; padding: 4px; place-items: center; background: radial-gradient(circle,#553e68,#201526); }
+.gear-item-art { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.gear-tile .gear-item-art { position: absolute; inset: 4%; width: 92%; height: 76%; }
+.gear-tile span { position: absolute; inset: auto 0 0; padding: 2px; background: #160f1ee6; font: 600 clamp(.63rem,1.3cqw,.95rem) Georgia,serif; overflow-wrap: anywhere; }
+.gear-sheet button { cursor: pointer; }
+.gear-sheet button[aria-pressed=true] { outline: 2px solid #edc86a; outline-offset: -2px; }
+.gear-detail { padding: .75rem; border: 1px solid #68536c; margin-top: .5rem; overflow-wrap: anywhere; }
+.gear-detail h4, .gear-detail p { margin: 0 0 .4rem; }
+.gear-meta { color: #e2bcdb; }
+.raider-profile-head .raider-portrait { aspect-ratio: auto; min-width: 0; overflow: hidden; margin: 0; align-self: start; }
+.raider-profile-head .raider-portrait-image { max-width: 100%; max-height: 42vh; height: auto; object-fit: contain; }
+.raider-profile-head .raider-portrait-level { top: 4px; right: 4px; }
+.raider-tab-panels, .raider-tab-panel, .gear-inventory, .gear-figure { min-width: 0; }
+.action-scene { width: min(94vw, 38rem); max-height: 94dvh; padding: .75rem; }
+.action-scene[open] { display: grid; gap: .6rem; }
+.action-scene img { width: 100%; max-height: 70dvh; object-fit: contain; }
+@media (min-width: 1000px) {
+  .gear-figure { max-width: 62vh; width: 100%; }
+  .gear-sheet { grid-template-columns: minmax(0,62vh) minmax(0,50vh); }
+}
+@media (max-width: 550px) {
+  .gear-sheet { grid-template-columns: minmax(0,1fr); }
+}
+
+.lust-scene-art { display: block; width: 100%; max-height: 36vh; object-fit: contain; }

@@ -1,3 +1,4 @@
+import { Lust } from '../../../../../packages/lust/src/stages.js';
 import type { GameState } from '../state/types.js';
 import type { RaidViewDto, DungeonAction } from '../../../../../packages/contracts/src/rooms.js';
 import { raiderStatusImage } from '../raid/images.js';
@@ -25,6 +26,7 @@ export function raidView(state: GameState): RaidViewDto {
       id: active.raid.raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
       name: active.raid.raider.name ?? `Raider ${active.raiderIndex + 1}`,
       image: raiderStatusImage(active, active.raid.raider.lust, active.raid.raider.maxLust),
+      lustStage: Lust.of(active.raid.raider.lust, active.raid.raider.maxLust).stage,
       level: active.raiderLevel,
       damage: active.raid.raider.damage,
       mana: active.raid.raider.mana ?? 0,
@@ -192,7 +194,7 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
     const needsManaToSteal =
       spell.manaSteal !== undefined && (active.raid.raider.mana ?? 0) <= 0;
     const enabled =
-      room !== undefined &&
+      encounterActive && room !== undefined &&
       state.player.mana >= spell.manaCost &&
       !coolingDown &&
       canTakeBonusAction &&

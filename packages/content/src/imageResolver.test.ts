@@ -3,6 +3,8 @@ import { resolveImage, resolveMedia } from './imageResolver.js';
 
 describe('room media resolver', () => {
   it('serves PNG and JPEG assets as their converted WebP sidecars', () => {
+    const dancer = '/images/classes/dancer/calm/0_00001_.png';
+    expect(resolveMedia(dancer)).toEqual({ kind: 'image', url: dancer });
     expect(resolveImage('/images/rooms/hall.jpg')).toBe('/images/rooms/hall.webp');
     expect(resolveImage('/images/icons/guard.png?v=2')).toBe('/images/icons/guard.webp?v=2');
   });

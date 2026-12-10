@@ -1,4 +1,8 @@
-export function createCombatRenderer({ createElement, createArtwork, createDungeonAction }) {
+import { renderStatGrid } from './stat-grid.js';
+import { renderBattleActor, renderBattleLord } from './battle-unit.js';
+import { renderBattleActions } from './battle-actions.js';
+
+export function createCombatRenderer({ createElement, createDungeonAction }) {
   function battleOutcomeLabel(outcome) {
     if (outcome.type === 'room-cleared') {
       return 'The room is cleared: the raider pushes deeper into your dungeon.';
@@ -12,195 +16,7 @@ export function createCombatRenderer({ createElement, createArtwork, createDunge
     return 'The battle drags on: the raider withdraws from your dungeon.';
   }
 
-  function renderBattleActorCard(actor, activeActorId, imagePosition, roleLabel) {
-    const active = actor.id === activeActorId;
-    const card = createElement(
-      'div',
-      `battle-actor battle-actor-${actor.side}${actor.kind === 'raider' ? ' battle-actor-raider' : ''}${actor.hp <= 0 ? ' battle-actor-down' : ''}${active ? ' battle-actor-active' : ''}`,
-    );
-    card.dataset.actorId = actor.id;
-    let artwork;
-    if (actor.image !== null) {
-      artwork = createArtwork(
-        actor.image,
-        actor.name,
-        'battle-actor-art',
-        actor.side === 'invader'
-          ? '/images/descendant/mission/raider.webp'
-          : '/images/icons/creature_icon.webp',
-      );
-    } else {
-      artwork = createElement(
-        'span',
-        'battle-actor-art battle-unit-seal',
-        actor.name.charAt(0).toUpperCase(),
-      );
-    }
-    const details = createElement('div', 'battle-actor-details');
-    details.append(createElement('span', 'battle-actor-name', actor.name));
-    details.append(createElement(
-      'span',
-      'battle-actor-role',
-      roleLabel ?? (actor.kind === 'raider' ? 'Raider' : actor.kind === 'monster' ? 'Monster' : 'Ally'),
-    ));
-    details.append(createElement(
-      'span',
-      'battle-actor-meta',
-      `${actor.combatStyle} · ATK ${actor.attack}`,
-    ));
-    for (const [label, value, max, kind] of [
-      ['HP', actor.hp, actor.maxHp, 'health'],
-      ...(actor.kind === 'raider' ? [['Mana', actor.mana, actor.maxMana, 'mana']] : []),
-      ...(actor.kind === 'raider' ? [['Lust', actor.lust, actor.maxLust, 'lust']] : []),
-    ]) {
-      const meter = createElement('div', `raid-meter raid-meter-${kind}`);
-      meter.append(createElement(
-        'div',
-        'raid-meter-label',
-        `${label}: ${Math.max(0, Math.ceil(value))} / ${Math.ceil(max)}`,
-      ));
-      const progress = createElement('progress');
-      progress.max = max;
-      progress.value = value;
-      progress.setAttribute('aria-label', `${label} ${value} of ${max}`);
-      meter.append(progress);
-      details.append(meter);
-    }
-    if (actor.kind === 'raider') {
-      details.append(createElement(
-        'span',
-        'battle-actor-resistances',
-        `RES · DMG ${actor.resistances.damage}% · LUST ${actor.resistances.lust}% · CTRL ${actor.resistances.control}%`,
-      ));
-    }
-    if (actor.statuses.length > 0) {
-      const statuses = createElement('div', 'raid-statuses');
-      for (const status of actor.statuses) {
-        statuses.append(createElement(
-          'span',
-          'raid-status',
-          `${status.id} · ${status.remainingTicks} ticks`,
-        ));
-      }
-      details.append(statuses);
-    }
-    if (imagePosition === 'right') {
-      card.append(details, artwork);
-    } else {
-      card.append(artwork, details);
-    }
-    return card;
-  }
-
-  function renderBattleActor(actor, activeActorId, roleLabel) {
-    return actor.kind === 'raider'
-      ? renderRaiderCard(actor, activeActorId)
-      : renderBattleActorCard(actor, activeActorId, 'left', roleLabel);
-  }
-
-  function renderRaiderCard(raider, activeActorId) {
-    return renderBattleActorCard(raider, activeActorId, 'right');
-  }
-
-  function renderBattleLord(lord, hero, activeActorId) {
-    const active = lord.id === activeActorId;
-    const card = createElement(
-      'div',
-      `battle-actor battle-actor-dungeon battle-lord-card${active ? ' battle-actor-active' : ''}`,
-    );
-    let portrait;
-    const portraitUrl = hero?.portrait?.url;
-    if (portraitUrl !== null && portraitUrl !== undefined) {
-      portrait = createElement('img', 'battle-actor-art');
-      portrait.src = portraitUrl;
-      portrait.alt = `${hero.name} portrait`;
-      portrait.loading = 'lazy';
-      portrait.decoding = 'async';
-    } else {
-      portrait = createElement('span', 'battle-lord-seal', 'DL');
-    }
-    const details = createElement('div', 'battle-actor-details');
-    details.append(createElement('span', 'battle-actor-name', hero?.name ?? lord.name));
-    details.append(createElement('span', 'battle-actor-role', 'You · Dungeon Lord'));
-    if (hero?.classTitle !== undefined) {
-      details.append(createElement('span', 'battle-actor-meta', hero.classTitle));
-    }
-    card.append(portrait, details);
-    card.dataset.actorId = lord.id;
-    return card;
-  }
-
-  function renderBattleActions(actions) {
-    const panel = createElement('section', 'battle-action-dock');
-    panel.setAttribute('aria-label', 'Battle actions');
-    const categories = [
-      {
-        id: 'skills',
-        title: 'Attack / Skills',
-        actions: actions.filter((action) => action.id === 'shadow-strike'),
-      },
-      {
-        id: 'spells',
-        title: 'Cast a Spell',
-        actions: actions.filter((action) => action.id === 'cast-spell'),
-      },
-      {
-        id: 'items',
-        title: 'Use an Item',
-        actions: [],
-      },
-      {
-        id: 'command',
-        title: 'Command',
-        actions: actions.filter((action) => action.id === 'battle-command'),
-      },
-    ];
-    const actionGrid = createElement('div', 'battle-action-grid');
-    for (const category of categories) {
-      const group = createElement('section', `battle-action-category battle-action-${category.id}`);
-      group.append(createElement('h4', 'battle-action-category-title', category.title));
-      if (category.actions.length > 0) {
-        for (const action of category.actions) {
-          const actionRow = createElement('div', 'battle-action-with-icon');
-          const icon = createElement('img', 'battle-action-icon');
-          icon.src = category.id === 'skills'
-            ? '/images/icons/strength_icon.webp'
-            : '/images/icons/spell_icon.webp';
-          icon.alt = '';
-          icon.setAttribute('aria-hidden', 'true');
-          actionRow.append(icon, createDungeonAction(action));
-          group.append(actionRow);
-        }
-      } else if (category.id === 'items') {
-        const itemButton = createElement('button', 'battle-item-unavailable', 'Use an Item');
-        itemButton.type = 'button';
-        itemButton.disabled = true;
-        itemButton.title = 'No item action is exposed by the current combat data.';
-        group.append(itemButton, createElement(
-          'p',
-          'battle-action-empty',
-          'Items are not exposed by the current combat actions.',
-        ));
-      } else {
-        group.append(createElement(
-          'p',
-          'battle-action-empty',
-          `No ${category.title.toLowerCase()} actions are available in this encounter.`,
-        ));
-      }
-      actionGrid.append(group);
-    }
-    panel.append(actionGrid);
-    const endTurn = actions.find((action) => action.id === 'end-battle-turn');
-    if (endTurn !== undefined) {
-      const control = createDungeonAction(endTurn);
-      control.classList.add('battle-end-turn');
-      panel.append(control);
-    }
-    return panel;
-  }
-
-  function renderBattle(battle, hero, slaves) {
+  function renderBattle(battle, hero, slaves, journal, lustStage) {
     const panel = createElement('div', 'battle-panel');
     const header = createElement('header', 'battle-hub-header');
     const identity = createElement('div');
@@ -285,19 +101,62 @@ export function createCombatRenderer({ createElement, createArtwork, createDunge
     const raiders = createElement('section', 'battle-side battle-side-invader');
     raiders.append(createElement('h4', 'battle-side-title', 'Raider Party'));
     for (const actor of battle.actors.filter((item) => item.side === 'invader')) {
-      raiders.append(renderBattleActor(actor, battle.activeActorId));
+      raiders.append(renderBattleActor(actor, battle.activeActorId, lustStage));
     }
-    formation.append(defenders, raiders);
+    const round = createElement('div', 'arena-round');
+    round.append(createElement('small', undefined, 'Round'), createElement('strong', undefined, String(battle.round)),
+      createElement('span', undefined, activeActor));
+    formation.append(defenders, round, raiders);
     panel.append(formation);
     if (battle.violation !== null && battle.violation.text !== '') {
-      panel.append(createElement('p', 'battle-violation', battle.violation.text));
+      const beat = createElement('figure', 'battle-violation');
+      if (battle.violation.image) {
+        const image = createElement('img', 'lust-scene-art');
+        image.src = battle.violation.image;
+        image.alt = '';
+        beat.append(image);
+      }
+      beat.append(createElement('figcaption', undefined, battle.violation.text));
+      journal.querySelector('summary').after(beat);
     }
     if (battle.outcome !== null) {
       panel.append(createElement('p', 'battle-outcome', battleOutcomeLabel(battle.outcome)));
     }
-    if (battle.outcome === null) {
-      panel.append(renderBattleActions(battle.actions));
+    const controls = createElement('div', 'encounter-controls');
+    const info = createElement('section', 'unit-info');
+    function inspect(id) {
+      const actor = battle.actors.find(unit => unit.id === id);
+      info.replaceChildren(createElement('h4', 'sheet-title', actor?.name ?? hero?.name ?? battle.lord?.name ?? 'Unit'));
+      if (actor) {
+        info.append(createElement('p', undefined, actor.combatStyle), renderStatGrid([
+          { label: 'HP', value: actor.hp, max: actor.maxHp }, { label: 'Attack', value: actor.attack },
+          ...(actor.kind === 'raider' ? [{ label: 'Mana', value: actor.mana, max: actor.maxMana },
+            { label: 'Lust', value: actor.lust, max: actor.maxLust }] : []),
+        ]));
+      } else if (hero) {
+        info.append(createElement('p', undefined, hero.classTitle),
+          renderStatGrid(hero.stats.map(({ label, value }) => ({ label, value }))));
+      }
+      for (const card of formation.querySelectorAll('[data-actor-id]')) {
+        card.setAttribute('aria-pressed', String(card.dataset.actorId === id));
+      }
     }
+    for (const card of formation.querySelectorAll('[data-actor-id]')) {
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.addEventListener('click', () => inspect(card.dataset.actorId));
+      card.addEventListener('keydown', event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          inspect(card.dataset.actorId);
+        }
+      });
+    }
+    inspect(battle.activeActorId ?? battle.actors[0]?.id);
+    controls.append(info);
+    if (battle.outcome === null) controls.append(renderBattleActions(battle.actions, createDungeonAction));
+    controls.append(journal);
+    panel.append(controls);
     return panel;
   }
 

@@ -1,3 +1,4 @@
+import { raiderActImage } from '../raid/images.js';
 import { MASTER_DOMINATION_ACTS } from '../raid/dominationActs.js';
 import type { GameState } from '../state/types.js';
 import { heroCaptureExperienceBonusPercent, addPlayerExperience } from '../systems/hero.js';
@@ -55,7 +56,7 @@ export function resolveCapture(state: GameState, choice: unknown) {
   addPlayerExperience(state, experienceReward);
   const resolvedCapture: RaidDefeatedRaiderDto = {
     ...pending,
-    image: DEFEAT_IMAGE,
+    image: choice === 'kiss' ? raiderActImage(active, 'kiss') : DEFEAT_IMAGE,
     status: 'defeat',
     capturedRoomId,
     captureMethod: choice,
@@ -74,12 +75,8 @@ export function resolveCapture(state: GameState, choice: unknown) {
     capturedRoomId: capturedRoomId ?? 'unassigned',
   });
   advanceRaider(state, active);
-  if (active.complete) {
-    // Keep the report in memory, but release navigation and room management.
-    state.activeView = 'main-menu';
-  }
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state) };
+  return { dungeon: dungeonDto(state), ...(choice === 'kiss' ? { actionScene: { image: resolvedCapture.image, label: 'Kiss · ' + pending.name } } : {}) };
 }
 
 

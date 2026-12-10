@@ -1,3 +1,4 @@
+import { raiderActImage } from '../raid/images.js';
 import type { GameState } from '../state/types.js';
 import { finishCurrentRaider } from '../raid/raiders.js';
 import { updatePrologueNarrativeFromRaid } from '../systems/narrative.js';
@@ -78,6 +79,9 @@ export function castRaidSpell(state: GameState, spellId: unknown) {
     spell.manaSteal ?? 0,
     Math.max(0, 10 - manaAfterCost),
   );
+  const actionScene = spellId === 'spank'
+    ? { image: raiderActImage(active, 'spank'), label: 'Spank · ' + active.raid.raider.name }
+    : undefined;
   const raiderManaBefore = active.raid.raider.mana ?? 0;
   active.sim.castSpell(state.dungeon, active.raid, spellId, {
     magnitudeBonusPercent: spellMagnitudeBonusPercent(state, spellId),
@@ -87,7 +91,7 @@ export function castRaidSpell(state: GameState, spellId: unknown) {
   state.player.mana = Math.min(10, manaAfterCost + manaStolen);
   state.dungeon.version += 1;
   resolveCurrentRaidStep(state);
-  return { dungeon: dungeonDto(state) };
+  return { dungeon: dungeonDto(state), actionScene };
 }
 
 export function shadowStrike(state: GameState) {

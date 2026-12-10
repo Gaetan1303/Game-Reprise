@@ -1,10 +1,6 @@
-const TAB_DEFS = [
-  { id: 'perso', label: 'Perso' },
-  { id: 'stats', label: 'Stats' },
-  { id: 'pouvoirs', label: 'Pouvoirs' },
-  { id: 'equipement', label: 'Équipement' },
-];
-
+import { renderStatGrid } from './stat-grid.js';
+import { renderEquipmentSheet } from './equipment-card.js';
+import { renderProfileTabs } from './profile-tabs.js';
 const EQUIPMENT_ACTION_IDS = new Set(['give-slave-item', 'remove-slave-item']);
 
 export function isEquipmentAction(action) {
@@ -125,25 +121,10 @@ function renderPersoPanel(createElement, slave) {
 }
 
 function renderStatsPanel(createElement, createDungeonAction, slave) {
-  const grid = createElement('div', 'raider-stat-grid');
-  for (const stat of slave.statTrainings ?? []) {
-    const card = createElement('article', 'raider-stat-card');
-    const head = createElement('div', 'raider-stat-head');
-    head.append(
-      createElement('span', 'raider-stat-name', stat.label),
-      createElement('strong', undefined, `${stat.value}/${stat.max}`),
-    );
-    const bar = createElement('div', 'raider-stat-bar');
-    const fill = createElement('div', 'raider-stat-fill');
-    fill.style.width = `${clampPercent(stat.value, stat.max)}%`;
-    bar.append(fill);
-    card.append(head, bar);
-    card.append(createElement('p', 'raider-stat-effects', stat.effectSummary));
-    if (stat.trainAction) {
-      card.append(createDungeonAction(stat.trainAction));
-    }
-    grid.append(card);
-  }
+  const stats = (slave.statTrainings ?? []).map(stat => ({
+    ...stat, description: stat.effectSummary, action: stat.trainAction,
+  }));
+  const grid = renderStatGrid(stats, createDungeonAction);
   if (grid.childElementCount === 0) {
     grid.append(createElement('p', 'raider-panel-empty', 'No characteristics are trainable yet.'));
   }
@@ -176,93 +157,42 @@ function renderPouvoirsPanel(createElement, createDungeonAction, slave) {
   return list;
 }
 
-function renderEquipmentPanel(createElement, createDungeonAction, slave) {
-  const layout = createElement('div', 'raider-equipment-layout');
-
-  const equipped = createElement('div', 'raider-slot-list');
-  equipped.append(createElement('h5', 'raider-equipment-title', 'Objets portés'));
-  const equippedItems = slave.equippedItems ?? [];
-  for (const item of equippedItems) {
-    const removeAction = (slave.actions ?? []).find(
-      (action) => action.id === 'remove-slave-item' && action.payload?.itemId === item.id,
-    );
-    const card = createElement('article', `raider-slot-card raider-rarity-${item.rarity}`);
-    if (item.image) {
-      const art = createElement('img', 'raider-slot-art');
-      art.src = item.image;
-      art.alt = item.title;
-      card.append(art);
-    }
-    const body = createElement('div', 'raider-slot-body');
-    body.append(createElement('span', 'raider-slot-name', item.title));
-    body.append(createElement('span', 'raider-slot-rarity', item.rarity));
-    body.append(createElement('span', 'raider-slot-effects', item.description));
-    card.append(body);
-    if (removeAction) {
-      card.append(createDungeonAction(removeAction));
-    }
-    equipped.append(card);
-  }
-  if (equippedItems.length === 0) {
-    equipped.append(createElement('p', 'raider-panel-empty', 'She carries no equipment yet.'));
-  }
-  layout.append(equipped);
-
-  const available = createElement('div', 'raider-gift-list');
-  available.append(createElement('h5', 'raider-equipment-title', 'Offrir depuis le donjon'));
-  for (const action of (slave.actions ?? []).filter(isEquipmentAction)) {
-    const card = createElement('article', 'raider-gift-card');
-    card.append(createDungeonAction(action));
-    if (!action.enabled && action.disabledReason) {
-      card.append(createElement('span', 'disabled-reason', action.disabledReason));
-    }
-    available.append(card);
-  }
-  if (available.childElementCount === 1) {
-    available.append(createElement('p', 'raider-panel-empty', 'Nothing to offer her right now.'));
-  }
-  layout.append(available);
-  return layout;
+function renderEquipmentPanel(createDungeonAction, slave) {
+  const actions = slave.actions ?? [];
+  const worn = (slave.equippedItems ?? []).map(item => ({
+    ...item, equipped: true,
+    action: actions.find(action => action.id === 'remove-slave-item' && action.payload?.itemId === item.id),
+  }));
+  const available = actions.filter(action => action.id === 'give-slave-item').map(action => ({
+    ...action.payload, title: action.payload?.title ?? action.label, action,
+  }));
+  return renderEquipmentSheet({ name: slave.name, portrait: slave.portrait, items: [...worn, ...available] }, createDungeonAction);
 }
 
 export function createRaiderProfileRenderer({ createElement, createDungeonAction }) {
+  const selections = new Map();
   function renderRaiderProfileSheet(slave) {
     const sheet = createElement('article', 'raider-profile');
     sheet.append(renderHead(createElement, slave));
 
-    const tabStrip = createElement('nav', 'raider-tab-strip');
-    tabStrip.setAttribute('role', 'tablist');
-    const panels = createElement('div', 'raider-tab-panels');
-    const panelRenderers = {
-      perso: () => renderPersoPanel(createElement, slave),
-      stats: () => renderStatsPanel(createElement, createDungeonAction, slave),
-      pouvoirs: () => renderPouvoirsPanel(createElement, createDungeonAction, slave),
-      equipement: () => renderEquipmentPanel(createElement, createDungeonAction, slave),
-    };
-
-    for (const [index, tab] of TAB_DEFS.entries()) {
-      const button = createElement('button', 'raider-tab');
-      button.type = 'button';
-      button.setAttribute('role', 'tab');
-      button.setAttribute('aria-selected', index === 0 ? 'true' : 'false');
-      button.append(createElement('span', undefined, tab.label));
-      const panel = createElement('div', 'raider-tab-panel');
-      panel.hidden = index !== 0;
-      panel.dataset.tab = tab.id;
-      panel.append(panelRenderers[tab.id]());
-      button.addEventListener('click', () => {
-        for (const other of tabStrip.querySelectorAll('.raider-tab')) {
-          other.setAttribute('aria-selected', other === button ? 'true' : 'false');
-        }
-        for (const other of panels.querySelectorAll('.raider-tab-panel')) {
-          other.hidden = other.dataset.tab !== tab.id;
-        }
-      });
-      tabStrip.append(button);
-      panels.append(panel);
-    }
-
-    sheet.append(tabStrip, panels);
+    if (!selections.has(slave.id)) selections.set(slave.id, {});
+    sheet.append(renderProfileTabs(slave.name, [
+      ['Perso', renderPersoPanel(createElement, slave)],
+      ['Stats', renderStatsPanel(createElement, createDungeonAction, slave)],
+      ['Pouvoirs', renderPouvoirsPanel(createElement, createDungeonAction, slave)],
+      ['Équipement', renderEquipmentPanel(createDungeonAction, slave)],
+    ], selections.get(slave.id)));
+    const summary = createElement('aside', 'sheet-summary');
+    summary.append(createElement('h4', 'sheet-title', 'Status'),
+      createElement('p', undefined, slave.roomId ? 'Assigned: ' + slave.roomId : 'Unassigned'),
+      createElement('p', undefined, 'Duty: ' + slave.job));
+    if (slave.task) summary.append(createElement('p', undefined, 'Task: ' + slave.task.replaceAll('-', ' ')));
+    if (slave.lustStage) summary.append(createElement('p', undefined, 'Lust stage: ' + slave.lustStage));
+    summary.append(renderStatGrid([
+      { label: 'Charm', value: slave.charm }, { label: 'Obedience', value: slave.obedience },
+      { label: 'Corruption', value: slave.corruption }, { label: 'Fatigue', value: slave.fatigue },
+    ]));
+    sheet.append(summary);
     return sheet;
   }
 

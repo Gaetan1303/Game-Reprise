@@ -50,7 +50,7 @@ export function dungeonDto(state: GameState) {
           'Choose one trap and one monster in two different rooms first.',
         ),
       ]
-    : state.activeRaid !== null && !state.activeRaid.complete
+    : state.activeRaid !== null && (!state.activeRaid.complete || state.activeView === 'raid-result')
       ? raidActions(state)
       : state.activeView === 'main-menu'
         ? menuActions
@@ -92,7 +92,7 @@ export function dungeonDto(state: GameState) {
                         makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
                         makeDungeonAction('end-day', 'End Day', true, ''),
                       ];
-  const navigation = !state.setupComplete || (state.activeRaid !== null && !state.activeRaid.complete)
+  const navigation = !state.setupComplete || state.activeView === 'raid-result' || (state.activeRaid !== null && !state.activeRaid.complete)
     ? []
     : [
         makeDungeonAction('main-menu', 'Main Menu', true, ''),

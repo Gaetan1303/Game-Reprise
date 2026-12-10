@@ -1,3 +1,4 @@
+import { residentPortrait } from '../raid/images.js';
 import type { GameState, DungeonFloorSlot, RoomSlot } from '../state/types.js';
 import type { Occupant, Room } from '../../../../../packages/domain/src/models.js';
 import { traps, monsters, type TrapDef, type MonsterDef } from '../../../../../packages/content/src/index.js';
@@ -27,7 +28,7 @@ export function roomOccupantDto(state: Pick<GameState, 'dungeon'>, occupant: Occ
       kind: 'slave' as const,
       icon: 'slave',
       label: slave?.name ?? occupant.slaveId,
-      ...(slave?.portrait === undefined || slave.portrait === null ? {} : { image: slave.portrait }),
+      ...(slave?.portrait === undefined || slave.portrait === null ? {} : { image: residentPortrait(slave.portrait, slaveLustStage(slave).stage) ?? slave.portrait }),
       ...(slave?.level === undefined ? {} : { level: slave.level }),
     };
   }

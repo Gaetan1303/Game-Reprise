@@ -1,3 +1,4 @@
+import { residentActImage } from '../raid/images.js';
 import type { GameState } from '../state/types.js';
 import { slaveMaxHp } from '../systems/allies.js';
 import { dungeonDto } from '../dto/dungeon.js';
@@ -119,7 +120,9 @@ export function trainSlaveLustCommand(state: GameState, payload: Readonly<Record
     slave.fatigue = Math.min(100, slave.fatigue + 10);
   }
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state) };
+  const act = typeof payload.act === 'string' ? payload.act : 'tease';
+  const image = residentActImage(slave.portrait, newStage.stage, act);
+  return { dungeon: dungeonDto(state), ...(image ? { actionScene: { image, label: slave.name + ' · ' + act } } : {}) };
 }
 
 export function assignSlaveTaskCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {

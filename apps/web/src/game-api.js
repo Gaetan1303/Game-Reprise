@@ -118,6 +118,8 @@ export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId })
     'remove-slave-item': (action) => postDungeonAction(action),
     'train-slave-lust': (action) => postDungeonAction(action),
     'recall-slave': (action) => postDungeonAction(action),
+    'train-slave-stat': postDungeonAction,
+    'upgrade-research': postDungeonAction,
     'train-slave-skill': (action) => postDungeonAction(action),
     'hold-scene': (action) => postDungeonAction(action),
     'purchase-spell': (action) => postDungeonAction(action),

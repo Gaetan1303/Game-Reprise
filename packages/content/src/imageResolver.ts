@@ -20,6 +20,7 @@ export function resolveMedia(source: string, poster?: string): ResolvedMedia {
 }
 
 export function resolveImage(source: string): string {
+  if (source.startsWith('/images/classes/') && /\.png(?:[?#]|$)/i.test(source)) return source;
   if (/\.(?:png|jpe?g)(?=([?#]|$))/i.test(source)) {
     return source.replace(/\.(?:png|jpe?g)(?=([?#]|$))/i, '.webp');
   }

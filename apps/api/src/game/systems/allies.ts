@@ -1,5 +1,6 @@
+import { residentPortrait } from '../raid/images.js';
 import type { Slave, RaidActor } from '../../../../../packages/domain/src/models.js';
-import { slaveEquipmentEffects, slaveCharacterStats } from './characters.js';
+import { slaveEquipmentEffects, slaveCharacterStats, slaveLustStage } from './characters.js';
 import type { GameState } from '../state/types.js';
 import { characterStatCombatBonuses } from '../../../../../packages/content/src/index.js';
 
@@ -34,7 +35,7 @@ export function equippedSlaveAllies(state: Pick<GameState, 'dungeon'>): RaidActo
         name: slave.name,
         ...(slave.portrait === undefined || slave.portrait === null
           ? {}
-          : { image: slave.portrait }),
+          : { image: residentPortrait(slave.portrait, slaveLustStage(slave).stage) ?? slave.portrait }),
         hp: Math.max(0, Math.min(slave.raidHp ?? maxHp, maxHp)),
         maxHp,
         damage: slaveAttackPower(slave),

@@ -172,6 +172,7 @@ export type GameView =
   | 'main-menu'
   | 'hero'
   | 'raid'
+  | 'raid-result'
   | 'capture-resolution'
   | 'raid-diary'
   | 'dungeon-manager'
@@ -569,7 +570,7 @@ export interface BattleDto {
   lord: { id: string; name: string } | null;
   actors: BattleActorDto[];
   playerActionUsed: boolean;
-  violation: { actorId: string; style: string; amount: number; text: string } | null;
+  violation: { actorId: string; style: string; amount: number; text: string; image?: string } | null;
   outcome: BattleOutcomeDto | null;
   actions: DungeonAction[];
 }
@@ -580,6 +581,7 @@ export interface RaidViewDto {
   raiderNumber: number;
   raiderCount: number;
   currentRaider: {
+    lustStage?: NonNullable<SlaveDto['lustStage']>;
     id: string;
     name: string;
     image: string;

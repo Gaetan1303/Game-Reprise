@@ -1,8 +1,8 @@
+import { residentPortrait } from '../raid/images.js';
 import type { GameState } from '../state/types.js';
 import type { SlaveDto } from '../../../../../packages/contracts/src/rooms.js';
 import {
   slaveLust,
-  slaveLustStageLabel,
   slaveLustStage,
   slaveLevel,
   slaveTrainingPoints,
@@ -55,14 +55,14 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       id: slave.id,
       name: slave.name,
       roomId: slave.roomId,
-      portrait: slave.portrait ?? null,
+      portrait: residentPortrait(slave.portrait, slaveLustStage(slave).stage),
       job: slave.job,
       charm: slave.charm,
       obedience: slave.obedience,
       corruption: slave.corruption,
       fatigue: slave.fatigue,
       lust: slaveLust(slave),
-      lustStage: slaveLustStageLabel(slave).toLowerCase() as 'calm' | 'horny' | 'edging' | 'broken',
+      lustStage: slaveLustStage(slave).stage,
       ...(slave.task === undefined ? {} : { task: slave.task }),
       ...(slave.equipment === undefined ? {} : { equipment: slave.equipment }),
       equippedItems: (slave.equipment ?? [])
@@ -186,7 +186,7 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
                 : !slotsFree
                   ? `She already wears ${MAX_SLAVE_EQUIPPED} items.`
                   : 'Not enough Gold.',
-              { slaveId: slave.id, itemId: item.id, description: describeItemEffects(item.effects) },
+              { slaveId: slave.id, itemId: item.id, title: item.title, image: item.image, rarity: item.rarity, description: describeItemEffects(item.effects) },
             );
           }),
         ...(slave.equipment ?? []).map((itemId) => {

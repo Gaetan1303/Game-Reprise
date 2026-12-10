@@ -1,681 +1,3 @@
-.raid-tactical-card .battle-panel {
-  isolation: isolate;
-}
-
-.battle-side-dungeon {
-  background:
-    linear-gradient(135deg, rgb(103 199 162 / 7%), transparent 48%),
-    linear-gradient(160deg, rgb(255 255 255 / 3%), rgb(255 255 255 / 1%));
-}
-
-.battle-side-invader {
-  background:
-    linear-gradient(135deg, rgb(238 113 131 / 8%), transparent 58%),
-    linear-gradient(160deg, rgb(255 255 255 / 3%), rgb(255 255 255 / 1%));
-}
-
-.battle-action-category {
-  align-content: start;
-  min-height: 100%;
-}
-
-.battle-action-category .action-wrap,
-.battle-action-category .action-wrap button {
-  width: 100%;
-}
-
-.battle-end-turn {
-  align-self: stretch;
-}
-
-@media (max-width: 560px) {
-  .battle-action-category {
-    min-height: 0;
-  }
-}
-
-body.tactical-encounter-active {
-  height: 100dvh;
-  overflow: hidden;
-}
-
-body.tactical-encounter-active main.app-shell {
-  display: grid;
-  gap: 8px;
-  grid-template-rows: auto minmax(0, 1fr);
-  height: 100dvh;
-  max-width: none;
-  overflow: hidden;
-  padding: 8px 12px;
-  width: 100%;
-}
-
-body.tactical-encounter-active .topbar {
-  gap: 12px;
-  min-height: 52px;
-  padding: 6px 12px;
-  position: relative;
-  top: auto;
-}
-
-body.tactical-encounter-active .topbar > div:first-child {
-  align-items: baseline;
-  display: flex;
-  gap: 8px;
-  min-width: 0;
-}
-
-body.tactical-encounter-active .topbar .eyebrow,
-body.tactical-encounter-active .topbar h1 {
-  margin: 0;
-  white-space: nowrap;
-}
-
-body.tactical-encounter-active .topbar .eyebrow {
-  font-size: 0.58rem;
-}
-
-body.tactical-encounter-active .topbar h1 {
-  font-size: 1.05rem;
-}
-
-body.tactical-encounter-active .resources {
-  display: flex;
-  flex: 0 1 auto;
-  gap: 4px;
-}
-
-body.tactical-encounter-active .resource-primary,
-body.tactical-encounter-active .resource-secondary {
-  flex-wrap: nowrap;
-  gap: 4px;
-}
-
-body.tactical-encounter-active .resource-secondary {
-  display: none;
-}
-
-body.tactical-encounter-active .resource-value,
-body.tactical-encounter-active .resource-primary .resource-value {
-  font-size: 0.68rem;
-  min-height: 26px;
-  padding: 3px 7px;
-}
-
-body.tactical-encounter-active .resources strong {
-  font-size: 0.78rem;
-}
-
-body.tactical-encounter-active #primary-navigation,
-body.tactical-encounter-active .raid-screen > .screen-heading,
-body.tactical-encounter-active .raid-progress,
-body.tactical-encounter-active .raid-event-card,
-body.tactical-encounter-active .raid-defeat-diary,
-body.tactical-encounter-active .raid-journal {
-  display: none;
-}
-
-body.tactical-encounter-active #screen {
-  min-height: 0;
-  overflow: hidden;
-}
-
-body.tactical-encounter-active .raid-screen {
-  display: grid;
-  height: 100%;
-  margin: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-body.tactical-encounter-active .raid-tactical-card {
-  display: flex;
-  height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  padding: 8px;
-}
-
-body.tactical-encounter-active .battle-panel {
-  gap: 7px;
-  grid-template-rows: auto auto minmax(0, 1fr) auto;
-  height: 100%;
-  margin: 0;
-  min-height: 0;
-  overflow: hidden;
-  padding: 9px;
-  width: 100%;
-}
-
-body.tactical-encounter-active .battle-hub-header {
-  min-height: 0;
-  padding-bottom: 4px;
-}
-
-body.tactical-encounter-active .battle-hub-header .eyebrow {
-  font-size: 0.55rem;
-  margin: 0;
-}
-
-body.tactical-encounter-active .battle-title {
-  font-size: 0.98rem;
-  line-height: 1.15;
-}
-
-body.tactical-encounter-active .battle-turn-state {
-  align-items: center;
-  display: flex;
-  gap: 5px;
-}
-
-body.tactical-encounter-active .battle-round-chip,
-body.tactical-encounter-active .battle-active-label {
-  font-size: 0.68rem;
-  padding: 3px 8px;
-}
-
-body.tactical-encounter-active .battle-turn-order {
-  gap: 5px;
-  min-height: 28px;
-  padding: 0 0 6px;
-}
-
-body.tactical-encounter-active .battle-order-label,
-body.tactical-encounter-active .battle-order-chip {
-  font-size: 0.65rem;
-}
-
-body.tactical-encounter-active .battle-order-chip {
-  padding: 3px 7px;
-}
-
-body.tactical-encounter-active .battle-actors {
-  gap: 8px;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.85fr);
-  min-height: 0;
-  overflow: hidden;
-}
-
-body.tactical-encounter-active .battle-side {
-  gap: 6px;
-  min-height: 0;
-  overflow: hidden;
-  padding: 7px;
-}
-
-body.tactical-encounter-active .battle-side-title {
-  font-size: 0.65rem;
-  margin: 0;
-}
-
-body.tactical-encounter-active .battle-side-dungeon {
-  display: flex;
-  flex-direction: column;
-}
-
-body.tactical-encounter-active .battle-frontline {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-body.tactical-encounter-active .battle-player-party {
-  gap: 5px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
-  padding: 6px;
-}
-
-body.tactical-encounter-active .battle-player-party .battle-lord-card {
-  grid-column: 1 / -1;
-}
-
-body.tactical-encounter-active .battle-party-title {
-  font-size: 0.6rem;
-}
-
-body.tactical-encounter-active .battle-actor,
-body.tactical-encounter-active .battle-side-invader .battle-actor {
-  align-items: center;
-  gap: 7px;
-  grid-template-columns: 58px minmax(0, 1fr);
-  padding: 6px;
-}
-
-body.tactical-encounter-active .battle-actor-art {
-  aspect-ratio: 0.8;
-  max-height: 88px;
-  object-fit: cover;
-  width: 100%;
-}
-
-body.tactical-encounter-active .battle-side-invader .battle-actor-art {
-  max-height: 100px;
-}
-
-body.tactical-encounter-active .battle-actor-details {
-  gap: 3px;
-}
-
-body.tactical-encounter-active .battle-actor-name {
-  font-size: 0.78rem;
-}
-
-body.tactical-encounter-active .battle-actor-role,
-body.tactical-encounter-active .battle-actor-meta,
-body.tactical-encounter-active .battle-actor-resistances,
-body.tactical-encounter-active .battle-actor .raid-meter-label {
-  font-size: 0.59rem;
-}
-
-body.tactical-encounter-active .battle-actor .raid-meter progress {
-  height: 5px;
-}
-
-body.tactical-encounter-active .battle-lord-card .battle-actor-art,
-body.tactical-encounter-active .battle-lord-seal {
-  height: 48px;
-  max-height: 48px;
-  width: 48px;
-}
-
-body.tactical-encounter-active .battle-action-dock {
-  bottom: auto;
-  gap: 7px;
-  grid-template-columns: minmax(0, 1fr) 150px;
-  grid-row: 4;
-  padding: 7px;
-  position: static;
-  z-index: auto;
-}
-
-body.tactical-encounter-active .battle-action-grid {
-  gap: 6px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-body.tactical-encounter-active .battle-action-category {
-  gap: 5px;
-  min-height: 0;
-  padding: 6px;
-}
-
-body.tactical-encounter-active .battle-action-category-title {
-  font-size: 0.59rem;
-  letter-spacing: 0.06em;
-}
-
-body.tactical-encounter-active .battle-action-category .action-button,
-body.tactical-encounter-active .battle-item-unavailable {
-  font-size: 0.68rem;
-  min-height: 34px;
-  padding: 4px 6px;
-}
-
-body.tactical-encounter-active .battle-action-empty,
-body.tactical-encounter-active .battle-action-category .disabled-reason {
-  font-size: 0.58rem;
-  line-height: 1.2;
-}
-
-body.tactical-encounter-active .battle-action-empty,
-body.tactical-encounter-active .battle-action-category .disabled-reason {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-body.tactical-encounter-active .battle-end-turn {
-  grid-column: 2;
-  grid-row: 1;
-}
-
-body.tactical-encounter-active .battle-end-turn button {
-  font-size: 0.88rem;
-  height: auto;
-  min-height: 58px;
-}
-
-@media (min-width: 901px) {
-  body.tactical-encounter-active .battle-action-spells {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  body.tactical-encounter-active .battle-action-spells .battle-action-category-title {
-    grid-column: 1 / -1;
-  }
-}
-
-@media (max-width: 900px) {
-  body.tactical-encounter-active .battle-action-dock {
-    grid-template-columns: minmax(0, 1fr) 110px;
-  }
-
-  body.tactical-encounter-active .battle-action-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 560px) {
-  body.tactical-encounter-active main.app-shell {
-    padding: 6px 8px;
-  }
-
-  body.tactical-encounter-active .topbar {
-    min-height: 44px;
-    padding: 5px 8px;
-  }
-
-  body.tactical-encounter-active .topbar > div:first-child {
-    gap: 5px;
-  }
-
-  body.tactical-encounter-active .topbar .eyebrow {
-    font-size: 0.5rem;
-    letter-spacing: 0.08em;
-  }
-
-  body.tactical-encounter-active .topbar h1 {
-    font-size: 0.9rem;
-  }
-
-  body.tactical-encounter-active .resource-primary .resource-gold,
-  body.tactical-encounter-active .resource-primary .resource-le {
-    display: none;
-  }
-
-  body.tactical-encounter-active .resource-value,
-  body.tactical-encounter-active .resource-primary .resource-value {
-    font-size: 0.62rem;
-    min-height: 23px;
-    padding: 2px 5px;
-  }
-
-  body.tactical-encounter-active .resources strong {
-    font-size: 0.7rem;
-  }
-
-  body.tactical-encounter-active .battle-panel {
-    gap: 5px;
-    padding: 6px;
-  }
-
-  body.tactical-encounter-active .battle-actors {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
-  }
-
-  body.tactical-encounter-active .battle-side {
-    gap: 4px;
-    padding: 5px;
-  }
-
-  body.tactical-encounter-active .battle-actor,
-  body.tactical-encounter-active .battle-side-invader .battle-actor {
-    gap: 5px;
-    grid-template-columns: 42px minmax(0, 1fr);
-    padding: 4px;
-  }
-
-  body.tactical-encounter-active .battle-actor-art,
-  body.tactical-encounter-active .battle-side-invader .battle-actor-art {
-    max-height: 64px;
-  }
-
-  body.tactical-encounter-active .battle-actor-name {
-    font-size: 0.68rem;
-  }
-
-  body.tactical-encounter-active .battle-actor-role,
-  body.tactical-encounter-active .battle-actor-meta,
-  body.tactical-encounter-active .battle-actor-resistances,
-  body.tactical-encounter-active .battle-actor .raid-meter-label {
-    font-size: 0.53rem;
-  }
-
-  body.tactical-encounter-active .battle-lord-card .battle-actor-art,
-  body.tactical-encounter-active .battle-lord-seal {
-    height: 38px;
-    max-height: 38px;
-    width: 38px;
-  }
-
-  body.tactical-encounter-active .battle-action-dock {
-    gap: 5px;
-    grid-template-columns: minmax(0, 1fr);
-    padding: 5px;
-  }
-
-  body.tactical-encounter-active .battle-end-turn {
-    grid-column: 1;
-    grid-row: auto;
-  }
-
-  body.tactical-encounter-active .battle-end-turn button {
-    font-size: 0.76rem;
-    min-height: 48px;
-    padding: 4px;
-  }
-}
-
-@media (max-height: 520px) {
-  body.tactical-encounter-active .topbar {
-    min-height: 40px;
-    padding-bottom: 3px;
-    padding-top: 3px;
-  }
-
-  body.tactical-encounter-active .battle-hub-header {
-    min-height: 32px;
-  }
-
-  body.tactical-encounter-active .battle-actor-art,
-  body.tactical-encounter-active .battle-side-invader .battle-actor-art {
-    max-height: 62px;
-  }
-
-  body.tactical-encounter-active .battle-action-category .action-button,
-  body.tactical-encounter-active .battle-item-unavailable {
-    min-height: 30px;
-  }
-}
-
-@media (max-width: 560px) and (max-height: 650px) {
-  body.tactical-encounter-active main.app-shell {
-    gap: 4px;
-    padding: 4px 6px;
-  }
-
-  body.tactical-encounter-active .topbar {
-    align-items: center;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    min-height: 38px;
-    padding: 3px 6px;
-  }
-
-  body.tactical-encounter-active .topbar > div:first-child {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  body.tactical-encounter-active .resources {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-  }
-
-  body.tactical-encounter-active .topbar .eyebrow {
-    display: none;
-  }
-
-  body.tactical-encounter-active .battle-panel {
-    gap: 4px;
-    padding: 4px;
-  }
-
-  body.tactical-encounter-active .battle-hub-header {
-    min-height: 30px;
-    padding-bottom: 3px;
-  }
-
-  body.tactical-encounter-active .battle-title {
-    font-size: 0.82rem;
-  }
-
-  body.tactical-encounter-active .battle-hub-header .eyebrow {
-    font-size: 0.46rem;
-  }
-
-  body.tactical-encounter-active .battle-turn-order {
-    gap: 3px;
-    min-height: 22px;
-    padding-bottom: 3px;
-  }
-
-  body.tactical-encounter-active .battle-order-label,
-  body.tactical-encounter-active .battle-order-chip {
-    font-size: 0.5rem;
-  }
-
-  body.tactical-encounter-active .battle-order-chip {
-    padding: 2px 4px;
-  }
-
-  body.tactical-encounter-active .battle-round-chip,
-  body.tactical-encounter-active .battle-active-label {
-    font-size: 0.52rem;
-    padding: 2px 5px;
-  }
-
-  body.tactical-encounter-active .battle-actors {
-    gap: 4px;
-    grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  }
-
-  body.tactical-encounter-active .battle-side {
-    gap: 3px;
-    padding: 4px;
-  }
-
-  body.tactical-encounter-active .battle-side-dungeon {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  body.tactical-encounter-active .battle-side-dungeon > .battle-side-title {
-    grid-column: 1 / -1;
-  }
-
-  body.tactical-encounter-active .battle-frontline,
-  body.tactical-encounter-active .battle-player-party {
-    align-content: start;
-    grid-template-columns: minmax(0, 1fr);
-    min-width: 0;
-  }
-
-  body.tactical-encounter-active .battle-player-party {
-    padding: 4px;
-  }
-
-  body.tactical-encounter-active .battle-party-title {
-    font-size: 0.48rem;
-  }
-
-  body.tactical-encounter-active .battle-player-party .battle-lord-card {
-    grid-column: 1;
-  }
-
-  body.tactical-encounter-active .battle-actor,
-  body.tactical-encounter-active .battle-side-invader .battle-actor {
-    align-content: start;
-    gap: 3px;
-    grid-template-columns: minmax(0, 1fr);
-    padding: 3px;
-  }
-
-  body.tactical-encounter-active .battle-actor-art,
-  body.tactical-encounter-active .battle-side-invader .battle-actor-art {
-    height: 38px;
-    max-height: 38px;
-    object-fit: cover;
-    width: 30px;
-  }
-
-  body.tactical-encounter-active .battle-lord-card .battle-actor-art,
-  body.tactical-encounter-active .battle-lord-seal {
-    height: 30px;
-    max-height: 30px;
-    width: 30px;
-  }
-
-  body.tactical-encounter-active .battle-actor-details {
-    gap: 2px;
-  }
-
-  body.tactical-encounter-active .battle-actor-name {
-    font-size: 0.59rem;
-  }
-
-  body.tactical-encounter-active .battle-actor-role,
-  body.tactical-encounter-active .battle-actor-meta,
-  body.tactical-encounter-active .battle-actor-resistances,
-  body.tactical-encounter-active .battle-actor .raid-meter-label {
-    font-size: 0.53rem;
-    letter-spacing: 0;
-  }
-
-  body.tactical-encounter-active .battle-actor .raid-meter progress {
-    height: 4px;
-  }
-
-  body.tactical-encounter-active .battle-action-dock {
-    gap: 4px;
-    padding: 4px;
-  }
-
-  body.tactical-encounter-active .battle-action-grid {
-    gap: 4px;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-
-  body.tactical-encounter-active .battle-action-category {
-    gap: 3px;
-    padding: 4px;
-  }
-
-  body.tactical-encounter-active .battle-action-category-title {
-    font-size: 0.55rem;
-    letter-spacing: 0;
-  }
-
-  body.tactical-encounter-active .battle-action-category .action-button,
-  body.tactical-encounter-active .battle-item-unavailable {
-    font-size: 0.6rem;
-    line-height: 1.1;
-    min-height: 32px;
-    padding: 3px;
-  }
-
-  body.tactical-encounter-active .battle-action-items .battle-action-empty {
-    display: none;
-  }
-
-  body.tactical-encounter-active .battle-action-spells {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  body.tactical-encounter-active .battle-action-spells .battle-action-category-title {
-    grid-column: 1 / -1;
-  }
-
-  body.tactical-encounter-active .battle-action-category .disabled-reason {
-    font-size: 0.46rem;
-    line-height: 1.1;
-  }
-
-  body.tactical-encounter-active .battle-end-turn button {
-    min-height: 40px;
-  }
-}
-
 .occupant-with-art {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
@@ -702,64 +24,6 @@ body.tactical-encounter-active .battle-end-turn button {
 .dungeon-room-occupant-card .occupant-with-art {
   display: grid;
   grid-template-columns: clamp(150px, 24vw, 260px) minmax(0, 1fr);
-}
-
-body.tactical-encounter-active .battle-actor {
-  align-items: center;
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-start;
-}
-
-body.tactical-encounter-active .battle-actor-art {
-  flex: 0 0 clamp(34px, 6vw, 58px);
-  height: auto;
-  width: clamp(34px, 6vw, 58px);
-}
-
-body.tactical-encounter-active .battle-actor-details {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-
-body.tactical-encounter-active .battle-side-invader .battle-actor {
-  justify-content: space-between;
-}
-
-body.tactical-encounter-active .battle-side-invader .battle-actor-details {
-  order: 0;
-}
-
-body.tactical-encounter-active .battle-side-invader .battle-actor-art {
-  flex: 0 0 50%;
-  height: clamp(112px, 24vh, 160px);
-  max-height: none;
-  object-position: center 20%;
-  order: 1;
-  width: 50%;
-}
-
-body.tactical-encounter-active .battle-actor .raid-meter {
-  max-width: 210px;
-  width: 100%;
-}
-
-@media (max-width: 560px) {
-  .dungeon-room-occupant-card .occupant-with-art {
-    grid-template-columns: min(62vw, 230px) minmax(0, 1fr);
-  }
-}
-
-@media (max-width: 560px) and (max-height: 650px) {
-  body.tactical-encounter-active .battle-actor-art {
-    flex-basis: 30px;
-    width: 30px;
-  }
-
-  body.tactical-encounter-active .battle-side-invader .battle-actor-art {
-    flex-basis: 30px;
-    width: 30px;
-  }
 }
 
 .occupant-with-art {
@@ -798,93 +62,139 @@ body.tactical-encounter-active .battle-actor .raid-meter {
   min-width: 0;
 }
 
-body.tactical-encounter-active .battle-actor-art {
-  aspect-ratio: auto;
-  flex: 0 0 50%;
-  height: clamp(96px, 18vh, 132px);
-  max-height: none;
-  object-fit: cover;
-  width: 50%;
-}
-
-body.tactical-encounter-active .battle-lord-card .battle-actor-art,
-body.tactical-encounter-active .battle-lord-seal {
-  flex: 0 0 50%;
-  height: clamp(96px, 18vh, 132px);
-  max-height: none;
-  width: 50%;
-}
-
-@media (min-width: 561px) {
-  body.tactical-encounter-active .battle-side-dungeon {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
-  }
-
-  body.tactical-encounter-active .battle-side-dungeon > .battle-side-title {
-    grid-column: 1 / -1;
-  }
-}
-
 .occupant-with-art > .occupant-art,
 .dungeon-room-occupant-card .occupant-with-art > .occupant-art,
 .slave-portrait {
   object-fit: contain;
 }
 
-body.tactical-encounter-active .battle-side-dungeon,
-body.tactical-encounter-active .battle-side-invader {
-  align-content: stretch;
+
+.tactical-encounter-active { padding-bottom: 0; }
+.tactical-encounter-active #primary-navigation,
+.tactical-encounter-active .raid-progress,
+.tactical-encounter-active .raid-screen > .screen-heading,
+.tactical-encounter-active .raid-defeat-diary { display: none; }
+.tactical-encounter-active .topbar { position: static; }
+.raid-screen .raid-tactical-card { max-width: none; padding: 0; border: 0; }
+.raid-tactical-card .battle-panel { width: 100%; padding: clamp(8px, 1.2vw, 20px); background: #14111b; border-color: var(--border-default); }
+.battle-hub-header, .battle-turn-order { padding: .7rem 1rem; border: 1px solid var(--border-default); background: var(--banner); }
+.battle-turn-order { flex-wrap: wrap; background: var(--bg-panel); }
+.battle-actors {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(75px, .24fr) minmax(0, 1fr);
+  align-items: stretch;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  padding: clamp(8px, 1.2vw, 18px);
+  background: linear-gradient(90deg, #0d1b19dc, #19131ba1 50%, #251018dd), url('/images/rooms/empty_room.webp') center / cover;
+}
+.battle-side { align-content: start; background: #14111bbc; min-width: 0; border-radius: 4px; }
+.battle-side-dungeon { grid-template-columns: minmax(0, 1fr); }
+.battle-party-members { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr)); gap: .6rem; }
+.battle-party-members .battle-actor, .battle-side-invader .battle-actor {
+  display: flex; flex-direction: column; min-width: 0; cursor: pointer; border-radius: 5px;
+}
+.battle-actor[aria-pressed=true] { outline: 1px solid var(--accent-gold); }
+.battle-party-members .battle-actor-art, .battle-side-invader .battle-actor-art, .battle-party-members .battle-lord-seal {
+  order: -1; width: 100%; height: clamp(110px, 17vh, 185px); max-height: none; object-fit: contain;
+}
+.battle-actor-details { width: 100%; }
+.arena-round { align-self: center; display: grid; justify-items: center; gap: .3rem; text-align: center; color: var(--accent-gold); }
+.arena-round strong { display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border: 1px solid var(--border-strong); border-radius: 50%; background: var(--banner); font: bold 1.45rem var(--serif); }
+.encounter-controls { display: grid; align-items: start; grid-template-columns: minmax(0, .8fr) minmax(0, 2fr) minmax(0, 1fr); gap: .75rem; }
+.unit-info, .combat-log, .battle-action-dock { min-width: 0; padding: .8rem; background: var(--bg-panel); border: 1px solid var(--border-default); border-radius: 6px; }
+.combat-log summary { cursor: pointer; color: var(--accent-gold); font-family: var(--serif); }
+.combat-log .raid-events { max-height: 17rem; }
+.encounter-controls .battle-action-dock { position: static; grid-template-columns: minmax(0, 1fr); max-height: none; }
+.battle-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.battle-action-with-icon { display: flex; align-items: center; gap: .4rem; }
+.battle-action-icon { width: 24px; height: 24px; object-fit: contain; }
+.battle-action-with-icon .action-wrap { flex: 1; min-width: 0; }
+.encounter-controls .battle-end-turn { grid-column: 1; grid-row: auto; }
+.encounter-controls .battle-end-turn button { min-height: 46px; background: var(--banner); color: var(--accent-gold); border-color: var(--border-strong); box-shadow: none; }
+@media (max-width: 900px) {
+  .encounter-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .combat-log { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .battle-actors, .encounter-controls { grid-template-columns: minmax(0, 1fr); }
+  .arena-round { display: flex; align-items: center; justify-content: center; gap: .6rem; }
+  .battle-party-members { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); }
+}
+
+/* The arena uses the space between the initiative strip and the command dock. */
+.tactical-encounter-active main.app-shell { padding: 0; }
+.raid-screen .raid-tactical-card { margin: 0; }
+.raid-tactical-card .battle-panel {
   display: flex;
   flex-direction: column;
+  height: 100dvh;
+  gap: .4rem;
+  padding: .5rem;
+  box-sizing: border-box;
 }
-
-body.tactical-encounter-active .battle-side-dungeon > .battle-side-title,
-body.tactical-encounter-active .battle-side-invader > .battle-side-title {
-  flex: 0 0 auto;
-  grid-column: auto;
-}
-
-body.tactical-encounter-active .battle-party-members {
-  align-content: stretch;
-  display: grid;
+.battle-hub-header, .battle-turn-order { flex: none; padding: .3rem .7rem; }
+.battle-hub-header .eyebrow { display: none; }
+.battle-hub-header .battle-title { margin: 0; }
+.battle-turn-order { flex-wrap: nowrap; overflow-x: auto; }
+.battle-turn-order > * { flex-shrink: 0; }
+.battle-actors {
   flex: 1 1 0;
-  gap: 7px;
-  grid-auto-rows: minmax(0, 1fr);
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   min-height: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: .5rem;
+  padding: .5rem;
 }
-
-body.tactical-encounter-active .battle-party-members > .battle-actor {
-  height: 100%;
-  min-height: 0;
-  min-width: 0;
+.battle-side { display: flex; flex-direction: column; min-height: 0; padding: .4rem; gap: .3rem; }
+.battle-side-title { margin: 0; }
+.battle-side-dungeon { width: 43%; }
+.battle-side-invader { width: 47%; }
+.battle-party-members { flex: 1; min-height: 0; overflow: auto; grid-auto-rows: minmax(100px,1fr); grid-template-columns: repeat(auto-fit,minmax(min(100%,135px),1fr)); }
+.battle-party-members .battle-actor, .battle-side-invader .battle-actor {
+  position: relative; overflow: hidden; min-height: 0; padding: 0;
 }
-
-body.tactical-encounter-active .battle-party-members > .battle-lord-card {
-  grid-column: auto;
+.battle-side-invader .battle-actor { flex: 1; }
+.battle-party-members .battle-actor-art, .battle-side-invader .battle-actor-art, .battle-party-members .battle-lord-seal {
+  position: absolute; inset: 0; height: 100%; width: 100%; max-height: none; aspect-ratio: auto;
+  object-fit: cover; object-position: center top; border: 0;
 }
-
-body.tactical-encounter-active .battle-side-invader > .battle-actor {
-  flex: 1 1 0;
-  height: auto;
-  min-height: 0;
-  min-width: 0;
+.battle-actor .battle-actor-details {
+  position: relative; z-index: 1; margin-top: auto; max-height: 48%; overflow: auto;
+  padding: .35rem .55rem; background: linear-gradient(0deg,#110d18 65%,#110d18dc); gap: 2px;
 }
-
-body.tactical-encounter-active .battle-actor-art {
-  height: 100%;
-  object-fit: contain;
+.battle-actor .raid-meter { margin: 0; }
+.battle-side-invader .battle-actor-details {
+  display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); column-gap: .5rem;
 }
-
-body.tactical-encounter-active .battle-lord-card .battle-actor-art,
-body.tactical-encounter-active .battle-lord-seal {
-  height: 100%;
-  object-fit: contain;
+.battle-side-invader .battle-actor-details > :not(.raid-meter) { grid-column: 1 / -1; }
+.encounter-controls {
+  flex: 0 0 29%; min-height: 0; align-items: stretch;
+  grid-template-columns: minmax(0,.8fr) minmax(0,2fr) minmax(0,1fr);
 }
-
-body.tactical-encounter-active .battle-side-invader .battle-actor-art {
-  height: 100%;
-  object-fit: contain;
+.encounter-controls > * { min-height: 0; overflow: auto; padding: .5rem; }
+.encounter-controls .battle-action-dock { display: flex; flex-direction: column; gap: .3rem; }
+.battle-action-grid { flex: 1; min-height: 0; overflow: auto; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.encounter-controls .battle-end-turn { flex: none; }
+.encounter-controls .battle-end-turn button { min-height: 32px; }
+.encounter-controls .combat-log { grid-column: auto; }
+.combat-log .raid-events { max-height: none; }
+.combat-log .battle-violation { margin: .4rem 0; }
+.combat-log .lust-scene-art { max-height: 12rem; }
+img[src*="/images/classes/"], .media-box img, .portrait-option img, .raid-event-image, .defeated-raider-image { object-position: center top; }
+.raid-result .info-card { padding: clamp(1rem,4vw,3rem); }
+.raid-result .screen-heading h2 { font-size: clamp(2.4rem,6vw,5rem); }
+.raid-result.is-defeat .screen-heading { border-color: var(--state-enemy); }
+@media (max-width: 760px) {
+  .battle-panel .arena-round { display: none; }
+  .battle-side-dungeon { width: 40%; }
+  .battle-side-invader { width: 57%; }
+  .battle-actor-details .raid-meter-label { font-size: .64rem; }
+  .encounter-controls { flex-basis: 31%; grid-template-columns: minmax(0,1fr) minmax(0,2fr); grid-template-rows: minmax(0,1fr) auto; gap: .25rem; }
+  .encounter-controls .combat-log { grid-column: 1/-1; max-height: 8dvh; }
+  .battle-action-grid { grid-template-columns: minmax(0,1fr); }
+  .battle-party-members { grid-template-columns: 1fr; }
+  .battle-side-invader .battle-actor-details { display: flex; flex-direction: column; }
+  .battle-hub-header { flex-direction: row; }
 }

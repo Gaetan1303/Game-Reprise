@@ -248,7 +248,10 @@ describe('game state and room actions', () => {
     state.player.mana = 10;
     state.activeRaid!.raid.raider.resistances.lust = 0;
 
-    applyGlobalAction(state, 'cast-spell', { spellId: 'spank' });
+    state.activeRaid!.raiderProfileId = 'knight';
+    expect(applyGlobalAction(state, 'cast-spell', { spellId: 'spank' })).toMatchObject({
+      actionScene: { image: '/images/classes/knight/acts/spank/scene_00001_.png' },
+    });
 
     expect(state.activeRaid!.raid.raider.mana).toBe(2);
     expect(dungeonDto(state).mana).toBe(10);
@@ -302,6 +305,26 @@ describe('game state and room actions', () => {
 
     applyGlobalAction(state, 'back-to-town');
     expect(dungeonDto(state).view).toBe('town');
+  });
+
+  it('uses the current class and LUST stage for portraits and keeps the kissed raider’s scene after advancing', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    resolveEndDay(state);
+    const active = requireValue(state.activeRaid ?? undefined);
+    active.raiderProfileId = 'sorcerer';
+    for (const [ratio, stage] of [[0, 'calm'], [0.5, 'horny'], [0.75, 'edging'], [1, 'broken']] as const) {
+      active.raid.raider.lust = ratio * active.raid.raider.maxLust;
+      expect(dungeonDto(state).raid?.currentRaider).toMatchObject({
+        lustStage: stage, image: '/images/classes/sorceress/' + stage + '/0_00001_.png',
+      });
+    }
+    active.raid.raider.lust = 0;
+    active.raid.raider.hp = 0;
+    applyGlobalAction(state, 'advance-raid');
+    expect(applyGlobalAction(state, 'resolve-capture', { choice: 'kiss' })).toMatchObject({
+      actionScene: { image: '/images/classes/sorceress/acts/kiss/scene_00001_.png' },
+    });
   });
 
   it('records defeated raiders in the diary and opens it through navigation', () => {

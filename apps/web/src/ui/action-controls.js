@@ -36,7 +36,11 @@ function manaRecoveredFrom(result) {
 
 function startSpankAudio() {
   const AudioContext = globalThis.AudioContext;
-  return typeof AudioContext === 'function' ? new AudioContext() : null;
+  try {
+    return typeof AudioContext === 'function' ? new AudioContext() : null;
+  } catch {
+    return null;
+  }
 }
 
 function playSpankAudio(context) {
@@ -82,14 +86,19 @@ function playSpankAudio(context) {
   });
 }
 
-function animateSpank(wrapper, createElement) {
-  wrapper.classList.add('spank-animation-wrap');
-  const impact = createElement('img', 'spank-impact');
-  impact.src = '/images/spells/spank/pic.webp';
-  impact.alt = '';
-  impact.setAttribute('aria-hidden', 'true');
-  impact.addEventListener('animationend', () => impact.remove(), { once: true });
-  wrapper.append(impact);
+function showActionScene(scene, createElement) {
+  const dialog = createElement('dialog', 'action-scene');
+  dialog.setAttribute('aria-label', scene.label);
+  const image = createElement('img');
+  image.src = scene.image;
+  image.alt = scene.label;
+  const close = createElement('button', 'action-button', 'Continue');
+  close.type = 'button';
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.append(image, createElement('strong', undefined, scene.label), close);
+  globalThis.document.body.append(dialog);
+  dialog.showModal();
 }
 
 export function createActionControls({
@@ -120,6 +129,7 @@ export function createActionControls({
       button.disabled = true;
       try {
         const result = await handler(action);
+        if (result?.actionScene) showActionScene(result.actionScene, createElement);
         const roomToast = ROOM_ACTION_TOASTS[action.id];
         if (roomToast !== undefined) {
           showToast(roomToast(action));
@@ -134,7 +144,6 @@ export function createActionControls({
           showToast('Your character and first defenses are ready.');
         } else if (action.id === 'cast-spell') {
           if (isSpank) {
-            animateSpank(wrapper, createElement);
             playSpankAudio(spankAudio);
             const recovered = manaRecoveredFrom(result);
             showToast(

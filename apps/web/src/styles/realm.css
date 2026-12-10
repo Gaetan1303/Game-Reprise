@@ -1,0 +1,78 @@
+:root {
+  --bg-root: #100e16;
+  --bg-panel: #171420;
+  --bg-panel-raised: #241e29;
+  --bg-panel-hover: #42202b;
+  --border-subtle: #473a40;
+  --border-default: #6b5539;
+  --border-strong: #8a6d2c;
+  --text-primary: #f0e6d2;
+  --text-secondary: #d3c7b1;
+  --text-muted: #b9ad97;
+  --accent-dungeon: #d9b869;
+  --accent-gold: #ecd397;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --banner: linear-gradient(175deg, #51202b, #2c0f18);
+  --serif: 'Palatino Linotype', Palatino, Georgia, serif;
+}
+
+body { background: radial-gradient(ellipse at 30% 0, #301723, transparent 70vh), var(--bg-root); }
+main.app-shell { width: 100%; max-width: none; margin: 0; padding: 0 0 2rem; }
+.topbar, .primary-navigation { border-radius: 0; border-color: var(--border-strong); background: var(--banner); }
+.topbar { top: 0; border-inline: 0; }
+.topbar h1, .screen-heading h2, .game-section h3, .sheet-title { font-family: var(--serif); color: var(--accent-gold); }
+.topbar h1 { letter-spacing: .035em; }
+.resource-value { border-radius: 4px; background: #1c1019; }
+.primary-navigation { inset-inline: 0; bottom: 0; max-width: none; margin: 0; padding-bottom: max(7px, env(safe-area-inset-bottom)); }
+.primary-navigation-links { justify-content: flex-start; }
+#screen { min-width: 0; }
+.screen-heading { background: linear-gradient(100deg, #351924, transparent); }
+.game-section > .screen-heading { margin: 0 0 1rem; padding: .8rem 1rem; }
+.game-section { margin: 0; }
+.starter-setup .screen-heading, .raid-at-entrance .screen-heading { align-items: flex-start; text-align: left; }
+.setup-instructions { text-align: left; margin-inline: 0; padding-inline: 1rem; }
+.action-button, .primary-button { border-radius: 4px; }
+.primary-button, .menu-action-button { background: var(--banner); border-color: var(--border-default); }
+:focus-visible { outline: 2px solid var(--accent-gold); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.raid-action-bar { margin-inline: 0; }
+.craft-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+
+.slave-list { display: grid; grid-template-columns: minmax(0, 1fr); }
+.hero-sheet, .raider-profile { display: grid; grid-template-columns: minmax(190px, 22%) minmax(0, 1fr); align-items: start; }
+.raider-profile { grid-template-columns: minmax(180px, 20%) minmax(0, 1fr) minmax(160px, 19%); }
+.sheet-identity, .sheet-summary, .profile-sections, .raider-profile-head {
+  min-width: 0;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: linear-gradient(175deg, #261b25, #15131d);
+}
+.sheet-identity, .sheet-summary { padding: 1rem; }
+.sheet-identity .hero-portrait-preview { height: auto; max-height: 45vh; object-fit: contain; margin-top: 1rem; }
+.sheet-title { margin: 0 0 .7rem; font-size: 1rem; }
+.sheet-summary p { margin: .4rem 0; }
+.hero-sheet, .raider-profile { gap: .75rem; }
+.raider-profile { background: none; border: 0; }
+.raider-profile-head { display: grid; grid-template-columns: 1fr; }
+.raider-profile-head .raider-portrait { width: 100%; height: auto; max-width: none; }
+.hero-sheet .hero-profile-card { margin: 0; max-width: none; }
+.raider-tab-strip { overflow-x: auto; }
+.raider-tab { flex-shrink: 0; }
+.raider-stat-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr)); }
+.stat-progress { width: 100%; height: .45rem; accent-color: #c9a24b; }
+.raider-slot-card.is-equipped { border-color: var(--accent-gold); }
+.raider-slot-card:not(:has(.raider-slot-art)) { grid-template-columns: 1fr; }
+@media (max-width: 850px) {
+  .raider-profile { grid-template-columns: minmax(170px, 30%) minmax(0, 1fr); }
+  .sheet-summary { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  .raider-profile, .hero-sheet { grid-template-columns: minmax(0, 1fr); }
+  .raider-profile-head { grid-template-columns: minmax(80px, 32%) minmax(0, 1fr); }
+  .sheet-identity .hero-portrait-preview { max-height: 12rem; }
+  .raider-tab { padding-inline: .8rem; }
+}
+
+.hero-equipment .raider-slot-card { grid-template-columns: auto minmax(0, 1fr); align-content: start; }
+.hero-equipment .raider-slot-card .action-wrap { grid-column: 1 / -1; }
