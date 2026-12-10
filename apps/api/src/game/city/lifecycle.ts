@@ -99,6 +99,8 @@ interface CityMutationSnapshot {
   materials: number;
   mana: number;
   energy: number;
+  ledgerLength: number;
+  activeView: GameState['activeView'];
 }
 
 function snapshotMutation(state: GameState, city: CityState): CityMutationSnapshot {
@@ -108,6 +110,8 @@ function snapshotMutation(state: GameState, city: CityState): CityMutationSnapsh
     materials: state.dungeon.materials ?? 0,
     mana: state.player.mana,
     energy: state.player.energy,
+    ledgerLength: state.dungeon.ledger.length,
+    activeView: state.activeView,
   };
 }
 
@@ -117,6 +121,8 @@ function restoreMutation(state: GameState, city: CityState, snapshot: CityMutati
   state.dungeon.materials = snapshot.materials;
   state.player.mana = snapshot.mana;
   state.player.energy = snapshot.energy;
+  state.dungeon.ledger.length = snapshot.ledgerLength;
+  state.activeView = snapshot.activeView;
 }
 
 function cityMaterials(state: GameState): number {

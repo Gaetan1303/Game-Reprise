@@ -86,12 +86,16 @@ export function cityInfiltrateActions(state: GameState, city: CityState) {
   const resources = cityResourceSummary(state);
   const undiscovered = cityUndiscoveredCount(city);
   const pendingReason = city.pendingEvent !== null ? 'Resolve the current event first.' : undefined;
+  const blockedReason = cityBlocked(city, state.day)
+    ? 'The guards closed the streets to you today.'
+    : undefined;
   const timeOk = city.minuteOfDay + searchMinutes <= CITY_CLOCK_CLOSE_MINUTE;
   const search = action(
     'city-infiltrate',
     `Infiltrate · Search (${formatCityDuration(searchMinutes)})`,
-    pendingReason === undefined && timeOk && undiscovered > 0 && resources.energy >= 1,
+    pendingReason === undefined && blockedReason === undefined && timeOk && undiscovered > 0 && resources.energy >= 1,
     pendingReason ??
+      blockedReason ??
       (!timeOk
         ? 'The town has closed for the day.'
         : undiscovered === 0
@@ -125,6 +129,7 @@ export function cityPlantSeedAction(state: GameState, city: CityState) {
   if (city.mode === 'governed' || city.mode === 'contested') {
     reasons.push('The city is already yours.');
   }
+  if (cityBlocked(city, state.day)) reasons.push('The guards closed the streets to you today.');
   if (city.pendingEvent !== null) reasons.push('Resolve the current event first.');
   if (!capacityOk) reasons.push('You cannot sustain more seeds.');
   if (!dailyOk) reasons.push('Two seeds per day at most.');
@@ -151,6 +156,7 @@ export function cityConquerAction(state: GameState, city: CityState) {
   const timeOk = city.minuteOfDay + minutes <= CITY_CLOCK_CLOSE_MINUTE;
   const reasons: string[] = [];
   if (!ready) reasons.push('Chaos must reach 100%.');
+  if (cityBlocked(city, state.day)) reasons.push('The guards closed the streets to you today.');
   if (city.pendingEvent !== null) reasons.push('Resolve the current event first.');
   if (!timeOk) reasons.push('The town has closed for the day.');
   if (resources.mana < cost.mana) reasons.push('Not enough Mana.');
@@ -172,6 +178,7 @@ export function cityGovernanceDto(state: GameState, city: CityState): CityGovern
   const directiveUsedToday = city.governance.lastDirectiveDay === state.day;
   const directives = CITY_DIRECTIVES.map((directive) => {
     const reasons: string[] = [];
+    if (cityBlocked(city, state.day)) reasons.push('The guards closed the streets to you today.');
     if (city.pendingEvent !== null) reasons.push('Resolve the current event first.');
     if (directiveUsedToday) reasons.push('One directive per day.');
     if (city.minuteOfDay + CITY_ACTION_MINUTES.directive > CITY_CLOCK_CLOSE_MINUTE) {

@@ -301,6 +301,31 @@ describe('conquest and governance', () => {
     expect(state.city.stability).toBe(30);
   });
 
+  it('applies the directive stability delta to the city', () => {
+    const state = readyState();
+    state.dungeon.gold = 1_000n;
+    state.city.mode = 'governed';
+    state.city.governance = { legitimacy: 40, resistance: 50, lastDirectiveDay: null };
+    state.city.stability = 50;
+    applyCityCommand(state, 'city-govern', request({ requestId: 'd1', directiveId: 'invest-services' }));
+    expect(state.city.stability).toBe(58);
+  });
+
+  it('keeps the ledger clean when a city command fails mid-transaction', () => {
+    const state = readyState();
+    state.player.mana = 10;
+    state.player.energy = 10;
+    state.dungeon.gold = 1_000n;
+    state.city.chaosBp = 10_000;
+    state.city.mode = 'conquest-ready';
+    const ledgerLength = state.dungeon.ledger.length;
+    state.dungeon.gold = 10n;
+    expect(() => applyCityCommand(state, 'city-conquer', request())).toThrowError(/resources/i);
+    expect(state.dungeon.ledger.length).toBe(ledgerLength);
+    expect(state.city.mode).toBe('conquest-ready');
+    expect(state.city.receipts).toHaveLength(0);
+  });
+
   it('allows one directive per day and refuses the second without cost', () => {
     const state = readyState();
     state.dungeon.gold = 1_000n;
@@ -313,6 +338,21 @@ describe('conquest and governance', () => {
       applyCityCommand(state, 'city-govern', request({ requestId: 'd2', directiveId: 'invest-services' })),
     ).toThrowError(/per day/i);
     expect(state.dungeon.gold).toBe(gold);
+  });
+});
+
+describe('blocked city projections', () => {
+  it('disables infiltrate, sow, conquer and directive actions while the guards block the city', () => {
+    const state = readyState();
+    state.dungeon.gold = 1_000n;
+    state.city.blockedUntilDay = state.day;
+    const city = townDto(state).city;
+    const byId = new Map(city.actions.map((entry) => [entry.id, entry]));
+    expect(byId.get('city-infiltrate')?.enabled).toBe(false);
+    expect(byId.get('city-infiltrate')?.disabledReason).toMatch(/guards/i);
+    expect(byId.get('city-plant-chaos-seed')?.enabled).toBe(false);
+    expect(byId.get('city-plant-chaos-seed')?.disabledReason).toMatch(/guards/i);
+    expect(byId.get('city-conquer')?.enabled).toBe(false);
   });
 });
 
