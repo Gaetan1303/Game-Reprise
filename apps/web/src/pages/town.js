@@ -1,9 +1,12 @@
 import { createElement, createArtwork, createHeading } from '../ui/dom.js';
 
-export function createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS }) {
+export function createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS, renderCityPanel }) {
   function renderTown(town) {
     const section = createElement('section', 'game-section');
     section.append(createHeading('The Town', 'Shops and services'));
+    if (renderCityPanel !== undefined && town.city !== undefined && town.city !== null) {
+      section.append(renderCityPanel(town.city));
+    }
     const grid = createElement('div', 'town-grid');
     for (const location of town.locations) {
       const card = createElement('article', 'town-card');

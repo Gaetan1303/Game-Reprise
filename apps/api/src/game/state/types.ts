@@ -11,6 +11,7 @@ import type { DayEventDef } from '../../../../../packages/content/src/index.js';
 import type { DemonAlly, RaidState } from '../../../../../packages/sim/src/raidSim.js';
 import type { DomainEvent } from '../../../../../packages/sim/src/world.js';
 import { createOccupantPolicies } from '../../../../../packages/domain/src/occupants.js';
+import type { CityState } from '../../../../../packages/domain/src/city.js';
 import {
   RoomPlacementService,
   LedgerService,
@@ -121,6 +122,7 @@ export interface GameState {
   marketStock: MarketSlaveOffer[];
   raidEvents: Map<string, DomainEvent[]>;
   raidReports: Map<string, RaidReportDto>;
+  city: CityState;
   services: GameServices;
   nextId(): string;
   idSequence(): number;

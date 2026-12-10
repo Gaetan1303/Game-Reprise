@@ -1,0 +1,154 @@
+/* City layer of the Town view: indicators, actions, adventures, dossiers, log. */
+
+.city-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.city-header h2 {
+  margin: 0;
+}
+
+.city-clock,
+.city-status {
+  margin: 0.15rem 0;
+  color: var(--text-muted, #b9b3a6);
+  font-size: 0.95rem;
+}
+
+.city-indicators {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.city-indicator {
+  display: flex;
+  flex-direction: column;
+  min-width: 5.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.city-indicator-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted, #b9b3a6);
+}
+
+.city-indicator-value {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.city-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.city-actions .action-wrap,
+.city-adventure-choices .action-wrap {
+  min-width: 9rem;
+}
+
+.city-seeds,
+.city-forecast {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--text-muted, #b9b3a6);
+}
+
+.city-adventures,
+.city-dossiers,
+.city-governance,
+.city-log {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.city-adventures h3,
+.city-dossiers h3,
+.city-governance h3,
+.city-log h3 {
+  margin: 0.25rem 0 0;
+}
+
+.city-adventure-card {
+  padding: 0.75rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.city-adventure-card h4 {
+  margin: 0 0 0.35rem;
+}
+
+.city-adventure-text {
+  margin: 0 0 0.5rem;
+}
+
+.city-adventure-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.city-dossier-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0.75rem;
+}
+
+.city-dossier-card {
+  padding: 0.75rem 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.city-dossier-card h4 {
+  margin: 0 0 0.25rem;
+}
+
+.city-dossier-description {
+  margin: 0 0 0.35rem;
+  font-size: 0.9rem;
+}
+
+.city-log-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.9rem;
+}
+
+.city-event-overlay .narrative-card h3 {
+  margin: 0.25rem 0;
+}
+
+@media (max-width: 720px) {
+  .city-dossier-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .city-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .city-actions .action-wrap,
+  .city-adventure-choices .action-wrap {
+    min-width: 0;
+  }
+}

@@ -250,7 +250,15 @@ export type DungeonActionId =
   | 'open-buildings'
   | 'construct-building'
   | 'upgrade-building'
-  | 'craft-item';
+  | 'craft-item'
+  | 'city-explore'
+  | 'city-resolve-event'
+  | 'city-infiltrate'
+  | 'city-adventure-choice'
+  | 'city-abandon-adventure'
+  | 'city-plant-chaos-seed'
+  | 'city-conquer'
+  | 'city-govern';
 
 export interface NarrativeChoiceDto {
   id: string;
@@ -305,6 +313,8 @@ export interface TownOfferDto {
 
 export interface TownDto {
   locations: TownLocationDto[];
+  /** City layer of the town; absent only before the city state is initialized. */
+  city?: import('./city.js').CityDto;
 }
 
 export interface AmenityDto {

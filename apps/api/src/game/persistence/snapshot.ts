@@ -10,6 +10,8 @@ import type { DayEventDef } from '../../../../../packages/content/src/index.js';
 import type { DomainEvent } from '../../../../../packages/sim/src/world.js';
 import type { RaidReportDto } from '../../../../../packages/contracts/src/rooms.js';
 import type { DemonAlly } from '../../../../../packages/sim/src/raidSim.js';
+import type { CityState } from '../../../../../packages/domain/src/city.js';
+import { validateCityState } from '../../../../../packages/domain/src/city.js';
 import { isRecord, isInteger } from '../state/validation.js';
 import { decodeSaveValue } from './codec.js';
 import { HERO_CLASSES } from '../state/definitions.js';
@@ -44,6 +46,7 @@ export interface SaveSnapshot {
   raidEvents: Map<string, DomainEvent[]>;
   raidReports: Map<string, RaidReportDto>;
   pendingDemon?: DemonAlly | null;
+  city?: CityState;
   idSequence: number;
   clockTick: number;
 }
@@ -136,6 +139,14 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     !isInteger(value.clockTick)
   ) {
     throw new TypeError('Save data has an unsupported format or invalid game state.');
+  }
+
+  if (value.city !== undefined) {
+    try {
+      value.city = validateCityState(value.city);
+    } catch (error) {
+      throw new TypeError('Save data contains an invalid city state.', { cause: error });
+    }
   }
 
   // Legacy optional fields are normalized by restoreSave after validating the v1 envelope.
