@@ -82,16 +82,18 @@ export function castRaidSpell(state: GameState, spellId: unknown) {
   const actionScene = spellId === 'spank'
     ? { image: raiderActImage(active, 'spank'), label: 'Spank · ' + active.raid.raider.name }
     : undefined;
+  const lustBefore = active.raid.raider.lust;
   const raiderManaBefore = active.raid.raider.mana ?? 0;
   active.sim.castSpell(state.dungeon, active.raid, spellId, {
     magnitudeBonusPercent: spellMagnitudeBonusPercent(state, spellId),
     manaStealLimit,
   });
   const manaStolen = Math.max(0, raiderManaBefore - (active.raid.raider.mana ?? 0));
+  const spellResult = { manaStolen, lustGained: active.raid.raider.lust - lustBefore };
   state.player.mana = Math.min(10, manaAfterCost + manaStolen);
   state.dungeon.version += 1;
   resolveCurrentRaidStep(state);
-  return { dungeon: dungeonDto(state), actionScene };
+  return { dungeon: dungeonDto(state), actionScene, spellResult };
 }
 
 export function shadowStrike(state: GameState) {

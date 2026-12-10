@@ -21,6 +21,10 @@ export function resolveCapture(state: GameState, choice: unknown) {
   ) {
     throw new Error('Choose a valid resolution for the captured raider.');
   }
+  const scene = active.dominationResult;
+  if (scene && scene.currentStep < scene.acts.length - 1) {
+    throw new Error('Continue the current scene first.');
+  }
   const baseExperienceReward = choice === 'kiss' ? 20 : choice === 'resurrect' ? 15 : 30;
   const experienceReward = Math.floor(
     baseExperienceReward * (100 + heroCaptureExperienceBonusPercent(state)) / 100,
@@ -114,6 +118,7 @@ export function performDomination(state: GameState, payload: Readonly<Record<str
   });
   const record = active.domination.records.at(-1);
   active.dominationResult = {
+    currentStep: 0,
     sceneId: result.sceneId,
     tag: result.tag,
     tags: [...result.tags],
@@ -131,6 +136,17 @@ export function performDomination(state: GameState, payload: Readonly<Record<str
     tag: result.tag,
     asset: result.asset,
   });
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
+}
+
+export function continueDomination(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  const scene = state.activeRaid?.dominationResult;
+  if (!scene || !state.activeRaid?.pendingCapture || scene.sceneId !== payload.sceneId ||
+      scene.currentStep !== payload.step || scene.currentStep >= scene.acts.length - 1) {
+    throw new Error('This scene step is no longer active.');
+  }
+  scene.currentStep += 1;
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state) };
 }

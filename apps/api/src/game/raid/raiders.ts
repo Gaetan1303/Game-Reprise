@@ -216,7 +216,6 @@ export function advanceRaider(state: GameState, active: ActiveRaid): void {
     return;
   }
 
-  state.activeView = 'raid';
   active.complete = true;
   if (
     active.day === 1 &&

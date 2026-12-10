@@ -54,6 +54,14 @@ export function createDashboardView({ createActionButton, createDungeonAction, D
       raidCard.append(createDungeonAction(diaryAction));
     }
     infoGrid.append(eventCard, newsCard, raidCard);
+    const townAction = dungeon.navigation?.find(action => action.id === 'open-town');
+    if (townAction) {
+      const town = createElement('article', 'info-card town-panorama');
+      town.append(createElement('h3', undefined, 'The Town'),
+        createElement('p', undefined, 'Explore the streets, visit merchants and follow leads at the guild.'),
+        createDungeonAction(townAction));
+      infoGrid.prepend(town);
+    }
     section.append(infoGrid);
     return section;
   }

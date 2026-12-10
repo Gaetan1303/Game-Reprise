@@ -2,7 +2,8 @@ import { renderStatGrid } from '../ui/stat-grid.js';
 import { renderEquipmentSheet } from '../ui/equipment-card.js';
 import { renderProfileTabs } from '../ui/profile-tabs.js';
 import { createElement, createArtwork, createHeading } from '../ui/dom.js';
-import { DUNGEON_ID, resolveApiAssetUrl } from '../game-api.js';
+import { DUNGEON_ID } from '../game-api.js';
+import { playerPortraitUrl, renderPlayerResources } from '../ui/player-summary.js';
 
 export function createHeroView({ createDungeonAction, post, showToast, refresh }) {
   const selection = {};
@@ -14,8 +15,9 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     const card = createElement('article', 'hero-profile-card');
     const portraitPreview = createElement('img', 'hero-portrait-preview');
     portraitPreview.alt = `${hero.name} portrait`;
-    if (hero.portrait.url !== null) {
-      portraitPreview.src = resolveApiAssetUrl(hero.portrait.url);
+    const portraitUrl = playerPortraitUrl(hero);
+    if (portraitUrl) {
+      portraitPreview.src = portraitUrl;
     } else {
       portraitPreview.hidden = true;
     }
@@ -147,7 +149,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
 
     const equipmentSection = renderEquipmentSheet({
       name: hero.name,
-      portrait: hero.portrait.url && resolveApiAssetUrl(hero.portrait.url),
+      portrait: portraitUrl,
       items: hero.equipment.map(item => ({ ...item, detail: classTitleFor(hero, item.classId) })),
     }, createDungeonAction);
 
@@ -167,7 +169,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     const sheet = createElement('div', 'character-sheet hero-sheet');
     const identity = createElement('aside', 'sheet-identity');
     identity.append(createElement('p', 'eyebrow', classTitleFor(hero, hero.classId)),
-      createElement('h3', 'raider-name', hero.name), portraitPreview, progression);
+      createElement('h3', 'raider-name', hero.name), portraitPreview, renderPlayerResources(dungeon), progression);
     sheet.append(identity, renderProfileTabs('Character sections', [
       ['Character', card], ['Stats', statsSection], ['Skills', skillsSection],
       ['Equipment', equipmentSection], ['Portrait', portraitSection],

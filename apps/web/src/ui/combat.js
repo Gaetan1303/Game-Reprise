@@ -1,4 +1,5 @@
 import { renderStatGrid } from './stat-grid.js';
+import { renderPlayerResources } from './player-summary.js';
 import { renderBattleActor, renderBattleLord } from './battle-unit.js';
 import { renderBattleActions } from './battle-actions.js';
 
@@ -16,7 +17,8 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     return 'The battle drags on: the raider withdraws from your dungeon.';
   }
 
-  function renderBattle(battle, hero, slaves, journal, lustStage) {
+  function renderBattle(battle, dungeon, slaves, journal, lustStage) {
+    const { hero } = dungeon;
     const panel = createElement('div', 'battle-panel');
     const header = createElement('header', 'battle-hub-header');
     const identity = createElement('div');
@@ -30,6 +32,11 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     const turnState = createElement('div', 'battle-turn-state');
     turnState.append(createElement('span', 'battle-round-chip', `Round ${battle.round}`));
     turnState.append(createElement('span', 'battle-active-label', activeActor));
+    if (battle.lord !== null) {
+      const player = createElement('div', 'battle-player-summary');
+      player.append(renderBattleLord(battle.lord, dungeon, battle.activeActorId), renderPlayerResources(dungeon));
+      header.append(player);
+    }
     header.append(identity, turnState);
     panel.append(header);
 
@@ -80,9 +87,6 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     for (const actor of monsters) {
       partyMembers.append(renderBattleActor(actor, battle.activeActorId));
     }
-    if (battle.lord !== null) {
-      partyMembers.append(renderBattleLord(battle.lord, hero, battle.activeActorId));
-    }
     const battleSlaves = battle.actors.filter(
       (actor) => actor.side === 'dungeon' && slaveIds.has(actor.id),
     );
@@ -100,9 +104,11 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
 
     const raiders = createElement('section', 'battle-side battle-side-invader');
     raiders.append(createElement('h4', 'battle-side-title', 'Raider Party'));
+    const invaders = createElement('div', 'battle-party-members');
     for (const actor of battle.actors.filter((item) => item.side === 'invader')) {
-      raiders.append(renderBattleActor(actor, battle.activeActorId, lustStage));
+      invaders.append(renderBattleActor(actor, battle.activeActorId, lustStage));
     }
+    raiders.append(invaders);
     const round = createElement('div', 'arena-round');
     round.append(createElement('small', undefined, 'Round'), createElement('strong', undefined, String(battle.round)),
       createElement('span', undefined, activeActor));
@@ -135,13 +141,13 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
         ]));
       } else if (hero) {
         info.append(createElement('p', undefined, hero.classTitle),
-          renderStatGrid(hero.stats.map(({ label, value }) => ({ label, value }))));
+          renderPlayerResources(dungeon));
       }
-      for (const card of formation.querySelectorAll('[data-actor-id]')) {
+      for (const card of panel.querySelectorAll('[data-actor-id]')) {
         card.setAttribute('aria-pressed', String(card.dataset.actorId === id));
       }
     }
-    for (const card of formation.querySelectorAll('[data-actor-id]')) {
+    for (const card of panel.querySelectorAll('[data-actor-id]')) {
       card.tabIndex = 0;
       card.setAttribute('role', 'button');
       card.addEventListener('click', () => inspect(card.dataset.actorId));

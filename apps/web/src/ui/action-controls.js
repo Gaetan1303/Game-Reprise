@@ -24,16 +24,6 @@ function describeOccupant(action) {
     .replace(/\s*·\s*\d+\s+Gold$/, '');
 }
 
-function manaRecoveredFrom(result) {
-  const events = result?.dungeon?.raid?.events;
-  if (!Array.isArray(events)) {
-    return 0;
-  }
-  const event = [...events].reverse().find((item) => item.type === 'MANA_STOLEN');
-  const amount = event?.payload?.amount;
-  return typeof amount === 'number' ? amount : 0;
-}
-
 function startSpankAudio() {
   const AudioContext = globalThis.AudioContext;
   try {
@@ -86,7 +76,7 @@ function playSpankAudio(context) {
   });
 }
 
-function showActionScene(scene, createElement) {
+function showActionScene(scene, createElement, spellResult) {
   const dialog = createElement('dialog', 'action-scene');
   dialog.setAttribute('aria-label', scene.label);
   const image = createElement('img');
@@ -96,7 +86,12 @@ function showActionScene(scene, createElement) {
   close.type = 'button';
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
-  dialog.append(image, createElement('strong', undefined, scene.label), close);
+  dialog.append(image, createElement('strong', undefined, scene.label));
+  if (spellResult) {
+    dialog.append(createElement('p', undefined,
+      `Lust +${spellResult.lustGained} · Mana recovered ${spellResult.manaStolen}`));
+  }
+  dialog.append(close);
   globalThis.document.body.append(dialog);
   dialog.showModal();
 }
@@ -129,7 +124,7 @@ export function createActionControls({
       button.disabled = true;
       try {
         const result = await handler(action);
-        if (result?.actionScene) showActionScene(result.actionScene, createElement);
+        if (result?.actionScene) showActionScene(result.actionScene, createElement, result.spellResult);
         const roomToast = ROOM_ACTION_TOASTS[action.id];
         if (roomToast !== undefined) {
           showToast(roomToast(action));
@@ -145,7 +140,7 @@ export function createActionControls({
         } else if (action.id === 'cast-spell') {
           if (isSpank) {
             playSpankAudio(spankAudio);
-            const recovered = manaRecoveredFrom(result);
+            const recovered = result.spellResult?.manaStolen ?? 0;
             showToast(
               recovered > 0
                 ? `Spank cast — recovered ${recovered} Mana.`

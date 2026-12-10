@@ -207,22 +207,25 @@ export function createCityView({ createElement, createActionButton, DUNGEON_ACTI
     card.append(createElement('p', 'narrative-text', event.text));
     const actions = createElement('div', 'narrative-actions city-event-actions');
     for (const choice of event.choices) {
-      const button = createElement('button', 'narrative-choice', choice.label);
-      button.type = 'button';
-      button.disabled = !choice.enabled;
-      if (choice.disabledReason !== undefined) {
-        button.title = choice.disabledReason;
-        button.setAttribute('aria-label', `${choice.label} — ${choice.disabledReason}`);
-      }
-      button.addEventListener('click', () => {
-        runCityAction(withReceipt(city, choice.action));
-      });
-      actions.append(button);
+      actions.append(createActionButton(withReceipt(city, choice.action), runCityAction, 'narrative-choice'));
     }
     card.append(actions);
     overlay.append(card);
     return overlay;
   }
 
-  return { renderCityPanel, renderCityEventOverlay };
+  function renderGuildBoard(city) {
+    const board = createElement('section', 'city-panel');
+    board.append(createElement('h3', undefined, 'Guild quest board'));
+    const search = city.actions.find(action => action.id === 'city-infiltrate');
+    if (search) board.append(cityButton(city, search));
+    if (city.dossiers.length) board.append(renderDossiers(city));
+    if (city.adventures.length) board.append(renderAdventures(city));
+    if (!city.dossiers.length && !city.adventures.length) {
+      board.append(createElement('p', undefined, 'Search for a lead to uncover a dossier and start an adventure.'));
+    }
+    return board;
+  }
+
+  return { renderCityPanel, renderCityEventOverlay, renderGuildBoard };
 }

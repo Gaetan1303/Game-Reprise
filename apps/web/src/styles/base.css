@@ -2671,41 +2671,12 @@ button:disabled {
   padding: 18px;
 }
 
-.domination-gallery {
-  display: grid;
-  gap: 14px;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-}
-
-.domination-act {
-  background: rgb(12 10 19 / 55%);
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  display: grid;
-  gap: 10px;
-  margin: 0;
-  overflow: hidden;
-  padding: 10px;
-}
-
+.domination-scene { justify-items: start; }
+.domination-scene p { margin: 0; }
 .domination-act-art {
-  aspect-ratio: 16 / 10;
-  border-radius: var(--radius-sm);
-  object-fit: cover;
   width: 100%;
-}
-
-.domination-act-copy {
-  display: grid;
-  gap: 8px;
-  justify-items: start;
-}
-
-.domination-act-copy p {
-  color: var(--text-secondary);
-  font-size: 0.9rem;
-  line-height: 1.5;
-  margin: 0;
+  height: min(52dvh, 32rem);
+  object-fit: contain;
 }
 
 .tag-chip {

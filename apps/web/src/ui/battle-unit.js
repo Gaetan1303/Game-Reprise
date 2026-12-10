@@ -1,5 +1,5 @@
 import { createElement, createArtwork } from './dom.js';
-import { resolveApiAssetUrl } from '../game-api.js';
+import { playerPortraitUrl } from './player-summary.js';
 
 function renderBattleActorCard(actor, activeActorId, imagePosition, roleLabel) {
   const active = actor.id === activeActorId;
@@ -18,6 +18,7 @@ function renderBattleActorCard(actor, activeActorId, imagePosition, roleLabel) {
         ? '/images/descendant/mission/raider.webp'
         : '/images/icons/creature_icon.webp',
     );
+    if (actor.side === 'invader') artwork.loading = 'eager';
   } else {
     artwork = createElement(
       'span',
@@ -87,30 +88,29 @@ export function renderBattleActor(actor, activeActorId, roleLabel) {
     : renderBattleActorCard(actor, activeActorId, 'left', roleLabel);
 }
 
-export function renderBattleLord(lord, hero, activeActorId) {
+export function renderBattleLord(lord, dungeon, activeActorId) {
+  const hero = dungeon.hero;
   const active = lord.id === activeActorId;
   const card = createElement(
-    'div',
-    `battle-actor battle-actor-dungeon battle-lord-card${active ? ' battle-actor-active' : ''}`,
+    'button',
+    'battle-lord-card',
   );
   let portrait;
-  const portraitUrl = hero?.portrait?.url;
+  const portraitUrl = playerPortraitUrl(hero);
   if (portraitUrl !== null && portraitUrl !== undefined) {
-    portrait = createElement('img', 'battle-actor-art');
-    portrait.src = resolveApiAssetUrl(portraitUrl);
+    portrait = createElement('img', 'player-avatar');
+    portrait.src = portraitUrl;
     portrait.alt = `${hero.name} portrait`;
     portrait.loading = 'lazy';
     portrait.decoding = 'async';
   } else {
-    portrait = createElement('span', 'battle-lord-seal', 'DL');
+    portrait = createElement('span', 'player-avatar', 'DL');
   }
-  const details = createElement('div', 'battle-actor-details');
-  details.append(createElement('span', 'battle-actor-name', hero?.name ?? lord.name));
-  details.append(createElement('span', 'battle-actor-role', 'You · Dungeon Lord'));
-  if (hero?.classTitle !== undefined) {
-    details.append(createElement('span', 'battle-actor-meta', hero.classTitle));
-  }
-  card.append(portrait, details);
+  card.type = 'button';
+  card.title = hero?.name ?? lord.name;
+  card.setAttribute('aria-label', card.title);
+  if (active) card.setAttribute('aria-current', 'step');
+  card.append(portrait);
   card.dataset.actorId = lord.id;
   return card;
 }

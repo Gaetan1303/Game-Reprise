@@ -99,6 +99,12 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
     return [];
   }
   if (active.pendingCapture !== null) {
+    const scene = active.dominationResult;
+    if (scene && scene.currentStep < scene.acts.length - 1) {
+      return [makeDungeonAction('continue-domination', 'Continue', true, '', {
+        sceneId: scene.sceneId, step: scene.currentStep,
+      })];
+    }
     const captureActions: DungeonAction[] = [];
     if (
       active.raid.captureCause === 'lust' &&

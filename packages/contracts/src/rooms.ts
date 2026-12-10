@@ -190,6 +190,7 @@ export type GameView =
 export type DungeonActionId =
   | 'train-slave-lust'
   | 'perform-domination'
+  | 'continue-domination'
   | 'allocate-stat'
   | 'unlock-skill'
   | 'upgrade-skill'
@@ -490,6 +491,7 @@ export interface DominationActDto {
 }
 
 export interface DominationSceneDto {
+  currentStep: number;
   sceneId: string;
   tag: string;
   tags: string[];

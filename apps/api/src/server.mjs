@@ -318,4 +318,11 @@ async function readJson(request, maximumBytes = 5_000_000) {
   return value;
 }
 
+server.once('error', (error) => {
+  if (error.code !== 'EADDRINUSE') throw error;
+  globalThis.console.error(
+    'Le port 3001 est déjà utilisé. Si le jeu est déjà lancé, ouvre http://127.0.0.1:8000/apps/web/.',
+  );
+  globalThis.process.exitCode = 1;
+});
 server.listen(3001, '127.0.0.1');

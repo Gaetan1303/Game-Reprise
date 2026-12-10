@@ -152,3 +152,12 @@
     min-width: 0;
   }
 }
+
+.town-panorama {
+  background: linear-gradient(90deg, #180e11f0, #180e1175), url('/images/town/town.webp') center 45% / cover;
+  padding: clamp(1rem, 3vw, 2rem);
+  border-radius: .5rem;
+  color: #fff3da;
+}
+.city-event-actions .action-wrap { flex: 1 1 10rem; }
+.city-event-actions button { width: 100%; }

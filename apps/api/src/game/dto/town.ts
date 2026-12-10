@@ -161,7 +161,7 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
       location.id === 'slave-market'
         ? 'Browse the available slaves. You need an empty slave room and enough Gold to buy one.'
         : location.id === 'adventurers-guild'
-          ? 'The guild is open. Check back for quests and new adventurers.'
+          ? 'Search for leads and follow your active adventures at the guild board.'
           : location.id === 'arcane-emporium'
             ? 'Buy spells here, then prepare up to four from Loki’s Quarters.'
             : 'Purchase a Mana Phial to restore Mana before the next raid.',

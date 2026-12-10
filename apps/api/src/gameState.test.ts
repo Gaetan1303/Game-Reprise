@@ -251,6 +251,7 @@ describe('game state and room actions', () => {
     state.activeRaid!.raiderProfileId = 'knight';
     expect(applyGlobalAction(state, 'cast-spell', { spellId: 'spank' })).toMatchObject({
       actionScene: { image: '/images/classes/knight/acts/spank/scene_00001_.png' },
+      spellResult: { manaStolen: 1, lustGained: 18 },
     });
 
     expect(state.activeRaid!.raid.raider.mana).toBe(2);
@@ -348,6 +349,7 @@ describe('game state and room actions', () => {
       }],
     });
     expect(listRaidReports(state)).toHaveLength(1);
+    expect(dungeonDto(state)).toMatchObject({view: 'raid-result', actions: [{id: 'return-to-dungeon'}]});
 
     applyGlobalAction(state, 'return-to-dungeon');
     applyGlobalAction(state, 'open-raid-diary');
@@ -1184,6 +1186,19 @@ describe('turn-based invasion battles', () => {
       dto.actions.some((action) => action.id === 'perform-domination'),
     ).toBe(false);
 
+    expect(() => applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' })).toThrow(/current scene/);
+    const scene = requireValue(dto.capturePending?.domination);
+    for (let step = 0; step < scene.acts.length - 1; step++) {
+      const action = requireValue(dto.actions[0]);
+      expect(dto.actions).toHaveLength(1);
+      expect(action.id).toBe('continue-domination');
+      applyGlobalAction(state, action.id, action.payload);
+      expect(() => applyGlobalAction(state, action.id, action.payload)).toThrow(/no longer active/);
+      dto = dungeonDto(state);
+      expect(dto.capturePending?.domination?.currentStep).toBe(step + 1);
+    }
+    expect(scene.acts.at(-1)?.tag).toBe('cum');
+    expect(dto.actions[0]?.id).toBe('resolve-capture');
     applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
     const report = state.activeRaid?.defeatedRaiders.at(-1);
     expect(report?.domination?.tag).toBe('oral');

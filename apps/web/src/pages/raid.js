@@ -78,13 +78,14 @@ export function createRaidView({ renderBattle }) {
     return section;
   }
 
-  function renderRaid(raid, event, hero, slaves) {
+  function renderRaid(dungeon, slaves) {
+    const { raid, event } = dungeon;
     const section = createElement('section', 'game-section raid-screen');
     const atEntrance = raid.currentRoom === null && raid.steps === 0;
     const scene = currentRaidScene(raid);
     if (raid.battle && raid.blockedReason === null) {
       const field = createElement('article', 'raid-battle-card raid-tactical-card');
-      field.append(renderBattle(raid.battle, hero, slaves, renderRaidJournal(raid.events, true), raid.currentRaider.lustStage));
+      field.append(renderBattle(raid.battle, dungeon, slaves, renderRaidJournal(raid.events, true), raid.currentRaider.lustStage));
       section.append(field);
       return section;
     }

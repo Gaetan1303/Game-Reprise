@@ -82,6 +82,7 @@ export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId })
     'set-difficulty': (action) => postDungeonAction(action),
     'advance-raid': (action) => postDungeonAction(action),
     'resolve-capture': (action) => postDungeonAction(action),
+    'continue-domination': (action) => postDungeonAction(action),
     'perform-domination': (action) => postDungeonAction(action),
     'cast-spell': (action) => postDungeonAction(action),
     'shadow-strike': (action) => postDungeonAction(action),

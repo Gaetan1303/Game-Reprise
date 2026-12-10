@@ -7,7 +7,7 @@ import {
   shadowStrike,
   applyBattleCommand,
 } from './raid.js';
-import { resolveCapture, performDomination } from './capture.js';
+import { continueDomination, resolveCapture, performDomination } from './capture.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { resolveEndDay } from '../systems/endDay.js';
 import { PROLOGUE_STEPS, PROLOGUE_FIRST_STEP } from '../../../../../packages/content/src/index.js';
@@ -75,6 +75,7 @@ const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
   'battle-command': (state, payload) => applyBattleCommand(state, payload),
   'resolve-capture': (state, payload) => resolveCapture(state, payload.choice),
   'perform-domination': (state, payload) => performDomination(state, payload),
+  'continue-domination': continueDomination,
   'return-to-dungeon': (state) => {
     if (state.activeRaid === null || !state.activeRaid.complete) {
       throw new Error('The active raid must finish before returning to the dungeon.');

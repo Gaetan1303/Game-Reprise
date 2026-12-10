@@ -1,12 +1,15 @@
 import { createElement, createArtwork, createHeading } from '../ui/dom.js';
 
-export function createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS, renderCityPanel }) {
+export function createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS, renderCityPanel, renderGuildBoard }) {
   function renderTown(town) {
     const section = createElement('section', 'game-section');
-    section.append(createHeading('The Town', 'Shops and services'));
+    const heading = createHeading('The Town');
+    heading.classList.add('town-panorama');
+    section.append(heading);
     if (renderCityPanel !== undefined && town.city !== undefined && town.city !== null) {
       section.append(renderCityPanel(town.city));
     }
+    section.append(createElement('h3', undefined, 'Shops and services'));
     const grid = createElement('div', 'town-grid');
     for (const location of town.locations) {
       const card = createElement('article', 'town-card');
@@ -30,7 +33,7 @@ export function createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS, re
     return section;
   }
 
-  function renderTownLocation(location) {
+  function renderTownLocation(location, city) {
     const section = createElement('section', 'game-section');
     section.append(createHeading(location.title, 'The Town'));
     const card = createElement('article', 'location-detail');
@@ -43,6 +46,7 @@ export function createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS, re
     details.append(createElement('p', 'location-message', location.message));
     card.append(details);
     section.append(card);
+    if (location.id === 'adventurers-guild' && city) section.append(renderGuildBoard(city));
     if (location.offers?.length > 0) {
       const offers = createElement('div', 'market-offer-grid');
       for (const offer of location.offers) {

@@ -52,3 +52,28 @@
 }
 
 .lust-scene-art { display: block; width: 100%; max-height: 36vh; object-fit: contain; }
+
+
+.hero-sheet .gear-portrait { display: grid; place-items: center; }
+.hero-sheet .gear-character { position: static; }
+.sheet-identity .hero-portrait-preview,
+.hero-portraits .portrait-option img,
+.hero-sheet .gear-character {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: min(100%, var(--avatar-size, 10rem));
+  height: auto;
+  aspect-ratio: 1;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--bg-panel);
+  object-fit: cover;
+  object-position: center top;
+  justify-self: center;
+}
+
+.player-resources { display: flex; flex-wrap: wrap; gap: .25rem .7rem; margin: .35rem 0; }
+.player-resources div { display: flex; align-items: baseline; gap: .25rem; }
+.player-resources dt { font-size: .75rem; }
+.player-resources dd { margin: 0; color: var(--gold, #eac57b); font-weight: bold; }

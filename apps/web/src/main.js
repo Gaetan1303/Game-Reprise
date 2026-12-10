@@ -85,7 +85,7 @@ const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, re
 const { renderStarterSetup } = createStarterView({ createActionButton, ROOM_ACTION_HANDLERS });
 const { renderDungeonManager } = createDungeonManagerView({ createActionButton, createRoomAction, roomSelection, screen, refresh, ROOM_ACTION_HANDLERS, createRoomCard });
 const { renderRaid } = createRaidView({ renderBattle });
-const { renderCityPanel, renderCityEventOverlay } = createCityView({
+const { renderCityPanel, renderCityEventOverlay, renderGuildBoard } = createCityView({
   createElement,
   createActionButton,
   DUNGEON_ACTION_HANDLERS,
@@ -93,7 +93,7 @@ const { renderCityPanel, renderCityEventOverlay } = createCityView({
 const { renderTown, renderTownLocation } = createTownView({
   createActionButton,
   DUNGEON_ACTION_HANDLERS,
-  renderCityPanel,
+  renderCityPanel, renderGuildBoard,
 });
 const { renderBuildings } = createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const { renderAmenities, renderAmenityDetail } = createAmenitiesView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
@@ -141,7 +141,7 @@ function renderScreen(dungeon, data) {
     if (dungeon.raid === null) {
       throw new Error('The active raid view is missing its raid state.');
     }
-    screen.append(renderRaid(dungeon.raid, dungeon.event, dungeon.hero, data.slaves));
+    screen.append(renderRaid(dungeon, data.slaves));
   } else if (dungeon.view === 'raid-result') {
     screen.append(renderRaidResult(dungeon.raid));
   } else if (dungeon.view === 'raid-diary') {
@@ -162,7 +162,7 @@ function renderScreen(dungeon, data) {
   } else if (dungeon.view === 'town') {
     screen.append(renderTown(data.town));
   } else if (dungeon.view === 'town-location') {
-    screen.append(renderTownLocation(data.townLocation));
+    screen.append(renderTownLocation(data.townLocation, data.town.city));
   } else if (dungeon.view === 'amenities') {
     screen.append(renderAmenities(data.amenities));
   } else if (dungeon.view === 'buildings') {
