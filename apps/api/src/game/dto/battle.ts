@@ -6,6 +6,7 @@ import type {
 } from '../../../../../packages/contracts/src/rooms.js';
 import {
   MONSTER_COMMAND_FAMILIES,
+  MONSTER_LIMIT_BREAK_MAX,
   MONSTER_MAGIC_MANA_COST,
   monsterCommandFamily,
   monsters,
@@ -118,7 +119,7 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
           raider.hp > 0 && !(raider.lust >= raider.maxLust) && !battle.outcome;
         const commandable = canAct && targetOk;
         const commandActs: Array<{
-          act: 'attack' | 'magic' | 'special' | 'lust';
+          act: 'attack' | 'magic' | 'special' | 'lust' | 'limit';
           label: string;
           enabled: boolean;
           reason: string;
@@ -159,6 +160,18 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
             enabled: commandable,
             reason: commandable ? '' : battle.playerActionUsed ? 'Your action is already spent this turn.' : 'The Dungeon Lord is not the active combatant.',
           },
+          {
+            act: 'limit',
+            label: `Limit Break: ${actor.name} + ${state.player.name} → ${raider.name}`,
+            enabled: commandable && battle.limitBreak >= MONSTER_LIMIT_BREAK_MAX,
+            reason: !commandable
+              ? battle.playerActionUsed
+                ? 'Your action is already spent this turn.'
+                : 'The Dungeon Lord is not the active combatant.'
+              : battle.limitBreak < MONSTER_LIMIT_BREAK_MAX
+                ? 'The Limit Break gauge is not full yet.'
+                : '',
+          },
         ];
         for (const entry of commandActs) {
           actions.push(
@@ -191,6 +204,7 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
     lord: { id: battle.lord.id, name: battle.lord.name },
     actors,
     playerActionUsed: battle.playerActionUsed,
+    limitBreak: battle.limitBreak,
     violation: battle.violation === null ? null : { ...battle.violation, image: raiderActImage(active, act) },
     outcome: battle.outcome === null ? null : { ...battle.outcome },
     actions,

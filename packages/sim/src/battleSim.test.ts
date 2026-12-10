@@ -7,6 +7,7 @@ import {
   createBattle,
   type BattleSeedActor,
 } from './battleSim.js';
+import { MONSTER_LIMIT_BREAK_MAX } from '../../content/src/monsters.js';
 import { World } from './world.js';
 
 function setup(seeds: readonly BattleSeedActor[], rngValues: readonly number[] = []) {
@@ -600,6 +601,36 @@ describe('BattleSim', () => {
       sim.commandAct(battle, 'monster-1', 'raider-1', 'charm' as never),
     ).toThrow('Unknown commanded act');
     expect(battle.playerActionUsed).toBe(false);
+  });
+
+  it('fills the Limit Break gauge with commanded acts and refuses the combined strike before it is full', () => {
+    const { sim, battle } = setup([raiderSeed(), monsterSeed()]);
+    expect(battle.limitBreak).toBe(0);
+
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'attack');
+    expect(battle.limitBreak).toBe(10);
+
+    sim.endTurn(battle);
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'lust');
+    expect(battle.limitBreak).toBe(35);
+
+    sim.endTurn(battle);
+    expect(() =>
+      sim.commandAct(battle, 'monster-1', 'raider-1', 'limit'),
+    ).toThrow('Limit Break is not ready');
+  });
+
+  it('unleashes the Limit Break combined strike with the lord and resets the gauge', () => {
+    const { sim, battle } = setup(
+      [raiderSeed({ hp: 500, maxHp: 500 }), monsterSeed({ attack: 6 })],
+    );
+    const raider = battle.actors.find((actor) => actor.id === 'raider-1')!;
+    battle.limitBreak = MONSTER_LIMIT_BREAK_MAX;
+
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'limit', { limitDamage: 14 });
+    expect(raider.hp).toBeLessThan(500 - 6);
+    expect(battle.limitBreak).toBe(0);
+    expect(battle.playerActionUsed).toBe(true);
   });
 
   it('refuses end turn outside the lord activation or after the battle ends', () => {

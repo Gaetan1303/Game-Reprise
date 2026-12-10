@@ -3,6 +3,8 @@ import { lustAdjusted, resistanceAdjusted } from '../../domain/src/models.js';
 import type { Rng } from '../../domain/src/ports.js';
 import type { SpellDef } from '../../content/src/spells.js';
 import {
+  MONSTER_LIMIT_BREAK_ACT_GAINS,
+  MONSTER_LIMIT_BREAK_MAX,
   MONSTER_LUST_ACT_MAGNITUDE,
   MONSTER_LUST_ACT_REGEN,
   MONSTER_SPECIAL_LUST_COST,
@@ -80,6 +82,7 @@ export interface BattleState {
   turnIndex: number;
   activeActorId: string | null;
   playerActionUsed: boolean;
+  limitBreak: number;
   violation: BattleViolation | null;
   outcome: BattleOutcome | null;
 }
@@ -159,6 +162,7 @@ export function createBattle(
     turnIndex: 0,
     activeActorId: null,
     playerActionUsed: false,
+    limitBreak: 0,
     violation: null,
     outcome: null,
   };
@@ -704,6 +708,7 @@ export class BattleSim {
       lustMagnitude?: number;
       magicMagnitude?: number;
       durationTicks?: number;
+      limitDamage?: number;
     }> = {},
   ): void {
     if (battle.outcome !== null) {
@@ -731,8 +736,11 @@ export class BattleSim {
     ) {
       throw new Error('Commanded acts must target a living invader.');
     }
-    if (act !== 'attack' && act !== 'magic' && act !== 'special' && act !== 'lust') {
+    if (act !== 'attack' && act !== 'magic' && act !== 'special' && act !== 'lust' && act !== 'limit') {
       throw new TypeError('Unknown commanded act.');
+    }
+    if (act === 'limit' && battle.limitBreak < MONSTER_LIMIT_BREAK_MAX) {
+      throw new Error('The Limit Break is not ready.');
     }
     if (act === 'special') {
       const cost = options.specialLustCost ?? MONSTER_SPECIAL_LUST_COST;
@@ -817,6 +825,18 @@ export class BattleSim {
           lustSpent: cost,
         });
       }
+    } else if (act === 'limit') {
+      const lordDamage = Math.max(0, options.limitDamage ?? 0);
+      const magnitude = resistanceAdjusted(actor.attack + lordDamage, target.resistances.damage);
+      const previousHp = target.hp;
+      this.damageInvader(battle, target, magnitude);
+      this.emit('MONSTER_COMMAND', {
+        actorId,
+        targetId,
+        act,
+        damage: previousHp - target.hp,
+        lordDamage,
+      });
     } else {
       const magnitude = options.lustMagnitude ?? MONSTER_LUST_ACT_MAGNITUDE;
       const application = this.applyLust(battle, actor, target, magnitude);
@@ -829,6 +849,14 @@ export class BattleSim {
         lust: application.applied,
         lustRegained: regen,
       });
+    }
+    if (act === 'limit') {
+      battle.limitBreak = 0;
+    } else {
+      battle.limitBreak = Math.min(
+        MONSTER_LIMIT_BREAK_MAX,
+        battle.limitBreak + MONSTER_LIMIT_BREAK_ACT_GAINS[act],
+      );
     }
     this.evaluate(battle);
   }

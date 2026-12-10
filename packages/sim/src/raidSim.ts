@@ -390,6 +390,7 @@ export class RaidSim {
       lustMagnitude?: number;
       magicMagnitude?: number;
       durationTicks?: number;
+      limitDamage?: number;
     }> = {},
   ): void {
     if (raid.complete) {

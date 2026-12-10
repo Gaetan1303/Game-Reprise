@@ -166,7 +166,8 @@ export function applyBattleCommand(state: GameState, payload: Readonly<Record<st
     act !== 'attack' &&
     act !== 'magic' &&
     act !== 'special' &&
-    act !== 'lust'
+    act !== 'lust' &&
+    act !== 'limit'
   ) {
     throw new TypeError('Unknown commanded act.');
   }
@@ -187,6 +188,7 @@ export function applyBattleCommand(state: GameState, payload: Readonly<Record<st
   active.sim.commandAct(state.dungeon, active.raid, actorId, targetId, act, {
     specialEffect: familyDef.specialEffect,
     specialLustCost: familyDef.specialLustCost,
+    ...(act === 'limit' ? { limitDamage: shadowStrikeDamage(state) } : {}),
   });
   state.raidEvents.set(active.id, [...active.world.events]);
   state.dungeon.version += 1;
