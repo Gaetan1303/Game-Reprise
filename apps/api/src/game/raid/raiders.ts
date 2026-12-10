@@ -135,6 +135,7 @@ export function finishCurrentRaider(state: GameState, active: ActiveRaid): void 
     const raider = active.raid.raider;
     const capturedByLust = raider.lust >= raider.maxLust;
     if (capturedByLust) {
+      active.raid.captureCause = 'lust';
       active.domination = Domination.forRaider({
         id: raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
         name: raider.name ?? `Raider ${active.raiderIndex + 1}`,
