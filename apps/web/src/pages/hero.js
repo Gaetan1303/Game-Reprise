@@ -1,3 +1,4 @@
+import { soulTabs } from '../ui/soul-sheet.js';
 import { renderStatGrid } from '../ui/stat-grid.js';
 import { renderEquipmentSheet } from '../ui/equipment-card.js';
 import { renderProfileTabs } from '../ui/profile-tabs.js';
@@ -29,16 +30,6 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     nameInput.required = true;
     nameLabel.append(nameInput);
     card.append(nameLabel);
-    const classLabel = createElement('label', 'field-label', 'Class');
-    const classSelect = createElement('select', 'text-input');
-    for (const heroClass of hero.classes) {
-      const option = createElement('option', undefined, heroClass.title);
-      option.value = heroClass.id;
-      option.selected = heroClass.id === hero.classId;
-      classSelect.append(option);
-    }
-    classLabel.append(classSelect);
-    card.append(classLabel);
     let uploadedPortraitDataUrl;
     const portraitLabel = createElement('label', 'field-label', 'Upload portrait');
     const portraitInput = createElement('input', 'text-input');
@@ -78,7 +69,6 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
       try {
         await post(`/dungeons/${DUNGEON_ID}/actions/set-hero`, {
           name: nameInput.value,
-          classId: classSelect.value,
           ...(uploadedPortraitDataUrl === undefined
             ? {}
             : { portraitDataUrl: uploadedPortraitDataUrl }),
@@ -89,13 +79,6 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
         showToast(error instanceof Error ? error.message : 'Could not update character.', 'error');
       } finally {
         saveButton.disabled = false;
-      }
-    });
-    classSelect.addEventListener('change', () => {
-      const heroClass = hero.classes.find((candidate) => candidate.id === classSelect.value);
-      if (heroClass !== undefined) {
-        passiveTitle.textContent = heroClass.passiveTitle;
-        passiveDescription.textContent = heroClass.passiveDescription;
       }
     });
     card.append(passiveTitle, passiveDescription, saveButton);
@@ -120,7 +103,10 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
       hero.skillPoints > 0 ? `${hero.skillPoints} Skill Points available` : 'No Skill Points available',
     ));
     const skillGrid = createElement('div', 'spellbook-grid');
-    for (const skill of hero.skills) {
+    for (const tree of ['Gestion','Combat','Exploration']) {
+      const branch = createElement('section','info-card');
+      branch.append(createElement('h3',undefined,tree));
+      for (const skill of hero.skills.filter(item=>item.tree === tree)) {
       const skillCard = createElement('article', 'spell-card skill-card');
       skillCard.append(createArtwork(
         skill.image,
@@ -142,7 +128,9 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
         actions.append(createDungeonAction(action));
       }
       skillCard.append(actions);
-      skillGrid.append(skillCard);
+        branch.append(skillCard);
+      }
+      skillGrid.append(branch);
     }
     skillsSection.append(skillGrid);
 
@@ -150,7 +138,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     const equipmentSection = renderEquipmentSheet({
       name: hero.name,
       portrait: portraitUrl,
-      items: hero.equipment.map(item => ({ ...item, detail: classTitleFor(hero, item.classId) })),
+      items: hero.equipment.map(item => ({ ...item, detail: 'Équipement du domaine' })),
     }, createDungeonAction);
 
 
@@ -168,9 +156,19 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     portraitSection.append(portraitGrid);
     const sheet = createElement('div', 'character-sheet hero-sheet');
     const identity = createElement('aside', 'sheet-identity');
-    identity.append(createElement('p', 'eyebrow', classTitleFor(hero, hero.classId)),
-      createElement('h3', 'raider-name', hero.name), portraitPreview, renderPlayerResources(dungeon), progression);
+    const appearance = createElement('div','soul-portrait');
+    appearance.dataset.condition = hero.soul.fragmentation ? 'fragmented' : hero.soul.mutations.length ? 'altered' : 'stable';
+    appearance.append(portraitPreview);
+    identity.append(createElement('p', 'eyebrow', hero.classTitle),
+      createElement('h3', 'raider-name', hero.name), appearance, renderPlayerResources(dungeon), progression,
+      createElement('p', undefined, `Cohérence ${hero.soul.coherence}/100 · Charge ${hero.soul.load}/${hero.soul.capacity}`));
     sheet.append(identity, renderProfileTabs('Character sections', [
+      ...soulTabs(dungeon, async payload => {
+        try {
+          await post(`/dungeons/${DUNGEON_ID}/actions/soul-action`, payload);
+          await refresh();
+        } catch (error) { showToast(error.message, 'error'); }
+      }),
       ['Character', card], ['Stats', statsSection], ['Skills', skillsSection],
       ['Equipment', equipmentSection], ['Portrait', portraitSection],
     ], selection));

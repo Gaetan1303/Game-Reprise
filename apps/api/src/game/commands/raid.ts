@@ -1,3 +1,4 @@
+import { gainMastery, pathOf } from '../soul/architecture.js';
 import { raiderActImage } from '../raid/images.js';
 import type { GameState } from '../state/types.js';
 import { finishCurrentRaider } from '../raid/raiders.js';
@@ -33,7 +34,11 @@ export function advanceRaid(state: GameState) {
   if (active.raid.battle !== null || active.raid.trapEncounter !== null) {
     throw new Error('Resolve the current encounter before advancing.');
   }
+  const before = active.world.events.length;
   active.sim.step(state.dungeon, active.raid);
+  if ((active.raid.trapMultiplier ?? 1) > 1 && active.world.events.slice(before).some(e=>e.type === 'TRAP_TRIGGERED')) {
+    gainMastery(state.player.soul,'laws',5);
+  }
   active.demonAlly = active.raid.demonAlly;
   state.pendingDemon = active.demonAlly;
   state.raidEvents.set(active.id, [...active.world.events]);
@@ -58,6 +63,7 @@ export function castRaidSpell(state: GameState, spellId: unknown) {
   if (active === null || active.complete) {
     throw new Error('There is no active raid to cast a spell in.');
   }
+  if (active.raid.lordAway) throw new Error('You est occupé au Sanctuaire.');
   if (active.raid.playerActionUsed) {
     throw new Error('You have already taken a bonus action this round.');
   }
@@ -68,6 +74,7 @@ export function castRaidSpell(state: GameState, spellId: unknown) {
   if (spell === undefined) {
     throw new Error(`Unknown raid spell "${spellId}".`);
   }
+  if (spell.tags.includes('soul') && !(active.raid.trapEncounter ? state.player.soul.trapPrepared : state.player.soul.prepared).includes(spell.id)) throw new Error('Pouvoir non préparé dans ce contexte.');
   if (spell.manaSteal !== undefined && (active.raid.raider.mana ?? 0) <= 0) {
     throw new Error('The raider has no Mana left to steal.');
   }
@@ -88,7 +95,10 @@ export function castRaidSpell(state: GameState, spellId: unknown) {
     magnitudeBonusPercent: spellMagnitudeBonusPercent(state, spellId),
     manaStealLimit,
   });
-  const manaStolen = Math.max(0, raiderManaBefore - (active.raid.raider.mana ?? 0));
+  if (spell.tags.includes('soul') && (spell.effect !== 'control' && spell.effect !== 'debuff' || active.raid.raider.resistances.control < 100)) {
+    gainMastery(state.player.soul, pathOf(spell.id), 5);
+  }
+  const manaStolen = spell.manaSteal ? Math.max(0, raiderManaBefore - (active.raid.raider.mana ?? 0)) : 0;
   const spellResult = { manaStolen, lustGained: active.raid.raider.lust - lustBefore };
   state.player.mana = Math.min(10, manaAfterCost + manaStolen);
   state.dungeon.version += 1;
@@ -101,6 +111,7 @@ export function shadowStrike(state: GameState) {
   if (active === null || active.complete) {
     throw new Error('There is no active raid for a shadow strike.');
   }
+  if (active.raid.lordAway) throw new Error('You est occupé au Sanctuaire.');
   if (active.raid.playerActionUsed) {
     throw new Error('You have already taken a bonus action this round.');
   }
@@ -122,7 +133,9 @@ export function resolveBattleEndTurn(state: GameState) {
   if (active === null || active.complete) {
     throw new Error('There is no active invasion.');
   }
+  const before = active.world.events.length;
   active.sim.endTurn(state.dungeon, active.raid);
+  if ((active.raid.trapMultiplier ?? 1)>1 && active.world.events.slice(before).some(e=>e.type==='TRAP_TRIGGERED')) gainMastery(state.player.soul,'laws',5);
   active.demonAlly = active.raid.demonAlly;
   state.pendingDemon = active.demonAlly;
   state.raidEvents.set(active.id, [...active.world.events]);
@@ -136,6 +149,7 @@ export function applyBattleCommand(state: GameState, payload: Readonly<Record<st
   if (active === null || active.complete) {
     throw new Error('There is no active invasion.');
   }
+  if (active.raid.lordAway) throw new Error('You est occupé au Sanctuaire.');
   const actorId = payload.actorId;
   const targetId = payload.targetId;
   if (typeof actorId !== 'string' || typeof targetId !== 'string') {

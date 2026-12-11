@@ -1,5 +1,3 @@
-export type HeroClassFilter = 'any' | 'warden' | 'arcanist' | 'tactician';
-
 export interface SkillEffects {
   upkeepDiscountPercent?: number;
   manaPerNight?: number;
@@ -15,7 +13,7 @@ export interface SkillDef {
   title: string;
   description: string;
   image: string;
-  classId: HeroClassFilter;
+  tree: 'Gestion' | 'Combat' | 'Exploration';
   requiredLevel: number;
   maxRank: number;
   effects: SkillEffects;
@@ -27,7 +25,7 @@ export const skills: readonly SkillDef[] = [
     title: 'Iron Logistics',
     description: 'Reduce daily upkeep by 3% per rank.',
     image: '/images/icons/maintenance_icon.webp',
-    classId: 'any',
+    tree: 'Gestion',
     requiredLevel: 2,
     maxRank: 3,
     effects: { upkeepDiscountPercent: 3 },
@@ -37,7 +35,7 @@ export const skills: readonly SkillDef[] = [
     title: "Hunter's Instinct",
     description: 'Gain 10% more experience from captures per rank.',
     image: '/images/icons/hunter_icon.webp',
-    classId: 'any',
+    tree: 'Exploration',
     requiredLevel: 2,
     maxRank: 3,
     effects: { captureExperienceBonusPercent: 10 },
@@ -47,7 +45,7 @@ export const skills: readonly SkillDef[] = [
     title: 'Mana Wellspring',
     description: 'Restore 1 additional Mana after each night per rank.',
     image: '/images/icons/spell_icon.webp',
-    classId: 'arcanist',
+    tree: 'Combat',
     requiredLevel: 3,
     maxRank: 2,
     effects: { manaPerNight: 1 },
@@ -57,7 +55,7 @@ export const skills: readonly SkillDef[] = [
     title: 'Deep Focus',
     description: 'Restore 1 additional Energy after each night per rank.',
     image: '/images/icons/perception.webp',
-    classId: 'tactician',
+    tree: 'Combat',
     requiredLevel: 3,
     maxRank: 2,
     effects: { energyPerNight: 1 },
@@ -67,7 +65,7 @@ export const skills: readonly SkillDef[] = [
     title: 'Stern Command',
     description: 'Gain 15% more experience from captures per rank.',
     image: '/images/icons/heroic.webp',
-    classId: 'warden',
+    tree: 'Gestion',
     requiredLevel: 4,
     maxRank: 2,
     effects: { captureExperienceBonusPercent: 15 },
@@ -77,7 +75,7 @@ export const skills: readonly SkillDef[] = [
     title: 'Arcane Breadth',
     description: 'Prepare 1 additional spell before raids.',
     image: '/images/icons/spell_icon.webp',
-    classId: 'arcanist',
+    tree: 'Combat',
     requiredLevel: 4,
     maxRank: 1,
     effects: { preparedSpellSlots: 1 },
@@ -87,7 +85,7 @@ export const skills: readonly SkillDef[] = [
     title: 'Shadow Resonance',
     description: 'Spells cast during raids are 15% stronger per rank.',
     image: '/images/icons/intelligence_icon.webp',
-    classId: 'arcanist',
+    tree: 'Combat',
     requiredLevel: 5,
     maxRank: 3,
     effects: { spellMagnitudePercent: 15 },
@@ -97,7 +95,7 @@ export const skills: readonly SkillDef[] = [
     title: 'Dungeon Taskmaster',
     description: 'Restore 1 additional Energy after each night per rank.',
     image: '/images/icons/strength_icon.webp',
-    classId: 'warden',
+    tree: 'Gestion',
     requiredLevel: 6,
     maxRank: 2,
     effects: { energyPerNight: 1 },
@@ -107,7 +105,7 @@ export const skills: readonly SkillDef[] = [
     title: 'Weapon Mastery',
     description: 'Shadow Strike deals 5% more damage per rank.',
     image: '/images/icons/warrior_icon.webp',
-    classId: 'warden',
+    tree: 'Combat',
     requiredLevel: 3,
     maxRank: 3,
     effects: { shadowStrikeDamagePercent: 5 },
@@ -117,7 +115,7 @@ export const skills: readonly SkillDef[] = [
     title: 'Arcane Insight',
     description: 'Spells are 10% stronger per rank.',
     image: '/images/icons/intelligence_icon.webp',
-    classId: 'arcanist',
+    tree: 'Combat',
     requiredLevel: 4,
     maxRank: 2,
     effects: { spellMagnitudePercent: 10 },
@@ -127,7 +125,7 @@ export const skills: readonly SkillDef[] = [
     title: 'Battlefield Commander',
     description: 'Gain 10% more experience from captures per rank.',
     image: '/images/icons/heroic.webp',
-    classId: 'tactician',
+    tree: 'Exploration',
     requiredLevel: 3,
     maxRank: 2,
     effects: { captureExperienceBonusPercent: 10 },

@@ -17,7 +17,7 @@ function startReadyGame(state: GameState): void {
   applyGlobalAction(state, 'set-difficulty', { difficulty: 'normal' });
   applyRoomAction(state, 'floor-1', 'place-trap', { occupantId: 'snare' });
   applyRoomAction(state, 'floor-2', 'place-monster', { occupantId: 'goblin-guard' });
-  applyGlobalAction(state, 'start-game');
+  applyGlobalAction(state, 'start-game', {signatureId:'blood.vital-trace'});
 }
 
 function readyState(): GameState {
@@ -381,4 +381,21 @@ describe('save and load', () => {
     saved.city = { ...saved.city, schemaVersion: 99 };
     expect(() => restoreSave(createGameState(), JSON.stringify(saved))).toThrowError(/city state/i);
   });
+});
+
+it('records a witnessed manifestation once and awards the third audience offer',()=>{
+  const state=readyState();
+  const soul=state.player.soul;
+  expect(soul.factionStanding).toEqual({});
+  for(let day=1;day<=3;day++){
+    state.day=day;
+    const payload=request({requestId:'voss-'+day,faction:'Voss'});
+    applyGlobalAction(state,'city-audience',payload);
+    applyGlobalAction(state,'city-audience',payload);
+    expect(soul.factionStanding.Voss).toBe(day);
+  }
+  expect(soul.fragments).toHaveLength(1);
+  expect(()=>applyGlobalAction(state,'city-audience',request({faction:'Voss'}))).toThrow();
+  const restored=restoreSave(createGameState(),exportSave(state));
+  expect(restored.player.soul.factionStanding).toEqual({Voss:3});
 });

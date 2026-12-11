@@ -1,3 +1,4 @@
+import { soulSpells } from '../../content/src/soulSpells.js';
 import { describe, expect, it } from 'vitest';
 import { spells } from '../../content/src/spells.js';
 import {
@@ -531,4 +532,15 @@ describe('BattleSim', () => {
       ),
     ).toHaveLength(1);
   });
+});
+
+it('keeps a two-turn soul effect through intervening monster activations',()=>{
+  const {sim,battle}=setup([raiderSeed(),monsterSeed(),allySeed()]);
+  const mark=soulSpells.find(spell=>spell.id==='blood.crimson-mark')!;
+  sim.castSpell(battle,mark);
+  const target=sim.raider(battle)!;
+  sim.endTurn(battle);
+  expect(target.statuses.find(s=>s.id==='marked')?.remainingLordTurns).toBe(1);
+  sim.endTurn(battle);
+  expect(target.statuses.some(s=>s.id==='marked')).toBe(false);
 });

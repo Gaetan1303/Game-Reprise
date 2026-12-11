@@ -11,14 +11,14 @@ import type { DomainEvent } from '../../../../../packages/sim/src/world.js';
 import type { RaidReportDto } from '../../../../../packages/contracts/src/rooms.js';
 import type { DemonAlly } from '../../../../../packages/sim/src/raidSim.js';
 import type { CityState } from '../../../../../packages/domain/src/city.js';
-import { validateCityState } from '../../../../../packages/domain/src/city.js';
+import { CITY_CLOCK_OPEN_MINUTE, validateCityState } from '../../../../../packages/domain/src/city.js';
 import { isRecord, isInteger } from '../state/validation.js';
 import { decodeSaveValue } from './codec.js';
-import { HERO_CLASSES } from '../state/definitions.js';
+import { validateSoul, architectureLoad, capacity } from '../soul/architecture.js';
 
 export interface SaveSnapshot {
   format: 'game-reprise-save';
-  version: 1;
+  version: 1 | 2;
   dungeon: Dungeon;
   player: PlayerResources;
   day: number;
@@ -88,6 +88,12 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
   const value = decoded;
   const dungeon = value.dungeon;
   const player = value.player;
+  if (value.version===2 && isRecord(player) && isRecord(player.soul)) {
+    for (const [field,initial] of Object.entries({mutationHistory:[],ritual:null,sanctuaryLevel:1,factionStanding:{},lastAudienceDay:0})) {
+      if (!Object.hasOwn(player.soul,field)) player.soul[field]=initial;
+    }
+  }
+  const minute = (Number(value.day)-1)*1440 + (isRecord(value.city) ? Number(value.city.minuteOfDay) : CITY_CLOCK_OPEN_MINUTE);
   const validDungeon =
     isRecord(dungeon) &&
     typeof dungeon.id === 'string' &&
@@ -102,16 +108,16 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
   const validPlayer =
     isRecord(player) &&
     typeof player.name === 'string' &&
-    typeof player.classId === 'string' &&
-    HERO_CLASSES.some((heroClass) => heroClass.id === player.classId) &&
-    isInteger(player.level) &&
-    isInteger(player.experience) &&
+    (value.version === 1 ? player.soul === undefined && ['warden', 'arcanist', 'tactician'].includes(String(player.classId)) :
+      validateSoul(player.soul) && (architectureLoad(player.soul.active, player.soul.instanceMastery) <= capacity(Number(player.level)) + (player.soul.pactUntil !== null && player.soul.pactUntil>minute ? 20 : 0) || player.soul.debt !== null)) &&
+    isInteger(player.level) && player.level > 0 &&
+    isInteger(player.experience) && player.experience >= 0 &&
     isInteger(player.le) &&
     isInteger(player.energy) &&
-    isInteger(player.mana);
+    isInteger(player.mana) && player.mana >= 0 && Number(player.energy) >= 0 && Number(player.le) >= 0;
   if (
     value.format !== 'game-reprise-save' ||
-    value.version !== 1 ||
+    (value.version !== 1 && value.version !== 2) ||
     !validDungeon ||
     !validPlayer ||
     !isInteger(value.day) ||

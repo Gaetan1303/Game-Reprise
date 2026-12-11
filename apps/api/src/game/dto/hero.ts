@@ -1,7 +1,10 @@
+import { powerContext, slotLimits, fitsTrap } from '../../../../../packages/content/src/soulContexts.js';
+import { rankCosts, trainablePowers } from '../soul/progression.js';
+import { soulPaths, soulSignatures, soulPowers } from '../../../../../packages/content/src/soul.js';
+import { activeHybrids, mutations, levelCap, availablePowers, pathOf, capacity, architectureLoad } from '../soul/architecture.js';
 import type { GameState } from '../state/types.js';
 import type {
   HeroSkillDto,
-  HeroClassId,
   DungeonAction,
 } from '../../../../../packages/contracts/src/rooms.js';
 import {
@@ -11,12 +14,9 @@ import {
   equipment,
   portraits,
 } from '../../../../../packages/content/src/index.js';
-import { heroClassFor } from '../systems/hero.js';
 import { makeDungeonAction } from './actions.js';
 import {
   MAX_EQUIPPED_SKILLS,
-  HERO_CLASSES,
-  MAX_PLAYER_LEVEL,
   STAT_DEFINITIONS,
 } from '../state/definitions.js';
 import { AFFINITY_IDS } from '../../../../../packages/domain/src/stats.js';
@@ -30,20 +30,17 @@ function heroSkillDto(state: Pick<GameState, 'player'>, skillId: string): HeroSk
   const unlocked = rank >= 1;
   const equipped = state.player.equippedSkillIds.includes(skill.id);
   const levelOk = state.player.level >= skill.requiredLevel;
-  const classOk = skill.classId === 'any' || skill.classId === state.player.classId;
   const points = state.player.skillPoints;
   const lockReason = !levelOk
     ? `Requires level ${skill.requiredLevel}.`
-    : !classOk
-      ? `Requires the ${heroClassFor(skill.classId as HeroClassId).title} class.`
-      : '';
+    : '';
   const actions: DungeonAction[] = [];
   if (!unlocked) {
     actions.push(
       makeDungeonAction(
         'unlock-skill',
         'Unlock · 1 Skill Point',
-        levelOk && classOk && points >= 1,
+        levelOk && points >= 1,
         lockReason !== '' ? lockReason : 'No Skill Points available.',
         { skillId: skill.id },
       ),
@@ -66,10 +63,8 @@ function heroSkillDto(state: Pick<GameState, 'player'>, skillId: string): HeroSk
         : makeDungeonAction(
             'equip-skill',
             'Equip',
-            classOk && state.player.equippedSkillIds.length < MAX_EQUIPPED_SKILLS,
-            !classOk
-              ? `Requires the ${skill.classId === 'any' ? 'any class' : heroClassFor(skill.classId).title} class.`
-              : `Equip no more than ${MAX_EQUIPPED_SKILLS} skills.`,
+            state.player.equippedSkillIds.length < MAX_EQUIPPED_SKILLS,
+            `Equip no more than ${MAX_EQUIPPED_SKILLS} skills.`,
             { skillId: skill.id },
           ),
     );
@@ -79,7 +74,8 @@ function heroSkillDto(state: Pick<GameState, 'player'>, skillId: string): HeroSk
     title: skill.title,
     description: skill.description,
     image: skill.image,
-    classId: skill.classId,
+    tree: skill.tree,
+    classId: 'any',
     requiredLevel: skill.requiredLevel,
     rank,
     maxRank: skill.maxRank,
@@ -90,28 +86,36 @@ function heroSkillDto(state: Pick<GameState, 'player'>, skillId: string): HeroSk
 }
 
 export function heroDto(state: GameState) {
-  const selectedClass = HERO_CLASSES.find((heroClass) => heroClass.id === state.player.classId);
-  if (selectedClass === undefined) {
-    throw new Error(`Unknown hero class "${state.player.classId}".`);
-  }
+  const soul = state.player.soul;
+  const detailed = state.activeRaid === null;
+  const primary = soulPaths.find(path => soul.active.some(id => pathOf(id) === path.id));
   const selectedPortrait =
     state.player.portraitId !== null ? portraitById(state.player.portraitId) : undefined;
   return {
     name: state.player.name,
-    classId: selectedClass.id,
-    classTitle: selectedClass.title,
-    passiveTitle: selectedClass.passiveTitle,
-    passiveDescription: selectedClass.passiveDescription,
-    classes: HERO_CLASSES.map(({ id, title, passiveTitle, passiveDescription }) => ({
-      id,
-      title,
-      passiveTitle,
-      passiveDescription,
-    })),
+    classId: primary?.id ?? 'architect',
+    classTitle: (soul.title ? activeHybrids(soul).find(h=>h.id === soul.title)?.title : primary?.title) ?? "Architecte d’Âme",
+    passiveTitle: 'Cicatrice de Sang',
+    passiveDescription: primary?.branches ?? 'Premier Éveil en attente.',
+    soul: { origin: soul.origin, active: [...soul.active], assimilated: [...soul.assimilated], mastery: {...soul.mastery},
+      specialization: {...soul.specialization}, prepared: [...soul.prepared], learned: [...soul.learned],
+      fragments: [...soul.fragments], coherence: soul.coherence, presets: structuredClone(soul.presets),
+      report: soul.report, trapPrepared: [...soul.trapPrepared], limits:slotLimits,
+      contexts:Object.fromEntries(availablePowers(soul).map(p=>[p.id,powerContext(p.id)])),
+      trapEligible:availablePowers(soul).filter(p=>fitsTrap(p.id)).map(p=>p.id), analysis: soul.analysis && {...soul.analysis}, analyzed: [...soul.analyzed], quality:{...soul.quality},
+      sanctuaryLevel:soul.sanctuaryLevel, effectiveLoads:Object.fromEntries(soul.assimilated.map(id=>[id,architectureLoad([id],soul.instanceMastery)])), ritual: soul.ritual && {mode:soul.ritual.mode,due:soul.ritual.due},
+      instanceMastery:{...soul.instanceMastery}, resonance:[...soul.milestones], chapter:soul.chapter, pactUntil:soul.pactUntil, fragmentation:!!soul.debt,
+      mutationRecords:soul.mutations.map(id=>soul.knownMutations.includes(id)?soul.mutationHistory.find(entry=>entry.id===id && entry.removed===null) ?? null:null),
+      irreversible: soul.mutations.map(id=>soul.knownMutations.includes(id) && mutations.some(m=>m.id===id && m.permanent)),
+      mutations: soul.mutations.map(id=>soul.knownMutations.includes(id)?mutations.find(m=>m.id===id)?.title:'Altération inconnue'),
+      hybrids: activeHybrids(soul), hybridsSeen: [...soul.hybridsSeen], title:soul.title, operation: soul.operation && {kind:soul.operation.kind,signature: soul.operation.signature, due: soul.operation.due}, capacity: capacity(state.player.level), load: architectureLoad(soul.active, soul.instanceMastery),
+      rankCosts, trainable: detailed ? [...trainablePowers] : [], paths: detailed ? soulPaths : [], signatures: detailed ? soulSignatures : [], powers: detailed ? soulPowers.filter(p=>(p.rank==='I' || trainablePowers.has(p.id) || p.id.startsWith('hybrid.')) && (!p.id.startsWith('hybrid.') || activeHybrids(soul).some(h=>h.power===p.id))) : [], available: availablePowers(soul).map(p => p.id),
+      sanctuary: !!state.storyFlags.PROLOGUE_DONE, minute: state.city.minuteOfDay },
+    classes: soulPaths.map(p => ({id: p.id, title: p.title, passiveTitle: p.branches, passiveDescription: p.origin})),
     level: state.player.level,
     experience: state.player.experience,
     experienceToNextLevel:
-      state.player.level >= MAX_PLAYER_LEVEL
+      state.player.level >= levelCap(state.player.level, soul.chapter)
         ? 0
         : state.player.level * 100 - state.player.experience,
     statPoints: state.player.statPoints,
@@ -132,20 +136,19 @@ export function heroDto(state: GameState) {
     affinities: AFFINITY_IDS.map((id) => ({ id, value: state.player.affinities[id] })),
     skills: skills.map((skill) => heroSkillDto(state, skill.id)),
     equipment: equipment.map((item) => {
-      const compatible = item.classId === state.player.classId;
       const equipped = item.id === state.player.equippedEquipmentId;
       return {
         id: item.id,
         title: item.title,
         description: item.description,
         image: item.image,
-        classId: item.classId,
+        classId: 'any' as const,
         equipped,
         action: makeDungeonAction(
           equipped ? 'unequip-equipment' : 'equip-equipment',
           equipped ? 'Unequip' : 'Equip',
-          equipped || compatible,
-          `Requires the ${heroClassFor(item.classId).title} class.`,
+          true,
+          '',
           { equipmentId: item.id },
         ),
       };

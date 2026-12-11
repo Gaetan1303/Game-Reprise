@@ -2,12 +2,10 @@ import type { GameState, HeroStatId } from '../state/types.js';
 import {
   heroPreparedSpellLimit,
   skillAvailableForHero,
-  heroClassFor,
   spellRankFor,
 } from '../systems/hero.js';
 import { PRIMARY_STAT_IDS, PRIMARY_STAT_CREATION_MAX } from '../../../../../packages/domain/src/stats.js';
 import { skillById, equipmentById, portraitById, spells } from '../../../../../packages/content/src/index.js';
-import type { HeroClassId } from '../../../../../packages/contracts/src/rooms.js';
 import { MAX_EQUIPPED_SKILLS, MAX_SPELL_RANK, SPELL_UPGRADE_COST } from '../state/definitions.js';
 
 export function togglePreparedSpellCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
@@ -59,11 +57,7 @@ export function unlockSkillCommand(state: GameState, payload: Readonly<Record<st
       throw new Error('This skill is already unlocked.');
     }
     if (!skillAvailableForHero(state, skillId)) {
-      throw new Error(
-        skill.classId !== 'any' && skill.classId !== state.player.classId
-          ? `Requires the ${heroClassFor(skill.classId as HeroClassId).title} class.`
-          : `Requires level ${skill.requiredLevel}.`,
-      );
+      throw new Error(`Requires level ${skill.requiredLevel}.`);
     }
     if (state.player.skillPoints < 1) {
       throw new Error('No Skill Points are available. Level up to gain more.');
@@ -92,9 +86,6 @@ export function equipSkillCommand(state: Pick<GameState, 'player'>, payload: Rea
     throw new Error('Only unlocked skills can be equipped.');
   }
   if (actionId === 'equip-skill') {
-    if (skill.classId !== 'any' && skill.classId !== state.player.classId) {
-      throw new Error(`Requires the ${heroClassFor(skill.classId).title} class.`);
-    }
     if (state.player.equippedSkillIds.includes(skillId)) {
       throw new Error('This skill is already equipped.');
     }
@@ -114,9 +105,6 @@ export function equipEquipmentCommand(state: Pick<GameState, 'player'>, payload:
     throw new TypeError('Choose valid equipment.');
   }
   if (actionId === 'equip-equipment') {
-    if (item.classId !== state.player.classId) {
-      throw new Error(`Requires the ${heroClassFor(item.classId).title} class.`);
-    }
     state.player.equippedEquipmentId = item.id;
   } else {
     if (state.player.equippedEquipmentId !== item.id) {

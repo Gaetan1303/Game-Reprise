@@ -75,3 +75,16 @@ main.app-shell { width: 100%; max-width: none; margin: 0; padding: 0 0 2rem; }
 
 .hero-equipment .raider-slot-card { grid-template-columns: auto minmax(0, 1fr); align-content: start; }
 .hero-equipment .raider-slot-card .action-wrap { grid-column: 1 / -1; }
+
+.soul-radial { position:relative; width:min(100%,42rem); aspect-ratio:1.35; margin:auto; background:radial-gradient(ellipse at center, #433246 0%, transparent 65%); }
+.soul-radial[hidden] { display:none; }
+.soul-map-core,.soul-map-node { position:absolute; transform:translate(-50%,-50%); text-align:center; }
+.soul-map-core { left:50%; top:50%; width:24%; font-family:var(--serif); color:var(--accent-gold); }
+.soul-map-node { width:26%; min-height:2.5rem; border:1px solid var(--border-default); border-radius:1rem; background:var(--bg-panel); color:var(--text-primary); font-size:clamp(.65rem,2vw,.95rem); overflow-wrap:anywhere; cursor:pointer; }
+.soul-map-node[data-active=true] { border-color:var(--accent-gold); }
+@media (max-width: 600px) { .soul-radial {aspect-ratio:.86;} }
+
+.soul-portrait { width: fit-content; max-width: 100%; border-radius: 50%; }
+.soul-portrait img { display: block; }
+.soul-portrait[data-condition="altered"] { outline: 3px double #b897d3; }
+.soul-portrait[data-condition="fragmented"] { outline: 3px dashed #ea8893; }

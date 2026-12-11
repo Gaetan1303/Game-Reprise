@@ -258,6 +258,7 @@ export type DungeonActionId =
   | 'city-adventure-choice'
   | 'city-abandon-adventure'
   | 'city-plant-chaos-seed'
+  | 'city-audience'
   | 'city-conquer'
   | 'city-govern';
 
@@ -439,7 +440,7 @@ export interface DungeonSummaryDto {
   };
 }
 
-export type HeroClassId = 'warden' | 'arcanist' | 'tactician';
+export type HeroClassId = 'architect' | 'blood' | 'beasts' | 'souls' | 'mind' | 'laws' | 'shadows' | 'surface' | 'void';
 
 export type HeroStatId = 'strength' | 'magic' | 'espionage' | 'craft' | 'diplomacy' | 'command';
 
@@ -452,6 +453,7 @@ export interface HeroStatDto {
 }
 
 export interface HeroSkillDto {
+  tree: 'Gestion' | 'Combat' | 'Exploration';
   id: string;
   title: string;
   description: string;
@@ -470,7 +472,7 @@ export interface HeroEquipmentDto {
   title: string;
   description: string;
   image: string;
-  classId: HeroClassId;
+  classId: 'any';
   equipped: boolean;
   action: DungeonAction;
 }
@@ -544,7 +546,8 @@ export interface RaidEventDto {
 export interface RaidStatusDto {
   id: string;
   magnitude: number;
-  remainingTicks: number;
+  remainingTicks?: number;
+  remainingLordTurns?: number;
 }
 
 export interface BattleActorDto {

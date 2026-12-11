@@ -145,6 +145,7 @@ export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId })
     'city-adventure-choice': (action) => postDungeonAction(action),
     'city-abandon-adventure': (action) => postDungeonAction(action),
     'city-plant-chaos-seed': (action) => postDungeonAction(action),
+    'city-audience': (action) => postDungeonAction(action),
     'city-conquer': (action) => postDungeonAction(action),
     'city-govern': (action) => postDungeonAction(action),
   });

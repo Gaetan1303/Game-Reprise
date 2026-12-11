@@ -1,3 +1,4 @@
+import { spellClock } from '../../../../../packages/content/src/spells.js';
 import type { GameState } from '../state/types.js';
 import type {
   BattleDto,
@@ -38,7 +39,7 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
       .map((status) => ({
         id: status.id,
         magnitude: status.magnitude,
-        remainingTicks: status.endsAt - active.world.tick,
+        ...(status.remainingLordTurns === undefined ? {remainingTicks:status.endsAt-active.world.tick} : {remainingLordTurns:status.remainingLordTurns}),
       })),
     initiative: actor.initiative,
   }));
@@ -61,8 +62,9 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
       ),
     );
     for (const spell of active.raid.spells) {
+      if (spell.tags.includes('soul') && !state.player.soul.prepared.includes(spell.id)) continue;
       const lastCastAt = active.raid.lastSpellAt.get(spell.id) ?? -spell.cooldownTicks;
-      const coolingDown = active.world.tick - lastCastAt < spell.cooldownTicks;
+      const coolingDown = spellClock(spell,active.world.tick,active.raid.lordTurn) - lastCastAt < spell.cooldownTicks;
       const defender = battle.actors.find(
         (actor) => actor.side === 'dungeon' && actor.hp > 0,
       );
@@ -72,13 +74,15 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
           (spell.effect === 'heal' && defender.hp >= defender.maxHp));
       const needsManaToSteal =
         spell.manaSteal !== undefined && (active.raid.raider.mana ?? 0) <= 0;
-      const enabled =
+      const noDispelTarget = spell.soulEffect === 'dispel' && !raider?.mana && !raider?.statuses.some(s=>s.id==='buff');
+      const needsPartner=spell.soulEffect==='linked' && battle.actors.filter(a=>a.side==='dungeon' && a.hp>0).length<2;
+      const enabled = !needsPartner && !noDispelTarget &&
         state.player.mana >= spell.manaCost &&
         !coolingDown &&
         canAct &&
         !needsDefender &&
         !needsManaToSteal;
-      const disabledReason =
+      const disabledReason = needsPartner ? 'Deux alliés vivants sont nécessaires.' : noDispelTarget ? 'Aucun effet dissipable.' :
         state.player.mana < spell.manaCost
           ? 'Not enough Mana.'
           : coolingDown
@@ -131,7 +135,7 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
     turnOrder: [...battle.turnOrder],
     turnIndex: battle.turnIndex,
     activeActorId: battle.activeActorId,
-    lord: { id: battle.lord.id, name: battle.lord.name },
+    lord: active.raid.lordAway ? null : { id: battle.lord.id, name: battle.lord.name },
     actors,
     playerActionUsed: battle.playerActionUsed,
     violation: battle.violation === null ? null : { ...battle.violation, image: raiderActImage(active, act) },

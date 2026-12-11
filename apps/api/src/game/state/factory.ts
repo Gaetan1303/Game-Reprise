@@ -1,3 +1,4 @@
+import { newSoul } from '../soul/architecture.js';
 import { type Room, type Slave, createDungeon } from '../../../../../packages/domain/src/models.js';
 import { createCityState } from '../../../../../packages/domain/src/city.js';
 import type { GameState, RoomSlot, DungeonFloorSlot, GameServices } from './types.js';
@@ -149,7 +150,7 @@ export function createGameState(): GameState {
     dungeon,
     player: {
       name: 'Loki',
-      classId: 'warden',
+      soul: newSoul(),
       level: 1,
       experience: 0,
       le: 1,

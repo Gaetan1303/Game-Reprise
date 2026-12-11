@@ -69,7 +69,7 @@ function renderBattleActorCard(actor, activeActorId, imagePosition, roleLabel) {
       statuses.append(createElement(
         'span',
         'raid-status',
-        `${status.id} · ${status.remainingTicks} ticks`,
+        `${status.id} · ${status.remainingLordTurns === undefined ? status.remainingTicks+' ticks' : status.remainingLordTurns+' tours du héros'}`,
       ));
     }
     details.append(statuses);

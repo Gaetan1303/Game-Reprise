@@ -1,3 +1,4 @@
+import { audienceFactions, explorationMinutes } from '../soul/context.js';
 import type { GameState } from '../state/types.js';
 import type {
   CityActionControlDto,
@@ -65,7 +66,7 @@ function cityResourceSummary(state: GameState): { mana: number; energy: number; 
 }
 
 export function cityExploreAction(state: GameState, city: CityState) {
-  const minutes = CITY_ACTION_MINUTES.explore;
+  const minutes = explorationMinutes(state);
   const timeOk = city.minuteOfDay + minutes <= CITY_CLOCK_CLOSE_MINUTE;
   const reasons: string[] = [];
   if (cityBlocked(city, state.day)) reasons.push('The guards closed the streets to you today.');
@@ -77,7 +78,7 @@ export function cityExploreAction(state: GameState, city: CityState) {
     reasons.length === 0,
     reasons[0],
     undefined,
-    '1 h',
+    formatCityDuration(minutes),
   );
 }
 
@@ -359,6 +360,12 @@ export function cityDto(state: GameState): CityDto {
   const actions = [
     cityExploreAction(state, city),
     ...cityInfiltrateActions(state, city),
+    ...audienceFactions(state).map(faction=>{
+      const reason = city.pendingEvent ? 'Terminez la rencontre.' : state.player.soul.lastAudienceDay === state.day ?
+        'Revenez demain.' : city.minuteOfDay+60>CITY_CLOCK_CLOSE_MINUTE ? 'La ville ferme avant la fin de l’audience.' : undefined;
+      const standing = state.player.soul.factionStanding[faction] ?? 0;
+      return action('city-audience',faction+' · manifester son Essence · réputation '+standing+'/100'+(standing===2?' · offre de fragment':''),!reason,reason,{faction},'1 h');
+    }),
     ...(governance === null
       ? [cityPlantSeedAction(state, city), cityConquerAction(state, city)]
       : governance.directives),

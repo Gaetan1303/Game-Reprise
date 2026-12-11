@@ -6,6 +6,7 @@ export interface SpellDef {
   cooldownTicks: number;
   manaCost: number;
   manaSteal?: number;
+  soulEffect?: 'marked' | 'roar' | 'shell' | 'slow' | 'mirage' | 'summon' | 'dispel' | 'linked';
   effect: 'damage' | 'heal' | 'lust' | 'control' | 'buff' | 'debuff';
   magnitude: number;
   durationTicks: number;
@@ -25,3 +26,7 @@ export const spells: readonly SpellDef[] = [
   { id: 'hypnosis', title: 'Hypnosis', image: '/images/spells/hypnosis/pic.webp', tags: ['control', 'mind'], cooldownTicks: 5, manaCost: 2, effect: 'control', magnitude: 1, durationTicks: 3, requiredLevel: 3 },
   { id: 'shatter', title: 'Shatter', image: '/images/spells/shatter/pic.webp', tags: ['debuff', 'arcane'], cooldownTicks: 4, manaCost: 2, effect: 'debuff', magnitude: 0.65, durationTicks: 3, requiredLevel: 4 },
 ];
+
+export function spellClock(spell: SpellDef, worldTick: number, lordTurn: number): number {
+  return spell.tags.includes('soul') ? lordTurn : worldTick;
+}

@@ -1,3 +1,4 @@
+import { pendingAtInvasion } from '../soul/sanctuary.js';
 import type { GameState } from '../state/types.js';
 import { RESEARCH_LEVEL_COSTS, MAX_RESEARCH_LEVEL } from '../state/definitions.js';
 import { makeDungeonAction } from './actions.js';
@@ -153,7 +154,10 @@ export function dungeonDto(state: GameState) {
       'The Slave Market has new slaves and classes available.',
       'The Quest Board in the Adventurers’ Guild has new postings.',
     ],
-    actions,
+    actions: actions.flatMap(a=> a.id === 'end-day' && pendingAtInvasion(state) ? [
+      {...a,label:'Suspendre le rituel · −2 cohérence et défendre',payload:{ritual:'interrupt'}},
+      {...a,label:'Poursuivre le rituel · défense sans You',payload:{ritual:'continue'}},
+    ] : [a]),
     navigation,
   };
 }

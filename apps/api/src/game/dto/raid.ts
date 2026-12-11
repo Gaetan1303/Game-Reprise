@@ -1,3 +1,4 @@
+import { spellClock } from '../../../../../packages/content/src/spells.js';
 import { Lust } from '../../../../../packages/lust/src/stages.js';
 import type { GameState } from '../state/types.js';
 import type { RaidViewDto, DungeonAction } from '../../../../../packages/contracts/src/rooms.js';
@@ -159,7 +160,7 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
   const lordActive =
     active.raid.battle === null ||
     active.raid.battle.activeActorId === active.raid.battle.lord.id;
-  const canTakeBonusAction = !active.raid.playerActionUsed && lordActive;
+  const canTakeBonusAction = !active.raid.lordAway && !active.raid.playerActionUsed && lordActive;
   const hasRoom = room !== undefined;
   const encounterActive = active.raid.battle !== null || active.raid.trapEncounter !== null;
   const actions = [
@@ -184,8 +185,10 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
     ),
   );
   for (const spell of active.raid.spells) {
+    if (spell.tags.includes('soul') && !(active.raid.trapEncounter ? state.player.soul.trapPrepared : state.player.soul.prepared).includes(spell.id)) continue;
     const lastCastAt = active.raid.lastSpellAt.get(spell.id) ?? -spell.cooldownTicks;
-    const coolingDown = active.world.tick - lastCastAt < spell.cooldownTicks;
+    const clock = spellClock(spell,active.world.tick,active.raid.lordTurn);
+    const coolingDown = clock - lastCastAt < spell.cooldownTicks;
     const battleDefender = active.raid.battle?.actors.find(
       (actor) => actor.side === 'dungeon' && actor.hp > 0,
     );
@@ -197,16 +200,20 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
         : (monster?.kind !== 'monster' ||
           (spell.effect === 'heal' &&
             monster.hp >= (monsters.find((definition) => definition.id === monster.monsterId)?.hp ?? 0))));
+    const battleOnly = active.raid.trapEncounter !== null && (spell.soulEffect === 'dispel' || spell.soulEffect === 'mirage');
     const needsManaToSteal =
       spell.manaSteal !== undefined && (active.raid.raider.mana ?? 0) <= 0;
+    const noDispelTarget = spell.soulEffect === 'dispel' && !active.raid.raider.mana &&
+      !active.raid.raider.statuses.some(status => status.id === 'buff' && status.endsAt > active.world.tick);
+    const needsPartner = spell.soulEffect==='linked' && (active.raid.battle?.actors.filter(a=>a.side==='dungeon' && a.hp>0).length ?? 0)<2;
     const enabled =
-      encounterActive && room !== undefined &&
+      !needsPartner && !noDispelTarget && !battleOnly && encounterActive && room !== undefined &&
       state.player.mana >= spell.manaCost &&
       !coolingDown &&
       canTakeBonusAction &&
       !needsMonster &&
       !needsManaToSteal;
-    const disabledReason =
+    const disabledReason = needsPartner ? 'Deux alliés vivants sont nécessaires.' : noDispelTarget ? 'Aucun effet ou Mana à dissiper.' : battleOnly ? 'Ce pouvoir exige un combat de monstres.' :
       room === undefined
         ? 'Advance the raiders into a room first.'
         : state.player.mana < spell.manaCost

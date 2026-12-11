@@ -1,5 +1,6 @@
+import { newSoul } from '../soul/architecture.js';
 import { isRecord, isInteger } from '../state/validation.js';
-import { characterStats, equipmentById, portraitById } from '../../../../../packages/content/src/index.js';
+import { characterStats, equipmentById, portraitById, skillById } from '../../../../../packages/content/src/index.js';
 import type { Slave } from '../../../../../packages/domain/src/models.js';
 import type { PlayerResources } from '../state/types.js';
 import { isManagedPortraitUrl, isCustomPortraitDataUrl } from '../state/portraits.js';
@@ -48,8 +49,18 @@ export function normalizeSlave(slave: Slave): Slave {
 }
 
 export function normalizePlayer(value: PlayerResources): PlayerResources {
-  const skills = isRankRecord(value.skills) ? value.skills : {};
+  const source = isRankRecord(value.skills) ? value.skills : {};
+  const skills: Record<string,number> = {};
+  let refund = 0;
+  for (const [id,rank] of Object.entries(source)) {
+    const talent = skillById(id);
+    if (!talent && value.soul) throw new Error('Talent de sauvegarde inconnu : '+id);
+    const retained = talent ? Math.min(rank,talent.maxRank) : 0;
+    if (retained) skills[id] = retained;
+    refund += rank - retained;
+  }
   const { customPortraitDataUrl: legacyPortrait, ...player } = value;
+  delete (player as Record<string, unknown>).classId;
   const customPortraitUrl = value.customPortraitUrl ?? legacyPortrait ?? null;
   if (
     customPortraitUrl !== null &&
@@ -60,11 +71,12 @@ export function normalizePlayer(value: PlayerResources): PlayerResources {
   }
   return {
     ...player,
+    soul: value.soul ?? newSoul(),
     // v1 saves used might/cunning/arcane. The normalizers perform the idempotent mapping.
     stats: normalizePrimaryStats(value.stats),
     affinities: normalizeAffinities(value.affinities),
     statPoints: isInteger(value.statPoints) && value.statPoints >= 0 ? value.statPoints : 0,
-    skillPoints: isInteger(value.skillPoints) && value.skillPoints >= 0 ? value.skillPoints : 0,
+    skillPoints: (isInteger(value.skillPoints) && value.skillPoints >= 0 ? value.skillPoints : 0) + refund,
     skills,
     spellRanks: isRankRecord(value.spellRanks) ? value.spellRanks : {},
     equippedSkillIds: Array.isArray(value.equippedSkillIds)
@@ -74,7 +86,7 @@ export function normalizePlayer(value: PlayerResources): PlayerResources {
       : [],
     equippedEquipmentId:
         typeof value.equippedEquipmentId === 'string' &&
-        equipmentById(value.equippedEquipmentId)?.classId === value.classId
+        equipmentById(value.equippedEquipmentId) !== undefined
           ? value.equippedEquipmentId
           : null,
     portraitId:
