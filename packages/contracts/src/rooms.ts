@@ -459,6 +459,14 @@ export interface HeroSkillDto {
   description: string;
   image: string;
   classId: HeroClassId | 'any';
+  /** Branche de l'arbre général (Tronc, Pont, Couronnement ou clé de branche). */
+  branchLabel?: string;
+  /** Palier de maîtrise (I–V, Pont, Couronnement). */
+  tierLabel?: string;
+  /** Type de talent : passive, active, reaction ou knowledge. */
+  kindLabel?: string;
+  /** Coût en points généraux du prochain rang (1 si déjà au maximum). */
+  nextCost?: number;
   requiredLevel: number;
   rank: number;
   maxRank: number;

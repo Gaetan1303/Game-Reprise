@@ -53,6 +53,7 @@ export interface HeroBonus {
   spellMagnitudePercent: number;
   shadowStrikeDamagePercent: number;
   preparedSpellSlots: number;
+  materialsCapacityPercent: number;
 }
 
 export interface PlayerResources {

@@ -559,7 +559,9 @@ describe('character management', () => {
       .toBe('/images/icons/warrior_icon.webp');
     expect(hero.portraits.every((portrait) => portrait.url.startsWith('/images/icons/')))
       .toBe(true);
-    const lockedSkill = requireValue(hero.skills.find((skill) => skill.id === 'iron-logistics'));
+    const lockedSkill = requireValue(
+      hero.skills.find((skill) => skill.id === 'general.management.iron-logistics'),
+    );
     expect(lockedSkill).toMatchObject({
       unlocked: false,
       equipped: false,
@@ -567,6 +569,9 @@ describe('character management', () => {
       maxRank: 3,
       requiredLevel: 2,
       image: '/images/icons/maintenance_icon.webp',
+      branchLabel: 'Tronc',
+      tierLabel: 'Palier I',
+      nextCost: 1,
     });
     expect(lockedSkill.actions[0]).toMatchObject({
       id: 'unlock-skill',
@@ -608,38 +613,44 @@ describe('character management', () => {
   it('unlocks, improves and equips general skills with skill points', () => {
     const state = createGameState();
     startReadyGame(state);
-    expect(() => applyGlobalAction(state, 'unlock-skill', { skillId: 'mana-wellspring' })).toThrow(
-      'Requires level 3.',
-    );
-    expect(() => applyGlobalAction(state, 'unlock-skill', { skillId: 'iron-logistics' })).toThrow(
-      'Requires level 2.',
-    );
+    expect(() =>
+      applyGlobalAction(state, 'unlock-skill', { skillId: 'general.combat.mana-wellspring' }),
+    ).toThrow('Requires level 3.');
+    expect(() =>
+      applyGlobalAction(state, 'unlock-skill', { skillId: 'general.management.iron-logistics' }),
+    ).toThrow('Requires level 2.');
+    expect(() =>
+      applyGlobalAction(state, 'unlock-skill', { skillId: 'general.combat.cover' }),
+    ).toThrow('Requires a trunk talent of this tree.');
 
     state.player.level = 5;
     state.player.skillPoints = 5;
-    applyGlobalAction(state, 'unlock-skill', { skillId: 'mana-wellspring' });
-    expect(state.player.skills['mana-wellspring']).toBe(1);
-    applyGlobalAction(state, 'upgrade-skill', { skillId: 'mana-wellspring' });
-    expect(state.player.skills['mana-wellspring']).toBe(2);
+    applyGlobalAction(state, 'unlock-skill', { skillId: 'general.combat.mana-wellspring' });
+    expect(state.player.skills['general.combat.mana-wellspring']).toBe(1);
+    applyGlobalAction(state, 'upgrade-skill', { skillId: 'general.combat.mana-wellspring' });
+    expect(state.player.skills['general.combat.mana-wellspring']).toBe(2);
     expect(state.player.skillPoints).toBe(3);
-    expect(() => applyGlobalAction(state, 'upgrade-skill', { skillId: 'mana-wellspring' })).toThrow(
-      'This skill already reached its maximum rank.',
-    );
+    expect(() =>
+      applyGlobalAction(state, 'upgrade-skill', { skillId: 'general.combat.mana-wellspring' }),
+    ).toThrow('This skill already reached its maximum rank.');
 
-    applyGlobalAction(state, 'unlock-skill', { skillId: 'arcane-breadth' });
-    applyGlobalAction(state, 'unlock-skill', { skillId: 'shadow-resonance' });
-    applyGlobalAction(state, 'unlock-skill', { skillId: 'iron-logistics' });
-    applyGlobalAction(state, 'equip-skill', { skillId: 'mana-wellspring' });
-    applyGlobalAction(state, 'equip-skill', { skillId: 'arcane-breadth' });
-    applyGlobalAction(state, 'equip-skill', { skillId: 'shadow-resonance' });
+    applyGlobalAction(state, 'unlock-skill', { skillId: 'general.combat.weapon-mastery' });
+    applyGlobalAction(state, 'unlock-skill', { skillId: 'general.combat.deep-focus' });
+    applyGlobalAction(state, 'unlock-skill', { skillId: 'general.management.iron-logistics' });
+    applyGlobalAction(state, 'equip-skill', { skillId: 'general.combat.mana-wellspring' });
+    applyGlobalAction(state, 'equip-skill', { skillId: 'general.combat.weapon-mastery' });
+    applyGlobalAction(state, 'equip-skill', { skillId: 'general.combat.deep-focus' });
     expect(state.player.equippedSkillIds).toHaveLength(3);
-    expect(() => applyGlobalAction(state, 'equip-skill', { skillId: 'iron-logistics' })).toThrow(
-      'Equip no more than 3 skills.',
-    );
+    expect(() =>
+      applyGlobalAction(state, 'equip-skill', { skillId: 'general.management.iron-logistics' }),
+    ).toThrow('Equip no more than 3 skills.');
 
-    applyGlobalAction(state, 'unequip-skill', { skillId: 'arcane-breadth' });
-    expect(state.player.equippedSkillIds).toEqual(['mana-wellspring', 'shadow-resonance']);
-    applyGlobalAction(state, 'equip-skill', { skillId: 'arcane-breadth' });
+    applyGlobalAction(state, 'unequip-skill', { skillId: 'general.combat.weapon-mastery' });
+    expect(state.player.equippedSkillIds).toEqual([
+      'general.combat.mana-wellspring',
+      'general.combat.deep-focus',
+    ]);
+    applyGlobalAction(state, 'equip-skill', { skillId: 'general.combat.weapon-mastery' });
     expect(() => applyGlobalAction(state, 'equip-skill', { skillId: 'stern-command' })).toThrow(
       'Only unlocked skills can be equipped.',
     );
@@ -650,9 +661,9 @@ describe('character management', () => {
     startReadyGame(state);
     state.player.level = 3;
     state.player.skillPoints = 3;
-    applyGlobalAction(state, 'unlock-skill', { skillId: 'deep-focus' });
-    applyGlobalAction(state, 'upgrade-skill', { skillId: 'deep-focus' });
-    applyGlobalAction(state, 'equip-skill', { skillId: 'deep-focus' });
+    applyGlobalAction(state, 'unlock-skill', { skillId: 'general.combat.deep-focus' });
+    applyGlobalAction(state, 'upgrade-skill', { skillId: 'general.combat.deep-focus' });
+    applyGlobalAction(state, 'equip-skill', { skillId: 'general.combat.deep-focus' });
 
     resolveEndDay(state);
     finishActiveRaid(state);
@@ -662,11 +673,19 @@ describe('character management', () => {
     startReadyGame(captureState);
     captureState.player.level = 2;
     captureState.player.stats.espionage = 10;
-    captureState.player.skillPoints = 3;
-    applyGlobalAction(captureState, 'unlock-skill', { skillId: 'hunters-instinct' });
-    applyGlobalAction(captureState, 'upgrade-skill', { skillId: 'hunters-instinct' });
-    applyGlobalAction(captureState, 'upgrade-skill', { skillId: 'hunters-instinct' });
-    applyGlobalAction(captureState, 'equip-skill', { skillId: 'hunters-instinct' });
+    captureState.player.skillPoints = 4;
+    applyGlobalAction(captureState, 'unlock-skill', {
+      skillId: 'general.exploration.hunters-instinct',
+    });
+    applyGlobalAction(captureState, 'upgrade-skill', {
+      skillId: 'general.exploration.hunters-instinct',
+    });
+    applyGlobalAction(captureState, 'upgrade-skill', {
+      skillId: 'general.exploration.hunters-instinct',
+    });
+    applyGlobalAction(captureState, 'equip-skill', {
+      skillId: 'general.exploration.hunters-instinct',
+    });
     resolveEndDay(captureState);
     captureState.activeRaid!.raid.raider.hp = 0;
     applyGlobalAction(captureState, 'advance-raid');
@@ -793,11 +812,10 @@ describe('character management', () => {
     );
   });
 
-  it('extends prepared spell slots with the arcane-breadth skill', () => {
+  it('keeps the prepared spell limit at four spells', () => {
     const state = createGameState();
     startReadyGame(state);
     state.player.level = 4;
-    state.player.skillPoints = 1;
     state.knownSpellIds = new Set([
       'ember-bolt',
       'mending-light',
@@ -806,22 +824,83 @@ describe('character management', () => {
       'war-chant',
       'frailty',
     ]);
-    applyGlobalAction(state, 'unlock-skill', { skillId: 'arcane-breadth' });
-    applyGlobalAction(state, 'equip-skill', { skillId: 'arcane-breadth' });
     enterPlayerQuarters(state);
 
-    for (const spellId of ['siren-call', 'binding-word', 'war-chant']) {
+    for (const spellId of ['siren-call', 'binding-word']) {
       const entry = requireValue(
         amenityDetailDto(state).spellbook?.find((spell) => spell.id === spellId),
       );
       applyGlobalAction(state, entry.action.id, entry.action.payload);
     }
-    expect(state.preparedSpellIds.size).toBe(5);
-    const frailty = requireValue(
-      amenityDetailDto(state).spellbook?.find((spell) => spell.id === 'frailty'),
+    expect(state.preparedSpellIds.size).toBe(4);
+    const warChant = requireValue(
+      amenityDetailDto(state).spellbook?.find((spell) => spell.id === 'war-chant'),
     );
-    expect(frailty.action.enabled).toBe(false);
-    expect(frailty.action.disabledReason).toBe('Prepare no more than 5 spells.');
+    expect(warChant.action.enabled).toBe(false);
+    expect(warChant.action.disabledReason).toBe('Prepare no more than 4 spells.');
+  });
+
+  it('grants storage capacity through the inventory-audit talent', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.player.level = 2;
+    state.player.skillPoints = 3;
+    applyGlobalAction(state, 'unlock-skill', {
+      skillId: 'general.management.inventory-audit',
+    });
+    applyGlobalAction(state, 'upgrade-skill', {
+      skillId: 'general.management.inventory-audit',
+    });
+    applyGlobalAction(state, 'equip-skill', {
+      skillId: 'general.management.inventory-audit',
+    });
+    expect(dungeonDto(state).materialsCap).toBe(Math.round(120 * 1.1));
+  });
+
+  it('locks unwired talents behind their feature flag once prerequisites pass', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.player.level = 10;
+    state.player.skillPoints = 10;
+    expect(() =>
+      applyGlobalAction(state, 'unlock-skill', { skillId: 'general.management.research-method' }),
+    ).toThrow('Requires a trunk talent of this tree.');
+    state.player.skills['general.management.iron-logistics'] = 1;
+    expect(() =>
+      applyGlobalAction(state, 'unlock-skill', { skillId: 'general.management.research-method' }),
+    ).toThrow('Coming soon: research.');
+    expect(() =>
+      applyGlobalAction(state, 'unlock-skill', { skillId: 'general.management.duty-roster' }),
+    ).toThrow('Coming soon: staff assignments.');
+    state.player.level = 20;
+    expect(() =>
+      applyGlobalAction(state, 'unlock-skill', { skillId: 'general.management.estate-governor' }),
+    ).toThrow('Requires a tier V talent of this tree.');
+  });
+
+  it('migrates the six historical talents and refunds the retired ones once', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.player.level = 10;
+    state.player.skillPoints = 4;
+    state.player.skills = {
+      'iron-logistics': 3,
+      'dungeon-taskmaster': 2,
+      'weapon-mastery': 3,
+      'stern-command': 2,
+      'shadow-resonance': 3,
+    };
+    state.player.equippedSkillIds = ['weapon-mastery', 'stern-command'];
+
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(restored.player.skills).toEqual({
+      'general.management.iron-logistics': 3,
+      'general.management.taskmaster': 2,
+      'general.combat.weapon-mastery': 3,
+    });
+    expect(restored.player.equippedSkillIds).toEqual(['general.combat.weapon-mastery']);
+    expect(restored.player.skillPoints).toBe(9);
+    expect(restoreSave(restored, exportSave(restored)).player).toEqual(restored.player);
   });
 
   it('keeps character progression through a save round trip', () => {
@@ -833,8 +912,8 @@ describe('character management', () => {
     };
     state.player.statPoints = 2;
     state.player.skillPoints = 1;
-    state.player.skills = { 'iron-logistics': 2 };
-    state.player.equippedSkillIds = ['iron-logistics'];
+    state.player.skills = { 'general.management.iron-logistics': 2 };
+    state.player.equippedSkillIds = ['general.management.iron-logistics'];
     state.player.portraitId = 'warden';
     state.player.spellRanks = { 'ember-bolt': 2 };
 
@@ -843,8 +922,8 @@ describe('character management', () => {
       level: 5,
       statPoints: 2,
       skillPoints: 1,
-      skills: { 'iron-logistics': 2 },
-      equippedSkillIds: ['iron-logistics'],
+      skills: { 'general.management.iron-logistics': 2 },
+      equippedSkillIds: ['general.management.iron-logistics'],
       portraitId: 'warden',
       spellRanks: { 'ember-bolt': 2 },
     });

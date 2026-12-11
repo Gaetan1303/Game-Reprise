@@ -1,6 +1,13 @@
 import { newSoul } from '../soul/architecture.js';
 import { isRecord, isInteger } from '../state/validation.js';
-import { characterStats, equipmentById, portraitById, skillById } from '../../../../../packages/content/src/index.js';
+import {
+  RETIRED_LEGACY_IDS,
+  characterStats,
+  equipmentById,
+  portraitById,
+  resolveTalentId,
+  skillById,
+} from '../../../../../packages/content/src/index.js';
 import type { Slave } from '../../../../../packages/domain/src/models.js';
 import type { PlayerResources } from '../state/types.js';
 import { isManagedPortraitUrl, isCustomPortraitDataUrl } from '../state/portraits.js';
@@ -52,11 +59,21 @@ export function normalizePlayer(value: PlayerResources): PlayerResources {
   const source = isRankRecord(value.skills) ? value.skills : {};
   const skills: Record<string,number> = {};
   let refund = 0;
-  for (const [id,rank] of Object.entries(source)) {
-    const talent = skillById(id);
-    if (!talent && value.soul) throw new Error('Talent de sauvegarde inconnu : '+id);
-    const retained = talent ? Math.min(rank,talent.maxRank) : 0;
-    if (retained) skills[id] = retained;
+  for (const [legacyId,rank] of Object.entries(source)) {
+    const talentId = resolveTalentId(legacyId);
+    const talent = skillById(talentId);
+    if (!talent) {
+      if (RETIRED_LEGACY_IDS.includes(legacyId)) {
+        // Ancien talent retiré du catalogue : remboursement des rangs dépensés.
+        refund += rank;
+        continue;
+      }
+      if (value.soul) throw new Error('Talent de sauvegarde inconnu : '+legacyId);
+      refund += rank;
+      continue;
+    }
+    const retained = Math.min(rank,talent.maxRank);
+    if (retained) skills[talentId] = Math.max(skills[talentId] ?? 0, retained);
     refund += rank - retained;
   }
   const { customPortraitDataUrl: legacyPortrait, ...player } = value;
@@ -80,9 +97,13 @@ export function normalizePlayer(value: PlayerResources): PlayerResources {
     skills,
     spellRanks: isRankRecord(value.spellRanks) ? value.spellRanks : {},
     equippedSkillIds: Array.isArray(value.equippedSkillIds)
-      ? value.equippedSkillIds.filter(
-          (skillId) => typeof skillId === 'string' && (skills[skillId] ?? 0) >= 1,
-        )
+      ? [
+          ...new Set(
+            value.equippedSkillIds
+              .map((skillId) => (typeof skillId === 'string' ? resolveTalentId(skillId) : ''))
+              .filter((skillId) => (skills[skillId] ?? 0) >= 1),
+          ),
+        ]
       : [],
     equippedEquipmentId:
         typeof value.equippedEquipmentId === 'string' &&
