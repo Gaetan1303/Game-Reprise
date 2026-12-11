@@ -9,10 +9,37 @@ import { playerPortraitUrl, renderPlayerResources } from '../ui/player-summary.j
 export function createHeroView({ createDungeonAction, post, showToast, refresh }) {
   const selection = {};
 
+  function renderSpiritualWound(hero) {
+    const wound = createElement('section', 'spiritual-wound');
+    const load = hero.soul.load ?? 0;
+    const capacity = hero.soul.capacity ?? 0;
+    const coherence = hero.soul.coherence ?? 0;
+    const loadPercent = Math.min(100, capacity > 0 ? (load / capacity) * 100 : 0);
+    wound.innerHTML = `<div class="wound-label"><span class="eyebrow">Blessure spirituelle</span><strong>${load} / ${capacity}</strong></div>
+      <svg class="wound-svg" viewBox="0 0 520 150" role="img" aria-label="Blessure spirituelle fragmentée">
+        <defs><filter id="spiritual-wound-glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="spiritual-wound-gradient" x1="0" x2="1"><stop stop-color="#d47a65"/><stop offset=".45" stop-color="#a88bde"/><stop offset="1" stop-color="#71b9c9"/></linearGradient></defs>
+        <path class="wound-trace wound-trace-base" d="M18 88 78 54 125 82 182 34 232 74 280 43 327 94 382 52 438 72 502 48"/>
+        <path class="wound-trace wound-trace-glow" pathLength="1" d="M18 88 78 54 125 82 182 34 232 74 280 43 327 94 382 52 438 72 502 48"/>
+        <g class="wound-fragments"><path d="M78 54 66 25 91 45Z"/><path d="M182 34 172 8 198 30Z"/><path d="M327 94 318 127 342 101Z"/><path d="M438 72 449 105 462 78Z"/></g>
+        <circle class="wound-core" cx="280" cy="43" r="7"/><circle class="wound-core wound-core-secondary" cx="125" cy="82" r="4"/>
+      </svg>
+      <div class="wound-meter" role="progressbar" aria-label="Charge spirituelle" aria-valuenow="${load}" aria-valuemin="0" aria-valuemax="${capacity}"><span style="width:${loadPercent}%"></span></div>
+      <div class="wound-meta"><span>Charge utilisée</span><span>${Math.max(0, capacity - load)} libres · Cohérence ${coherence}/100</span></div>`;
+    return wound;
+  }
+
   function renderHeroPage(dungeon) {
     const hero = dungeon.hero;
-    const section = createElement('section', 'game-section');
-    section.append(createHeading('Character', `Level ${dungeon.level}`));
+    const section = createElement('section', 'game-section hero-page');
+    const profileHeader = createElement('header', 'profile-header');
+    const profilePortrait = createElement('img', 'profile-header-portrait');
+    profilePortrait.alt = `${hero.name} portrait`;
+    const profilePortraitUrl = playerPortraitUrl(hero);
+    if (profilePortraitUrl) profilePortrait.src = profilePortraitUrl;
+    const profileIdentity = createElement('div', 'profile-header-identity');
+    profileIdentity.append(createElement('span', 'eyebrow', 'Personnage / You'), createElement('h1', undefined, hero.name), createElement('p', undefined, `${hero.classTitle} · Niveau ${dungeon.level}`), createElement('small', 'muted', 'La blessure est le réceptacle des fragments de ton âme.'));
+    profileHeader.append(profilePortrait, profileIdentity, renderSpiritualWound(hero));
+    section.append(profileHeader, createElement('div', 'profile-notice', `Cohérence ${hero.soul.coherence}/100 · Charge spirituelle ${hero.soul.load}/${hero.soul.capacity}`));
     const card = createElement('article', 'hero-profile-card');
     const portraitPreview = createElement('img', 'hero-portrait-preview');
     portraitPreview.alt = `${hero.name} portrait`;

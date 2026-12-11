@@ -66,8 +66,8 @@ export function soulTabs(dungeon, submit) {
     }
     grimoire.append(row);
   }
-  const talents = createElement('section','hero-profile-card');
-  talents.append(createElement('h3',undefined,'Arbres de voie · '+dungeon.hero.skillPoints+' PG'));
+  const legacyTalents = createElement('section','hero-profile-card');
+  legacyTalents.append(createElement('h3',undefined,'Arbres de voie · '+dungeon.hero.skillPoints+' PG'));
   const map = createElement('div','soul-radial');
   const center = createElement('strong','soul-map-core','Architecte d’Âme');
   map.append(center);
@@ -77,7 +77,7 @@ export function soulTabs(dungeon, submit) {
     map.hidden=!map.hidden; toggle.setAttribute('aria-expanded',String(!map.hidden));
     toggle.textContent=map.hidden?'Afficher le graphe radial':'Afficher la liste';
   };
-  talents.append(toggle,map);
+  legacyTalents.append(toggle,map);
   for (const [index,path] of soul.paths.entries()) {
     const group = createElement('details','info-card');
     const mastery = soul.mastery[path.id] ?? 0;
@@ -101,8 +101,53 @@ export function soulTabs(dungeon, submit) {
     node.type='button'; node.dataset.active=String(group.open);
     node.onclick=()=>{group.open=true;group.querySelector('summary').focus();group.scrollIntoView({block:'nearest'});};
     map.append(node);
-    talents.append(group);
+    legacyTalents.append(group);
   }
+  const scar = createElement('section','scar-sheet');
+  const scarState = { pathIndex: Math.max(0, soul.paths.findIndex(path => soul.active.some(id => id.startsWith(path.id + '.')))), branchIndex: 0, selectedPower: null };
+  const familyColors = ['#d47a65','#71b9c9','#a88bde','#d5b577','#934965','#6ab88a','#c79a6a','#b37cff'];
+  const familyIcons = ['◇','◈','✧','⌘','◌','◒','⚙','∿'];
+  const detail = createElement('aside','scar-detail');
+  const deck = createElement('section','scar-deck');
+  const families = createElement('div','scar-families');
+  const general = createElement('aside','scar-general');
+
+  function showPower(power, path) {
+    scarState.selectedPower = power?.id ?? null;
+    detail.replaceChildren(createElement('div','eyebrow',power ? 'Compétence sélectionnée' : 'Voie sélectionnée'));
+    detail.append(createElement('div','scar-detail-sigil',familyIcons[scarState.pathIndex % familyIcons.length]));
+    detail.append(createElement('h3',undefined,power?.title ?? path.title), createElement('p','muted',power?.effect ?? path.origin));
+    if (!power) { detail.append(createElement('p','scar-detail-note','Sélectionnez un talent pour consulter ses effets, son rang et les conditions d’apprentissage.')); return; }
+    detail.append(createElement('hr'),createElement('small',undefined,`Rang ${power.rank} · ${soul.learned.includes(power.id) ? 'Appris' : 'À découvrir'}`));
+    detail.append(createElement('div','scar-effect scar-effect-current',`Effet actuel · Rang ${power.rank}`),createElement('p',undefined,power.effect));
+    if (power.rank !== 'I' && !soul.learned.includes(power.id) && soul.trainable.includes(power.id)) {
+      const cost=soul.rankCosts[power.rank]; const mastery=soul.mastery[path.id] ?? 0; const ps=soul.specialization[path.id] ?? 0;
+      const ready=power.rank!=='III' || (soul.analyzed.some(id=>id.startsWith(path.id+'.')) && soul.learned.some(id=>id.startsWith(path.id+'.')));
+      detail.append(button(`Apprendre · ${cost.mastery} maîtrise, ${cost.pg} PG + ${cost.ps} PS`,()=>({mode:'learn',id:power.id}),!ready || mastery<cost.mastery || ps<cost.ps || dungeon.hero.skillPoints<cost.pg));
+      if (!ready) detail.append(createElement('small','muted','Nécessite un fragment analysé et un talent intermédiaire de cette voie.'));
+    }
+  }
+
+  function renderScar() {
+    const path = soul.paths[scarState.pathIndex] ?? soul.paths[0];
+    const powers = soul.powers.filter(power => power.id.startsWith(path.id + '.'));
+    const mastery = soul.mastery[path.id] ?? 0; const ps = soul.specialization[path.id] ?? 0;
+    families.replaceChildren();
+    soul.paths.forEach((family,index)=>{ const card=createElement('button','scar-family'+(index===scarState.pathIndex?' active':'')); card.style.setProperty('--family-color',familyColors[index % familyColors.length]); card.append(createElement('span','scar-family-icon',familyIcons[index % familyIcons.length]),createElement('strong',family.title),createElement('small',`${family.load} charge · ${soul.mastery[family.id] ?? 0} maîtrise`)); card.onclick=()=>{scarState.pathIndex=index;scarState.branchIndex=0;scarState.selectedPower=null;renderScar();}; families.append(card); });
+    deck.replaceChildren();
+    const deckHead=createElement('div','scar-deck-head'); const title=createElement('div'); title.append(createElement('span','eyebrow',`Voie · ${path.origin}`),createElement('h2',undefined,'Les cartes de voie')); deckHead.append(title,createElement('small','muted',`${mastery} maîtrise · ${ps} PS · ${path.load} charge`));
+    const cards=createElement('div','scar-path-cards');
+    [-1,0,1].forEach(offset=>{const index=(scarState.pathIndex+offset+soul.paths.length)%soul.paths.length;const candidate=soul.paths[index];const card=createElement('button','scar-path-card'+(offset===0?' active':''));card.style.setProperty('--family-color',familyColors[index % familyColors.length]);card.append(createElement('span','scar-family-icon',familyIcons[index % familyIcons.length]),createElement('strong',candidate.title),createElement('small',candidate.origin));card.onclick=()=>{scarState.pathIndex=index;scarState.branchIndex=0;scarState.selectedPower=null;renderScar();};cards.append(card);});
+    deck.append(deckHead,cards);
+    const branchNames=path.branches.split(',').map(name=>name.trim());
+    const branches=createElement('div','scar-branches'); branchNames.forEach((name,index)=>{const branch=createElement('button',index===scarState.branchIndex?'active':'',name);branch.onclick=()=>{scarState.branchIndex=index;scarState.selectedPower=null;renderScar();};branches.append(branch);}); deck.append(branches);
+    const visiblePowers=powers.filter((_,index)=>index % Math.max(1,branchNames.length)===scarState.branchIndex);
+    const talentGrid=createElement('div','scar-talents'); visiblePowers.forEach(power=>{const talent=createElement('button','scar-talent'+(power.id===scarState.selectedPower?' active':''));talent.append(createElement('small',undefined,`${power.rank} · ${soul.learned.includes(power.id)?'Appris':'Disponible'}`),createElement('strong',undefined,power.title),createElement('span','scar-rank',power.rank === 'I' ? '◆' : soul.learned.includes(power.id) ? '◆◆' : '◇'));talent.onclick=()=>{showPower(power,path);renderScar();};talentGrid.append(talent);}); deck.append(talentGrid);
+    general.replaceChildren(createElement('div','eyebrow','Toujours accessible'),createElement('h2',undefined,'Fondations communes'),createElement('small','muted',`${dungeon.hero.skillPoints} points de compétence disponibles`));
+    const activeList=createElement('div','scar-general-list'); for (const activeId of soul.active.slice(0,5)) { const power=soul.powers.find(item=>item.id===activeId); if(power) activeList.append(createElement('div','scar-general-item',power.title)); } if (!activeList.children.length) activeList.append(createElement('p','muted','Aucune voie active pour le moment.')); general.append(activeList);
+    showPower(powers.find(power=>power.id===scarState.selectedPower),path);
+  }
+  const scarLayout=createElement('div','scar-layout'); scarLayout.append(general,deck,detail); scar.append(createElement('h2',undefined,`La Cicatrice · ${dungeon.hero.skillPoints} PG`),families,scarLayout); renderScar();
   const legacy = createElement('section','hero-profile-card');
   legacy.append(createElement('h3',undefined,'Résonance souveraine'));
   const milestoneLabels = {prologue:'Souvenir de la Brèche-Sèche',conquest:'Reconnaissance de la cité'};
@@ -179,5 +224,5 @@ export function soulTabs(dungeon, submit) {
     }
     sanctuary.append(button('Stabiliser · 2 h',()=>({mode:'stabilize'}),(soul.coherence>=100 && !soul.fragmentation) || busy));
   }
-  return [['Voies',talents],['Grimoire',grimoire],['Sanctuaire',sanctuary],['Héritage',legacy]];
+  return [['La Cicatrice',scar],['Grimoire',grimoire],['Sanctuaire',sanctuary],['Héritage',legacy]];
 }
