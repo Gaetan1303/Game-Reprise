@@ -77,18 +77,27 @@ export function normalizeSinState(raw: unknown, day = 1): SinState {
     );
   }
   if (Array.isArray(value.onaholes)) {
-    sin.onaholes = value.onaholes.filter(
-      (item): item is SinState['onaholes'][number] =>
-        item !== null && typeof item === 'object' &&
-        typeof (item as Record<string, unknown>).id === 'string' &&
-        typeof (item as Record<string, unknown>).moldId === 'string' &&
-        typeof (item as Record<string, unknown>).uses === 'number' &&
-        Number.isInteger((item as Record<string, unknown>).uses) &&
-        (item as Record<string, unknown>).uses >= 0,
+    sin.onaholes = (value.onaholes as unknown[]).filter(
+      (item): item is SinState['onaholes'][number] => {
+        if (item === null || typeof item !== 'object') return false;
+        const entry = item as Record<string, unknown>;
+        return typeof entry.id === 'string' &&
+          typeof entry.moldId === 'string' &&
+          typeof entry.uses === 'number' &&
+          Number.isInteger(entry.uses) &&
+          entry.uses >= 0;
+      },
     );
   }
   if (Array.isArray(value.leases)) {
-    sin.leases = value.leases.filter((id): id is string => typeof id === 'string');
+    sin.leases = (value.leases as unknown[]).filter(
+      (lease): lease is SinState['leases'][number] =>
+        lease !== null && typeof lease === 'object' &&
+        typeof (lease as Record<string, unknown>).id === 'string' &&
+        typeof (lease as Record<string, unknown>).raiderId === 'string' &&
+        typeof (lease as Record<string, unknown>).endsAtDay === 'number' &&
+        typeof (lease as Record<string, unknown>).dailyGold === 'number',
+    );
   }
   for (const field of ['day', 'taintToday', 'lastManualDay'] as const) {
     const number = value[field];
@@ -125,7 +134,7 @@ export function grantTaint(state: GameState, sinId: SinId, amount: number, actKe
   sin.taintToday += granted;
   sin.grantedActs.push(actKey);
   const reached = sinTierOf(sin.taint[sinId], state.player.level);
-  if (reached > sin.palierReached[sinId]) {
+  if (reached !== 0 && reached > sin.palierReached[sinId]) {
     sin.palierReached[sinId] = reached;
     state.player.skillPoints += SIN_TIER_PG_REWARDS[reached];
   }
@@ -144,15 +153,14 @@ export function resolveSinDayEnd(state: GameState): void {
   if (sin.lastManualDay < state.day) {
     grantTaint(state, 'sloth', 1, `idle:${state.day}`);
   }
-  const rank = sinTalentActiveRank(state, 'sloth.trunk.abandon');
-  if (rank > 0) {
-    const recovered = sinEffectValueAt(sinTalentById('sloth.trunk.abandon'), 'coherenceRecovery', rank);
+  const recovered = sinTalentEffectValue(state, 'sloth.trunk.abandon', 'coherenceRecovery');
+  if (recovered > 0) {
     state.player.soul.coherence = Math.min(100, state.player.soul.coherence + recovered);
   }
 }
 
 /** Rang effectif d'un talent : appris ET seuils de Souillure et de niveau courants franchis. */
-export function sinTalentActiveRank(state: GameState, talentId: string): number {
+export function sinTalentActiveRank(state: Pick<GameState, 'player'>, talentId: string): number {
   const talent = sinTalentById(talentId);
   if (talent === undefined) return 0;
   const sin = ensureSinState(state.player);
@@ -161,6 +169,15 @@ export function sinTalentActiveRank(state: GameState, talentId: string): number 
   if (sin.taint[talent.sinId] < talent.taintRequired) return 0;
   if (state.player.level < SIN_TIER_LEVEL[talent.sinTier]) return 0;
   return learned;
+}
+
+/** Valeur d'un axe d'effet au rang actif d'un talent (0 si talent inconnu ou inactif). */
+function sinTalentEffectValue(state: Pick<GameState, 'player'>, talentId: string, axis: string): number {
+  const talent = sinTalentById(talentId);
+  if (talent === undefined) return 0;
+  const rank = sinTalentActiveRank(state, talentId);
+  if (rank <= 0) return 0;
+  return sinEffectValueAt(talent, axis, rank);
 }
 
 function sinPgCost(talent: SinTalentDef, rank: number): number {
@@ -286,43 +303,32 @@ export function fullPardon(state: GameState): void {
 
 /** Sieste : rend 8/12/16 cohérence pour 60 min du monde, exception à la règle des 0 COH. */
 export function sinNap(state: GameState): number {
-  const rank = sinTalentActiveRank(state, 'sloth.rest.nap');
-  if (rank <= 0) throw new Error('La Sieste exige le talent « sloth.rest.nap ».');
-  const restored = sinEffectValueAt(sinTalentById('sloth.rest.nap'), 'coherenceRestored', rank);
+  const restored = sinTalentEffectValue(state, 'sloth.rest.nap', 'coherenceRestored');
+  if (restored <= 0) throw new Error('La Sieste exige le talent « sloth.rest.nap ».');
   consumeCityMinutes(state.city, 60);
   state.player.soul.coherence = Math.min(100, state.player.soul.coherence + restored);
   return restored;
 }
 
 /** Appétit sans fond : lust générée par You +10/15/20 %. */
-export function sinLustMagnitudeBonusPercent(state: GameState): number {
-  const rank = sinTalentActiveRank(state, 'lust.trunk.appetite');
-  if (rank <= 0) return 0;
-  return sinEffectValueAt(sinTalentById('lust.trunk.appetite'), 'lustMagnitudePercent', rank);
+export function sinLustMagnitudeBonusPercent(state: Pick<GameState, 'player'>): number {
+  return sinTalentEffectValue(state, 'lust.trunk.appetite', 'lustMagnitudePercent');
 }
 
-export function sinFingersLust(state: GameState): number {
-  const rank = sinTalentActiveRank(state, 'lust.hands.fingers');
-  if (rank <= 0) return 0;
-  return sinEffectValueAt(sinTalentById('lust.hands.fingers'), 'lustDamage', rank);
+export function sinFingersLust(state: Pick<GameState, 'player'>): number {
+  return sinTalentEffectValue(state, 'lust.hands.fingers', 'lustDamage');
 }
 
-export function sinEdgeDeferLust(state: GameState): number {
-  const rank = sinTalentActiveRank(state, 'lust.hands.edge');
-  if (rank <= 0) return 0;
-  return sinEffectValueAt(sinTalentById('lust.hands.edge'), 'lustDefer', rank);
+export function sinEdgeDeferLust(state: Pick<GameState, 'player'>): number {
+  return sinTalentEffectValue(state, 'lust.hands.edge', 'lustDefer');
 }
 
-export function sinMoldQualityBonus(state: GameState): number {
-  const rank = sinTalentActiveRank(state, 'lust.mold.flesh-mold');
-  if (rank <= 0) return 0;
-  return sinEffectValueAt(sinTalentById('lust.mold.flesh-mold'), 'moldQualityBonus', rank);
+export function sinMoldQualityBonus(state: Pick<GameState, 'player'>): number {
+  return sinTalentEffectValue(state, 'lust.mold.flesh-mold', 'moldQualityBonus');
 }
 
-export function sinOnaholeUses(state: GameState): number {
-  const rank = sinTalentActiveRank(state, 'lust.mold.living-onahole');
-  if (rank <= 0) return 0;
-  return sinEffectValueAt(sinTalentById('lust.mold.living-onahole'), 'onaholeUses', rank);
+export function sinOnaholeUses(state: Pick<GameState, 'player'>): number {
+  return sinTalentEffectValue(state, 'lust.mold.living-onahole', 'onaholeUses');
 }
 
 /** Coût de cohérence partagé par les actes actifs de Péché en combat. */

@@ -28,7 +28,7 @@ function commandedMonsterOf(state: GameState, actorId: string): MonsterDef | und
   return undefined;
 }
 
-function resolveCurrentRaidStep(state: GameState): void {
+export function resolveCurrentRaidStep(state: GameState): void {
   const active = state.activeRaid;
   if (
     active !== null &&

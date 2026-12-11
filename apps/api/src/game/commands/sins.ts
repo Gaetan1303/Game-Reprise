@@ -86,7 +86,7 @@ export function sinCraftMoldCommand(state: GameState, payload: Readonly<Record<s
   sin.molds.push({
     id: state.nextId(),
     sourceRaiderId: slaveId,
-    archetypeId: slave.archetypeId,
+    archetypeId: slave.archetypeId ?? 'unknown',
     quality: sinMoldQualityBonus(state),
   });
   state.dungeon.version += 1;
@@ -160,7 +160,7 @@ export function sinLustActCommand(state: GameState, payload: Readonly<Record<str
     state.player.soul.coherence += SIN_ACT_COHERENCE_COST;
     throw error;
   }
-  active.raidEvents.set(active.id, [...active.world.events]);
+  state.raidEvents.set(active.id, [...active.world.events]);
   state.dungeon.version += 1;
   resolveCurrentRaidStep(state);
   return { dungeon: dungeonDto(state) };
