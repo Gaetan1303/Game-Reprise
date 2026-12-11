@@ -1,6 +1,8 @@
+import { awakeningFields } from '../ui/soul-sheet.js';
 import { createElement, createArtwork, createHeading } from '../ui/dom.js';
 
 export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS }) {
+  const draft = {name:null, signature:null};
   function renderStarterSetup(floors, hero) {
     const section = createElement('section', 'game-section starter-setup');
     section.append(createHeading('Choose a Creature and Trap', 'New Dungeon'));
@@ -113,31 +115,14 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS }) 
     const nameInput = createElement('input', 'text-input');
     nameInput.id = 'hero-name';
     nameInput.maxLength = 24;
-    nameInput.value = hero.name;
+    nameInput.value = draft.name ?? hero.name;
+    nameInput.oninput=()=>{ draft.name=nameInput.value; };
     nameInput.required = true;
     nameLabel.append(nameInput);
     heroSetup.append(nameLabel);
-    const classLabel = createElement('label', 'field-label', 'Class');
-    const classSelect = createElement('select', 'text-input');
-    classSelect.id = 'hero-class';
-    for (const heroClass of hero.classes) {
-      const option = createElement('option', undefined, `${heroClass.title} — ${heroClass.passiveTitle}`);
-      option.value = heroClass.id;
-      option.selected = heroClass.id === hero.classId;
-      classSelect.append(option);
-    }
-    classLabel.append(classSelect);
-    heroSetup.append(classLabel);
-    const passive = hero.classes.find((heroClass) => heroClass.id === classSelect.value);
-    if (passive !== undefined) {
-      heroSetup.append(createElement('p', 'hero-passive-description', passive.passiveDescription));
-    }
-    classSelect.addEventListener('change', () => {
-      const selectedClass = hero.classes.find((heroClass) => heroClass.id === classSelect.value);
-      if (selectedClass !== undefined) {
-        heroSetup.querySelector('.hero-passive-description').textContent = selectedClass.passiveDescription;
-      }
-    });
+    const awakening = awakeningFields(hero,draft.signature);
+    awakening.panel.addEventListener('change',()=>{draft.signature=awakening.signature.value;});
+    heroSetup.append(awakening.panel);
     section.append(heroSetup);
     return section;
   }

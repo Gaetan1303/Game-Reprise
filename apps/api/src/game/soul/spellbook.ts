@@ -1,0 +1,24 @@
+import { spells } from '../../../../../packages/content/src/spells.js';
+import { soulSpells } from '../../../../../packages/content/src/soulSpells.js';
+import type { GameState } from '../state/types.js';
+export function raidSpellbook(state: GameState) {
+  const soul = state.player.soul;
+  return [...spells.filter(s => state.preparedSpellIds.has(s.id)),
+    ...soulSpells.filter(s => soul.coherence > 0 && (soul.prepared.includes(s.id) || soul.trapPrepared.includes(s.id))).map(s => {
+      const signature = soul.active.find(id => id.split('.')[0] === s.id.split('.')[0]);
+      const boost = (signature === 'blood.vital-trace' && s.effect === 'heal') ||
+        (signature === 'blood.vampiric-trace' && s.soulEffect === 'marked') ||
+        (signature === 'beasts.ember-trace' && s.soulEffect === 'roar') ||
+        (signature === 'beasts.frost-trace' && s.soulEffect === 'shell') ||
+        (signature === 'souls.spectral-echo' && s.soulEffect === 'summon') ||
+        (signature === 'mind.psychic-resonance' && s.soulEffect === 'mirage') ||
+        (signature === 'surface.solar-module' && s.effect === 'damage');
+      const primordial = signature === 'void.primordial-trace' && s.soulEffect === 'dispel';
+      const module = s.id.startsWith('surface.') && soul.mutations.includes('neural-circuit');
+      const crystal = s.effect === 'heal' && soul.mutations.includes('crystal-blood');
+      const frost = s.soulEffect === 'shell' && soul.mutations.includes('frost-scales');
+      return { ...s, durationTicks:s.durationTicks + (frost ? 1 : 0), magnitude: s.magnitude * (boost || module ? 1.25 : 1) * (1 + 0.05 * ((soul.quality[signature ?? ''] ?? 1) - 1)),
+        manaCost: Math.max(1,s.manaCost + (crystal ? 1 : 0) - (primordial ? 1 : 0)) };
+
+    })];
+}

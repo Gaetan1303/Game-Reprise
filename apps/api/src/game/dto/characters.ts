@@ -38,7 +38,7 @@ import {
   SLAVE_SKILL_TRAIN_COST,
   SCENE_FATIGUE_COST,
   SCENE_MAX_FATIGUE,
-  MAX_PLAYER_LEVEL,
+  MAX_RAIDER_LEVEL,
 } from '../state/definitions.js';
 import { slaveMaxHp } from '../systems/allies.js';
 import type { Slave } from '../../../../../packages/domain/src/models.js';
@@ -384,7 +384,7 @@ export function raiderCharacterSheetDto(profileId: string, raiderLevel: number, 
   const level = Math.min(
     sheet.level,
     raiderLevel,
-    maxRaiderLevel(playerLevel, MAX_PLAYER_LEVEL),
+    maxRaiderLevel(playerLevel, MAX_RAIDER_LEVEL),
   );
   const archetype = archetypes.find((item) => item.id === sheet.archetypeId);
   return {

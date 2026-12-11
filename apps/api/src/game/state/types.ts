@@ -1,6 +1,6 @@
+import type { SoulState } from '../soul/architecture.js';
 import type { PrimaryStatId, PrimaryStats, Affinities } from '../../../../../packages/domain/src/stats.js';
 import type {
-  HeroClassId,
   GameView,
   RaidReportDto,
   RaidDefeatedRaiderDto,
@@ -57,7 +57,7 @@ export interface HeroBonus {
 
 export interface PlayerResources {
   name: string;
-  classId: HeroClassId;
+  soul: SoulState;
   level: number;
   experience: number;
   le: number;

@@ -1,3 +1,5 @@
+import { audienceFactions, citySoulOutcome, explorationMinutes } from '../soul/context.js';
+import { resolveSoulOperation, discoverFragment } from '../soul/sanctuary.js';
 import type { GameState } from '../state/types.js';
 import type { CityEffect, CityState } from '../../../../../packages/domain/src/city.js';
 import { CITY_CHAOS_MAX_BP } from '../../../../../packages/domain/src/city.js';
@@ -64,6 +66,8 @@ export function applyCityCommand(
 
   const snapshot = {
     city: structuredClone(city),
+    soul: structuredClone(state.player.soul),
+    searchHeat: state.searchHeat, storyClues: state.storyClues,
     gold: state.dungeon.gold,
     materials: state.dungeon.materials ?? 0,
     mana: state.player.mana,
@@ -73,10 +77,16 @@ export function applyCityCommand(
   };
   try {
     runCityCommand(state, city, actionId, payload);
+    if (actionId === 'city-resolve-event' || actionId === 'city-adventure-choice') discoverFragment(state);
+    if (actionId==='city-conquer' && !state.player.soul.milestones.includes('conquest')) state.player.soul.milestones.push('conquest');
+    citySoulOutcome(state,actionId);
+    resolveSoulOperation(state);
     city.revision += 1;
     recordCityReceipt(city, requestId, fingerprint);
   } catch (error) {
     Object.assign(city, snapshot.city);
+    state.player.soul = snapshot.soul;
+    state.searchHeat = snapshot.searchHeat; state.storyClues = snapshot.storyClues;
     state.dungeon.gold = snapshot.gold;
     state.dungeon.materials = snapshot.materials;
     state.player.mana = snapshot.mana;
@@ -94,6 +104,22 @@ function runCityCommand(
   payload: CityPayload,
 ): void {
   switch (actionId) {
+    case 'city-audience': {
+      assertCityAvailable(state);
+      const faction = payload.faction;
+      const soul = state.player.soul;
+      if (typeof faction !== 'string' || !audienceFactions(state).includes(faction) || soul.lastAudienceDay === state.day || city.pendingEvent) {
+        throw new CityError('CITY_INVALID_CHOICE','Audience indisponible.');
+      }
+      consumeCityMinutes(city,60);
+      soul.lastAudienceDay = state.day;
+      const previous = soul.factionStanding[faction] ?? 0;
+      soul.factionStanding[faction] = Math.min(100,previous+1);
+      const reward = previous === 2;
+      if (reward) discoverFragment(state);
+      pushCityLog(city,state.day,'event',faction+' · manifestation reconnue'+(reward?' · offre de fragment.':'.'),state.nextId);
+      return;
+    }
     case 'city-explore':
       return cityExploreCommand(state, city);
     case 'city-resolve-event':
@@ -119,7 +145,7 @@ function runCityCommand(
 
 function cityExploreCommand(state: GameState, city: CityState): void {
   assertCityAvailable(state);
-  consumeCityMinutes(city, CITY_ACTION_MINUTES.explore);
+  consumeCityMinutes(city, explorationMinutes(state));
 
   const discoverable = new Set(
     CITY_CHARACTERS.filter((character) => city.dossiers[character.id] === undefined).map(

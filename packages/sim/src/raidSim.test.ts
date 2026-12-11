@@ -90,7 +90,7 @@ describe('RaidSim', () => {
     expect(first.events).toEqual(second.events);
     expect(first.raid.trapEncounter).toBe('guard');
     expect(first.raid.complete).toBe(false);
-    expect(first.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(true);
+    expect(first.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(false);
     expect(first.raid.steps).toBeLessThanOrEqual(256);
   });
 
@@ -156,11 +156,11 @@ describe('RaidSim', () => {
     sim.step(dungeon, raid);
     expect(raid.trapEncounter).toBe('guard');
     expect(raid.battle).toBeNull();
-    expect(raid.raider.hp).toBe(70);
+    expect(raid.raider.hp).toBe(100);
     expect(raid.playerActionUsed).toBe(false);
 
     sim.castSpell(dungeon, raid, 'ember-bolt');
-    expect(raid.raider.hp).toBe(56);
+    expect(raid.raider.hp).toBe(86);
     expect(raid.playerActionUsed).toBe(true);
     expect(() => sim.castSpell(dungeon, raid, 'ember-bolt')).toThrow('cooldown');
 
@@ -170,6 +170,8 @@ describe('RaidSim', () => {
     expect(raid.inCorridor).toBe(true);
     expect(raid.playerActionUsed).toBe(false);
     const types = world.events.map((event) => event.type);
+    expect(raid.raider.hp).toBe(56);
+    expect(types.filter(type => type === 'TRAP_TRIGGERED')).toHaveLength(1);
     expect(types).toContain('TRAP_ENCOUNTER_RESOLVED');
     expect(types).toContain('CORRIDOR_ENTERED');
     sim.step(dungeon, raid);
@@ -404,8 +406,8 @@ describe('RaidSim', () => {
     sim.step(dungeon, raid);
     expect(raid.trapEncounter).toBe('guard');
     expect(raid.battle).toBeNull();
-    expect(raid.raider.hp).toBe(70);
-    expect(world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(true);
+    expect(raid.raider.hp).toBe(100);
+    expect(world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(false);
 
     sim.endTurn(dungeon, raid);
 
@@ -417,7 +419,7 @@ describe('RaidSim', () => {
     expect(raid.battle?.activeActorId).toBe('lord');
   });
 
-  it('triggers room_entry traps on entry and enemy_action traps only when the raider acts', () => {
+  it('resolves both trap triggers after the player’s intervention', () => {
     const entry = makeSim(
       [makeRoom('guard', 'trap_room', [trapOccupant('trap1', { trigger: 'room_entry' })])],
       [],
@@ -425,6 +427,8 @@ describe('RaidSim', () => {
     const entryRaid = createRaidState(['guard'], 100);
     entry.sim.step(entry.dungeon, entryRaid);
     expect(entryRaid.trapEncounter).toBe('guard');
+    expect(entryRaid.raider.hp).toBe(100);
+    entry.sim.endTurn(entry.dungeon,entryRaid);
     expect(entryRaid.raider.hp).toBe(70);
     expect(entry.world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(true);
 
@@ -434,7 +438,9 @@ describe('RaidSim', () => {
     );
     const enemyRaid = createRaidState(['guard'], 100);
     enemy.sim.step(enemy.dungeon, enemyRaid);
-    expect(enemyRaid.trapEncounter).toBeNull();
+    expect(enemyRaid.trapEncounter).toBe('guard');
+    enemy.sim.endTurn(enemy.dungeon,enemyRaid);
+    enemy.sim.step(enemy.dungeon,enemyRaid);
     expect(enemyRaid.battle).toBeNull();
     expect(enemyRaid.raider.hp).toBe(70);
     expect(enemy.world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(true);
@@ -449,6 +455,7 @@ describe('RaidSim', () => {
     const coolingRaid = createRaidState(['guard'], 100);
     cooling.sim.step(cooling.dungeon, coolingRaid);
     expect(coolingRaid.trapEncounter).toBe('guard');
+    cooling.sim.endTurn(cooling.dungeon,coolingRaid);
     expect(coolingRaid.raider.hp).toBe(100);
     expect(cooling.world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(false);
 

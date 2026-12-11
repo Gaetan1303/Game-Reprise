@@ -18,11 +18,10 @@ export function renderRaidMeter({ label, value, max, kind }) {
 export function renderRaidStatuses(statuses) {
   const row = createElement('div', 'raid-statuses');
   for (const status of statuses) {
-    row.append(createElement(
-      'span',
-      'raid-status',
-      `${status.id} · ${status.remainingTicks} ticks`,
-    ));
+    const remaining = status.remainingLordTurns === undefined
+      ? `${status.remainingTicks} ticks`
+      : `${status.remainingLordTurns} tours du héros`;
+    row.append(createElement('span', 'raid-status', `${status.id} · ${remaining}`));
   }
   return row;
 }

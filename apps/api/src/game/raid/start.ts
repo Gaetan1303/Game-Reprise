@@ -1,15 +1,16 @@
+import { raidSpellbook } from '../soul/spellbook.js';
 import type { GameState, ActiveRaid } from '../state/types.js';
 import { slaveMaxHp, equippedSlaveAllies } from '../systems/allies.js';
 import { getRoom } from '../state/rooms.js';
 import { SeededRandom, World, createRaidState, RaidSim } from '../../../../../packages/sim/src/index.js';
-import { DIFFICULTY_SETTINGS, MAX_PLAYER_LEVEL } from '../state/definitions.js';
+import { DIFFICULTY_SETTINGS, MAX_RAIDER_LEVEL } from '../state/definitions.js';
 import {
   invasionThreatBudget,
   MAX_RAIDER_GROUP_SIZE,
   maxRaiderLevel,
   validRaiderComposition,
 } from '../../../../../packages/domain/src/invasion.js';
-import { raiderProfiles, spells, scenes } from '../../../../../packages/content/src/index.js';
+import { raiderProfiles, scenes } from '../../../../../packages/content/src/index.js';
 import { planRaiderProfileIndexes, planRaiderLevelBonuses } from './planning.js';
 import { createRaider, announceRaider } from './raiders.js';
 import { emitRaidEvent } from './events.js';
@@ -63,7 +64,7 @@ export function startNightRaid(state: GameState): ActiveRaid {
     ),
   );
   const raiderProfileIndexes = planRaiderProfileIndexes(raiderCount, raidSeed);
-  const maxLevel = maxRaiderLevel(state.player.level, MAX_PLAYER_LEVEL);
+  const maxLevel = maxRaiderLevel(state.player.level, MAX_RAIDER_LEVEL);
   let raiderLevels = planRaiderLevelBonuses(raiderCount, budget, maxLevel);
   const threatInput = {
     playerLevel: state.player.level,
@@ -83,7 +84,7 @@ export function startNightRaid(state: GameState): ActiveRaid {
       };
     }),
     threatInput,
-    MAX_PLAYER_LEVEL,
+    MAX_RAIDER_LEVEL,
     raiderProfiles.map((profile) => profile.id),
   );
   while (!validComposition() && raiderCount > 1) {
@@ -96,7 +97,7 @@ export function startNightRaid(state: GameState): ActiveRaid {
   const plannedThreatCost = raiderLevels.reduce((total, bonus) => total + bonus + 1, 0);
   const raiderHealthPercent = difficulty.raiderHealthPercent * dayEvent.raiderHealthPercent / 100;
   const raid = createRaidState(state.floorRoomIds);
-  raid.spells = spells.filter((spell) => state.preparedSpellIds.has(spell.id));
+  raid.spells = raidSpellbook(state);
   const active: ActiveRaid = {
     id,
     day: state.day,

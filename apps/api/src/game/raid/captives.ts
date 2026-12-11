@@ -6,7 +6,7 @@ import {
   raiderProfiles,
 } from '../../../../../packages/content/src/index.js';
 import { maxRaiderLevel } from '../../../../../packages/domain/src/invasion.js';
-import { MAX_PLAYER_LEVEL } from '../state/definitions.js';
+import { MAX_RAIDER_LEVEL } from '../state/definitions.js';
 
 export function createCapturedSlave(state: Pick<GameState, 'nextId' | 'dungeon' | 'player'>, active: ActiveRaid): Slave {
   const sheet: RaiderSheetDef | undefined = raiderSheetFor(active.raiderProfileId);
@@ -34,7 +34,7 @@ export function createCapturedSlave(state: Pick<GameState, 'nextId' | 'dungeon' 
     level: Math.min(
       sheet.level,
       active.raiderLevel,
-      maxRaiderLevel(state.player.level, MAX_PLAYER_LEVEL),
+      maxRaiderLevel(state.player.level, MAX_RAIDER_LEVEL),
     ),
     experience: sheet.experience,
     trainingPoints: Math.max(0, active.raiderLevel - sheet.level),

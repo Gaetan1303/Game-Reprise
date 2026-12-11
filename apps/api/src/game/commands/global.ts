@@ -1,3 +1,8 @@
+import { addPlayerExperience } from '../systems/hero.js';
+import { soulMasteryForWork } from '../soul/context.js';
+import { awaken } from '../soul/architecture.js';
+import { soulCommand, resolveSoulOperation, discoverFragment } from '../soul/sanctuary.js';
+import { soulSignatures } from '../../../../../packages/content/src/soul.js';
 import type { GameState } from '../state/types.js';
 import {
   advanceRaid,
@@ -100,7 +105,7 @@ export function applyGlobalAction(
     return { dungeon: dungeonDto(state) };
   }
   if (actionId === 'end-day') {
-    return resolveEndDay(state);
+    return resolveEndDay(state, payload.ritual);
   }
   if (actionId === 'narrative-continue') {
     const current = state.narrativeStepId === null ? undefined : PROLOGUE_STEPS[state.narrativeStepId];
@@ -112,6 +117,9 @@ export function applyGlobalAction(
     } else {
       if (current.id === 'prologue-abduction') {
         setStoryFlag(state, PROLOGUE_COMPLETED_FLAG);
+        if (!state.player.soul.milestones.includes('prologue')) state.player.soul.milestones.push('prologue');
+        state.player.soul.chapter = Math.max(2,state.player.soul.chapter);
+        addPlayerExperience(state,0);
       }
       state.narrativeStepId = null;
     }
@@ -152,9 +160,13 @@ export function applyGlobalAction(
     if (state.setupComplete || !hasStarterDefenses(state)) {
       throw new Error('Choose one trap and one monster in different rooms first.');
     }
+    if (!soulSignatures.some(s => s.id === payload.signatureId)) {
+      throw new Error('Signature inconnue.');
+    }
     if (payload.name !== undefined || payload.classId !== undefined) {
       updateHero(state, payload);
     }
+    awaken(state.player.soul, payload.signatureId);
     state.setupComplete = true;
     state.activeView = 'main-menu';
     if (!hasStoryFlag(state, TUTORIAL_SKIPPED_FLAG)) {
@@ -168,9 +180,28 @@ export function applyGlobalAction(
   } else if (!state.setupComplete) {
     throw new Error('Choose your starting trap and monster first.');
   } else {
+    if (actionId === 'soul-action') {
+      const commandId = payload.commandId;
+      if (typeof commandId !== 'string' || commandId.length > 100 || !commandId.length) throw new Error('Identifiant de commande requis.');
+      const fingerprint = JSON.stringify(Object.entries(payload).sort(([a],[b])=>a.localeCompare(b)));
+      const previous = state.player.soul.receipts.find(r=>r.id===commandId);
+      if (previous) {
+        if (previous.fingerprint!==fingerprint) throw new Error('Identifiant de commande déjà utilisé.');
+        return { dungeon:dungeonDto(state) };
+      }
+      soulCommand(state,payload);
+      resolveSoulOperation(state);
+      state.player.soul.receipts.push({id:commandId,fingerprint});
+      if (state.player.soul.receipts.length>64) state.player.soul.receipts.shift();
+      state.dungeon.version++;
+      return {dungeon:dungeonDto(state)};
+    }
     const handler = managementCommands.get(actionId);
     if (!handler) throw new Error('Unknown dungeon action.');
     const result = handler(state, payload, actionId);
+    if (actionId === 'upgrade-research' || actionId === 'craft-item') discoverFragment(state);
+    soulMasteryForWork(state,actionId);
+    resolveSoulOperation(state);
     if (result) return result;
   }
   state.dungeon.version += 1;
@@ -229,6 +260,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['city-adventure-choice', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-abandon-adventure', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-plant-chaos-seed', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
+  ['city-audience', (state,payload,actionId) => { applyCityCommand(state,actionId,payload); }],
   ['city-conquer', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-govern', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['main-menu', mainMenuCommand],

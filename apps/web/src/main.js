@@ -33,7 +33,7 @@ const {
 } = createGameApi({
   getStartGamePayload: () => ({
     name: globalThis.document.querySelector('#hero-name').value,
-    classId: globalThis.document.querySelector('#hero-class').value,
+    signatureId: globalThis.document.querySelector('#hero-signature').value,
   }),
   setSelectedDungeonRoomId: (roomId) => {
     roomSelection.id = roomId;

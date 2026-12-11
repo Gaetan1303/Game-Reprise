@@ -13,7 +13,7 @@
 - Résolution de la journée et déroulement des raids nocturnes.
 - Sorts de combat, captures, rapports et journal des raids.
 - Sorts de LUST qui volent le mana des raiders, avec animation visuelle et effet sonore pour Spank.
-- Progression du héros : classes aux bonus distincts, compétences, sorts et équipement de classe.
+- Progression du héros : huit voies d’Éveil, signatures combinables, grimoire et équipement.
 - Portraits prédéfinis ou import d'une image PNG, JPEG ou WebP de 750 Ko maximum.
 - Sauvegarde et restauration locales entre deux raids.
 

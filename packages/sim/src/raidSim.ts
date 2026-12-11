@@ -1,3 +1,4 @@
+import { spellClock } from '../../content/src/spells.js';
 import type { SpellDef } from '../../content/src/spells.js';
 import { monsters, type MonsterCommandAct } from '../../content/src/monsters.js';
 import type { DomainEvent } from './world.js';
@@ -50,10 +51,14 @@ export interface RaidState {
   roundWinner: 'monster' | 'raider' | null;
   violation: { monsterId: string; style: string; amount: number; text: string } | null;
   captureCause: 'lust' | 'health' | null;
+  lordAway?: boolean;
+  trapMultiplier?: number;
+  incubation?: boolean;
   playerActionUsed: boolean;
   raider: RaidActor;
   maxRaiderHp: number;
   spells: readonly SpellDef[];
+  lordTurn: number;
   lastSpellAt: Map<string, number>;
   captured: boolean;
   reachedVault: boolean;
@@ -105,6 +110,7 @@ export function createRaidState(
     },
     maxRaiderHp: hp,
     spells: [],
+    lordTurn: 0,
     lastSpellAt: new Map(),
     captured: false,
     reachedVault: false,
@@ -242,21 +248,12 @@ export class RaidSim {
         occupant.kind === 'trap' && occupant.armed,
     );
 
-    if (trap !== undefined && trap.trigger === 'room_entry') {
-      const triggered = this.fireTrap(room, raid, trap, 'room_entry');
+    this.checkCapture(room, raid);
+    if (raid.complete) return;
+    if (trap !== undefined) {
+      if (!raid.lordAway) raid.lordTurn++;
       this.encounter(raid).enterTrap(room.id);
-      if (triggered) {
-        tryTrigger(
-          this.world,
-          this.triggerContext(raid, room, 'trap_trigger'),
-          this.rng,
-          this.sceneRules,
-        );
-        if (this.world.blocked !== null) {
-          return;
-        }
-      }
-      this.checkCapture(room, raid);
+      if (raid.lordAway) this.endTurn(dungeon,raid);
       return;
     }
 
@@ -279,25 +276,6 @@ export class RaidSim {
     const slowed = this.hasStatus(raid.raider, 'slow');
     if (slowed && this.world.tick % 2 === 0) {
       return;
-    }
-
-    if (trap !== undefined && trap.trigger === 'enemy_action') {
-      const triggered = this.fireTrap(room, raid, trap, 'enemy_action');
-      if (triggered) {
-        tryTrigger(
-          this.world,
-          this.triggerContext(raid, room, 'trap_trigger'),
-          this.rng,
-          this.sceneRules,
-        );
-        if (this.world.blocked !== null) {
-          return;
-        }
-      }
-      this.checkCapture(room, raid);
-      if (raid.complete) {
-        return;
-      }
     }
 
     if (room.kind === 'slave_room') {
@@ -346,8 +324,14 @@ export class RaidSim {
       const roomId = raid.trapEncounter;
       raid.trapEncounter = null;
       raid.playerActionUsed = false;
-      this.emit('TRAP_ENCOUNTER_RESOLVED', { roomId }, raid.raider);
       const room = dungeon.rooms.get(roomId);
+      const trap = room?.occupants.find(o=>o.kind==='trap' && o.armed);
+      if (room && trap?.kind==='trap' && this.fireTrap(room,raid,trap,trap.trigger)) {
+        tryTrigger(this.world,this.triggerContext(raid,room,'trap_trigger'),this.rng,this.sceneRules);
+        this.checkCapture(room,raid);
+      }
+      this.emit('TRAP_ENCOUNTER_RESOLVED', { roomId }, raid.raider);
+      if (raid.complete) return;
       const monsterOccupants = (room?.occupants ?? []).filter(
         (occupant): occupant is Extract<Occupant, { kind: 'monster' }> =>
           occupant.kind === 'monster' && occupant.hp > 0,
@@ -363,6 +347,7 @@ export class RaidSim {
       throw new Error('No encounter is awaiting a turn.');
     }
     this.battles.endTurn(raid.battle);
+    if (!raid.battle.outcome && !raid.lordAway) raid.lordTurn++;
     this.syncRaider(raid);
     raid.playerActionUsed = raid.battle.playerActionUsed;
     if (raid.battle.outcome !== null) {
@@ -430,19 +415,23 @@ export class RaidSim {
     if (spell === undefined) {
       throw new Error(`Unknown raid spell "${spellId}".`);
     }
+    const clock = spellClock(spell,this.world.tick,raid.lordTurn);
     const lastCastAt = raid.lastSpellAt.get(spell.id) ?? -spell.cooldownTicks;
-    if (this.world.tick - lastCastAt < spell.cooldownTicks) {
+    if (clock - lastCastAt < spell.cooldownTicks) {
       throw new Error(`${spell.title} is still on cooldown.`);
     }
 
     if (raid.battle !== null) {
+      const target = raid.battle.actors.find(a=>a.kind==='raider');
+      if (target && spell.soulEffect === 'dispel') target.mana = raid.raider.mana ?? 0;
       this.battles.castSpell(raid.battle, spell, {
         magnitudeBonusPercent: options.magnitudeBonusPercent,
       });
       this.syncRaider(raid);
+      if (target && spell.soulEffect === 'dispel') raid.raider.mana = target.mana ?? 0;
       this.stealMana(raid, spell, options.manaStealLimit);
       raid.playerActionUsed = raid.battle.playerActionUsed;
-      raid.lastSpellAt.set(spell.id, this.world.tick);
+      raid.lastSpellAt.set(spell.id, clock);
       if (raid.battle.outcome !== null) {
         this.applyOutcome(dungeon, raid);
       }
@@ -453,6 +442,7 @@ export class RaidSim {
       if (raid.playerActionUsed) {
         throw new Error('You have already taken an action this turn.');
       }
+      if (spell.soulEffect === 'dispel' || spell.soulEffect === 'mirage') throw new Error('Ce pouvoir exige un combat de monstres.');
       if (spell.effect === 'heal' || spell.effect === 'buff') {
         throw new Error(`${spell.title} requires a living defender in the encounter.`);
       }
@@ -461,7 +451,7 @@ export class RaidSim {
         throw new Error(`Raid references unknown room ${raid.trapEncounter}`);
       }
       raid.playerActionUsed = true;
-      raid.lastSpellAt.set(spell.id, this.world.tick);
+      raid.lastSpellAt.set(spell.id, clock);
       const magnitude = spell.magnitude * (100 + (options.magnitudeBonusPercent ?? 0)) / 100;
       this.applySpellToRaider(spell, magnitude, raid);
       this.stealMana(raid, spell, options.manaStealLimit);
@@ -524,6 +514,7 @@ export class RaidSim {
   ): boolean {
     const previousTriggerTick = trap.cooldownUntilTick;
     this.policies.get('trap').onRaidTick(trap, {
+      trapMultiplier: (raid.trapMultiplier ?? 1) * (1 + (raid.raider.statuses.find(s=>s.id==='marked' && s.endsAt>this.world.tick)?.magnitude ?? 0)),
       room,
       tick: this.world.tick,
       roomEnteredAtTick: raid.roomEnteredAtTick,
@@ -552,7 +543,7 @@ export class RaidSim {
       room.occupants[index] = {
         ...occupant,
         hp: actor.hp,
-        effects: actor.statuses.filter((status) => status.endsAt > this.world.tick),
+        effects: actor.statuses.filter((status) => status.remainingLordTurns === undefined && status.endsAt > this.world.tick),
       };
     }
   }
@@ -592,7 +583,7 @@ export class RaidSim {
         image: definition.image,
         hp: occupant.hp,
         maxHp: occupant.maxHp ?? definition.hp,
-        attack: occupant.attack,
+        attack: occupant.attack + (raid.incubation ? 3 : 0),
         attackInterval: definition.attackTicks,
         defense: definition.power.defense,
         initiative: definition.initiative,
@@ -625,8 +616,13 @@ export class RaidSim {
       this.rng,
       { id: LORD_ID, name: raid.lordName },
     );
+    if (raid.lordAway) {
+      battle.turnOrder = battle.turnOrder.filter(id=>id!==battle.lord.id);
+      battle.activeActorId=battle.turnOrder[0] ?? null;
+    }
     this.encounter(raid).enterBattle(battle);
     this.battles.begin(battle);
+    if (!battle.outcome && !raid.lordAway) raid.lordTurn++;
     this.syncRaider(raid);
     raid.playerActionUsed = battle.playerActionUsed;
     this.emit('BATTLE_STARTED', {
@@ -694,7 +690,7 @@ export class RaidSim {
     }
     raid.raider.hp = actor.hp;
     raid.raider.lust = actor.lust;
-    raid.raider.statuses = actor.statuses.filter((status) => status.endsAt > this.world.tick);
+    raid.raider.statuses = actor.statuses.filter((status) => status.remainingLordTurns === undefined && status.endsAt > this.world.tick);
   }
 
   private syncAllies(dungeon: Dungeon, raid: RaidState): void {
@@ -709,7 +705,7 @@ export class RaidSim {
       const ally = raid.allies.find((candidate) => (candidate.id ?? '') === actor.id);
       if (ally !== undefined) {
         ally.hp = actor.hp;
-        ally.statuses = actor.statuses.filter((status) => status.endsAt > this.world.tick);
+        ally.statuses = actor.statuses.filter((status) => status.remainingLordTurns === undefined && status.endsAt > this.world.tick);
       }
       const slave = dungeon.slaves.get(actor.id);
       if (slave !== undefined) {
@@ -723,7 +719,7 @@ export class RaidSim {
   private applySpellToRaider(spell: SpellDef, magnitude: number, raid: RaidState): void {
     if (spell.effect === 'damage') {
       const previousHp = raid.raider.hp;
-      const damage = resistanceAdjusted(magnitude, raid.raider.resistances.damage);
+      const damage = spell.id==='void.conceptual-rupture' ? Math.floor(magnitude) : resistanceAdjusted(magnitude, raid.raider.resistances.damage);
       raid.raider.hp = Math.max(0, previousHp - damage);
       this.emit('SPELL_CAST', {
         spellId: spell.id,
@@ -749,7 +745,7 @@ export class RaidSim {
       const control = magnitude * (100 - raid.raider.resistances.control) / 100;
       if (control > 0) {
         raid.raider.statuses.push({
-          id: 'stun',
+          id: spell.soulEffect === 'slow' ? 'slow' : 'stun',
           magnitude: control,
           endsAt: this.world.tick + spell.durationTicks,
         });
@@ -765,7 +761,7 @@ export class RaidSim {
     const debuff = magnitude * (100 - raid.raider.resistances.control) / 100;
     if (debuff > 0) {
       raid.raider.statuses.push({
-        id: 'debuff',
+        id: spell.soulEffect === 'marked' ? 'marked' : 'debuff',
         magnitude: debuff,
         endsAt: this.world.tick + spell.durationTicks,
       });

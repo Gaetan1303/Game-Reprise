@@ -73,7 +73,7 @@ export function createOccupantPolicies(
           : occupant.effect === 'lust'
             ? context.raider.resistances.lust
             : context.raider.resistances.control;
-      const magnitude = resistanceAdjusted(occupant.magnitude, resistance);
+      const magnitude = resistanceAdjusted(occupant.magnitude * (context.trapMultiplier ?? 1), resistance);
       if (occupant.effect === 'damage') {
         context.raider.hp = Math.max(0, context.raider.hp - magnitude);
       } else if (occupant.effect === 'lust') {

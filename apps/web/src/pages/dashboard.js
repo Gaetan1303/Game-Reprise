@@ -35,8 +35,7 @@ export function createDashboardView({ createActionButton, createDungeonAction, D
     if (dungeon.event?.description && dungeon.event.title !== 'No Events') {
       eventCard.append(createElement('p', undefined, dungeon.event.description));
     }
-    const endDay = dungeon.actions.find((action) => action.id === 'end-day');
-    if (endDay !== undefined) {
+    for (const endDay of dungeon.actions.filter(action => action.id === 'end-day')) {
       eventCard.append(createDungeonAction(endDay));
     }
     const newsCard = createElement('article', 'info-card');

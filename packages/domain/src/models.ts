@@ -136,9 +136,10 @@ export function resistanceAdjusted(magnitude: number, resistancePercent: number)
 }
 
 export interface RaidStatus {
-  id: 'slow' | 'stun' | 'poison' | 'hypnosis' | 'horny' | 'entangled' | 'buff' | 'debuff';
+  id: 'marked' | 'linked' | 'roar' | 'shell' | 'mirage' | 'summoned' | 'slow' | 'stun' | 'poison' | 'hypnosis' | 'horny' | 'entangled' | 'buff' | 'debuff';
   magnitude: number;
   endsAt: number;
+  remainingLordTurns?: number;
 }
 
 export function lustAdjusted(magnitude: number, raider: RaidActor): number {
@@ -147,6 +148,7 @@ export function lustAdjusted(magnitude: number, raider: RaidActor): number {
 }
 
 export interface RaidTickContext {
+  readonly trapMultiplier?: number;
   readonly room: Room;
   readonly tick: number;
   readonly roomEnteredAtTick: number;

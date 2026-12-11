@@ -1,3 +1,4 @@
+import { spellExpiry, advanceSoulDurations, applySoulEffect } from './soulCombat.js';
 import type { CombatStyle, RaidActor, RaidStatus } from '../../domain/src/models.js';
 import { lustAdjusted, resistanceAdjusted } from '../../domain/src/models.js';
 import type { Rng } from '../../domain/src/ports.js';
@@ -398,7 +399,8 @@ export class BattleSim {
 
   private damageInvader(battle: BattleState, invader: BattleActor, amount: number): void {
     const previousHp = invader.hp;
-    invader.hp = Math.max(0, previousHp - amount);
+    const mark = invader.statuses.find(s => s.id === 'marked' && s.endsAt > this.world.tick);
+    invader.hp = Math.max(0, previousHp - Math.floor(amount * (1 + (mark?.magnitude ?? 0))));
     this.woundInvaderFromHit(battle, invader, amount, previousHp);
   }
 
@@ -556,7 +558,11 @@ export class BattleSim {
     if (target === undefined) {
       throw new Error('No raider is present in this battle.');
     }
-    battle.playerActionUsed = true;
+    if (applySoulEffect(battle, target, spell, this.world.tick)) {
+      battle.playerActionUsed = true;
+      this.emit('SPELL_CAST', {spellId: spell.id, effect: spell.soulEffect!, target: target.id});
+      return;
+    }
     if (spell.effect === 'heal' || spell.effect === 'buff') {
       const ally = this.livingDefenders(battle).find(
         (actor) => actor.kind === 'monster' || actor.kind === 'ally',
@@ -564,6 +570,8 @@ export class BattleSim {
       if (ally === undefined) {
         throw new Error(`${spell.title} requires a living defender in the battle.`);
       }
+      if (spell.effect === 'heal' && ally.hp >= ally.maxHp) throw new Error('The defender is already at full health.');
+      battle.playerActionUsed = true;
       if (spell.effect === 'heal') {
         const restored = Math.min(ally.maxHp - ally.hp, magnitude);
         ally.hp += restored;
@@ -577,7 +585,7 @@ export class BattleSim {
         ally.statuses.push({
           id: 'buff',
           magnitude,
-          endsAt: this.world.tick + spell.durationTicks,
+          ...spellExpiry(spell,this.world.tick),
         });
         this.emit('SPELL_CAST', {
           spellId: spell.id,
@@ -590,8 +598,9 @@ export class BattleSim {
       return;
     }
 
+    battle.playerActionUsed = true;
     if (spell.effect === 'damage') {
-      const damage = resistanceAdjusted(magnitude, target.resistances.damage);
+      const damage = spell.id==='void.conceptual-rupture' ? Math.floor(magnitude) : resistanceAdjusted(magnitude, target.resistances.damage);
       const previousHp = target.hp;
       this.damageInvader(battle, target, damage);
       this.emit('SPELL_CAST', {
@@ -615,7 +624,7 @@ export class BattleSim {
         target.statuses.push({
           id: 'stun',
           magnitude: control,
-          endsAt: this.world.tick + spell.durationTicks,
+          ...spellExpiry(spell,this.world.tick),
         });
       }
       this.emit('SPELL_CAST', {
@@ -630,7 +639,7 @@ export class BattleSim {
         target.statuses.push({
           id: 'debuff',
           magnitude: debuff,
-          endsAt: this.world.tick + spell.durationTicks,
+          ...spellExpiry(spell,this.world.tick),
         });
       }
       this.emit('SPELL_CAST', {
@@ -878,6 +887,7 @@ export class BattleSim {
     for (let step = 0; step < guard && battle.outcome === null; step += 1) {
       const actorId = battle.turnOrder[battle.turnIndex] ?? battle.lord.id;
       if (actorId === battle.lord.id) {
+        advanceSoulDurations(battle);
         battle.activeActorId = battle.lord.id;
         battle.playerActionUsed = false;
         return;
@@ -907,6 +917,7 @@ export class BattleSim {
     battle.turnIndex = 0;
     battle.round += 1;
     for (const actor of battle.actors) {
+      if (actor.statuses.some(s=>s.id === 'summoned' && s.endsAt<=this.world.tick)) actor.hp=0;
       actor.commandedTargetId = null;
       actor.statuses = actor.statuses.filter((status) => status.endsAt > this.world.tick);
     }
@@ -974,13 +985,21 @@ export class BattleSim {
       battle.outcome = { type: 'room-cleared', raiderId: invader.id };
       return;
     }
+    const mirage = invader.statuses.find(s => s.id === 'mirage' && s.endsAt > this.world.tick);
+    if (mirage && this.rng.next() < mirage.magnitude) { this.emit('RAIDER_MISSED',{actorId:invader.id}); return; }
+    if (this.hasStatus(invader, 'slow') && battle.round % 2 === 0) return;
+    const shell = target.statuses.find(s => s.id === 'shell' && s.endsAt > this.world.tick);
     const weakenedDamage = Math.floor(invader.attack * (1 - this.weaknessOf(invader)));
     const damageAfterResistance = resistanceAdjusted(
       weakenedDamage,
       target.resistances.damage,
     );
-    const damage = Math.max(1, damageAfterResistance - target.defense);
-    target.hp = Math.max(0, target.hp - damage);
+    const damage = Math.max(1, damageAfterResistance - target.defense - (shell?.magnitude ?? 0));
+    const bond = target.statuses.find(s=>s.id==='linked');
+    const partner = bond && this.livingDefenders(battle).find(actor=>actor!==target && actor.statuses.some(s=>s.id==='linked'));
+    const shared = partner && bond ? Math.min(partner.hp-1,Math.floor(damage*bond.magnitude)) : 0;
+    if (partner) partner.hp -= shared;
+    target.hp = Math.max(0, target.hp - (damage-shared));
     this.emit('RAIDER_ATTACKED', {
       actorId: invader.id,
       targetId: target.id,
@@ -993,6 +1012,9 @@ export class BattleSim {
   }
 
   resolveDefenderTurn(battle: BattleState, defender: BattleActor): void {
+    if (defender.statuses.some(s => s.id === 'summoned' && s.endsAt <= this.world.tick)) { defender.hp = 0; this.evaluate(battle); return; }
+    const roar = defender.statuses.find(s => s.id === 'roar' && s.endsAt > this.world.tick);
+    if (roar) defender = {...defender, attack: Math.floor(defender.attack * (1 + roar.magnitude))};
     if (battle.outcome !== null) {
       return;
     }

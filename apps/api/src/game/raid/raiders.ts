@@ -1,14 +1,17 @@
+import { raidSpellbook } from '../soul/spellbook.js';
+import { gainMastery, pathOf, prepared } from '../soul/architecture.js';
+import { addMaterials } from '../systems/materials.js';
+import { resolveSoulOperation, discoverFragment } from '../soul/sanctuary.js';
 import type { ActiveRaid, GameState } from '../state/types.js';
 import {
   raiderProfiles,
   raiderSheetFor,
   characterStatCombatBonuses,
-  spells,
 } from '../../../../../packages/content/src/index.js';
 import {
   RAIDER_MAX_RESISTANCE,
   RAIDER_LEVEL_RESISTANCE_BONUS,
-  MAX_PLAYER_LEVEL,
+  MAX_RAIDER_LEVEL,
   DEFEAT_IMAGE,
   RAIDER_IMAGE,
 } from '../state/definitions.js';
@@ -51,7 +54,7 @@ export function createRaider(state: GameState, active: ActiveRaid): void {
   if (profile === undefined) {
     throw new Error(`Unknown planned raider profile at index ${profileIndex}.`);
   }
-  const maxLevel = maxRaiderLevel(state.player.level, MAX_PLAYER_LEVEL);
+  const maxLevel = maxRaiderLevel(state.player.level, MAX_RAIDER_LEVEL);
   const levelBonus = active.raiderLevels[active.raiderIndex] ?? 0;
   active.raiderLevel = Math.max(1, Math.min(maxLevel, 1 + levelBonus));
   const healthVariancePercent = 90 + Math.floor(active.rng.next() * 21);
@@ -61,10 +64,15 @@ export function createRaider(state: GameState, active: ActiveRaid): void {
       active.raiderHealthPercent * (100 - guardPostReduction) / 100_000_000,
   );
   active.raid = createRaidState(state.floorRoomIds, hp, state.player.name);
+  active.raid.trapMultiplier = prepared(state.player.soul,'laws.rune-enhancement')
+    ? (state.player.soul.active.includes('laws.runic-matrix') ? 1.3 : 1.2) : 1;
+  if (prepared(state.player.soul,'laws.seal-network') && [...state.dungeon.rooms.values()].filter(room=>room.occupants.some(o=>o.kind==='trap' && o.armed)).length>=2) active.raid.trapMultiplier+=0.2;
+  active.raid.incubation=prepared(state.player.soul,'beasts.primordial-incubation');
+  active.raid.lordAway = (state.player.soul.operation ?? state.player.soul.ritual)?.attending ?? false;
   active.raid.demonAlly = active.demonAlly;
   active.raid.allies = active.allies;
   identifyRaider(active, profileIndex, levelBonus);
-  active.raid.spells = spells.filter((spell) => state.preparedSpellIds.has(spell.id));
+  active.raid.spells = raidSpellbook(state);
   active.domination = null;
   active.dominationResult = null;
 }
@@ -136,6 +144,7 @@ export function finishCurrentRaider(state: GameState, active: ActiveRaid): void 
     const raider = active.raid.raider;
     const capturedByLust = raider.lust >= raider.maxLust;
     if (capturedByLust) {
+      active.raid.captureCause = 'lust';
       active.domination = Domination.forRaider({
         id: raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
         name: raider.name ?? `Raider ${active.raiderIndex + 1}`,
@@ -244,7 +253,15 @@ export function advanceRaider(state: GameState, active: ActiveRaid): void {
   };
   state.raidReports.set(active.id, active.report);
   state.day += 1;
+  discoverFragment(state);
+  const soul = state.player.soul;
+  if (soul.active.includes('beasts.gold-trace')) addMaterials(state,2);
+  if (soul.active.length && active.defeated > 0) gainMastery(soul,pathOf(soul.active[0]!),15);
+  if (prepared(soul,'void.existential-anchor') && soul.coherence<100) {
+    soul.coherence=Math.min(100,soul.coherence+3); gainMastery(soul,'void',5);
+  }
   resetCityClock(state.city);
+  resolveSoulOperation(state);
   state.player.energy = Math.min(10, state.player.energy + heroEnergyPerNight(state));
   state.player.mana = Math.min(10, state.player.mana + 1 + heroManaPerNight(state));
   state.threat = Math.max(0, Math.min(100, state.threat + active.raiderCount - active.defeated));

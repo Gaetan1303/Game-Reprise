@@ -38,7 +38,7 @@ function eventIsForRoom(event: DomainEvent, type: string, roomId: string): boole
 function startReadyGame(state: ReturnType<typeof createGameState>): void {
   applyRoomAction(state, 'floor-1', 'place-trap', { occupantId: 'snare' });
   applyRoomAction(state, 'floor-2', 'place-monster', { occupantId: 'goblin-guard' });
-  applyGlobalAction(state, 'start-game');
+  applyGlobalAction(state, 'start-game', {signatureId:'blood.vital-trace'});
 }
 
 function startSpankRaid(state: ReturnType<typeof createGameState>): void {
@@ -126,7 +126,7 @@ describe('game state and room actions', () => {
     );
     expect(dungeonDto(state).gold).toBe('1000');
 
-    applyGlobalAction(state, 'start-game');
+    applyGlobalAction(state, 'start-game', {signatureId:'blood.vital-trace'});
     expect(dungeonDto(state).view).toBe('main-menu');
   });
 
@@ -187,7 +187,7 @@ describe('game state and room actions', () => {
       applyRoomAction(state, 'floor-1', 'place-trap', { occupantId: 'snare' });
       applyRoomAction(state, 'floor-2', 'place-monster', { occupantId: 'goblin-guard' });
       applyGlobalAction(state, 'set-difficulty', { difficulty });
-      applyGlobalAction(state, 'start-game');
+      applyGlobalAction(state, 'start-game', {signatureId:'blood.vital-trace'});
       resolveEndDay(state);
     }
 
@@ -492,10 +492,9 @@ describe('game state and room actions', () => {
   });
 });
 
-it('combines the Arcanist class bonus with equipped spell gear in combat', () => {
+it('applies equipped spell gear without a historical class bonus in combat', () => {
   const state = createGameState();
   startReadyGame(state);
-  applyGlobalAction(state, 'set-hero', { name: 'Loki', classId: 'arcanist' });
   applyGlobalAction(state, 'equip-equipment', { equipmentId: 'arcanist-focus' });
   applyRoomAction(state, 'floor-3', 'place-trap', { occupantId: 'dart-wall' });
   resolveEndDay(state);
@@ -511,7 +510,7 @@ it('combines the Arcanist class bonus with equipped spell gear in combat', () =>
   const beforeSpell = state.activeRaid!.raid.raider.hp;
   applyGlobalAction(state, 'cast-spell', { spellId: 'ember-bolt' });
   expect(state.activeRaid!.raid.raider.hp).toBe(
-    beforeSpell - Math.floor(14 * 1.25 * (100 - damageResistance) / 100),
+    beforeSpell - Math.floor(14 * 1.10 * (100 - damageResistance) / 100),
   );
 });
 
@@ -531,7 +530,7 @@ describe('character management', () => {
 
     expect(hero).toMatchObject({
       name: 'Loki',
-      classId: 'warden',
+      classId: 'blood',
       level: 1,
       experience: 0,
       experienceToNextLevel: 100,
@@ -593,7 +592,7 @@ describe('character management', () => {
     expect(dungeonDto(state).hero).toMatchObject({
       level: 2,
       statPoints: 11,
-      skillPoints: 1,
+      skillPoints: 2,
     });
     const strengthAction = requireValue(
       dungeonDto(state).hero?.stats.find((stat) => stat.id === 'strength'),
@@ -606,17 +605,16 @@ describe('character management', () => {
     );
   });
 
-  it('unlocks, improves and equips class-gated skills with skill points', () => {
+  it('unlocks, improves and equips general skills with skill points', () => {
     const state = createGameState();
     startReadyGame(state);
     expect(() => applyGlobalAction(state, 'unlock-skill', { skillId: 'mana-wellspring' })).toThrow(
-      'Requires the Arcanist class.',
+      'Requires level 3.',
     );
     expect(() => applyGlobalAction(state, 'unlock-skill', { skillId: 'iron-logistics' })).toThrow(
       'Requires level 2.',
     );
 
-    state.player.classId = 'arcanist';
     state.player.level = 5;
     state.player.skillPoints = 5;
     applyGlobalAction(state, 'unlock-skill', { skillId: 'mana-wellspring' });
@@ -650,7 +648,6 @@ describe('character management', () => {
   it('applies equipped skill effects and stat bonuses after the night raid', () => {
     const state = createGameState();
     startReadyGame(state);
-    state.player.classId = 'tactician';
     state.player.level = 3;
     state.player.skillPoints = 3;
     applyGlobalAction(state, 'unlock-skill', { skillId: 'deep-focus' });
@@ -705,7 +702,7 @@ describe('character management', () => {
     ]);
   });
 
-  it('equips class-specific gear and clears it when the hero changes class', () => {
+  it('preserves equipment across hero edits and rejects legacy class switching', () => {
     const state = createGameState();
     startReadyGame(state);
     const hero = requireValue(dungeonDto(state).hero);
@@ -716,13 +713,10 @@ describe('character management', () => {
 
     applyGlobalAction(state, 'equip-equipment', { equipmentId: 'warden-oathblade' });
     expect(state.player.equippedEquipmentId).toBe('warden-oathblade');
-    expect(() => applyGlobalAction(state, 'equip-equipment', { equipmentId: 'arcanist-focus' }))
-      .toThrow('Requires the Arcanist class.');
-
-    applyGlobalAction(state, 'set-hero', { name: 'Loki', classId: 'arcanist' });
-    expect(state.player.equippedEquipmentId).toBeNull();
-    expect(requireValue(dungeonDto(state).hero).passiveDescription)
-      .toContain('spells are 15% stronger');
+    applyGlobalAction(state, 'equip-equipment', { equipmentId: 'arcanist-focus' });
+    expect(() => applyGlobalAction(state, 'set-hero', { name: 'Loki', classId: 'arcanist' })).toThrow(/Premier Éveil/);
+    applyGlobalAction(state, 'set-hero', { name: 'Renamed' });
+    expect(state.player.equippedEquipmentId).toBe('arcanist-focus');
   });
 
   it('accepts safe custom portraits and preserves them in saved games', () => {
@@ -731,7 +725,6 @@ describe('character management', () => {
     const portraitUrl = '/uploads/portraits/00000000-0000-4000-8000-000000000001.webp';
     applyGlobalAction(state, 'set-hero', {
       name: 'Loki',
-      classId: 'warden',
       portraitUrl,
     });
 
@@ -740,11 +733,10 @@ describe('character management', () => {
     expect(dungeonDto(restored).hero?.portrait).toEqual({ id: null, url: portraitUrl });
     expect(() => applyGlobalAction(state, 'set-hero', {
       name: 'Changed',
-      classId: 'arcanist',
       portraitUrl: 'https://example.invalid/portrait.webp',
     })).toThrow('Choose a normalized custom portrait.');
     expect(state.player.name).toBe('Loki');
-    expect(state.player.classId).toBe('warden');
+    expect(state.player.soul.origin).toBe('blood.vital-trace');
   });
 
   it('restores legacy custom portrait Data URLs from existing saves', () => {
@@ -804,7 +796,6 @@ describe('character management', () => {
   it('extends prepared spell slots with the arcane-breadth skill', () => {
     const state = createGameState();
     startReadyGame(state);
-    state.player.classId = 'arcanist';
     state.player.level = 4;
     state.player.skillPoints = 1;
     state.knownSpellIds = new Set([
@@ -1721,7 +1712,7 @@ describe('rpg rules reliability', () => {
     const state = createGameState();
     startReadyGame(state);
     const future = JSON.parse(exportSave(state)) as Record<string, unknown>;
-    future.version = 2;
+    future.version = 3;
     expect(() => restoreSave(state, JSON.stringify(future))).toThrow(TypeError);
   });
 

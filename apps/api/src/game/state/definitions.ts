@@ -3,7 +3,6 @@ import {
   PRIMARY_STAT_IDS,
   PRIMARY_STAT_DEFINITIONS,
 } from '../../../../../packages/domain/src/stats.js';
-import type { HeroClassId } from '../../../../../packages/contracts/src/rooms.js';
 import { spells } from '../../../../../packages/content/src/index.js';
 import type { SlaveJob } from '../../../../../packages/domain/src/models.js';
 import type { HeroStatId } from './types.js';
@@ -14,6 +13,7 @@ export const RAIDER_IMAGE = '/images/descendant/mission/raider.webp';
 
 export const DEFEAT_IMAGE = '/images/misc/defeat.webp';
 
+export const MAX_RAIDER_LEVEL = 20;
 export const MAX_PLAYER_LEVEL = 20;
 
 export const MAX_PREPARED_SPELLS = 4;
@@ -26,7 +26,7 @@ export const BASE_STAT_VALUE = PRIMARY_STAT_BASE;
 
 export const STAT_POINTS_PER_LEVEL = 2;
 
-export const SKILL_POINTS_PER_LEVEL = 1;
+export const SKILL_POINTS_PER_LEVEL = 2;
 
 export const SPELL_UPGRADE_COST = 250n;
 
@@ -67,58 +67,6 @@ export const SCENE_CORRUPTION_BASE = 3;
 export const SCENE_EXPERIENCE = 15;
 
 export const SCENE_MAX_FATIGUE = 100;
-
-export interface HeroClassDef {
-  id: HeroClassId;
-  title: string;
-  passiveTitle: string;
-  passiveDescription: string;
-  upkeepDiscountPercent: number;
-  manaPerNight: number;
-  captureExperienceBonusPercent: number;
-  spellMagnitudePercent: number;
-  shadowStrikeDamagePercent: number;
-  equipmentEffectivenessPercent: number;
-}
-
-export const HERO_CLASSES: readonly HeroClassDef[] = [
-  {
-    id: 'warden',
-    title: 'Warden',
-    passiveTitle: 'Steady Steward',
-    passiveDescription: 'Daily upkeep is reduced by 15%; Shadow Strike deals 10% more damage.',
-    upkeepDiscountPercent: 15,
-    manaPerNight: 0,
-    captureExperienceBonusPercent: 0,
-    spellMagnitudePercent: 0,
-    shadowStrikeDamagePercent: 10,
-    equipmentEffectivenessPercent: 0,
-  },
-  {
-    id: 'arcanist',
-    title: 'Arcanist',
-    passiveTitle: 'Arcane Reserves',
-    passiveDescription: 'Restore 1 additional Mana each night; spells are 15% stronger.',
-    upkeepDiscountPercent: 0,
-    manaPerNight: 1,
-    captureExperienceBonusPercent: 0,
-    spellMagnitudePercent: 15,
-    shadowStrikeDamagePercent: 0,
-    equipmentEffectivenessPercent: 0,
-  },
-  {
-    id: 'tactician',
-    title: 'Tactician',
-    passiveTitle: 'Veteran’s Insight',
-    passiveDescription: 'Gain 50% more capture experience; equipment bonuses are 20% stronger.',
-    upkeepDiscountPercent: 0,
-    manaPerNight: 0,
-    captureExperienceBonusPercent: 50,
-    spellMagnitudePercent: 0,
-    shadowStrikeDamagePercent: 0,
-    equipmentEffectivenessPercent: 20,
-  },
-];
 
 export const FLOOR_SLOT_DEFINITIONS = [
   { id: 'floor-1', title: 'Floor One', cost: 0n, requiredRank: 1, builtAtStart: true },

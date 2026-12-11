@@ -16,7 +16,7 @@ export function exportSave(state: GameState): string {
   }
   const snapshot: SaveSnapshot = {
     format: 'game-reprise-save',
-    version: 1,
+    version: 2,
     dungeon: state.dungeon,
     player: state.player,
     day: state.day,
@@ -138,7 +138,14 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   } else {
     Object.assign(city, snapshot.city);
   }
-  state.activeView = 'main-menu';
+  if (snapshot.version === 1 && (state.storyFlags.PROLOGUE_DONE || state.storyFlags.FLAG_KAEL_TAKEN && !state.narrativeStepId || state.storyFlags.TUTORIAL_SKIPPED)) {
+    state.storyFlags.PROLOGUE_DONE = true;
+    if (state.storyFlags.FLAG_KAEL_TAKEN) {
+      state.player.soul.chapter = 2;
+      state.player.soul.milestones.push('prologue');
+    }
+  }
+  state.activeView = snapshot.version === 1 ? 'hero' : 'main-menu';
   state.activeTownLocationId = null;
   state.activeAmenityId = null;
   state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
