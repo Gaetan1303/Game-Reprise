@@ -1,0 +1,382 @@
+import type { GameState } from '../state/types.js';
+import {
+  type SinId,
+  type SinState,
+  type SinTalentDef,
+  SIN_DAILY_TAINT_CAP,
+  SIN_FEATURE_LABELS,
+  SIN_IDS,
+  SIN_LABELS,
+  SIN_RANK_PG_COST,
+  SIN_TIER_LEVEL,
+  SIN_TIER_PG_REWARDS,
+  SIN_TIER_TAINT,
+  defaultSinState,
+  sinBranchIdsOf,
+  sinBranchNodesOf,
+  sinCrossoverById,
+  sinCrossovers,
+  sinEffectValueAt,
+  sinTalents,
+  sinTalentById,
+  sinTierOf,
+  sinTrunkOf,
+} from '../../../../../packages/content/src/index.js';
+import { consumeCityMinutes } from '../city/state.js';
+
+export function ensureSinState(player: { sin?: SinState }): SinState {
+  if (player.sin === undefined) {
+    player.sin = defaultSinState();
+  }
+  return player.sin;
+}
+
+/** Normalisation à la restauration : champs inconnus ou corrompus écartés, défauts reconstruits. */
+export function normalizeSinState(raw: unknown, day = 1): SinState {
+  const sin = defaultSinState(day);
+  if (raw === null || typeof raw !== 'object') return sin;
+  const value = raw as Record<string, unknown>;
+  if (value.taint !== undefined && typeof value.taint === 'object' && value.taint !== null) {
+    for (const id of SIN_IDS) {
+      const taint = (value.taint as Record<string, unknown>)[id];
+      if (typeof taint === 'number' && Number.isFinite(taint)) {
+        sin.taint[id] = Math.max(0, Math.min(100, Math.floor(taint)));
+      }
+    }
+  }
+  if (value.palierReached !== undefined && typeof value.palierReached === 'object' && value.palierReached !== null) {
+    for (const id of SIN_IDS) {
+      const tier = (value.palierReached as Record<string, unknown>)[id];
+      if (typeof tier === 'number' && Number.isInteger(tier) && tier >= 0 && tier <= 4) {
+        sin.palierReached[id] = tier as 0 | 1 | 2 | 3 | 4;
+      }
+    }
+  }
+  if (value.learned !== undefined && typeof value.learned === 'object' && value.learned !== null) {
+    for (const [id, rank] of Object.entries(value.learned as Record<string, unknown>)) {
+      const talent = sinTalentById(id);
+      if (talent === undefined) continue;
+      if (typeof rank !== 'number' || !Number.isInteger(rank) || rank < 1 || rank > talent.maxRank) continue;
+      sin.learned[id] = rank;
+    }
+  }
+  if (Array.isArray(value.crossovers)) {
+    sin.crossovers = value.crossovers.filter(
+      (id): id is string => typeof id === 'string' && sinCrossoverById(id) !== undefined,
+    );
+  }
+  if (Array.isArray(value.molds)) {
+    sin.molds = value.molds.filter(
+      (mold): mold is SinState['molds'][number] =>
+        mold !== null && typeof mold === 'object' &&
+        typeof (mold as Record<string, unknown>).id === 'string' &&
+        typeof (mold as Record<string, unknown>).sourceRaiderId === 'string' &&
+        typeof (mold as Record<string, unknown>).archetypeId === 'string' &&
+        typeof (mold as Record<string, unknown>).quality === 'number' &&
+        Number.isFinite((mold as Record<string, unknown>).quality),
+    );
+  }
+  if (Array.isArray(value.onaholes)) {
+    sin.onaholes = value.onaholes.filter(
+      (item): item is SinState['onaholes'][number] =>
+        item !== null && typeof item === 'object' &&
+        typeof (item as Record<string, unknown>).id === 'string' &&
+        typeof (item as Record<string, unknown>).moldId === 'string' &&
+        typeof (item as Record<string, unknown>).uses === 'number' &&
+        Number.isInteger((item as Record<string, unknown>).uses) &&
+        (item as Record<string, unknown>).uses >= 0,
+    );
+  }
+  if (Array.isArray(value.leases)) {
+    sin.leases = value.leases.filter((id): id is string => typeof id === 'string');
+  }
+  for (const field of ['day', 'taintToday', 'lastManualDay'] as const) {
+    const number = value[field];
+    if (typeof number === 'number' && Number.isInteger(number) && number >= 0) {
+      sin[field] = number;
+    }
+  }
+  if (Array.isArray(value.grantedActs)) {
+    sin.grantedActs = value.grantedActs.filter((id): id is string => typeof id === 'string');
+  }
+  return sin;
+}
+
+function rollDailyWindow(sin: SinState, day: number): void {
+  if (sin.day !== day) {
+    sin.day = day;
+    sin.taintToday = 0;
+    sin.grantedActs = [];
+  }
+}
+
+/**
+ * Souillure : attribution unique par acte, plafond quotidien 12, aucune décroissance.
+ * Le franchissement des paliers I–III verse la récompense PG une seule fois (palierReached).
+ */
+export function grantTaint(state: GameState, sinId: SinId, amount: number, actKey: string): number {
+  if (amount <= 0) return 0;
+  const sin = ensureSinState(state.player);
+  rollDailyWindow(sin, state.day);
+  if (sin.grantedActs.includes(actKey)) return 0;
+  if (sin.taintToday >= SIN_DAILY_TAINT_CAP) return 0;
+  const granted = Math.min(amount, SIN_DAILY_TAINT_CAP - sin.taintToday);
+  sin.taint[sinId] = Math.min(100, sin.taint[sinId] + granted);
+  sin.taintToday += granted;
+  sin.grantedActs.push(actKey);
+  const reached = sinTierOf(sin.taint[sinId], state.player.level);
+  if (reached > sin.palierReached[sinId]) {
+    sin.palierReached[sinId] = reached;
+    state.player.skillPoints += SIN_TIER_PG_REWARDS[reached];
+  }
+  return granted;
+}
+
+/** Marque la journée comme ayant vu une intervention manuelle de You (réfute le gain de Paresse). */
+export function touchSinManualAction(state: GameState): void {
+  const sin = ensureSinState(state.player);
+  sin.lastManualDay = state.day;
+}
+
+/** Paresse : journée écoulée sans intervention manuelle → +1 ; Abandon rend sa cohérence au repos. */
+export function resolveSinDayEnd(state: GameState): void {
+  const sin = ensureSinState(state.player);
+  if (sin.lastManualDay < state.day) {
+    grantTaint(state, 'sloth', 1, `idle:${state.day}`);
+  }
+  const rank = sinTalentActiveRank(state, 'sloth.trunk.abandon');
+  if (rank > 0) {
+    const recovered = sinEffectValueAt(sinTalentById('sloth.trunk.abandon'), 'coherenceRecovery', rank);
+    state.player.soul.coherence = Math.min(100, state.player.soul.coherence + recovered);
+  }
+}
+
+/** Rang effectif d'un talent : appris ET seuils de Souillure et de niveau courants franchis. */
+export function sinTalentActiveRank(state: GameState, talentId: string): number {
+  const talent = sinTalentById(talentId);
+  if (talent === undefined) return 0;
+  const sin = ensureSinState(state.player);
+  const learned = sin.learned[talentId] ?? 0;
+  if (learned <= 0) return 0;
+  if (sin.taint[talent.sinId] < talent.taintRequired) return 0;
+  if (state.player.level < SIN_TIER_LEVEL[talent.sinTier]) return 0;
+  return learned;
+}
+
+function sinPgCost(talent: SinTalentDef, rank: number): number {
+  if (rank === 1) return talent.branchId === 'crown' ? SIN_RANK_PG_COST.crown : SIN_RANK_PG_COST.first;
+  if (rank === 2) return SIN_RANK_PG_COST.second;
+  return SIN_RANK_PG_COST.third;
+}
+
+function sinPrerequisiteBlockers(state: GameState, talent: SinTalentDef): string[] {
+  const sin = ensureSinState(state.player);
+  const blockers: string[] = [];
+  if (talent.branchId === 'trunk') return blockers;
+  if (talent.branchId === 'crown') {
+    for (const branchId of sinBranchIdsOf(talent.sinId)) {
+      const nodes = sinBranchNodesOf(talent.sinId, branchId);
+      const first = nodes[0];
+      if (first !== undefined && (sin.learned[first.id] ?? 0) < 2) {
+        blockers.push(`${first.title} doit être appris au rang 2.`);
+      }
+    }
+    if (!state.storyFlags[`SIN_QUEST_IV_${talent.sinId.toUpperCase()}`]) {
+      blockers.push('La quête de Péché de palier IV n’est pas résolue.');
+    }
+    return blockers;
+  }
+  const trunk = sinTrunkOf(talent.sinId);
+  if ((sin.learned[trunk.id] ?? 0) < 1) {
+    blockers.push(`${trunk.title} (tronc) doit être appris.`);
+  }
+  if (talent.sinTier >= 3) {
+    const nodes = sinBranchNodesOf(talent.sinId, talent.branchId);
+    const previous = nodes.find((node) => node.sinTier === 2);
+    if (previous !== undefined && (sin.learned[previous.id] ?? 0) < 1) {
+      blockers.push(`${previous.title} doit être appris.`);
+    }
+  }
+  return blockers;
+}
+
+export function sinTalentPurchaseBlockers(
+  state: GameState,
+  talentId: string,
+  rank?: number,
+): string[] {
+  const talent = sinTalentById(talentId);
+  if (talent === undefined) return ['Talent inconnu.'];
+  const sin = ensureSinState(state.player);
+  const learned = sin.learned[talentId] ?? 0;
+  const nextRank = rank ?? learned + 1;
+  if (nextRank <= learned) return ['Rang déjà appris.'];
+  if (nextRank > talent.maxRank) return ['Rang maximum atteint.'];
+  if (nextRank > learned + 1) return ['Le rang précédent doit être appris.'];
+  if (talent.featureFlag !== undefined) {
+    return [`Coming soon: ${SIN_FEATURE_LABELS[talent.featureFlag] ?? talent.featureFlag}.`];
+  }
+  if (sin.taint[talent.sinId] < talent.taintRequired) {
+    return [`Souillure de ${SIN_LABELS[talent.sinId]} insuffisante (${sin.taint[talent.sinId]}/${talent.taintRequired}).`];
+  }
+  if (state.player.level < SIN_TIER_LEVEL[talent.sinTier]) {
+    return [`Niveau You ${SIN_TIER_LEVEL[talent.sinTier]} requis.`];
+  }
+  if (state.player.skillPoints < sinPgCost(talent, nextRank)) {
+    return ['PG insuffisants.'];
+  }
+  return sinPrerequisiteBlockers(state, talent);
+}
+
+/** Achat atomique d'un rang de talent de Péché : rien n'est consommé si une condition manque. */
+export function learnSinTalent(state: GameState, talentId: string, rank?: number): void {
+  const talent = sinTalentById(talentId);
+  if (talent === undefined) throw new Error('Talent inconnu.');
+  const sin = ensureSinState(state.player);
+  const blockers = sinTalentPurchaseBlockers(state, talentId, rank);
+  if (blockers.length > 0) throw new Error(blockers[0]);
+  const learned = sin.learned[talentId] ?? 0;
+  const nextRank = rank ?? learned + 1;
+  state.player.skillPoints -= sinPgCost(talent, nextRank);
+  sin.learned[talentId] = nextRank;
+}
+
+export function sinCrossoverBlockers(state: GameState, crossoverId: string): string[] {
+  const crossover = sinCrossoverById(crossoverId);
+  if (crossover === undefined) return ['Croisement inconnu.'];
+  const sin = ensureSinState(state.player);
+  if (sin.crossovers.includes(crossoverId)) return ['Croisement déjà découvert.'];
+  if (crossover.featureFlag !== undefined) {
+    return [`Coming soon: ${SIN_FEATURE_LABELS[crossover.featureFlag] ?? crossover.featureFlag}.`];
+  }
+  for (const sinId of crossover.sinIds) {
+    if (sin.palierReached[sinId] < 3) {
+      return [`${SIN_LABELS[sinId]} doit avoir atteint le palier III.`];
+    }
+  }
+  if (state.player.skillPoints < SIN_RANK_PG_COST.crossover) return ['PG insuffisants.'];
+  return [];
+}
+
+export function learnSinCrossover(state: GameState, crossoverId: string): void {
+  const blockers = sinCrossoverBlockers(state, crossoverId);
+  if (blockers.length > 0) throw new Error(blockers[0]);
+  const sin = ensureSinState(state.player);
+  state.player.skillPoints -= SIN_RANK_PG_COST.crossover;
+  sin.crossovers.push(crossoverId);
+}
+
+/** Pardon individuel : gratuit, immédiat — la Souillure retombe à 0, les talents restent appris. */
+export function pardonSin(state: GameState, sinId: SinId): void {
+  if (!SIN_IDS.includes(sinId)) throw new Error('Péché inconnu.');
+  const sin = ensureSinState(state.player);
+  sin.taint[sinId] = 0;
+  sin.taintToday = 0;
+}
+
+/** Pardon complet : 60 min du monde, tous les Péchés à 0 ; objets et paliers conservés. */
+export function fullPardon(state: GameState): void {
+  const sin = ensureSinState(state.player);
+  consumeCityMinutes(state.city, 60);
+  for (const sinId of SIN_IDS) {
+    sin.taint[sinId] = 0;
+  }
+  sin.taintToday = 0;
+}
+
+/** Sieste : rend 8/12/16 cohérence pour 60 min du monde, exception à la règle des 0 COH. */
+export function sinNap(state: GameState): number {
+  const rank = sinTalentActiveRank(state, 'sloth.rest.nap');
+  if (rank <= 0) throw new Error('La Sieste exige le talent « sloth.rest.nap ».');
+  const restored = sinEffectValueAt(sinTalentById('sloth.rest.nap'), 'coherenceRestored', rank);
+  consumeCityMinutes(state.city, 60);
+  state.player.soul.coherence = Math.min(100, state.player.soul.coherence + restored);
+  return restored;
+}
+
+/** Appétit sans fond : lust générée par You +10/15/20 %. */
+export function sinLustMagnitudeBonusPercent(state: GameState): number {
+  const rank = sinTalentActiveRank(state, 'lust.trunk.appetite');
+  if (rank <= 0) return 0;
+  return sinEffectValueAt(sinTalentById('lust.trunk.appetite'), 'lustMagnitudePercent', rank);
+}
+
+export function sinFingersLust(state: GameState): number {
+  const rank = sinTalentActiveRank(state, 'lust.hands.fingers');
+  if (rank <= 0) return 0;
+  return sinEffectValueAt(sinTalentById('lust.hands.fingers'), 'lustDamage', rank);
+}
+
+export function sinEdgeDeferLust(state: GameState): number {
+  const rank = sinTalentActiveRank(state, 'lust.hands.edge');
+  if (rank <= 0) return 0;
+  return sinEffectValueAt(sinTalentById('lust.hands.edge'), 'lustDefer', rank);
+}
+
+export function sinMoldQualityBonus(state: GameState): number {
+  const rank = sinTalentActiveRank(state, 'lust.mold.flesh-mold');
+  if (rank <= 0) return 0;
+  return sinEffectValueAt(sinTalentById('lust.mold.flesh-mold'), 'moldQualityBonus', rank);
+}
+
+export function sinOnaholeUses(state: GameState): number {
+  const rank = sinTalentActiveRank(state, 'lust.mold.living-onahole');
+  if (rank <= 0) return 0;
+  return sinEffectValueAt(sinTalentById('lust.mold.living-onahole'), 'onaholeUses', rank);
+}
+
+/** Coût de cohérence partagé par les actes actifs de Péché en combat. */
+export const SIN_ACT_COHERENCE_COST = 2;
+
+export function sinSpendCoherence(state: GameState, cost: number): void {
+  if (state.player.soul.coherence < cost) {
+    throw new Error('Pas assez de cohérence pour cet acte.');
+  }
+  state.player.soul.coherence -= cost;
+}
+
+/** DTO du registre des Péchés exposé au héros. */
+export function sinDto(state: GameState) {
+  const sin = ensureSinState(state.player);
+  return {
+    taint: { ...sin.taint },
+    taintToday: sin.taintToday,
+    dailyCap: SIN_DAILY_TAINT_CAP,
+    palierReached: { ...sin.palierReached },
+    tierTaint: SIN_TIER_TAINT,
+    tierLevel: SIN_TIER_LEVEL,
+    labels: SIN_LABELS,
+    learned: Object.fromEntries(
+      Object.entries(sin.learned).map(([id, rank]) => [
+        id,
+        { rank, active: sinTalentActiveRank(state, id) },
+      ]),
+    ),
+    crossovers: [...sin.crossovers],
+    molds: sin.molds.map((mold) => ({ ...mold })),
+    onaholes: sin.onaholes.map((item) => ({ ...item })),
+    leases: [...sin.leases],
+    catalog: sinTalents.map((talent) => ({
+      id: talent.id,
+      title: talent.title,
+      description: talent.description,
+      sinId: talent.sinId,
+      branchId: talent.branchId,
+      sinTier: talent.sinTier,
+      kind: talent.kind,
+      contexts: [...talent.contexts],
+      maxRank: talent.maxRank,
+      effects: talent.effects.map((effect) => ({ axis: effect.axis, values: [...effect.values] })),
+      taintRequired: talent.taintRequired,
+      levelRequired: SIN_TIER_LEVEL[talent.sinTier],
+      blockers: sinTalentPurchaseBlockers(state, talent.id),
+    })),
+    crossoverCatalog: sinCrossovers.map((crossover) => ({
+      id: crossover.id,
+      title: crossover.title,
+      effect: crossover.effect,
+      sinIds: [...crossover.sinIds],
+      blockers: sinCrossoverBlockers(state, crossover.id),
+    })),
+  };
+}

@@ -9,6 +9,7 @@ import { normalizeSlave, normalizePlayer } from './migrations.js';
 import { normalizeItemStock } from './saveValidator.js';
 import { materialsCap } from '../systems/materials.js';
 import { ensureCityState } from '../city/state.js';
+import { normalizeSinState } from '../sins/engine.js';
 
 export function exportSave(state: GameState): string {
   if (state.activeRaid !== null) {
@@ -62,6 +63,8 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   }
   state.dungeon = snapshot.dungeon;
   state.player = normalizePlayer(snapshot.player);
+  // Le registre des Péchés démarre vide sur les vieilles sauvegardes et se normalise sinon.
+  state.player.sin = normalizeSinState(snapshot.player.sin, snapshot.day);
   state.day = snapshot.day;
   state.reputationGoal = snapshot.reputationGoal;
   state.threat = snapshot.threat;
