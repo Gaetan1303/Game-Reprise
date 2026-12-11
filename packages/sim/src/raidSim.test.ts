@@ -492,4 +492,37 @@ describe('RaidSim', () => {
     expect(raid.steps).toBe(MAX_RAID_STEPS);
     expect(events.at(-1)?.type).toBe('RAID_COMPLETE');
   });
+
+  it('applies the sin lust acts: fingers adds lust once per activation, edge defers it to the next round', () => {
+    const { dungeon, sim } = makeSim([
+      makeRoom('guard', 'monster_den', [monsterOccupant('goblin-1', 'goblin-guard', { hp: 400 })]),
+    ]);
+    const raid = createRaidState(['guard'], 100);
+    sim.run(dungeon, raid);
+    const battle = raid.battle!;
+    expect(battle.activeActorId).toBe('lord');
+
+    sim.sinAct(dungeon, raid, 'fingers', 12);
+    expect(battle.playerActionUsed).toBe(true);
+    const target = battle.actors.find((actor) => actor.kind === 'raider')!;
+    expect(target.lust).toBe(12);
+    expect(() => sim.sinAct(dungeon, raid, 'fingers', 12)).toThrowError(/bonus action/);
+
+    sim.endTurn(dungeon, raid);
+    expect(battle.playerActionUsed).toBe(false);
+    sim.sinAct(dungeon, raid, 'edge', 8);
+    const deferred = battle.actors.find((actor) => actor.kind === 'raider')!;
+    expect(deferred.statuses.some((status) => status.id === 'edge-deferred')).toBe(true);
+
+    // Le lust reporté revient au tour suivant (rollover de round).
+    const lustBeforeRollover = deferred.lust;
+    const roundBefore = battle.round;
+    for (let guard = 0; guard < 6 && battle.round === roundBefore; guard += 1) {
+      if (battle.activeActorId === 'lord') sim.endTurn(dungeon, raid);
+      else sim.endTurn(dungeon, raid);
+    }
+    expect(battle.round).toBeGreaterThan(roundBefore);
+    expect(deferred.statuses.some((status) => status.id === 'edge-deferred')).toBe(false);
+    expect(deferred.lust).toBe(lustBeforeRollover + 8);
+  });
 });

@@ -918,8 +918,13 @@ export class BattleSim {
     battle.round += 1;
     for (const actor of battle.actors) {
       if (actor.statuses.some(s=>s.id === 'summoned' && s.endsAt<=this.world.tick)) actor.hp=0;
+      const deferred = actor.statuses.find((status) => status.id === 'edge-deferred');
+      if (deferred !== undefined && actor.hp > 0) {
+        // Bord : le lust reporté revient au tour suivant.
+        actor.lust = Math.min(actor.maxLust, actor.lust + deferred.magnitude);
+      }
       actor.commandedTargetId = null;
-      actor.statuses = actor.statuses.filter((status) => status.endsAt > this.world.tick);
+      actor.statuses = actor.statuses.filter((status) => status.endsAt > this.world.tick && status.id !== 'edge-deferred');
     }
     this.applyBleeding(battle);
     if (battle.round > MAX_BATTLE_ROUNDS && battle.outcome === null) {

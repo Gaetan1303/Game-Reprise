@@ -8,6 +8,7 @@ import { heroUpkeepDiscountPercent } from './hero.js';
 import { startNightRaid } from '../raid/start.js';
 import { resolveCityDay } from '../city/lifecycle.js';
 import { dungeonDto } from '../dto/dungeon.js';
+import { resolveSinDayEnd } from '../sins/engine.js';
 
 function recoverDefenders(state: GameState) {
   const bathhouseRecovery = buildingLevel(state, 'bathhouse') * BATHHOUSE_FATIGUE_RECOVERY_PER_LEVEL;
@@ -161,6 +162,7 @@ export function resolveDaily(state: GameState) {
   const eventIncome = payIncomeBonuses(state, economy.income, state.dayEvent);
   resolveBuildings(state);
   resolveCityDay(state);
+  resolveSinDayEnd(state);
   state.player.mana = Math.min(10, state.player.mana + state.dayEvent.manaBonus);
   state.advanceClock();
   const active = startNightRaid(state);

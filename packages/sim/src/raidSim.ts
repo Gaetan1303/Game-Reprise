@@ -396,6 +396,62 @@ export class RaidSim {
     }
   }
 
+  /** Actes de Péché en combat : 'fingers' ajoute du lust, 'edge' le reporte au tour suivant. */
+  sinAct(
+    dungeon: Dungeon,
+    raid: RaidState,
+    act: 'fingers' | 'edge',
+    magnitude: number,
+  ): void {
+    if (raid.complete) {
+      throw new Error('The invasion is already over.');
+    }
+    if (this.world.blocked !== null) {
+      throw new Error('The raid is paused by a scene.');
+    }
+    if (raid.battle === null) {
+      throw new Error('Sin acts require an active battle.');
+    }
+    const battle = raid.battle;
+    if (battle.activeActorId !== battle.lord.id) {
+      throw new Error('The Dungeon Lord is not the active combatant.');
+    }
+    if (battle.playerActionUsed) {
+      throw new Error('You have already taken a bonus action this round.');
+    }
+    if (!Number.isFinite(magnitude) || magnitude <= 0) {
+      throw new RangeError('Sin act magnitude must be positive.');
+    }
+    const target = battle.actors.find((actor) => actor.kind === 'raider' && actor.hp > 0);
+    if (target === undefined) {
+      throw new Error('No valid target remains for a sin act.');
+    }
+    if (act === 'fingers') {
+      if (target.lust >= target.maxLust) {
+        throw new Error('The target is already saturated with lust.');
+      }
+      target.lust = Math.min(
+        target.maxLust,
+        target.lust + Math.round(resistanceAdjusted(magnitude, target.resistances.lust)),
+      );
+    } else {
+      const deferred = Math.min(target.lust, magnitude);
+      if (deferred <= 0) {
+        throw new Error('The target has no lust to defer.');
+      }
+      target.lust -= deferred;
+      target.statuses.push({ id: 'edge-deferred', magnitude: deferred, endsAt: Number.MAX_SAFE_INTEGER });
+    }
+    battle.playerActionUsed = true;
+    this.battles.evaluate(battle);
+    this.syncRaider(raid);
+    this.syncMonstersToRoom(dungeon.rooms.get(battle.roomId)!, battle);
+    raid.playerActionUsed = true;
+    if (battle.outcome !== null) {
+      this.applyOutcome(dungeon, raid);
+    }
+  }
+
   castSpell(
     dungeon: Dungeon,
     raid: RaidState,

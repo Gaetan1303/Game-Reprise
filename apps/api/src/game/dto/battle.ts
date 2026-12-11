@@ -14,6 +14,7 @@ import {
 } from '../../../../../packages/content/src/index.js';
 import { raiderActImage, raiderStatusImage } from '../raid/images.js';
 import { makeDungeonAction } from './actions.js';
+import { SIN_ACT_COHERENCE_COST, sinEdgeDeferLust, sinFingersLust } from '../sins/engine.js';
 
 export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'player'>): BattleDto | null {
   const active = state.activeRaid;
@@ -66,6 +67,48 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
           : !canAct
             ? 'Your action is already spent this activation.'
             : 'Not enough Energy.',
+      ),
+    );
+    const coherence = state.player.soul.coherence;
+    const sinTarget = battle.actors.find((actor) => actor.kind === 'raider' && actor.hp > 0);
+    const fingersLust = sinFingersLust(state);
+    const edgeDefer = sinEdgeDeferLust(state);
+    const fingersEnabled = canAct && coherence >= SIN_ACT_COHERENCE_COST && fingersLust > 0 &&
+      sinTarget !== undefined && sinTarget.lust < sinTarget.maxLust;
+    actions.push(
+      makeDungeonAction(
+        'sin-lust-act',
+        'Doigts experts · 2 Cohérence',
+        fingersEnabled,
+        fingersLust <= 0
+          ? 'Talent de Luxure « lust.hands.fingers » requis.'
+          : !lordActive
+            ? 'The Dungeon Lord is not the active combatant.'
+            : !canAct
+              ? 'Your action is already spent this activation.'
+              : coherence < SIN_ACT_COHERENCE_COST
+                ? 'Pas assez de cohérence.'
+                : 'The target is already saturated with lust.',
+        { act: 'fingers' },
+      ),
+    );
+    const edgeEnabled = canAct && coherence >= SIN_ACT_COHERENCE_COST && edgeDefer > 0 &&
+      sinTarget !== undefined && sinTarget.lust > 0;
+    actions.push(
+      makeDungeonAction(
+        'sin-lust-act',
+        'Bord · 2 Cohérence',
+        edgeEnabled,
+        edgeDefer <= 0
+          ? 'Talent de Luxure « lust.hands.edge » requis.'
+          : !lordActive
+            ? 'The Dungeon Lord is not the active combatant.'
+            : !canAct
+              ? 'Your action is already spent this activation.'
+              : coherence < SIN_ACT_COHERENCE_COST
+                ? 'Pas assez de cohérence.'
+                : 'The target has no lust to defer.',
+        { act: 'edge' },
       ),
     );
     for (const spell of active.raid.spells) {

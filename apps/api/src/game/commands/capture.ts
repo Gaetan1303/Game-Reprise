@@ -10,6 +10,8 @@ import { emitRaidEvent } from '../raid/events.js';
 import { advanceRaider } from '../raid/raiders.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import type { DominationTag } from '../../../../../packages/lust/src/domination.js';
+import { SIN_TAINT_GAINS } from '../../../../../packages/content/src/index.js';
+import { grantTaint } from '../sins/engine.js';
 
 export function resolveCapture(state: GameState, choice: unknown) {
   const active = state.activeRaid;
@@ -40,6 +42,9 @@ export function resolveCapture(state: GameState, choice: unknown) {
       capturedRoomId = room.roomId;
     }
     active.enslaved += 1;
+    if (active.raid.captureCause === 'lust') {
+      grantTaint(state, 'lust', SIN_TAINT_GAINS.captureService, `capture:${active.id}:${pending.id}`);
+    }
   } else if (choice === 'resurrect') {
     const raider = active.raid.raider;
     active.allies.push({
