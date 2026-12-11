@@ -1,7 +1,5 @@
 # Game-Reprise
 
-**Game-Reprise** est une reprise jouable, en cours de développement, inspirée de **Dungeon Lord: A New Beginning**. L'application navigateur repose sur une API locale qui contient les règles et l'état de la partie.
-
 ## Fonctionnalités actuelles
 
 - Création du héros et choix de la difficulté.
