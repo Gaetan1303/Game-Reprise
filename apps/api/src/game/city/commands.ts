@@ -30,6 +30,7 @@ import {
   guardOutcome,
   planAdventureChoice,
 } from '../../../../../packages/sim/src/index.js';
+import { clampIndicator } from '../../../../../packages/domain/src/city.js';
 import {
   CityError,
   checkCityReceipt,
@@ -71,6 +72,8 @@ export function applyCityCommand(
     materials: state.dungeon.materials ?? 0,
     mana: state.player.mana,
     energy: state.player.energy,
+    ledgerLength: state.dungeon.ledger.length,
+    activeView: state.activeView,
   };
   try {
     runCityCommand(state, city, actionId, payload);
@@ -88,6 +91,8 @@ export function applyCityCommand(
     state.dungeon.materials = snapshot.materials;
     state.player.mana = snapshot.mana;
     state.player.energy = snapshot.energy;
+    state.dungeon.ledger.length = snapshot.ledgerLength;
+    state.activeView = snapshot.activeView;
     throw error;
   }
 }
@@ -529,6 +534,7 @@ function cityGovernCommand(
     resistance: Math.max(0, Math.min(100, (city.governance?.resistance ?? 50) + directive.resistanceDelta)),
     lastDirectiveDay: state.day,
   };
+  city.stability = clampIndicator(city.stability + directive.stabilityDelta);
   city.chaosBp = Math.max(0, Math.min(CITY_CHAOS_MAX_BP, city.chaosBp + directive.chaosBpDelta));
   pushCityLog(city, state.day, 'governance', `Directive applied: ${directive.label}.`, state.nextId);
 }

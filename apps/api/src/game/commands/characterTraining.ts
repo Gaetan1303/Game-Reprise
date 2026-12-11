@@ -23,12 +23,10 @@ import {
   slaveTrainingPoints,
 } from '../systems/characters.js';
 import { refreshSlaveRaidVitals } from '../systems/allies.js';
+import { requireString } from './validation.js';
 
 export function recallSlaveCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const slaveId = payload.slaveId;
-  if (typeof slaveId !== 'string') {
-    throw new TypeError('A slave id is required.');
-  }
+  const slaveId = requireString(payload.slaveId, 'A slave id is required.');
   if (state.activeRaid !== null) {
     throw new Error('Slaves cannot be recalled during an invasion.');
   }
@@ -49,11 +47,8 @@ export function recallSlaveCommand(state: GameState, payload: Readonly<Record<st
 }
 
 export function holdSceneCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const slaveId = payload.slaveId;
-  const sceneId = payload.sceneId;
-  if (typeof slaveId !== 'string' || typeof sceneId !== 'string') {
-    throw new TypeError('A slave and a scene are required.');
-  }
+  const slaveId = requireString(payload.slaveId, 'A slave and a scene are required.');
+  const sceneId = requireString(payload.sceneId, 'A slave and a scene are required.');
   if (state.activeRaid !== null) {
     throw new Error('Scenes cannot be held during a raid.');
   }
@@ -106,11 +101,8 @@ export function holdSceneCommand(state: GameState, payload: Readonly<Record<stri
 }
 
 export function trainSlaveSkillCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const slaveId = payload.slaveId;
-  const skillId = payload.skillId;
-  if (typeof slaveId !== 'string' || typeof skillId !== 'string') {
-    throw new TypeError('A slave and a skill are required.');
-  }
+  const slaveId = requireString(payload.slaveId, 'A slave and a skill are required.');
+  const skillId = requireString(payload.skillId, 'A slave and a skill are required.');
   if (state.activeRaid !== null) {
     throw new Error('Training is unavailable during a raid.');
   }
@@ -145,13 +137,9 @@ export function trainSlaveSkillCommand(state: GameState, payload: Readonly<Recor
 }
 
 export function trainSlaveStatCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const slaveId = payload.slaveId;
-  const stat = payload.stat;
-  if (
-    typeof slaveId !== 'string' ||
-    typeof stat !== 'string' ||
-    !characterStats.some((definition) => definition.id === stat)
-  ) {
+  const slaveId = requireString(payload.slaveId, 'A slave and a valid characteristic are required.');
+  const stat = requireString(payload.stat, 'A slave and a valid characteristic are required.');
+  if (!characterStats.some((definition) => definition.id === stat)) {
     throw new TypeError('A slave and a valid characteristic are required.');
   }
   if (state.activeRaid !== null) {

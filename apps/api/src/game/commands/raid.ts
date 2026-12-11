@@ -1,11 +1,30 @@
 import { gainMastery, pathOf } from '../soul/architecture.js';
 import { raiderActImage } from '../raid/images.js';
+import { requireString } from './validation.js';
 import type { GameState } from '../state/types.js';
+import {
+  MONSTER_COMMAND_FAMILIES,
+  MONSTER_MAGIC_MANA_COST,
+  monsterCommandFamily,
+  monsters,
+  type MonsterDef,
+} from '../../../../../packages/content/src/index.js';
 import { finishCurrentRaider } from '../raid/raiders.js';
 import { updatePrologueNarrativeFromRaid } from '../systems/narrative.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { spellMagnitudeBonusPercent, shadowStrikeDamage } from '../systems/hero.js';
 import { battleDto } from '../dto/battle.js';
+
+function commandedMonsterOf(state: GameState, actorId: string): MonsterDef | undefined {
+  for (const room of state.dungeon.rooms.values()) {
+    for (const occupant of room.occupants) {
+      if (occupant.kind === 'monster' && occupant.id === actorId) {
+        return monsters.find((item) => item.id === occupant.monsterId);
+      }
+    }
+  }
+  return undefined;
+}
 
 function resolveCurrentRaidStep(state: GameState): void {
   const active = state.activeRaid;
@@ -58,7 +77,7 @@ export function continueRaid(state: GameState) {
   return { dungeon: dungeonDto(state) };
 }
 
-export function castRaidSpell(state: GameState, spellId: unknown) {
+export function castRaidSpell(state: GameState, rawSpellId: unknown) {
   const active = state.activeRaid;
   if (active === null || active.complete) {
     throw new Error('There is no active raid to cast a spell in.');
@@ -67,9 +86,7 @@ export function castRaidSpell(state: GameState, spellId: unknown) {
   if (active.raid.playerActionUsed) {
     throw new Error('You have already taken a bonus action this round.');
   }
-  if (typeof spellId !== 'string') {
-    throw new TypeError('A spell id is required.');
-  }
+  const spellId = requireString(rawSpellId, 'A spell id is required.');
   const spell = active.raid.spells.find((item) => item.id === spellId);
   if (spell === undefined) {
     throw new Error(`Unknown raid spell "${spellId}".`);
@@ -150,12 +167,43 @@ export function applyBattleCommand(state: GameState, payload: Readonly<Record<st
     throw new Error('There is no active invasion.');
   }
   if (active.raid.lordAway) throw new Error('You est occupé au Sanctuaire.');
-  const actorId = payload.actorId;
-  const targetId = payload.targetId;
-  if (typeof actorId !== 'string' || typeof targetId !== 'string') {
-    throw new TypeError('An actor id and a target id are required.');
+  const actorId = requireString(payload.actorId, 'An actor id and a target id are required.');
+  const targetId = requireString(payload.targetId, 'An actor id and a target id are required.');
+  const act = payload.act;
+  if (act === undefined) {
+    active.sim.command(state.dungeon, active.raid, actorId, targetId);
+    state.raidEvents.set(active.id, [...active.world.events]);
+    state.dungeon.version += 1;
+    return { battle: battleDto(state), dungeon: dungeonDto(state) };
   }
-  active.sim.command(state.dungeon, active.raid, actorId, targetId);
+  if (
+    act !== 'attack' &&
+    act !== 'magic' &&
+    act !== 'special' &&
+    act !== 'lust' &&
+    act !== 'limit'
+  ) {
+    throw new TypeError('Unknown commanded act.');
+  }
+  const battle = active.raid.battle;
+  const actor = battle?.actors.find((candidate) => candidate.id === actorId);
+  const monster = actor === undefined ? undefined : commandedMonsterOf(state, actorId);
+  if (actor === undefined || monster === undefined) {
+    throw new Error('Only your monsters can perform commanded acts.');
+  }
+  if (act === 'magic') {
+    if (state.player.mana < MONSTER_MAGIC_MANA_COST) {
+      throw new Error('Not enough Mana.');
+    }
+    state.player.mana -= MONSTER_MAGIC_MANA_COST;
+  }
+  const family = monsterCommandFamily(monster);
+  const familyDef = MONSTER_COMMAND_FAMILIES[family];
+  active.sim.commandAct(state.dungeon, active.raid, actorId, targetId, act, {
+    specialEffect: familyDef.specialEffect,
+    specialLustCost: familyDef.specialLustCost,
+    ...(act === 'limit' ? { limitDamage: shadowStrikeDamage(state) } : {}),
+  });
   state.raidEvents.set(active.id, [...active.world.events]);
   state.dungeon.version += 1;
   return { battle: battleDto(state), dungeon: dungeonDto(state) };

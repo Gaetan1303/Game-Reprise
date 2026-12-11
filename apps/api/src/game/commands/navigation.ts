@@ -2,6 +2,7 @@ import type { GameState } from '../state/types.js';
 import { updateHero } from '../systems/hero.js';
 import type { GameView } from '../../../../../packages/contracts/src/rooms.js';
 import { townDto } from '../dto/town.js';
+import { requireString } from './validation.js';
 
 export function editLayoutCommand(state: Pick<GameState, 'layoutEditing'>) {
   state.layoutEditing = !state.layoutEditing;
@@ -32,10 +33,7 @@ export function openDungeonManagerCommand(state: Pick<GameState, 'activeView' | 
 }
 
 export function enterTownLocationCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const locationId = payload.locationId;
-  if (typeof locationId !== 'string') {
-    throw new TypeError('A town location id is required.');
-  }
+  const locationId = requireString(payload.locationId, 'A town location id is required.');
   const location = townDto(state).locations.find((item) => item.id === locationId);
   if (location === undefined || !location.enabled) {
     throw new Error(location?.disabledReason ?? 'Town location not found.');

@@ -22,28 +22,18 @@ const MODE_LABELS = {
   contested: 'Contested',
 };
 
+import { createCityActions } from './city-actions.js';
+import { createGuildView } from './guild.js';
+
 export function createCityView({ createElement, createActionButton, DUNGEON_ACTION_HANDLERS }) {
-  function runCityAction(action) {
-    return DUNGEON_ACTION_HANDLERS[action.id](action);
-  }
-
-  function withReceipt(city, action) {
-    const requestId =
-      globalThis.crypto !== undefined && typeof globalThis.crypto.randomUUID === 'function'
-        ? globalThis.crypto.randomUUID()
-        : `city-${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    return {
-      ...action,
-      payload: { ...(action.payload ?? {}), requestId, expectedRevision: city.revision },
-    };
-  }
-
-  function cityButton(city, action) {
-    if (action === undefined || action === null) {
-      return null;
-    }
-    return createActionButton(withReceipt(city, action), runCityAction, 'action-button');
-  }
+  const { runCityAction, withReceipt, cityButton } = createCityActions({
+    createActionButton,
+    DUNGEON_ACTION_HANDLERS,
+  });
+  const { renderAdventures, renderDossiers } = createGuildView({
+    createActionButton,
+    DUNGEON_ACTION_HANDLERS,
+  });
 
   function renderCityPanel(city) {
     const section = createElement('section', 'game-section city-panel');
@@ -139,60 +129,6 @@ export function createCityView({ createElement, createActionButton, DUNGEON_ACTI
     return governance;
   }
 
-  function renderAdventures(city) {
-    const wrapper = createElement('div', 'city-adventures');
-    wrapper.append(createElement('h3', undefined, 'Active Adventures'));
-    for (const adventure of city.adventures) {
-      const card = createElement('article', 'city-adventure-card');
-      const statusLabel = adventure.status.charAt(0).toUpperCase() + adventure.status.slice(1);
-      card.append(
-        createElement('h4', undefined, `${adventure.title} — ${adventure.name} (${statusLabel})`),
-      );
-      if (adventure.node !== null) {
-        card.append(createElement('p', 'city-adventure-text', adventure.node.text));
-        const choices = createElement('div', 'city-adventure-choices');
-        for (const choice of adventure.node.choices) {
-          const control = createActionButton(
-            withReceipt(city, choice.action),
-            runCityAction,
-            'action-button',
-          );
-          choices.append(control);
-        }
-        card.append(choices);
-      }
-      wrapper.append(card);
-    }
-    return wrapper;
-  }
-
-  function renderDossiers(city) {
-    const wrapper = createElement('div', 'city-dossiers');
-    wrapper.append(createElement('h3', undefined, 'Dossiers'));
-    const grid = createElement('div', 'city-dossier-grid');
-    for (const dossier of city.dossiers) {
-      const card = createElement('article', 'city-dossier-card');
-      card.append(
-        createElement('h4', undefined, `${dossier.name}${dossier.title !== 'Unknown' ? ` — ${dossier.title}` : ''}`),
-      );
-      card.append(createElement('p', 'city-dossier-description', dossier.description));
-      card.append(
-        createElement(
-          'p',
-          'room-meta',
-          `${dossier.kind === 'enemy' ? 'Enemy' : 'Character'} · discovered day ${dossier.discoveredDay}` +
-            (dossier.adventureStatus !== null ? ` · adventure ${dossier.adventureStatus}` : ''),
-        ),
-      );
-      if (dossier.action !== undefined) {
-        card.append(createActionButton(withReceipt(city, dossier.action), runCityAction, 'action-button'));
-      }
-      grid.append(card);
-    }
-    wrapper.append(grid);
-    return wrapper;
-  }
-
   function renderCityEventOverlay(city) {
     if (city.pendingEvent === null) {
       return null;
@@ -214,18 +150,5 @@ export function createCityView({ createElement, createActionButton, DUNGEON_ACTI
     return overlay;
   }
 
-  function renderGuildBoard(city) {
-    const board = createElement('section', 'city-panel');
-    board.append(createElement('h3', undefined, 'Guild quest board'));
-    const search = city.actions.find(action => action.id === 'city-infiltrate');
-    if (search) board.append(cityButton(city, search));
-    if (city.dossiers.length) board.append(renderDossiers(city));
-    if (city.adventures.length) board.append(renderAdventures(city));
-    if (!city.dossiers.length && !city.adventures.length) {
-      board.append(createElement('p', undefined, 'Search for a lead to uncover a dossier and start an adventure.'));
-    }
-    return board;
-  }
-
-  return { renderCityPanel, renderCityEventOverlay, renderGuildBoard };
+  return { renderCityPanel, renderCityEventOverlay };
 }

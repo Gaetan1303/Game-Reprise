@@ -2,6 +2,7 @@ import { createDefeatedRaiderList } from '../ui/defeated-raiders.js';
 import { renderRaidJournal } from '../ui/raid-journal.js';
 import { renderStatGrid } from '../ui/stat-grid.js';
 import { createElement, createArtwork, createHeading, createOccupantIcon, renderChips } from '../ui/dom.js';
+import { renderRaidMeter, renderRaidStatuses } from '../ui/meters.js';
 
 export function createRaidView({ renderBattle }) {
   function currentRaidScene(raid) {
@@ -168,29 +169,10 @@ export function createRaidView({ renderBattle }) {
         ['Lust', raid.raiderLust, raid.maxRaiderLust, 'lust'],
         ['Mana', raid.raiderMana, raid.maxRaiderMana, 'mana'],
       ]) {
-        const meter = createElement('div', `raid-meter raid-meter-${kind}`);
-        const details = createElement(
-          'div',
-          'raid-meter-label',
-          `${label}: ${Math.max(0, Math.ceil(value))} / ${Math.ceil(max)}`,
-        );
-        const progress = createElement('progress');
-        progress.max = max;
-        progress.value = value;
-        progress.setAttribute('aria-label', `${label} ${value} of ${max}`);
-        meter.append(details, progress);
-        battle.append(meter);
+        battle.append(renderRaidMeter({ label, value, max, kind }));
       }
       if (raid.raiderStatuses.length > 0) {
-        const statuses = createElement('div', 'raid-statuses');
-        for (const effect of raid.raiderStatuses) {
-          statuses.append(createElement(
-            'span',
-            'raid-status',
-            `${effect.id} · ${effect.remainingTicks} ticks`,
-          ));
-        }
-        battle.append(statuses);
+        battle.append(renderRaidStatuses(raid.raiderStatuses));
       }
       if (raid.trapEncounter !== null) {
         battle.append(createElement(

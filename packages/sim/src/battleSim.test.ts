@@ -8,6 +8,7 @@ import {
   createBattle,
   type BattleSeedActor,
 } from './battleSim.js';
+import { MONSTER_LIMIT_BREAK_MAX } from '../../content/src/monsters.js';
 import { World } from './world.js';
 
 function setup(seeds: readonly BattleSeedActor[], rngValues: readonly number[] = []) {
@@ -531,6 +532,132 @@ describe('BattleSim', () => {
           event.type === 'LUST_STAGE_CHANGED' && event.payload?.stage === 'horny',
       ),
     ).toHaveLength(1);
+  });
+
+  it('lets the player command a real monster act: attack, magic, special and lust regen', () => {
+    const { world, sim, battle } = setup(
+      [
+        raiderSeed({ hp: 100, maxHp: 100, mana: 30, maxMana: 30 }),
+        monsterSeed({ id: 'monster-1', attack: 6, lustAttack: 5 }),
+      ],
+      [0.99, 0.99, 0.99, 0.99, 0.99],
+    );
+    const monster = battle.actors.find((actor) => actor.id === 'monster-1')!;
+    const raider = battle.actors.find((actor) => actor.id === 'raider-1')!;
+
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'attack');
+    expect(raider.hp).toBeLessThan(100);
+    expect(battle.playerActionUsed).toBe(true);
+    expect(
+      world.events.some(
+        (event) => event.type === 'MONSTER_COMMAND' && event.payload?.act === 'attack',
+      ),
+    ).toBe(true);
+
+    sim.endTurn(battle);
+    expect(battle.playerActionUsed).toBe(false);
+    const hpBeforeMagic = raider.hp;
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'magic');
+    expect(raider.hp).toBeLessThan(hpBeforeMagic);
+    expect(raider.mana ?? 0).toBeLessThan(30);
+
+    sim.endTurn(battle);
+    expect(() =>
+      sim.commandAct(battle, 'monster-1', 'raider-1', 'special'),
+    ).toThrow('Not enough Lust');
+    expect(battle.playerActionUsed).toBe(false);
+
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'lust');
+    expect(monster.lust).toBe(25);
+    expect(raider.lust).toBeGreaterThan(0);
+
+    sim.endTurn(battle);
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'special', {
+      specialEffect: 'drain',
+      specialLustCost: 20,
+    });
+    expect(monster.lust).toBe(5);
+    expect(
+      world.events.some(
+        (event) =>
+          event.type === 'MONSTER_COMMAND' &&
+          event.payload?.act === 'special' &&
+          event.payload?.effect === 'drain',
+      ),
+    ).toBe(true);
+  });
+
+  it('rejects invalid commanded acts without consuming the turn', () => {
+    const { sim, battle } = setup([
+      raiderSeed(),
+      monsterSeed(),
+    ]);
+    expect(() => sim.commandAct(battle, 'ally-1', 'raider-1', 'attack')).toThrow(
+      'Only your monsters',
+    );
+    expect(() => sim.commandAct(battle, 'monster-1', 'monster-1', 'attack')).toThrow(
+      'living invader',
+    );
+    expect(() =>
+      sim.commandAct(battle, 'monster-1', 'raider-1', 'charm' as never),
+    ).toThrow('Unknown commanded act');
+    expect(battle.playerActionUsed).toBe(false);
+  });
+
+  it('fills the Limit Break gauge with commanded acts and refuses the combined strike before it is full', () => {
+    const { sim, battle } = setup([raiderSeed(), monsterSeed()]);
+    expect(battle.limitBreak).toBe(0);
+
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'attack');
+    expect(battle.limitBreak).toBe(10);
+
+    sim.endTurn(battle);
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'lust');
+    expect(battle.limitBreak).toBe(35);
+
+    sim.endTurn(battle);
+    expect(() =>
+      sim.commandAct(battle, 'monster-1', 'raider-1', 'limit'),
+    ).toThrow('Limit Break is not ready');
+  });
+
+  it('unleashes the Limit Break combined strike with the lord and resets the gauge', () => {
+    const { sim, battle } = setup(
+      [raiderSeed({ hp: 500, maxHp: 500 }), monsterSeed({ attack: 6 })],
+    );
+    const raider = battle.actors.find((actor) => actor.id === 'raider-1')!;
+    battle.limitBreak = MONSTER_LIMIT_BREAK_MAX;
+
+    sim.commandAct(battle, 'monster-1', 'raider-1', 'limit', { limitDamage: 14 });
+    expect(raider.hp).toBeLessThan(500 - 6);
+    expect(battle.limitBreak).toBe(0);
+    expect(battle.playerActionUsed).toBe(true);
+  });
+
+  it('refuses end turn outside the lord activation or after the battle ends', () => {
+    const { sim, battle } = setup([raiderSeed(), monsterSeed()]);
+    battle.activeActorId = 'raider-1';
+    expect(() => sim.endTurn(battle)).toThrow('Dungeon Lord activation');
+    battle.activeActorId = LORD_ID;
+    battle.outcome = { type: 'defeat', raiderId: 'raider-1' };
+    expect(() => sim.endTurn(battle)).toThrow('already over');
+  });
+
+  it('expires statuses and clears commanded targets exactly at the round rollover', () => {
+    const { sim, battle } = setup([raiderSeed(), monsterSeed()]);
+    const monster = battle.actors.find((actor) => actor.id === 'monster-1')!;
+    monster.statuses = [{ id: 'debuff', magnitude: 4, endsAt: 1 }];
+    monster.commandedTargetId = 'raider-1';
+
+    expect(battle.round).toBe(1);
+    expect(monster.statuses.some((status) => status.id === 'debuff')).toBe(true);
+    expect(monster.commandedTargetId).toBe('raider-1');
+
+    sim.endTurn(battle);
+    expect(battle.round).toBe(2);
+    expect(monster.commandedTargetId).toBeNull();
+    expect(monster.statuses.some((status) => status.id === 'debuff')).toBe(false);
+    expect(battle.activeActorId).toBe(LORD_ID);
   });
 });
 

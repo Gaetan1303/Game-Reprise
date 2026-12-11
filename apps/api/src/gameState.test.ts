@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { gamePhaseOf } from './game/lifecycle/gamePhase.js';
+import { applyCityCommand } from './game/city/commands.js';
+import { cityEventById } from '../../../packages/content/src/index.js';
 import {
   amenityDetailDto,
   amenitiesDto,
@@ -1682,6 +1685,29 @@ describe('rpg rules reliability', () => {
     ).toBe(-1500n);
   });
 
+  it('rejects saves with a negative gold balance', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const corrupted = JSON.parse(exportSave(state)) as {
+      dungeon: { gold: { value: string } };
+    };
+    corrupted.dungeon.gold.value = '-100';
+    expect(() => restoreSave(state, JSON.stringify(corrupted))).toThrow(TypeError);
+  });
+
+  it('rejects saves with malformed ledger entries', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const corrupted = JSON.parse(exportSave(state)) as {
+      dungeon: { ledger: Record<string, unknown>[] };
+    };
+    corrupted.dungeon.ledger = [
+      ...corrupted.dungeon.ledger.filter((entry) => typeof entry.id === 'string'),
+      { id: 'ghost', delta: 100n },
+    ];
+    expect(() => restoreSave(state, JSON.stringify(corrupted))).toThrow(TypeError);
+  });
+
   it('rejects saves with an unsupported version', () => {
     const state = createGameState();
     startReadyGame(state);
@@ -2042,5 +2068,140 @@ describe('buildings, crafting and management loops', () => {
 
     const restored = restoreSave(state, JSON.stringify(snapshot));
     expect(restored.itemStock).toEqual({ 'silk-collar': 2 });
+  });
+
+  it('walks the real phase machine: setup, management, raid, raid-result, next management', () => {
+    const state = createGameState();
+    expect(gamePhaseOf(state)).toBe('setup');
+    expect(() => resolveEndDay(state)).toThrow('one trap');
+    expect(() => applyGlobalAction(state, 'advance-raid')).toThrow('no active raid');
+
+    startReadyGame(state);
+    expect(gamePhaseOf(state)).toBe('management');
+    expect(state.activeRaid).toBeNull();
+
+    resolveEndDay(state);
+    expect(gamePhaseOf(state)).toBe('raid');
+    expect(() => resolveEndDay(state)).toThrow('active raid');
+    expect(state.day).toBe(1);
+
+    finishActiveRaid(state);
+    expect(gamePhaseOf(state)).toBe('raid-result');
+    expect(() => resolveEndDay(state)).toThrow('raid');
+
+    applyGlobalAction(state, 'return-to-dungeon');
+    expect(gamePhaseOf(state)).toBe('management');
+    expect(state.day).toBe(2);
+    expect(state.activeRaid).toBeNull();
+
+    resolveEndDay(state);
+    expect(gamePhaseOf(state)).toBe('raid');
+    expect(state.day).toBe(2);
+  });
+
+  it('keeps the phase machine consistent through a save round trip between raids', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    resolveEndDay(state);
+    finishActiveRaid(state);
+    expect(gamePhaseOf(state)).toBe('raid-result');
+    expect(() => exportSave(state)).toThrow('only available between raids');
+
+    applyGlobalAction(state, 'return-to-dungeon');
+    expect(gamePhaseOf(state)).toBe('management');
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(gamePhaseOf(restored)).toBe('management');
+    expect(restored.day).toBe(state.day);
+    resolveEndDay(restored);
+    expect(gamePhaseOf(restored)).toBe('raid');
+    expect(restored.day).toBe(state.day);
+    finishActiveRaid(restored);
+    applyGlobalAction(restored, 'return-to-dungeon');
+    expect(restored.day).toBe(state.day + 1);
+  });
+});
+
+describe('full non-regression playthrough', () => {
+  it('plays a complete game: setup, management, city, commanded raid, save/load, next day', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    expect(gamePhaseOf(state)).toBe('management');
+
+    applyGlobalAction(state, 'hold-scene', {
+      slaveId: requireValue(listSlaveDtos(state).find((slave) => slave.name === 'Mira')).id,
+      sceneId: 'tender-night',
+    });
+
+    applyCityCommand(state, 'city-explore', { requestId: 'play-explore' });
+    if (state.city.pendingEvent !== null) {
+      const event = requireValue(cityEventById(state.city.pendingEvent.definitionId));
+      const narrowed = state.city.pendingEvent.narrowedChoices;
+      const choice = event.choices.find(
+        (candidate) => narrowed === undefined || narrowed.includes(candidate.id),
+      );
+      applyCityCommand(state, 'city-resolve-event', {
+        requestId: 'play-event',
+        eventId: state.city.pendingEvent.id,
+        choiceId: requireValue(choice).id,
+      });
+      expect(state.city.pendingEvent).toBeNull();
+    }
+
+    resolveEndDay(state);
+    expect(gamePhaseOf(state)).toBe('raid');
+    let commandedActs = 0;
+    let monsterCommandEvents = 0;
+    for (let step = 0; step < 2_048; step += 1) {
+      const active = state.activeRaid;
+      if (active?.complete) {
+        break;
+      }
+      if (active?.raid.battle !== null && active?.raid.battle !== undefined) {
+        const view = requireValue(dungeonDto(state).raid);
+        const command = requireValue(view.battle).actions.find(
+          (action) => action.id === 'battle-command' && action.enabled,
+        );
+        if (command !== undefined) {
+          applyGlobalAction(state, 'battle-command', command.payload);
+          commandedActs += 1;
+        }
+        if ((state.raidEvents.get(active.id) ?? []).some((event) => event.type === 'MONSTER_COMMAND')) {
+          monsterCommandEvents += 1;
+        }
+        applyGlobalAction(state, 'end-battle-turn');
+        continue;
+      }
+      if (active?.raid.trapEncounter !== null && active?.raid.trapEncounter !== undefined) {
+        applyGlobalAction(state, 'end-battle-turn');
+        continue;
+      }
+      if (active?.pendingCapture !== null && active?.pendingCapture !== undefined) {
+        applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
+        continue;
+      }
+      if (active === undefined || active === null) {
+        break;
+      }
+      applyGlobalAction(state, active.world.blocked === null ? 'advance-raid' : 'continue-raid');
+    }
+    expect(commandedActs).toBeGreaterThan(0);
+    expect(monsterCommandEvents).toBeGreaterThan(0);
+    expect(state.activeRaid?.complete).toBe(true);
+
+    applyGlobalAction(state, 'return-to-dungeon');
+    expect(gamePhaseOf(state)).toBe('management');
+    expect(state.day).toBe(2);
+    expect(state.dungeon.gold >= 0n).toBe(true);
+    const enslaved = listSlaveDtos(state).filter((slave) => slave.originRaiderId !== null);
+    for (const slave of enslaved) {
+      expect(slave.level).toBeGreaterThan(0);
+    }
+
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(gamePhaseOf(restored)).toBe('management');
+    expect(restored.day).toBe(2);
+    expect(restored.city.minuteOfDay).toBe(state.city.minuteOfDay);
+    resolveEndDay(restored);
+    expect(gamePhaseOf(restored)).toBe('raid');
   });
 });

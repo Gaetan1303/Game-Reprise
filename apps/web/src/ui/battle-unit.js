@@ -1,5 +1,6 @@
 import { createElement, createArtwork } from './dom.js';
 import { playerPortraitUrl } from './player-summary.js';
+import { renderRaidMeter, renderRaidStatuses } from './meters.js';
 
 function renderBattleActorCard(actor, activeActorId, imagePosition, roleLabel) {
   const active = actor.id === activeActorId;
@@ -43,18 +44,7 @@ function renderBattleActorCard(actor, activeActorId, imagePosition, roleLabel) {
     ...(actor.kind === 'raider' ? [['Mana', actor.mana, actor.maxMana, 'mana']] : []),
     ...(actor.kind === 'raider' ? [['Lust', actor.lust, actor.maxLust, 'lust']] : []),
   ]) {
-    const meter = createElement('div', `raid-meter raid-meter-${kind}`);
-    meter.append(createElement(
-      'div',
-      'raid-meter-label',
-      `${label}: ${Math.max(0, Math.ceil(value))} / ${Math.ceil(max)}`,
-    ));
-    const progress = createElement('progress');
-    progress.max = max;
-    progress.value = value;
-    progress.setAttribute('aria-label', `${label} ${value} of ${max}`);
-    meter.append(progress);
-    details.append(meter);
+    details.append(renderRaidMeter({ label, value, max, kind }));
   }
   if (actor.kind === 'raider') {
     details.append(createElement(
@@ -64,15 +54,7 @@ function renderBattleActorCard(actor, activeActorId, imagePosition, roleLabel) {
     ));
   }
   if (actor.statuses.length > 0) {
-    const statuses = createElement('div', 'raid-statuses');
-    for (const status of actor.statuses) {
-      statuses.append(createElement(
-        'span',
-        'raid-status',
-        `${status.id} · ${status.remainingLordTurns === undefined ? status.remainingTicks+' ticks' : status.remainingLordTurns+' tours du héros'}`,
-      ));
-    }
-    details.append(statuses);
+    details.append(renderRaidStatuses(actor.statuses));
   }
   if (imagePosition === 'right') {
     card.append(details, artwork);

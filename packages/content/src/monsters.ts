@@ -13,6 +13,7 @@ export interface MonsterEvolutionDef {
   requiredLevel: number;
   hpBonus: number;
   attackBonus: number;
+  affinity: MonsterCommandFamily;
 }
 
 export interface MonsterPowerProfile {
@@ -94,9 +95,9 @@ export const monsters: readonly MonsterDef[] = [
       'Le slime se referme sur sa taille et la plaque au sol, pesant, tiède, insistant.',
     ],
     evolutions: [
-      { id: 'big-slime', title: 'Big Slime', image: '/images/creatures/slime/big_slime/profile.webp', requiredLevel: 3, hpBonus: 30, attackBonus: 2 },
-      { id: 'toxic-slime', title: 'Toxic Slime', image: '/images/creatures/slime/toxic_slime/profile.webp', requiredLevel: 3, hpBonus: 10, attackBonus: 4 },
-      { id: 'horny-slime', title: 'Horny Slime', image: '/images/creatures/slime/horny_slime/profile.webp', requiredLevel: 3, hpBonus: 5, attackBonus: 3 },
+      { id: 'big-slime', title: 'Big Slime', image: '/images/creatures/slime/big_slime/profile.webp', requiredLevel: 3, hpBonus: 30, attackBonus: 2, affinity: 'essence' },
+      { id: 'toxic-slime', title: 'Toxic Slime', image: '/images/creatures/slime/toxic_slime/profile.webp', requiredLevel: 3, hpBonus: 10, attackBonus: 4, affinity: 'essence' },
+      { id: 'horny-slime', title: 'Horny Slime', image: '/images/creatures/slime/horny_slime/profile.webp', requiredLevel: 3, hpBonus: 5, attackBonus: 3, affinity: 'essence' },
     ],
     tags: ['slime', 'guard'],
     attack: 5,
@@ -126,7 +127,7 @@ export const monsters: readonly MonsterDef[] = [
       'Il lui tord le bras dans le dos et la plaque au sol, genou entre les omoplates.',
     ],
     evolutions: [
-      { id: 'goblin-brute', title: 'Goblin Brute', image: '/images/creatures/goblin/basic_goblin/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 4 },
+      { id: 'goblin-brute', title: 'Goblin Brute', image: '/images/creatures/goblin/basic_goblin/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 4, affinity: 'transfuge' },
     ],
     tags: ['goblin', 'guard'],
     attack: 8,
@@ -156,7 +157,7 @@ export const monsters: readonly MonsterDef[] = [
       'Une main de pierre la bloque à la gorge pendant que l’autre la fouille sans ménagement.',
     ],
     evolutions: [
-      { id: 'obsidian-sentinel', title: 'Obsidian Sentinel', image: '/images/creatures/stonesentinel/obsidian_sentinel/profile.webp', requiredLevel: 3, hpBonus: 40, attackBonus: 5 },
+      { id: 'obsidian-sentinel', title: 'Obsidian Sentinel', image: '/images/creatures/stonesentinel/obsidian_sentinel/profile.webp', requiredLevel: 3, hpBonus: 40, attackBonus: 5, affinity: 'essence' },
     ],
     tags: ['construct', 'guard'],
     attack: 3,
@@ -186,9 +187,9 @@ export const monsters: readonly MonsterDef[] = [
       'Le wizard murmure un sort et le tissu se tend ; {raider} serre les dents, les cuisses tremblantes.',
     ],
     evolutions: [
-      { id: 'control-wizard', title: 'Control Wizard', image: '/images/creatures/wizard/control_wizard/profile.webp', requiredLevel: 3, hpBonus: 5, attackBonus: 4 },
-      { id: 'summoner-wizard', title: 'Summoner Wizard', image: '/images/creatures/wizard/summoner_wizard/profile.webp', requiredLevel: 3, hpBonus: 15, attackBonus: 3 },
-      { id: 'wizard-overlord', title: 'Wizard Overlord', image: '/images/creatures/wizard/wizard_overlord/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 5 },
+      { id: 'control-wizard', title: 'Control Wizard', image: '/images/creatures/wizard/control_wizard/profile.webp', requiredLevel: 3, hpBonus: 5, attackBonus: 4, affinity: 'essence' },
+      { id: 'summoner-wizard', title: 'Summoner Wizard', image: '/images/creatures/wizard/summoner_wizard/profile.webp', requiredLevel: 3, hpBonus: 15, attackBonus: 3, affinity: 'essence' },
+      { id: 'wizard-overlord', title: 'Wizard Overlord', image: '/images/creatures/wizard/wizard_overlord/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 5, affinity: 'essence' },
     ],
     tags: ['arcane', 'guard'],
     attack: 7,
@@ -218,9 +219,9 @@ export const monsters: readonly MonsterDef[] = [
       'L’araignée la retourne et la ficelle ventre au sol, les jambes écartées par un fil.',
     ],
     evolutions: [
-      { id: 'spider-queen', title: 'Spider Queen', image: '/images/creatures/spider/spider_queen/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 4 },
-      { id: 'silk-weaver', title: 'Silk Weaver', image: '/images/creatures/spider/silk_weaver/profile.webp', requiredLevel: 3, hpBonus: 10, attackBonus: 2 },
-      { id: 'cocoon-spinner', title: 'Cocoon Spinner', image: '/images/creatures/spider/cocoon_spinner/profile.webp', requiredLevel: 3, hpBonus: 15, attackBonus: 3 },
+      { id: 'spider-queen', title: 'Spider Queen', image: '/images/creatures/spider/spider_queen/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 4, affinity: 'transfuge' },
+      { id: 'silk-weaver', title: 'Silk Weaver', image: '/images/creatures/spider/silk_weaver/profile.webp', requiredLevel: 3, hpBonus: 10, attackBonus: 2, affinity: 'transfuge' },
+      { id: 'cocoon-spinner', title: 'Cocoon Spinner', image: '/images/creatures/spider/cocoon_spinner/profile.webp', requiredLevel: 3, hpBonus: 15, attackBonus: 3, affinity: 'transfuge' },
     ],
     tags: ['spider', 'control'],
     attack: 8,
@@ -252,8 +253,8 @@ export const monsters: readonly MonsterDef[] = [
       'Les ventouses se collent à sa peau et tirent, encore et encore, jusqu’à ce qu’elle gémit sans reprendre son souffle.',
     ],
     evolutions: [
-      { id: 'cultist-cthulhu', title: 'Cultist Chtullu', image: '/images/creatures/flagelleurmental/cultist_cthulhu/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 3 },
-      { id: 'inseminator', title: 'Cultist Inseminator', image: '/images/creatures/flagelleurmental/inseminator/profile.webp', requiredLevel: 3, hpBonus: 35, attackBonus: 5 },
+      { id: 'cultist-cthulhu', title: 'Cultist Chtullu', image: '/images/creatures/flagelleurmental/cultist_cthulhu/profile.webp', requiredLevel: 3, hpBonus: 20, attackBonus: 3, affinity: 'esprit' },
+      { id: 'inseminator', title: 'Cultist Inseminator', image: '/images/creatures/flagelleurmental/inseminator/profile.webp', requiredLevel: 3, hpBonus: 35, attackBonus: 5, affinity: 'esprit' },
     ],
     tags: ['tentacle', 'lust', 'guard'],
     attack: 6,
@@ -285,7 +286,7 @@ export const monsters: readonly MonsterDef[] = [
       'Il la soulève par les cuisses et la baise contre la porte ; {raider} s’accroche à ses cornes.',
     ],
     evolutions: [
-      { id: 'incubus-lord', title: 'Incubus Lord', image: '/images/creatures/incubus/incubus_lord/profile.webp', requiredLevel: 3, hpBonus: 15, attackBonus: 6 },
+      { id: 'incubus-lord', title: 'Incubus Lord', image: '/images/creatures/incubus/incubus_lord/profile.webp', requiredLevel: 3, hpBonus: 15, attackBonus: 6, affinity: 'esprit' },
     ],
     tags: ['demon', 'lust'],
     attack: 9,
@@ -305,3 +306,75 @@ export const monsters: readonly MonsterDef[] = [
     },
   },
 ];
+
+export type MonsterCommandFamily = 'essence' | 'transfuge' | 'esprit';
+
+export type MonsterCommandAct = 'attack' | 'magic' | 'special' | 'lust' | 'limit';
+
+export interface MonsterCommandFamilyDef {
+  readonly title: string;
+  readonly tags: readonly string[];
+  readonly specialTitle: string;
+  readonly specialDescription: string;
+  readonly specialLustCost: number;
+  readonly specialEffect: 'drain' | 'debuff' | 'stun';
+}
+
+/** Command families group the roster so every monster answers to one special ability. */
+export const MONSTER_COMMAND_FAMILIES: Readonly<
+  Record<MonsterCommandFamily, MonsterCommandFamilyDef>
+> = {
+  essence: {
+    title: 'Essence',
+    tags: ['slime', 'construct', 'arcane'],
+    specialTitle: "Drain d'essence",
+    specialDescription: 'Absorbe la réserve de mana de la cible et la convertit en dégâts.',
+    specialLustCost: 30,
+    specialEffect: 'drain',
+  },
+  transfuge: {
+    title: 'Transfuge',
+    tags: ['goblin', 'spider'],
+    specialTitle: 'Assaut fuyant',
+    specialDescription: 'Frappe en retrait et affaiblit les coups suivants de la cible.',
+    specialLustCost: 30,
+    specialEffect: 'debuff',
+  },
+  esprit: {
+    title: 'Esprit',
+    tags: ['tentacle', 'demon'],
+    specialTitle: 'Emprise spirituelle',
+    specialDescription: 'Saisit l’esprit de la cible et l’empêche d’agir à son tour.',
+    specialLustCost: 40,
+    specialEffect: 'stun',
+  },
+};
+
+/** The final evolution carries the strong link to one command characteristic. */
+export function monsterCommandFamily(monster: MonsterDef): MonsterCommandFamily {
+  const finalEvolution = monster.evolutions[monster.evolutions.length - 1];
+  if (finalEvolution !== undefined) {
+    return finalEvolution.affinity;
+  }
+  for (const [family, definition] of Object.entries(MONSTER_COMMAND_FAMILIES)) {
+    if (monster.tags.some((tag) => definition.tags.includes(tag))) {
+      return family as MonsterCommandFamily;
+    }
+  }
+  return 'transfuge';
+}
+
+export const MONSTER_MAGIC_MANA_COST = 20;
+export const MONSTER_SPECIAL_LUST_COST = 30;
+export const MONSTER_LUST_ACT_REGEN = 25;
+export const MONSTER_LUST_ACT_MAGNITUDE = 12;
+
+export const MONSTER_LIMIT_BREAK_MAX = 100;
+
+/** Limit Break gauge gains per commanded act; the gauge fuels combined strikes. */
+export const MONSTER_LIMIT_BREAK_ACT_GAINS: Readonly<Record<Exclude<MonsterCommandAct, 'limit'>, number>> = {
+  attack: 10,
+  magic: 15,
+  special: 20,
+  lust: 25,
+};

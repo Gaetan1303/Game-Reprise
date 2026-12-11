@@ -1,6 +1,6 @@
 import { spellClock } from '../../content/src/spells.js';
 import type { SpellDef } from '../../content/src/spells.js';
-import { monsters } from '../../content/src/monsters.js';
+import { monsters, type MonsterCommandAct } from '../../content/src/monsters.js';
 import type { DomainEvent } from './world.js';
 import {
   lustAdjusted,
@@ -360,6 +360,40 @@ export class RaidSim {
       throw new Error('Commands require an active battle.');
     }
     this.battles.command(raid.battle, actorId, targetId);
+  }
+
+  commandAct(
+    dungeon: Dungeon,
+    raid: RaidState,
+    actorId: string,
+    targetId: string,
+    act: MonsterCommandAct,
+    options: Readonly<{
+      specialEffect?: 'drain' | 'debuff' | 'stun';
+      specialLustCost?: number;
+      lustRegen?: number;
+      lustMagnitude?: number;
+      magicMagnitude?: number;
+      durationTicks?: number;
+      limitDamage?: number;
+    }> = {},
+  ): void {
+    if (raid.complete) {
+      throw new Error('The invasion is already over.');
+    }
+    if (this.world.blocked !== null) {
+      throw new Error('The raid is paused by a scene.');
+    }
+    if (raid.battle === null) {
+      throw new Error('Commands require an active battle.');
+    }
+    this.battles.commandAct(raid.battle, actorId, targetId, act, options);
+    this.syncRaider(raid);
+    this.syncMonstersToRoom(dungeon.rooms.get(raid.battle.roomId)!, raid.battle);
+    raid.playerActionUsed = raid.battle.playerActionUsed;
+    if (raid.battle.outcome !== null) {
+      this.applyOutcome(dungeon, raid);
+    }
   }
 
   castSpell(

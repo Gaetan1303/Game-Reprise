@@ -585,6 +585,7 @@ export interface BattleDto {
   lord: { id: string; name: string } | null;
   actors: BattleActorDto[];
   playerActionUsed: boolean;
+  limitBreak: number;
   violation: { actorId: string; style: string; amount: number; text: string; image?: string } | null;
   outcome: BattleOutcomeDto | null;
   actions: DungeonAction[];

@@ -3,12 +3,10 @@ import type { GameState } from '../state/types.js';
 import { buildingFor, craftRecipeFor } from '../../../../../packages/content/src/index.js';
 import { spendMaterials } from '../systems/materials.js';
 import { assertBuildingTransition } from '../systems/buildingSystem.js';
+import { requireString } from './validation.js';
 
 export function constructBuildingCommand(state: GameState, payload: Readonly<Record<string, unknown>>, actionId: string) {
-  const buildingId = payload.buildingId;
-  if (typeof buildingId !== 'string') {
-    throw new TypeError('A building id is required.');
-  }
+  const buildingId = requireString(payload.buildingId, 'A building id is required.');
   const building = buildingFor(buildingId);
   if (building === undefined) {
     throw new Error('Unknown building.');
@@ -23,10 +21,7 @@ export function constructBuildingCommand(state: GameState, payload: Readonly<Rec
 }
 
 export function craftItemCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const recipeId = payload.recipeId;
-  if (typeof recipeId !== 'string') {
-    throw new TypeError('A recipe id is required.');
-  }
+  const recipeId = requireString(payload.recipeId, 'A recipe id is required.');
   const recipe = craftRecipeFor(recipeId);
   if (recipe === undefined) {
     throw new Error('Unknown recipe.');
