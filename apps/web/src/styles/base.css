@@ -387,6 +387,13 @@ h2 {
   gap: 10px;
 }
 
+.skill-meta {
+  color: #8d84a0;
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .skill-status {
   color: #a99fb4;
   font-size: 0.9rem;

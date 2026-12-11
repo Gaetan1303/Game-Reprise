@@ -1,4 +1,5 @@
 import type { GameState } from '../state/types.js';
+import { heroMaterialsCapacityPercent } from './hero.js';
 
 // --- Bâtiments, matériaux et atelier (boucles de gestion) ---
 
@@ -18,15 +19,19 @@ export function buildingLevel(state: Pick<GameState, 'buildings'>, buildingId: s
   return state.buildings.get(buildingId) ?? 0;
 }
 
-export function materialsCap(state: Pick<GameState, 'buildings'>): number {
-  return BASE_MATERIALS_CAP + buildingLevel(state, 'storeroom') * STOREROOM_CAP_PER_LEVEL;
+export function materialsCap(state: Pick<GameState, 'buildings' | 'player'>): number {
+  const base = BASE_MATERIALS_CAP + buildingLevel(state, 'storeroom') * STOREROOM_CAP_PER_LEVEL;
+  return Math.round(base * (1 + heroMaterialsCapacityPercent(state) / 100));
 }
 
 export function dungeonMaterials(state: Pick<GameState, 'dungeon'>): number {
   return Math.max(0, state.dungeon.materials ?? 0);
 }
 
-export function addMaterials(state: Pick<GameState, 'dungeon' | 'buildings'>, amount: number): void {
+export function addMaterials(
+  state: Pick<GameState, 'dungeon' | 'buildings' | 'player'>,
+  amount: number,
+): void {
   state.dungeon.materials = Math.min(materialsCap(state), dungeonMaterials(state) + amount);
 }
 

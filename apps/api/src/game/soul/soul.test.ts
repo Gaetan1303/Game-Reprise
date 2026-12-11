@@ -46,7 +46,7 @@ describe('Soul architecture',()=>{
     raw.version=1;delete raw.player.soul;Object.assign(raw.player,{classId,level:32,skills:{'iron-logistics':2,retired:2},skillPoints:4,portraitId:'arcanist',equippedEquipmentId:'arcanist-focus'});
     const restored=restoreSave(s,JSON.stringify(raw));
     expect(restored.activeView).toBe('hero');
-    expect(restored.player).toMatchObject({level:32,skills:{'iron-logistics':2},skillPoints:6,portraitId:'arcanist',equippedEquipmentId:'arcanist-focus',soul:{origin:null}});
+    expect(restored.player).toMatchObject({level:32,skills:{'general.management.iron-logistics':2},skillPoints:6,portraitId:'arcanist',equippedEquipmentId:'arcanist-focus',soul:{origin:null}});
     expect(restoreSave(restored,exportSave(restored)).player).toEqual(restored.player);
   });
   it('replays a command once and rejects collisions',()=>{

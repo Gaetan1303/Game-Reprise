@@ -115,13 +115,17 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
         '/images/icons/spell_icon.webp',
       ));
       skillCard.append(createElement('h3', undefined, skill.title));
+      const metaParts = [skill.branchLabel, skill.tierLabel].filter(Boolean);
+      if (metaParts.length > 0) {
+        skillCard.append(createElement('p', 'skill-meta', metaParts.join(' · ')));
+      }
       skillCard.append(createElement('p', undefined, skill.description));
       skillCard.append(createElement(
         'p',
         'skill-status',
         skill.unlocked
           ? `Rank ${skill.rank}/${skill.maxRank} · ${skill.equipped ? 'Equipped' : 'Not equipped'}`
-          : `Locked · Requires level ${skill.requiredLevel}${skill.classId === 'any' ? '' : ` and the ${classTitleFor(hero, skill.classId)} class`}`,
+          : `Locked · ${skill.actions[0]?.disabledReason || `Requires level ${skill.requiredLevel}`}`,
       ));
       const actions = createElement('div', 'skill-actions');
       for (const action of skill.actions) {
@@ -191,10 +195,6 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
       });
       reader.readAsDataURL(file);
     });
-  }
-
-  function classTitleFor(hero, classId) {
-    return hero.classes.find((candidate) => candidate.id === classId)?.title ?? classId;
   }
 
   return { renderHeroPage };

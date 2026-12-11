@@ -13,15 +13,72 @@ import {
   SKILL_POINTS_PER_LEVEL,
 } from '../state/definitions.js';
 import type { GameState, HeroBonus } from '../state/types.js';
-import { skillById, equipmentById } from '../../../../../packages/content/src/index.js';
+import {
+  FEATURE_LABELS,
+  GENERAL_TREES,
+  type SkillDef,
+  skills,
+  skillById,
+  equipmentById,
+} from '../../../../../packages/content/src/index.js';
 import { validateManagedPortraitUrl } from '../state/portraits.js';
 
-export function skillAvailableForHero(state: Pick<GameState, 'player'>, skillId: string): boolean {
-  const skill = skillById(skillId);
-  return (
-    skill !== undefined &&
-    state.player.level >= skill.requiredLevel
-  );
+function isBranchNode(talent: SkillDef): boolean {
+  return talent.branch !== 'tronc' && talent.branch !== 'bridge' && talent.branch !== 'crown';
+}
+
+/** Système de jeu manquant : le talent est catalogué mais pas encore fonctionnel. */
+export function talentFeatureReason(talent: SkillDef): string | null {
+  return talent.feature === undefined
+    ? null
+    : `Coming soon: ${FEATURE_LABELS[talent.feature as keyof typeof FEATURE_LABELS]}.`;
+}
+
+/** Prérequis de graphe : prérequis explicites, talent de tronc pour les branches, règle de couronnement. */
+export function talentRequirementReasons(
+  state: Pick<GameState, 'player'>,
+  talent: SkillDef,
+): string[] {
+  const rankOf = (talentId: string) => state.player.skills[talentId] ?? 0;
+  const reasons: string[] = [];
+  for (const requirement of talent.requires ?? []) {
+    if (rankOf(requirement.id) < requirement.rank) {
+      const needed = skillById(requirement.id);
+      reasons.push(`Requires ${needed?.title ?? requirement.id} at rank ${requirement.rank}.`);
+    }
+  }
+  if (isBranchNode(talent)) {
+    const tree = GENERAL_TREES.find((entry) => entry.id === talent.tree)!;
+    if (!tree.trunk.some((id) => rankOf(id) >= 1)) {
+      reasons.push('Requires a trunk talent of this tree.');
+    }
+  }
+  if (talent.tier === 'crown') {
+    const tree = GENERAL_TREES.find((entry) => entry.id === talent.tree)!;
+    const tierVTalents = skills.filter(
+      (entry) => entry.tree === talent.tree && entry.tier === 'V',
+    );
+    if (!tierVTalents.some((entry) => rankOf(entry.id) >= 1)) {
+      reasons.push('Requires a tier V talent of this tree.');
+    }
+    if (tree.bridges.filter((id) => rankOf(id) >= 1).length < 2) {
+      reasons.push('Requires two bridges of this tree.');
+    }
+  }
+  return reasons;
+}
+
+/** Raison d'indisponibilité complète : niveau, prérequis puis feature flag. */
+export function talentLockReason(
+  state: Pick<GameState, 'player'>,
+  talent: SkillDef,
+): string | null {
+  if (state.player.level < talent.requiredLevel) {
+    return `Requires level ${talent.requiredLevel}.`;
+  }
+  const [firstRequirement] = talentRequirementReasons(state, talent);
+  if (firstRequirement !== undefined) return firstRequirement;
+  return talentFeatureReason(talent);
 }
 
 function heroBonus(state: Pick<GameState, 'player'>): HeroBonus {
@@ -33,6 +90,7 @@ function heroBonus(state: Pick<GameState, 'player'>): HeroBonus {
     spellMagnitudePercent: 0,
     shadowStrikeDamagePercent: 0,
     preparedSpellSlots: 0,
+    materialsCapacityPercent: 0,
   };
   for (const skillId of state.player.equippedSkillIds) {
     const rank = state.player.skills[skillId] ?? 0;
@@ -51,6 +109,7 @@ function heroBonus(state: Pick<GameState, 'player'>): HeroBonus {
     bonus.spellMagnitudePercent += (skill.effects.spellMagnitudePercent ?? 0) * rank;
     bonus.shadowStrikeDamagePercent += (skill.effects.shadowStrikeDamagePercent ?? 0) * rank;
     bonus.preparedSpellSlots += (skill.effects.preparedSpellSlots ?? 0) * rank;
+    bonus.materialsCapacityPercent += (skill.effects.materialsCapacityPercent ?? 0) * rank;
   }
   return bonus;
 }
@@ -85,6 +144,10 @@ export function heroManaPerNight(state: GameState): number {
 
 export function heroEnergyPerNight(state: GameState): number {
   return 1 + heroBonus(state).energyPerNight;
+}
+
+export function heroMaterialsCapacityPercent(state: Pick<GameState, 'player'>): number {
+  return heroBonus(state).materialsCapacityPercent;
 }
 
 export function heroPreparedSpellLimit(state: GameState): number {

@@ -8,12 +8,20 @@ import type {
   DungeonAction,
 } from '../../../../../packages/contracts/src/rooms.js';
 import {
-  skillById,
+  type SkillDef,
+  TIER_LABELS,
+  TREE_LABELS,
+  branchLabelOf,
+  rankCostOf,
   portraitById,
   skills,
   equipment,
   portraits,
 } from '../../../../../packages/content/src/index.js';
+import {
+  talentFeatureReason,
+  talentLockReason,
+} from '../systems/hero.js';
 import { makeDungeonAction } from './actions.js';
 import {
   MAX_EQUIPPED_SKILLS,
@@ -21,27 +29,38 @@ import {
 } from '../state/definitions.js';
 import { AFFINITY_IDS } from '../../../../../packages/domain/src/stats.js';
 
-function heroSkillDto(state: Pick<GameState, 'player'>, skillId: string): HeroSkillDto {
-  const skill = skillById(skillId);
-  if (skill === undefined) {
-    throw new Error(`Unknown skill "${skillId}".`);
-  }
+function heroSkillDto(state: Pick<GameState, 'player'>, skill: SkillDef): HeroSkillDto {
   const rank = state.player.skills[skill.id] ?? 0;
   const unlocked = rank >= 1;
   const equipped = state.player.equippedSkillIds.includes(skill.id);
-  const levelOk = state.player.level >= skill.requiredLevel;
   const points = state.player.skillPoints;
-  const lockReason = !levelOk
-    ? `Requires level ${skill.requiredLevel}.`
-    : '';
+  const nextCost = rankCostOf(skill, Math.max(1, Math.min(rank + 1, skill.maxRank)));
+  const locked = unlocked ? null : talentLockReason(state, skill);
+  const featureReason = talentFeatureReason(skill);
+  const lockReason = locked ?? (featureReason !== null ? featureReason : '');
+  const canAfford = points >= nextCost;
   const actions: DungeonAction[] = [];
   if (!unlocked) {
     actions.push(
       makeDungeonAction(
         'unlock-skill',
-        'Unlock · 1 Skill Point',
-        levelOk && points >= 1,
-        lockReason !== '' ? lockReason : 'No Skill Points available.',
+        `Unlock · ${nextCost} Skill Point${nextCost > 1 ? 's' : ''}`,
+        lockReason === '' && canAfford,
+        lockReason !== ''
+          ? lockReason
+          : `Requires ${nextCost} Skill Point${nextCost > 1 ? 's' : ''}.`,
+        { skillId: skill.id },
+      ),
+    );
+  } else if (rank < skill.maxRank) {
+    const upgradeReason = talentLockReason(state, skill);
+    actions.push(
+      makeDungeonAction(
+        'upgrade-skill',
+        `Improve to Rank ${rank + 1} · ${nextCost} Skill Point${nextCost > 1 ? 's' : ''}`,
+        upgradeReason === null && canAfford,
+        upgradeReason ??
+          `Requires ${nextCost} Skill Point${nextCost > 1 ? 's' : ''}.`,
         { skillId: skill.id },
       ),
     );
@@ -49,14 +68,14 @@ function heroSkillDto(state: Pick<GameState, 'player'>, skillId: string): HeroSk
     actions.push(
       makeDungeonAction(
         'upgrade-skill',
-        rank >= skill.maxRank ? 'Rank Maximum' : `Improve to Rank ${rank + 1} · 1 Skill Point`,
-        rank < skill.maxRank && points >= 1,
-        rank >= skill.maxRank
-          ? 'This skill already reached its maximum rank.'
-          : 'No Skill Points available.',
+        'Rank Maximum',
+        false,
+        'This skill already reached its maximum rank.',
         { skillId: skill.id },
       ),
     );
+  }
+  if (unlocked) {
     actions.push(
       equipped
         ? makeDungeonAction('unequip-skill', 'Unequip', true, '', { skillId: skill.id })
@@ -74,8 +93,12 @@ function heroSkillDto(state: Pick<GameState, 'player'>, skillId: string): HeroSk
     title: skill.title,
     description: skill.description,
     image: skill.image,
-    tree: skill.tree,
+    tree: TREE_LABELS[skill.tree],
     classId: 'any',
+    branchLabel: branchLabelOf(skill),
+    tierLabel: TIER_LABELS[skill.tier],
+    kindLabel: skill.kind,
+    nextCost,
     requiredLevel: skill.requiredLevel,
     rank,
     maxRank: skill.maxRank,
@@ -134,7 +157,7 @@ export function heroDto(state: GameState) {
       ),
     })),
     affinities: AFFINITY_IDS.map((id) => ({ id, value: state.player.affinities[id] })),
-    skills: skills.map((skill) => heroSkillDto(state, skill.id)),
+    skills: skills.map((skill) => heroSkillDto(state, skill)),
     equipment: equipment.map((item) => {
       const equipped = item.id === state.player.equippedEquipmentId;
       return {

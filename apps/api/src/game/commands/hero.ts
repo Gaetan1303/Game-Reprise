@@ -1,11 +1,11 @@
 import type { GameState, HeroStatId } from '../state/types.js';
 import {
   heroPreparedSpellLimit,
-  skillAvailableForHero,
   spellRankFor,
+  talentLockReason,
 } from '../systems/hero.js';
 import { PRIMARY_STAT_IDS, PRIMARY_STAT_CREATION_MAX } from '../../../../../packages/domain/src/stats.js';
-import { skillById, equipmentById, portraitById, spells } from '../../../../../packages/content/src/index.js';
+import { rankCostOf, skillById, equipmentById, portraitById, spells } from '../../../../../packages/content/src/index.js';
 import { MAX_EQUIPPED_SKILLS, MAX_SPELL_RANK, SPELL_UPGRADE_COST } from '../state/definitions.js';
 
 export function togglePreparedSpellCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
@@ -56,14 +56,16 @@ export function unlockSkillCommand(state: GameState, payload: Readonly<Record<st
     if (rank >= 1) {
       throw new Error('This skill is already unlocked.');
     }
-    if (!skillAvailableForHero(state, skillId)) {
-      throw new Error(`Requires level ${skill.requiredLevel}.`);
+    const lockReason = talentLockReason(state, skill);
+    if (lockReason !== null) {
+      throw new Error(lockReason);
     }
-    if (state.player.skillPoints < 1) {
-      throw new Error('No Skill Points are available. Level up to gain more.');
+    const cost = rankCostOf(skill, 1);
+    if (state.player.skillPoints < cost) {
+      throw new Error(`Requires ${cost} Skill Points.`);
     }
     state.player.skills[skillId] = 1;
-    state.player.skillPoints -= 1;
+    state.player.skillPoints -= cost;
   } else {
     if (rank < 1) {
       throw new Error('Unlock this skill before improving it.');
@@ -71,11 +73,16 @@ export function unlockSkillCommand(state: GameState, payload: Readonly<Record<st
     if (rank >= skill.maxRank) {
       throw new Error('This skill already reached its maximum rank.');
     }
-    if (state.player.skillPoints < 1) {
-      throw new Error('No Skill Points are available. Level up to gain more.');
+    const lockReason = talentLockReason(state, skill);
+    if (lockReason !== null) {
+      throw new Error(lockReason);
+    }
+    const cost = rankCostOf(skill, rank + 1);
+    if (state.player.skillPoints < cost) {
+      throw new Error(`Requires ${cost} Skill Points.`);
     }
     state.player.skills[skillId] = rank + 1;
-    state.player.skillPoints -= 1;
+    state.player.skillPoints -= cost;
   }
 }
 
