@@ -7,7 +7,7 @@ import type {
   DominationSceneDto,
 } from '../../../../../packages/contracts/src/rooms.js';
 import type { Dungeon, RaidActor } from '../../../../../packages/domain/src/models.js';
-import type { DayEventDef } from '../../../../../packages/content/src/index.js';
+import type { DayEventDef, SinState } from '../../../../../packages/content/src/index.js';
 import type { DemonAlly, RaidState } from '../../../../../packages/sim/src/raidSim.js';
 import type { DomainEvent } from '../../../../../packages/sim/src/world.js';
 import { createOccupantPolicies } from '../../../../../packages/domain/src/occupants.js';
@@ -59,6 +59,8 @@ export interface HeroBonus {
 export interface PlayerResources {
   name: string;
   soul: SoulState;
+  /** Registre des Péchés : Souillure, talents, moules, onaholes et baux. */
+  sin: SinState;
   level: number;
   experience: number;
   le: number;

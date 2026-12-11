@@ -9,7 +9,7 @@ import {
   AMENITY_DEFINITIONS,
 } from './definitions.js';
 import { createOccupantPolicies } from '../../../../../packages/domain/src/occupants.js';
-import { monsters, BUILDING_DEFINITIONS } from '../../../../../packages/content/src/index.js';
+import { monsters, BUILDING_DEFINITIONS, defaultSinState } from '../../../../../packages/content/src/index.js';
 import {
   RoomPlacementService,
   LedgerService,
@@ -151,6 +151,7 @@ export function createGameState(): GameState {
     player: {
       name: 'Loki',
       soul: newSoul(),
+      sin: defaultSinState(),
       level: 1,
       experience: 0,
       le: 1,

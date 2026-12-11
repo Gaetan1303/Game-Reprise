@@ -24,6 +24,8 @@ import {
 } from '../systems/characters.js';
 import { refreshSlaveRaidVitals } from '../systems/allies.js';
 import { requireString } from './validation.js';
+import { SIN_TAINT_GAINS, sinOfSceneTags } from '../../../../../packages/content/src/index.js';
+import { grantTaint } from '../sins/engine.js';
 
 export function recallSlaveCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const slaveId = requireString(payload.slaveId, 'A slave id is required.');
@@ -95,6 +97,10 @@ export function holdSceneCommand(state: GameState, payload: Readonly<Record<stri
   slave.fatigue = Math.min(SCENE_MAX_FATIGUE, slave.fatigue + SCENE_FATIGUE_COST);
   if (addSlaveExperience(slave, experienceDelta) > 0) {
     refreshSlaveRaidVitals(slave);
+  }
+  const sceneSin = sinOfSceneTags(scene.tags);
+  if (sceneSin !== null) {
+    grantTaint(state, sceneSin, SIN_TAINT_GAINS.scene, `scene:${slaveId}:${sceneId}:${state.day}`);
   }
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state) };

@@ -14,6 +14,8 @@ import { updatePrologueNarrativeFromRaid } from '../systems/narrative.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { spellMagnitudeBonusPercent, shadowStrikeDamage } from '../systems/hero.js';
 import { battleDto } from '../dto/battle.js';
+import { SIN_TAINT_GAINS, sinOfTrapEffect } from '../../../../../packages/content/src/index.js';
+import { grantTaint, sinLustMagnitudeBonusPercent } from '../sins/engine.js';
 
 function commandedMonsterOf(state: GameState, actorId: string): MonsterDef | undefined {
   for (const room of state.dungeon.rooms.values()) {
@@ -26,7 +28,7 @@ function commandedMonsterOf(state: GameState, actorId: string): MonsterDef | und
   return undefined;
 }
 
-function resolveCurrentRaidStep(state: GameState): void {
+export function resolveCurrentRaidStep(state: GameState): void {
   const active = state.activeRaid;
   if (
     active !== null &&
@@ -55,7 +57,16 @@ export function advanceRaid(state: GameState) {
   }
   const before = active.world.events.length;
   active.sim.step(state.dungeon, active.raid);
-  if ((active.raid.trapMultiplier ?? 1) > 1 && active.world.events.slice(before).some(e=>e.type === 'TRAP_TRIGGERED')) {
+  const steppedEvents = active.world.events.slice(before);
+  for (const event of steppedEvents) {
+    if (event.type !== 'TRAP_TRIGGERED') continue;
+    const payload = (event.payload ?? {}) as { effect?: unknown; trapId?: unknown };
+    const sinId = sinOfTrapEffect(typeof payload.effect === 'string' ? payload.effect : '');
+    if (sinId !== null) {
+      grantTaint(state, sinId, SIN_TAINT_GAINS.trap, `trap:${active.id}:${event.id}`);
+    }
+  }
+  if ((active.raid.trapMultiplier ?? 1) > 1 && steppedEvents.some(e=>e.type === 'TRAP_TRIGGERED')) {
     gainMastery(state.player.soul,'laws',5);
   }
   active.demonAlly = active.raid.demonAlly;
@@ -109,7 +120,9 @@ export function castRaidSpell(state: GameState, rawSpellId: unknown) {
   const lustBefore = active.raid.raider.lust;
   const raiderManaBefore = active.raid.raider.mana ?? 0;
   active.sim.castSpell(state.dungeon, active.raid, spellId, {
-    magnitudeBonusPercent: spellMagnitudeBonusPercent(state, spellId),
+    magnitudeBonusPercent:
+      spellMagnitudeBonusPercent(state, spellId) +
+      (spell.effect === 'lust' ? sinLustMagnitudeBonusPercent(state) : 0),
     manaStealLimit,
   });
   if (spell.tags.includes('soul') && (spell.effect !== 'control' && spell.effect !== 'debuff' || active.raid.raider.resistances.control < 100)) {

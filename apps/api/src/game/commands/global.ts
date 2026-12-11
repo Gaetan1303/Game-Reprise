@@ -65,6 +65,17 @@ import {
 import { upgradeResearchCommand, buildAmenityCommand, backToAmenitiesCommand } from './dungeon.js';
 import { constructBuildingCommand, craftItemCommand } from './workshop.js';
 import { applyCityCommand } from '../city/commands.js';
+import {
+  sinCraftMoldCommand,
+  sinCraftOnaholeCommand,
+  sinFullPardonCommand,
+  sinLearnCommand,
+  sinLustActCommand,
+  sinNapCommand,
+  sinPardonCommand,
+  sinUseOnaholeCommand,
+} from './sins.js';
+import { touchSinManualAction } from '../sins/engine.js';
 
 type RaidCommand = (
   state: GameState,
@@ -78,6 +89,7 @@ const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
   'shadow-strike': (state) => shadowStrike(state),
   'end-battle-turn': (state) => resolveBattleEndTurn(state),
   'battle-command': (state, payload) => applyBattleCommand(state, payload),
+  'sin-lust-act': (state, payload) => sinLustActCommand(state, payload),
   'resolve-capture': (state, payload) => resolveCapture(state, payload.choice),
   'perform-domination': (state, payload) => performDomination(state, payload),
   'continue-domination': continueDomination,
@@ -199,6 +211,7 @@ export function applyGlobalAction(
     const handler = managementCommands.get(actionId);
     if (!handler) throw new Error('Unknown dungeon action.');
     const result = handler(state, payload, actionId);
+    touchSinManualAction(state);
     if (actionId === 'upgrade-research' || actionId === 'craft-item') discoverFragment(state);
     soulMasteryForWork(state,actionId);
     resolveSoulOperation(state);
@@ -254,6 +267,13 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['upgrade-building', constructBuildingCommand],
   ['craft-item', craftItemCommand],
   ['open-raid-diary', openRaidDiaryCommand],
+  ['sin-learn', sinLearnCommand],
+  ['sin-pardon', sinPardonCommand],
+  ['sin-full-pardon', sinFullPardonCommand],
+  ['sin-nap', sinNapCommand],
+  ['sin-craft-mold', sinCraftMoldCommand],
+  ['sin-craft-onahole', sinCraftOnaholeCommand],
+  ['sin-use-onahole', sinUseOnaholeCommand],
   ['city-explore', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-resolve-event', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-infiltrate', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],

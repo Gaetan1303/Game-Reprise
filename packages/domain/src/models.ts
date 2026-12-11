@@ -136,7 +136,7 @@ export function resistanceAdjusted(magnitude: number, resistancePercent: number)
 }
 
 export interface RaidStatus {
-  id: 'marked' | 'linked' | 'roar' | 'shell' | 'mirage' | 'summoned' | 'slow' | 'stun' | 'poison' | 'hypnosis' | 'horny' | 'entangled' | 'buff' | 'debuff';
+  id: 'marked' | 'linked' | 'roar' | 'shell' | 'mirage' | 'summoned' | 'slow' | 'stun' | 'poison' | 'hypnosis' | 'horny' | 'entangled' | 'buff' | 'debuff' | 'edge-deferred';
   magnitude: number;
   endsAt: number;
   remainingLordTurns?: number;
