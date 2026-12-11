@@ -5,6 +5,7 @@ export * from './raiders.js';
 export * from './characters.js';
 export * from './scenes.js';
 export * from './skills.js';
+export * from './sins.js';
 export * from './portraits.js';
 export * from './spells.js';
 export * from './equipment.js';
