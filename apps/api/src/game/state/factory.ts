@@ -255,7 +255,7 @@ export function createGameState(): GameState {
     activeTownLocationId: null,
     activeAmenityId: null,
     setupComplete: false,
-    onboardingStage: 'awakening',
+    onboardingStage: 'main-menu',
     storyFlags: {},
     storyClues: 0,
     narrativeStepId: null,

@@ -219,6 +219,7 @@ export type GameView =
   | 'quick-menu';
 
 export type DungeonActionId =
+  | 'begin-onboarding'
   | 'continue-onboarding'
   | 'commit-character'
   | 'commit-origin'

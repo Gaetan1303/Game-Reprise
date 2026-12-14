@@ -1,0 +1,247 @@
+/* Onboarding « Royaume Déchu » : slides du nouveau parcours joueur. */
+
+.onboarding-panel {
+  background: #211a28;
+  border: 1px solid #625143;
+  border-radius: 8px;
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 16px 18px;
+}
+
+.onboarding-panel h3 {
+  color: #d5b577;
+  font: 1.25rem Georgia, serif;
+  margin: 0;
+}
+
+.awakening-panel p {
+  color: #d8cdb8;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* Explorateur d'origines — inspiré de la fiche profil (liste + détail). */
+.origin-explorer {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
+  margin-top: 14px;
+  align-items: start;
+}
+
+.origin-list {
+  display: grid;
+  gap: 6px;
+}
+
+.origin-card {
+  background: #1c1522;
+  border: 1px solid #3a2f38;
+  border-radius: 6px;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.origin-card small {
+  color: #a88bde;
+  font-size: .68rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.origin-card h3 {
+  color: #e8d9b0;
+  font: 1rem Georgia, serif;
+  margin: 0;
+}
+
+.origin-card p {
+  color: #a9a0a9;
+  font-size: .74rem;
+  margin: 0;
+}
+
+.origin-card:hover {
+  border-color: #6c5240;
+}
+
+.origin-card.is-selected {
+  border-color: #d5b577;
+  background: #241a2c;
+}
+
+.origin-detail {
+  background: #211a28;
+  border: 1px solid #6c5240;
+  border-radius: 8px;
+  display: grid;
+  gap: 12px;
+  padding: 18px 20px;
+}
+
+.origin-detail-header {
+  border-bottom: 1px solid #6c5240;
+  display: grid;
+  gap: 4px;
+  padding-bottom: 10px;
+}
+
+.origin-detail-header small {
+  color: #a88bde;
+  font-size: .7rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.origin-detail-header h3 {
+  color: #d5b577;
+  font: 1.45rem Georgia, serif;
+  margin: 0;
+}
+
+.origin-focus {
+  color: #e8d9b0;
+  margin: 0;
+}
+
+.origin-axis-intro {
+  color: #a9a0a9;
+  font-size: .8rem;
+  margin: 0;
+}
+
+.origin-signature-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.origin-signature {
+  background: #2a2133;
+  border: 1px solid #4a3a4c;
+  border-radius: 999px;
+  color: #d8cdb8;
+  font-size: .72rem;
+  padding: 3px 10px;
+}
+
+.origin-detail-section h4 {
+  color: #d5b577;
+  font-size: .82rem;
+  letter-spacing: .1em;
+  margin: 0 0 6px;
+  text-transform: uppercase;
+}
+
+.origin-power {
+  border-left: 2px solid #4a3a4c;
+  margin-bottom: 8px;
+  padding-left: 10px;
+}
+
+.origin-power strong {
+  color: #e8d9b0;
+  display: block;
+  font-weight: 600;
+}
+
+.origin-power p {
+  color: #a9a0a9;
+  font-size: .8rem;
+  margin: 2px 0 0;
+}
+
+/* Derniers fidèles. */
+.survivor-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  margin-top: 14px;
+}
+
+.survivor-card {
+  background: #211a28;
+  border: 1px solid #4a3a4c;
+  border-radius: 8px;
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+}
+
+.survivor-card h3 {
+  color: #d5b577;
+  font: 1.1rem Georgia, serif;
+  margin: 0;
+}
+
+.survivor-card small {
+  color: #a88bde;
+  font-size: .7rem;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.survivor-card p {
+  color: #cfc4b0;
+  font-size: .82rem;
+  margin: 0;
+}
+
+/* Aube des Marches : difficultés. */
+.difficulty-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+
+.difficulty-card {
+  background: #1c1522;
+  border: 1px solid #3a2f38;
+  border-radius: 8px;
+  color: inherit;
+  cursor: pointer;
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  text-align: left;
+}
+
+.difficulty-card small {
+  color: #a9a0a9;
+  font-size: .68rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.difficulty-card h4 {
+  color: #d5b577;
+  font: 1.2rem Georgia, serif;
+  margin: 0;
+}
+
+.difficulty-card p {
+  color: #a9a0a9;
+  font-size: .8rem;
+  margin: 0;
+}
+
+.difficulty-card:hover {
+  border-color: #6c5240;
+}
+
+.difficulty-card.is-selected {
+  border-color: #d5b577;
+  background: #241a2c;
+}
+
+@media (max-width: 900px) {
+  .origin-explorer {
+    grid-template-columns: 1fr;
+  }
+}

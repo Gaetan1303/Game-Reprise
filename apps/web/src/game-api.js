@@ -77,6 +77,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
 
   const dungeonActionHandlers = Object.freeze({
     'end-day': (action) => postDungeonAction(action),
+    'begin-onboarding': (action) => postDungeonAction(action),
     'continue-onboarding': (action) => postDungeonAction(action),
     'start-game': (action) =>
       postDungeonAction({ ...action, payload: getStartGamePayload() }),
