@@ -24,6 +24,7 @@ import {
 import { World, RaidSim, SeededRandom } from '../../../../../packages/sim/src/index.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
 import type { NpcChainSnapshot } from '../../../../../packages/lust/src/npc/index.js';
+import type { CharacterOriginId, OnboardingStage, PlayerAppearance } from '../onboarding/state.js';
 
 export interface RoomSlot {
   id: string;
@@ -59,6 +60,8 @@ export interface HeroBonus {
 
 export interface PlayerResources {
   name: string;
+  originId: CharacterOriginId | null;
+  appearance: PlayerAppearance;
   soul: SoulState;
   /** Registre des Péchés : Souillure, talents, moules, onaholes et baux. */
   sin: SinState;
@@ -130,6 +133,8 @@ export interface GameState {
   activeTownLocationId: string | null;
   activeAmenityId: string | null;
   setupComplete: boolean;
+  /** Persistent position in the redesigned new-player journey. */
+  onboardingStage: OnboardingStage;
   storyFlags: Record<string, boolean>;
   storyClues: number;
   narrativeStepId: string | null;

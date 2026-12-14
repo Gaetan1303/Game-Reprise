@@ -158,6 +158,27 @@ function renderNtrPanel(dungeon, deps) {
   return section;
 }
 
+function renderInitialResidents(dungeon) {
+  const residents = dungeon.initialResidents ?? [];
+  const section = createElement('section', 'world-page-card initial-residents');
+  section.append(
+    createElement('h2', undefined, 'Survivants de la Brèche-Sèche'),
+    createElement('p', 'muted', 'Les gardiens et spécialistes présents au début de la campagne. Ils ne sont pas des esclaves.'),
+  );
+  const grid = createElement('div', 'world-page-grid');
+  for (const resident of residents) {
+    const card = createElement('article', 'world-page-card');
+    card.append(
+      createElement('h3', undefined, resident.name),
+      createElement('small', 'muted', resident.role),
+      createElement('p', undefined, resident.essential ? 'Personnage essentiel de la campagne.' : 'Survivant connu du domaine.'),
+    );
+    grid.append(card);
+  }
+  section.append(grid);
+  return section;
+}
+
 export function renderWorldPage(view, town, dungeon, deps = {}) {
   const [title, subtitle] = PAGE_META[view];
   const section = createElement('section', `game-section world-page world-page-${view}`);
@@ -167,7 +188,10 @@ export function renderWorldPage(view, town, dungeon, deps = {}) {
   section.append(context);
   if (view === 'factions') section.append(cards(FACTIONS));
   else if (view === 'villages') section.append(cards(VILLAGES));
-  else if (view === 'npcs') section.append(dungeon.npcs ? renderNtrPanel(dungeon, deps) : cards(NPCS));
+  else if (view === 'npcs') {
+    section.append(renderInitialResidents(dungeon));
+    section.append(dungeon.npcs ? renderNtrPanel(dungeon, deps) : cards(NPCS));
+  }
   else if (view === 'church') section.append(cards(CHURCH));
   else if (view === 'merchants') section.append(cards(MERCHANTS));
   else if (view === 'sewer') {

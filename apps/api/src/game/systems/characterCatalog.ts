@@ -7,6 +7,15 @@ export interface MerchantCharacterDefinition {
   readonly role: string;
   readonly portrait: string;
 }
+/** Survivants présents à la Brèche-Sèche dès l'ouverture de la campagne.
+ * Ils restent des personnages uniques, pas des esclaves et pas des cibles NTR.
+ */
+export const INITIAL_SURVIVOR_NPC_IDS = Object.freeze([
+  'kael',
+  'vaelen',
+  'miri',
+  'sylas',
+] as const);
 
 /** Stable town merchants. Offers remain ephemeral; these identities do not. */
 export const MERCHANT_CHARACTER_DEFINITIONS: readonly MerchantCharacterDefinition[] = Object.freeze([
@@ -48,7 +57,6 @@ function emptyCharacter(options: {
     originNpcId: options.originNpcId,
   };
 }
-
 export function characterForNpcDefinition(definition: NpcDefinition, day: number): Character {
   return emptyCharacter({
     id: `npc-${definition.id}`,
@@ -80,3 +88,4 @@ export function catalogCharacters(day: number): Character[] {
     ...MERCHANT_CHARACTER_DEFINITIONS.map((definition) => characterForMerchant(definition, day)),
   ];
 }
+

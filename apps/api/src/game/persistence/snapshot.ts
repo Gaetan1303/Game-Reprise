@@ -15,6 +15,7 @@ import { CITY_CLOCK_OPEN_MINUTE, validateCityState } from '../../../../../packag
 import { isRecord, isInteger } from '../state/validation.js';
 import { decodeSaveValue } from './codec.js';
 import { validateSoul, architectureLoad, capacity } from '../soul/architecture.js';
+import type { OnboardingStage } from '../onboarding/state.js';
 
 export interface SaveSnapshot {
   format: 'game-reprise-save';
@@ -39,6 +40,7 @@ export interface SaveSnapshot {
   itemStock?: Record<string, number>;
   layoutEditing: boolean;
   setupComplete: boolean;
+  onboardingStage?: OnboardingStage;
   storyFlags?: Record<string, boolean>;
   storyClues?: number;
   narrativeStepId?: string | null;

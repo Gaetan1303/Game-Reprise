@@ -1,11 +1,155 @@
 import { awakeningFields } from '../ui/soul-sheet.js';
 import { createElement, createArtwork, createHeading } from '../ui/dom.js';
 
-export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS }) {
+export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, onOnboardingAction }) {
   const draft = {name:null, signature:null};
-  function renderStarterSetup(floors, hero) {
+  function renderStarterSetup(floors, hero, onboardingStage = 'identity') {
     const section = createElement('section', 'game-section starter-setup');
-    section.append(createHeading('Choose a Creature and Trap', 'New Dungeon'));
+    if (onboardingStage === 'awakening') {
+      section.append(createHeading('Le réveil des cendres', 'Royaume Déchu'));
+      section.append(createElement(
+        'p',
+        'setup-instructions',
+        'Kael veille sur votre réveil dans les ruines de la Brèche-Sèche. Lorsque vous êtes prêt, commencez par reconstruire votre identité.',
+      ));
+      return section;
+    }
+    section.append(createHeading(
+      onboardingStage === 'identity' ? 'Reconstruire son identité' : 'Les derniers fidèles',
+      onboardingStage === 'identity' ? 'Royaume Déchu' : 'Préparation du domaine',
+    ));
+    if (onboardingStage === 'identity') {
+      section.append(createElement(
+        'p',
+        'setup-instructions',
+        'Choisissez votre nom, votre portrait et votre apparence. La classe et le Premier Éveil sont deux slides distinctes avant la préparation du donjon.',
+      ));
+      const identity = createElement('section', 'hero-setup-card');
+      identity.append(
+        createElement('h3', undefined, 'Votre identité'),
+        createElement('p', 'field-help', 'Vous êtes l’héritier de la Maison des Marches et un Architecte d’Âme. Le nom et le portrait n’accordent aucun bonus : ils définissent la personne que le monde rencontrera.'),
+      );
+      const nameLabel = createElement('label', 'field-label', 'Nom');
+      const nameInput = createElement('input', 'text-input');
+      nameInput.id = 'hero-name';
+      nameInput.maxLength = 24;
+      nameInput.value = draft.name ?? hero.name;
+      nameInput.required = true;
+      nameInput.oninput = () => { draft.name = nameInput.value; };
+      nameLabel.append(nameInput);
+      identity.append(nameLabel);
+      for (const [id, label, values] of [
+        ['hair', 'Coiffure', ['white', 'black', 'silver', 'auburn']],
+        ['eyes', 'Yeux', ['violet', 'gold', 'gray', 'crimson']],
+        ['complexion', 'Teint', ['pale', 'warm', 'ashen', 'deep']],
+        ['style', 'Apparence vestimentaire', ['marches', 'ritual', 'traveler', 'noble']],
+      ]) {
+        const labelNode = createElement('label', 'field-label', label);
+        const select = createElement('select', 'text-input');
+        select.id = `hero-${id}`;
+        for (const value of values) select.append(new globalThis.Option(value, value));
+        labelNode.append(select);
+        identity.append(labelNode);
+      }
+      const scar = createElement('label', 'field-label', 'Cicatrice visible');
+      const scarInput = createElement('input');
+      scarInput.type = 'checkbox';
+      scarInput.id = 'hero-scar';
+      scarInput.checked = true;
+      scar.append(scarInput, createElement('span', undefined, ' Montrer la Cicatrice de Sang'));
+      identity.append(scar);
+      const portraitLabel = createElement('label', 'field-label', 'Portrait');
+      const portraitSelect = createElement('select', 'text-input');
+      portraitSelect.id = 'hero-portrait';
+      const portraitGrid = createElement('div', 'portrait-grid');
+      for (const portrait of hero.portraits ?? []) {
+        const option = new globalThis.Option(portrait.title, portrait.id);
+        option.selected = portrait.selected;
+        portraitSelect.append(option);
+        const card = createElement('button', `portrait-option${portrait.selected ? ' is-selected' : ''}`);
+        card.type = 'button';
+        const image = createElement('img');
+        image.src = portrait.url;
+        image.alt = portrait.title;
+        card.append(image, createElement('span', undefined, portrait.title));
+        card.addEventListener('click', () => {
+          portraitSelect.value = portrait.id;
+          for (const sibling of portraitGrid.children) sibling.classList.remove('is-selected');
+          card.classList.add('is-selected');
+        });
+        portraitGrid.append(card);
+      }
+      portraitLabel.append(portraitSelect);
+      identity.append(portraitLabel, portraitGrid);
+      const next = createElement('button', 'primary-button', 'Suivant : choisir votre origine');
+      next.type = 'button';
+      next.addEventListener('click', () => onOnboardingAction?.('commit-character'));
+      identity.append(next);
+      section.append(identity);
+      return section;
+    }
+    if (onboardingStage === 'origin') {
+      section.append(createElement('p', 'setup-instructions', 'Les origines sont les classes de personnages. Chaque classe appartient à une voie fondamentale : Essence, Esprit ou Transfuge. Choisissez la voie qui portera votre Premier Éveil.'));
+      const origin = createElement('select', 'text-input');
+      origin.id = 'hero-origin';
+      const axisLabels = { ESE: 'Essence', ESP: 'Esprit', TRA: 'Transfuge' };
+      const axisByPathId = {
+        blood: 'ESE', beasts: 'ESE', laws: 'ESE',
+        souls: 'ESP', mind: 'ESP',
+        shadows: 'TRA', surface: 'TRA', void: 'TRA',
+      };
+      const cards = createElement('div', 'origin-choice-grid');
+      for (const path of hero.soul.paths) {
+        origin.append(new globalThis.Option(path.title, path.id));
+        const card = createElement('button', `origin-choice-card${path.id === hero.originId ? ' is-selected' : ''}`);
+        card.type = 'button';
+        card.dataset.originId = path.id;
+        const axis = axisLabels[path.axis ?? axisByPathId[path.id]] ?? 'Voie fondamentale';
+        card.append(
+          createElement('small', undefined, axis === 'Voie fondamentale' ? axis : `${axis} · Voie fondamentale`),
+          createElement('h3', undefined, path.title),
+          createElement('p', undefined, `Spécialisations : ${path.branches}`),
+          createElement('p', 'field-help', path.origin),
+        );
+        card.addEventListener('click', () => {
+          origin.value = path.id;
+          for (const sibling of cards.children) sibling.classList.remove('is-selected');
+          card.classList.add('is-selected');
+        });
+        cards.append(card);
+      }
+      origin.value = hero.originId ?? hero.soul.paths[0]?.id ?? '';
+      origin.addEventListener('change', () => {
+        for (const card of cards.children) card.classList.toggle('is-selected', card.dataset.originId === origin.value);
+      });
+      section.append(origin, cards);
+      const next = createElement('button', 'primary-button', 'Suivant : le Premier Éveil');
+      next.type = 'button';
+      next.onclick = () => onOnboardingAction?.('commit-origin');
+      section.append(next);
+      return section;
+    }
+    if (onboardingStage === 'first-awakening') {
+      section.append(createElement('p', 'setup-instructions', 'La Cicatrice est ouverte. Choisissez une voie et une signature : ce choix utilise le catalogue réel de l’Âme et ne peut pas être éveillé deux fois.'));
+      const awakening = awakeningFields(hero, draft.signature, hero.originId ?? null);
+      awakening.panel.addEventListener('change', () => { draft.signature = awakening.signature.value; });
+      awakening.panel.id = 'first-awakening-panel';
+      section.append(awakening.panel);
+      const next = createElement('button', 'primary-button', 'Suivant : les derniers fidèles');
+      next.type = 'button';
+      next.onclick = () => onOnboardingAction?.('commit-awakening');
+      section.append(next);
+      return section;
+    }
+    if (onboardingStage === 'last-faithful') {
+      section.append(createElement('p', 'setup-instructions', 'Kael vous présente les derniers fidèles : Vaelen, Miri et Frère Sylas. Consultez l’état du domaine avant de préparer la première nuit.'));
+      const next = createElement('button', 'primary-button', 'Suivant : la première nuit');
+      next.type = 'button';
+      next.onclick = () => onOnboardingAction?.('continue-onboarding');
+      section.append(next);
+      return section;
+    }
+    if (onboardingStage !== 'first-night') return section;
     section.append(createElement(
       'p',
       'setup-instructions',
@@ -109,21 +253,6 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS }) 
         'Your creature and trap are ready. Choose a difficulty and begin the game.',
       ));
     }
-    const heroSetup = createElement('section', 'hero-setup-card');
-    heroSetup.append(createElement('h3', undefined, 'Create Your Character'));
-    const nameLabel = createElement('label', 'field-label', 'Hero name');
-    const nameInput = createElement('input', 'text-input');
-    nameInput.id = 'hero-name';
-    nameInput.maxLength = 24;
-    nameInput.value = draft.name ?? hero.name;
-    nameInput.oninput=()=>{ draft.name=nameInput.value; };
-    nameInput.required = true;
-    nameLabel.append(nameInput);
-    heroSetup.append(nameLabel);
-    const awakening = awakeningFields(hero,draft.signature);
-    awakening.panel.addEventListener('change',()=>{draft.signature=awakening.signature.value;});
-    heroSetup.append(awakening.panel);
-    section.append(heroSetup);
     return section;
   }
 

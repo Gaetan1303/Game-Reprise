@@ -3,6 +3,8 @@ import { soulMasteryForWork } from '../soul/context.js';
 import { awaken } from '../soul/architecture.js';
 import { soulCommand, resolveSoulOperation, discoverFragment } from '../soul/sanctuary.js';
 import { soulSignatures } from '../../../../../packages/content/src/soul.js';
+import { APPEARANCE_PRESETS, CHARACTER_ORIGIN_IDS } from '../onboarding/state.js';
+import { portraitById } from '../../../../../packages/content/src/portraits.js';
 import type { GameState } from '../state/types.js';
 import {
   advanceRaid,
@@ -119,6 +121,62 @@ export function applyGlobalAction(
   actionId: string,
   payload: Readonly<Record<string, unknown>> = {},
 ) {
+  if (actionId === 'continue-onboarding') {
+    if (state.setupComplete || !['awakening', 'last-faithful'].includes(state.onboardingStage)) {
+      throw new Error('Cette étape du parcours n’est plus disponible.');
+    }
+    state.onboardingStage = state.onboardingStage === 'awakening' ? 'identity' : 'first-night';
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  }
+  if (actionId === 'commit-character') {
+    if (state.setupComplete || state.onboardingStage !== 'identity') {
+      throw new Error('La création d’identité n’est pas disponible à cette étape.');
+    }
+    updateHero(state, payload);
+    const appearance = payload.appearance;
+    if (typeof appearance === 'object' && appearance !== null) {
+      const value = appearance as Record<string, unknown>;
+      const valid = (key: keyof typeof APPEARANCE_PRESETS) =>
+        typeof value[key] === 'string' && (APPEARANCE_PRESETS[key] as readonly string[]).includes(value[key] as string);
+      if (!valid('hair') || !valid('eyes') || !valid('complexion') || !valid('style') || typeof value.scarVisible !== 'boolean') {
+        throw new TypeError('Choisissez une apparence valide.');
+      }
+      state.player.appearance = {
+        hair: value.hair as string,
+        eyes: value.eyes as string,
+        complexion: value.complexion as string,
+        style: value.style as string,
+        scarVisible: value.scarVisible as boolean,
+      };
+    }
+    if (typeof payload.portraitId === 'string') {
+      if (portraitById(payload.portraitId) === undefined) throw new TypeError('Choisissez un portrait valide.');
+      state.player.portraitId = payload.portraitId;
+      state.player.customPortraitUrl = null;
+    }
+    state.onboardingStage = 'origin';
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  }
+  if (actionId === 'commit-awakening') {
+    if (state.onboardingStage !== 'first-awakening' || state.player.originId === null || typeof payload.signatureId !== 'string' || !soulSignatures.some((item) => item.id === payload.signatureId && item.id.startsWith(`${state.player.originId}.`))) {
+      throw new Error('Choisissez une signature de la Cicatrice valide.');
+    }
+    awaken(state.player.soul, payload.signatureId);
+    state.onboardingStage = 'last-faithful';
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  }
+  if (actionId === 'commit-origin') {
+    if (state.onboardingStage !== 'origin' || typeof payload.originId !== 'string' || !CHARACTER_ORIGIN_IDS.includes(payload.originId as never)) {
+      throw new Error('Choisissez une origine de personnage valide.');
+    }
+    state.player.originId = payload.originId as typeof state.player.originId;
+    state.onboardingStage = 'first-awakening';
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  }
   if (actionId === 'set-difficulty') {
     const difficulty = payload.difficulty;
     if (state.setupComplete || (difficulty !== 'casual' && difficulty !== 'normal' && difficulty !== 'brutal')) {

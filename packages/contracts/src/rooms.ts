@@ -219,6 +219,10 @@ export type GameView =
   | 'quick-menu';
 
 export type DungeonActionId =
+  | 'continue-onboarding'
+  | 'commit-character'
+  | 'commit-origin'
+  | 'commit-awakening'
   | 'train-slave-lust'
   | 'perform-domination'
   | 'continue-domination'
@@ -442,6 +446,7 @@ export interface DungeonSummaryDto {
   reputation: number;
   version: number;
   view?: GameView;
+  onboardingStage?: 'main-menu' | 'awakening' | 'identity' | 'origin' | 'first-awakening' | 'last-faithful' | 'first-night' | 'dawn' | 'destiny' | 'day-one';
   level?: number;
   experience?: number;
   le?: number;
@@ -456,6 +461,7 @@ export interface DungeonSummaryDto {
   rank?: number;
   hero?: {
     name: string;
+    originId: string | null;
     classId: HeroClassId;
     classTitle: string;
     passiveTitle: string;

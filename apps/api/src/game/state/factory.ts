@@ -210,6 +210,8 @@ export function createGameState(): GameState {
     dungeon,
     player: {
       name: 'Loki',
+      originId: null,
+      appearance: { hair: 'white', eyes: 'violet', complexion: 'pale', style: 'marches', scarVisible: true },
       soul: newSoul(),
       sin: defaultSinState(),
       level: 1,
@@ -253,6 +255,7 @@ export function createGameState(): GameState {
     activeTownLocationId: null,
     activeAmenityId: null,
     setupComplete: false,
+    onboardingStage: 'awakening',
     storyFlags: {},
     storyClues: 0,
     narrativeStepId: null,

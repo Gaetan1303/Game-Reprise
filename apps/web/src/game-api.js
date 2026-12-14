@@ -6,7 +6,7 @@ export function resolveApiAssetUrl(url) {
   return url.startsWith('/uploads/portraits/') ? `${API_BASE}${url}` : url;
 }
 
-export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId }) {
+export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, setSelectedDungeonRoomId }) {
   async function request(path, options = {}) {
     const response = await globalThis.fetch(`${API_BASE}${path}`, {
       ...options,
@@ -77,8 +77,15 @@ export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId })
 
   const dungeonActionHandlers = Object.freeze({
     'end-day': (action) => postDungeonAction(action),
+    'continue-onboarding': (action) => postDungeonAction(action),
     'start-game': (action) =>
       postDungeonAction({ ...action, payload: getStartGamePayload() }),
+    'commit-character': (action) =>
+      postDungeonAction({ ...action, payload: getCharacterCommitPayload() }),
+    'commit-origin': (action) =>
+      postDungeonAction({ ...action, payload: { originId: globalThis.document.querySelector('#hero-origin')?.value } }),
+    'commit-awakening': (action) =>
+      postDungeonAction({ ...action, payload: { signatureId: globalThis.document.querySelector('#hero-signature')?.value } }),
     'set-difficulty': (action) => postDungeonAction(action),
     'advance-raid': (action) => postDungeonAction(action),
     'resolve-capture': (action) => postDungeonAction(action),

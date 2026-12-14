@@ -117,6 +117,7 @@ export function heroDto(state: GameState) {
     state.player.portraitId !== null ? portraitById(state.player.portraitId) : undefined;
   return {
     name: state.player.name,
+    originId: state.player.originId,
     classId: primary?.id ?? 'architect',
     classTitle: (soul.title ? activeHybrids(soul).find(h=>h.id === soul.title)?.title : primary?.title) ?? "Architecte d’Âme",
     passiveTitle: 'Cicatrice de Sang',

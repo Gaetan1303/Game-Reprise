@@ -44,6 +44,7 @@ export function exportSave(state: GameState): string {
     itemStock: state.itemStock,
     layoutEditing: state.layoutEditing,
     setupComplete: state.setupComplete,
+    onboardingStage: state.onboardingStage,
     storyFlags: state.storyFlags,
     storyClues: state.storyClues,
     narrativeStepId: state.narrativeStepId,
@@ -69,6 +70,10 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   migrateCharacterRegistry(snapshot.dungeon, snapshot.day);
   state.dungeon = snapshot.dungeon;
   state.player = normalizePlayer(snapshot.player);
+  state.player.originId = snapshot.player.originId ?? null;
+  state.player.appearance = snapshot.player.appearance ?? {
+    hair: 'white', eyes: 'violet', complexion: 'pale', style: 'marches', scarVisible: true,
+  };
   // Le registre des Péchés démarre vide sur les vieilles sauvegardes et se normalise sinon.
   state.player.sin = normalizeSinState(snapshot.player.sin, snapshot.day);
   // La chaîne NTR démarre vide sur les vieilles sauvegardes et se normalise sinon.
@@ -124,6 +129,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   );
   state.layoutEditing = snapshot.layoutEditing;
   state.setupComplete = snapshot.setupComplete;
+  state.onboardingStage = snapshot.onboardingStage ?? (snapshot.setupComplete ? 'day-one' : 'awakening');
   state.storyFlags =
     snapshot.storyFlags !== undefined && isRecord(snapshot.storyFlags)
       ? Object.fromEntries(

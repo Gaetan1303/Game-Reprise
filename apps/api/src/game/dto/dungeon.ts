@@ -10,6 +10,7 @@ import { listBuildingDtos, listCraftRecipeDtos } from './workshop.js';
 import { narrativeStepDto } from '../systems/narrative.js';
 import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
 import { npcsDto } from '../npc/chain.js';
+import { INITIAL_SURVIVOR_NPC_IDS } from '../systems/characterCatalog.js';
 
 export function dungeonDto(state: GameState) {
   const researchCost = RESEARCH_LEVEL_COSTS[state.researchLevel] ?? 0n;
@@ -37,21 +38,36 @@ export function dungeonDto(state: GameState) {
   ];
   const actions = !state.setupComplete
     ? [
+        ...(state.onboardingStage === 'awakening'
+          ? [makeDungeonAction('continue-onboarding', 'Commencer la création de votre identité', true, '')]
+          : []),
+        ...(state.onboardingStage === 'identity'
+          ? [makeDungeonAction('commit-character', 'Valider cette identité', true, '')]
+          : []),
+        ...(state.onboardingStage === 'origin'
+          ? [makeDungeonAction('commit-origin', 'Valider cette classe de personnage', true, '')]
+          : []),
+        ...(state.onboardingStage === 'first-awakening'
+          ? [makeDungeonAction('commit-awakening', 'Confirmer le Premier Éveil', true, '')]
+          : []),
+        ...(state.onboardingStage === 'last-faithful'
+          ? [makeDungeonAction('continue-onboarding', 'Préparer la première nuit', true, '')]
+          : []),
         ...(['casual', 'normal', 'brutal'] as const).map((difficulty) =>
           makeDungeonAction(
             'set-difficulty',
             `${difficulty[0]!.toUpperCase()}${difficulty.slice(1)}${state.difficulty === difficulty ? ' · Selected' : ''}`,
-            true,
-            '',
+            state.onboardingStage === 'first-night',
+            state.onboardingStage === 'first-night' ? '' : 'La difficulté sera choisie après le tutoriel.',
             { difficulty },
           ),
         ),
-        makeDungeonAction(
+        ...(state.onboardingStage === 'first-night' ? [makeDungeonAction(
           'start-game',
           'Begin Game',
           hasStarterDefenses(state),
           'Choose one trap and one monster in two different rooms first.',
-        ),
+        )] : []),
       ]
     : state.activeRaid !== null && (!state.activeRaid.complete || state.activeView === 'raid-result')
       ? raidActions(state)
@@ -152,6 +168,7 @@ export function dungeonDto(state: GameState) {
     buildings: listBuildingDtos(state),
     crafting: listCraftRecipeDtos(state),
     view: state.activeView,
+    onboardingStage: state.onboardingStage,
     narrative:
       state.narrativeStepId === null
         ? null
@@ -159,6 +176,17 @@ export function dungeonDto(state: GameState) {
     storyFlags: { ...state.storyFlags },
     storyClues: state.storyClues,
     npcs: npcsDto(state),
+    initialResidents: INITIAL_SURVIVOR_NPC_IDS.flatMap((npcId) => {
+      const character = state.dungeon.characters.get(`npc-${npcId}`);
+      return character === undefined ? [] : [{
+      id: character.id,
+      name: character.identity.name,
+      role: character.identity.appearance.traits[0] ?? 'Survivant de la Brèche-Sèche',
+      status: character.status,
+      essential: character.essential,
+      portrait: character.identity.portrait || null,
+      }];
+    }),
     raid: state.activeRaid === null ? null : raidView(state),
     capturePending:
       state.activeRaid?.pendingCapture === null || state.activeRaid === null

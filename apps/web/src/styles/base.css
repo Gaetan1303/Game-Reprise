@@ -327,6 +327,39 @@ h2 {
   font-size: 0.82rem;
 }
 
+.origin-choice-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+}
+
+.origin-choice-card {
+  background: #1b1b24;
+  border: 1px solid #49414e;
+  border-radius: 10px;
+  color: #f0edf5;
+  display: grid;
+  gap: 7px;
+  padding: 14px;
+  text-align: left;
+}
+
+.origin-choice-card.is-selected,
+.origin-choice-card:focus-visible {
+  border-color: #b08ad1;
+  box-shadow: 0 0 0 1px #b08ad1;
+}
+
+.origin-choice-card h3,
+.origin-choice-card p {
+  margin: 0;
+}
+
+.origin-choice-card small {
+  color: #d3ae6e;
+  text-transform: uppercase;
+}
+
 .hero-content-icon {
   background: rgb(16 17 23 / 70%);
   border: 1px solid #49414e;

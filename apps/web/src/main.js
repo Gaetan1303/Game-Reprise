@@ -38,6 +38,17 @@ const {
     name: globalThis.document.querySelector('#hero-name').value,
     signatureId: globalThis.document.querySelector('#hero-signature').value,
   }),
+  getCharacterCommitPayload: () => ({
+    name: globalThis.document.querySelector('#hero-name').value,
+    portraitId: globalThis.document.querySelector('#hero-portrait')?.value || undefined,
+    appearance: {
+      hair: globalThis.document.querySelector('#hero-hair')?.value,
+      eyes: globalThis.document.querySelector('#hero-eyes')?.value,
+      complexion: globalThis.document.querySelector('#hero-complexion')?.value,
+      style: globalThis.document.querySelector('#hero-style')?.value,
+      scarVisible: globalThis.document.querySelector('#hero-scar')?.checked ?? true,
+    },
+  }),
   setSelectedDungeonRoomId: (roomId) => {
     roomSelection.id = roomId;
   },
@@ -86,7 +97,19 @@ const { createRoomCard, showRoomDialog, renderRoomGrid } = createRoomsView({ cre
 const { renderDashboard } = createDashboardView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
 const { renderHeroPage } = createHeroView({ createDungeonAction, post, showToast, refresh });
 const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, refresh });
-const { renderStarterSetup } = createStarterView({ createActionButton, ROOM_ACTION_HANDLERS });
+const { renderStarterSetup } = createStarterView({
+  createActionButton,
+  ROOM_ACTION_HANDLERS,
+  onOnboardingAction: async (actionId) => {
+    try {
+      await DUNGEON_ACTION_HANDLERS[actionId]({ id: actionId });
+      await refresh();
+    } catch (error) {
+      showToast(error instanceof Error ? error.message : 'Could not save character identity.', 'error');
+      await refresh();
+    }
+  },
+});
 const { renderDungeonManager } = createDungeonManagerView({ createActionButton, createRoomAction, roomSelection, screen, refresh, ROOM_ACTION_HANDLERS, createRoomCard });
 const { renderRaid } = createRaidView({ renderBattle });
 const { renderCityPanel, renderCityEventOverlay } = createCityView({
@@ -154,7 +177,7 @@ function renderScreen(dungeon, data) {
     roomSelection.id = null;
   }
   if (dungeon.view === 'starter-setup') {
-    screen.append(renderStarterSetup(data.floors, dungeon.hero));
+    screen.append(renderStarterSetup(data.floors, dungeon.hero, dungeon.onboardingStage));
   } else if (dungeon.view === 'raid') {
     if (dungeon.raid === null) {
       throw new Error('The active raid view is missing its raid state.');

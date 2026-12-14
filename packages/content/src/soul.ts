@@ -1,12 +1,12 @@
 export const soulPaths = [
-  {id: "blood", title: "Sanguinaire", origin: "Vampirique / Camazotz, Voss", branches: "Hémomancie, Vitalisme, Assimilation", load: 18},
-  {id: "beasts", title: "Dominateur draconique", origin: "Givre / Jörmungandr-Caëlith ; Or / Mammon-Aurenthas ; Lave / Surtur-Khorrath", branches: "Givre, Minerai, Lave", load: 26},
-  {id: "souls", title: "Nécromancien", origin: "Spectrale / Yggdrasil, Teuthas", branches: "Invocation, Archives, Ancrage", load: 22},
-  {id: "mind", title: "Marionnettiste", origin: "Psychique / Siren-Léviathan, Kamael", branches: "Illusion, Mnémurgie, Influence", load: 24},
-  {id: "laws", title: "Architecte runique", origin: "Runique / Athanor, Marjaan", branches: "Runes, Scellement, Dimensions", load: 16},
-  {id: "shadows", title: "Tisseur du Voile", origin: "Miroir / Hydra, Vaskarith ; Umbrale / Tisseurs d'Ombre", branches: "Furtivité, Espionnage, Espace", load: 14},
-  {id: "surface", title: "Technomancien", origin: "Synthétique / Ouroboros ; Solaire / ASU-Aegis", branches: "Aegis, Biotechnologie, Automatisation", load: 20},
-  {id: "void", title: "Héritier du Vide", origin: "Primordiale / Anciens Dieux ; Mémorielle / Consciences Éteintes ; Fondamentale / Lois du Trône", branches: "Annulation, Pactes, Concepts", load: 30}
+  {id: "blood", axis: "ESE", title: "Sanguinaire", origin: "Vampirique / Camazotz, Voss", branches: "Hémomancie, Vitalisme, Assimilation biologique, Pactes sanguins", load: 18},
+  {id: "beasts", axis: "ESE", title: "Dominateur draconique", origin: "Givre / Jörmungandr-Caëlith ; Or / Mammon-Aurenthas ; Lave / Surtur-Khorrath", branches: "Givre, Minerai, Lave, Domination bestiale", load: 26},
+  {id: "souls", axis: "ESP", title: "Nécromancien", origin: "Spectrale / Yggdrasil, Teuthas", branches: "Invocation, Archives, Ancrage spirituel", load: 22},
+  {id: "mind", axis: "ESP", title: "Marionnettiste", origin: "Psychique / Siren-Léviathan, Kamael", branches: "Illusion, Mnémurgie, Influence, Défense mentale", load: 24},
+  {id: "laws", axis: "ESE", title: "Architecte runique", origin: "Runique / Athanor, Marjaan", branches: "Runes, Scellement, Dimensions, Enchantement", load: 16},
+  {id: "shadows", axis: "TRA", title: "Tisseur du Voile", origin: "Miroir / Hydra, Vaskarith ; Umbrale / Tisseurs d'Ombre", branches: "Furtivité, Espionnage, Espace, Assassinat", load: 14},
+  {id: "surface", axis: "TRA", title: "Technomancien", origin: "Synthétique / Ouroboros ; Solaire / ASU-Aegis", branches: "Aegis, Biotechnologie, Automatisation, Ingénierie", load: 20},
+  {id: "void", axis: "TRA", title: "Héritier du Vide", origin: "Primordiale / Anciens Dieux ; Mémorielle / Consciences Éteintes ; Fondamentale / Lois du Trône", branches: "Annulation, Pactes primordiaux, Concepts", load: 30}
 ] as const;
 
 export type SoulPathId = typeof soulPaths[number]["id"];

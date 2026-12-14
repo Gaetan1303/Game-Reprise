@@ -6,14 +6,15 @@ function field(label, input) {
   return wrapper;
 }
 
-export function awakeningFields(hero, previous = null) {
+export function awakeningFields(hero, previous = null, originId = null) {
   const panel = createElement('section', 'hero-profile-card');
   panel.append(createElement('h3', undefined, 'Premier Éveil'));
   const path = createElement('select', 'text-input');
   const signature = createElement('select', 'text-input');
   signature.id = 'hero-signature';
   const description = createElement('p');
-  for (const p of hero.soul.paths) path.add(new globalThis.Option(p.title, p.id));
+  const paths = originId === null ? hero.soul.paths : hero.soul.paths.filter((p) => p.id === originId);
+  for (const p of paths) path.add(new globalThis.Option(p.title, p.id));
   function selectPath() {
     const current = hero.soul.paths.find(p => p.id === path.value);
     signature.replaceChildren();

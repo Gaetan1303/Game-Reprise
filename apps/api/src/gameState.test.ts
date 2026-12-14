@@ -74,6 +74,35 @@ function requireValue<T>(value: T | undefined): T {
 }
 
 describe('game state and room actions', () => {
+  it('exposes the Brèche-Sèche survivors separately from the slave roster', () => {
+    const state = createGameState();
+    const dto = dungeonDto(state);
+
+    expect(dto.initialResidents).toEqual([
+      expect.objectContaining({ id: 'npc-kael', name: 'Kael', essential: true, status: 'free' }),
+      expect.objectContaining({ id: 'npc-vaelen', name: 'Vaelen', essential: true, status: 'free' }),
+      expect.objectContaining({ id: 'npc-miri', name: 'Miri', essential: true, status: 'free' }),
+      expect.objectContaining({ id: 'npc-sylas', name: 'Frère Sylas', essential: true, status: 'free' }),
+    ]);
+    expect(listSlaveDtos(state).map((slave) => slave.name)).toEqual(['Mira', 'Sera']);
+  });
+
+  it('starts a new campaign at the awakening before character creation', () => {
+    const state = createGameState();
+    expect(dungeonDto(state).onboardingStage).toBe('awakening');
+    expect(dungeonDto(state).actions).toContainEqual(
+      expect.objectContaining({ id: 'continue-onboarding', label: 'Commencer la création de votre identité' }),
+    );
+    applyGlobalAction(state, 'continue-onboarding');
+    expect(dungeonDto(state).onboardingStage).toBe('identity');
+    expect(dungeonDto(state).actions).not.toContainEqual(expect.objectContaining({ id: 'start-game' }));
+    applyGlobalAction(state, 'commit-character', { name: 'Aster', portraitId: 'warden' });
+    expect(state.player.name).toBe('Aster');
+    expect(state.player.portraitId).toBe('warden');
+    expect(dungeonDto(state).onboardingStage).toBe('origin');
+    expect(state.setupComplete).toBe(false);
+  });
+
   it('starts by requiring a free trap and monster in two different rooms', () => {
     const state = createGameState();
     const rooms = listSlaveRoomDtos(state);
@@ -91,7 +120,7 @@ describe('game state and room actions', () => {
       view: 'starter-setup',
     });
     expect(dungeonDto(state).actions).toContainEqual(
-      expect.objectContaining({ id: 'start-game', enabled: false }),
+      expect.objectContaining({ id: 'continue-onboarding', enabled: true }),
     );
     expect(dungeonDto(state).actions).toContainEqual(
       expect.objectContaining({
@@ -121,8 +150,8 @@ describe('game state and room actions', () => {
       expect.objectContaining({ id: 'place-trap' }),
     );
     applyRoomAction(state, 'floor-2', 'place-monster', { occupantId: 'goblin-guard' });
-    expect(dungeonDto(state).actions).toContainEqual(
-      expect.objectContaining({ id: 'start-game', enabled: true }),
+    expect(dungeonDto(state).actions).not.toContainEqual(
+      expect.objectContaining({ id: 'start-game' }),
     );
     expect(dungeonDto(state).gold).toBe('1000');
 
