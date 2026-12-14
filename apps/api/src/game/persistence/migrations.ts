@@ -107,12 +107,21 @@ export function migrateCharacterRegistry(dungeon: Dungeon, day = 1): void {
     }
     const slave = normalizeSlave(rawSlave);
     const characterId = slave.characterId ?? (
-      slave.originRaiderId ? `raider-${slave.originRaiderId}` : `unique-${slave.id}`
+      slave.originNpcId
+        ? `npc-${slave.originNpcId}`
+        : slave.originRaiderId
+          ? `raider-${slave.originRaiderId}`
+          : `unique-${slave.id}`
     );
     if (slave.characterId && !characters.has(characterId)) {
       throw new Error(`Slave ${slave.id} references missing Character ${characterId}.`);
     }
-    if (!slave.characterId && characters.has(characterId)) {
+    if (
+      !slave.characterId &&
+      characters.has(characterId) &&
+      slave.originNpcId === undefined &&
+      slave.originRaiderId === undefined
+    ) {
       throw new Error(`Deterministic Character id ${characterId} collides with an existing identity.`);
     }
     if (links.has(characterId)) {
@@ -120,6 +129,9 @@ export function migrateCharacterRegistry(dungeon: Dungeon, day = 1): void {
     }
     links.set(characterId, slave.id);
     slave.characterId = characterId;
+    if (characters.has(characterId) && (slave.originRaiderId || slave.originNpcId)) {
+      characters.get(characterId)!.status = 'enslaved';
+    }
     if (!characters.has(characterId)) {
       characters.set(characterId, {
         id: characterId,
@@ -137,7 +149,7 @@ export function migrateCharacterRegistry(dungeon: Dungeon, day = 1): void {
         beliefs: { politics: [], factions: {}, player: 'unknown', freedom: 'unknown', values: [] },
         preferences: { liked: [...(slave.kinks ?? [])], disliked: [...(slave.turnOffs ?? [])], social: [], relationships: [], intimate: true },
         relationships: [],
-        status: slave.originRaiderId ? 'enslaved' : 'resident',
+        status: slave.originRaiderId || slave.originNpcId ? 'enslaved' : 'resident',
         history: [],
         originRaiderId: slave.originRaiderId,
         originNpcId: slave.originNpcId,

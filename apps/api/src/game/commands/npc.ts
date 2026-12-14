@@ -68,7 +68,7 @@ function createGeassedSlave(state: GameState, npcId: string, name: string): Slav
     fatigue: 0,
     job: 'idle',
     assignedAt: null,
-    stats: { strength: 6, magic: 8, espionage: 6, craft: 6, diplomacy: 10, command: 4 },
+    stats: {},
     charmed: true,
     originNpcId: npcId,
     bond: 'geass',
@@ -187,6 +187,30 @@ export function npcPurifyCommand(state: GameState, payload: NpcPayload) {
   const chain = buildNpcChain(state);
   const result = chain.purify(npcId);
   commitNpcChain(state, chain);
+  for (const [slaveId, slave] of state.dungeon.slaves) {
+    if (slave.originNpcId !== npcId) {
+      continue;
+    }
+    if (slave.roomId !== null) {
+      const room = state.dungeon.rooms.get(slave.roomId);
+      if (room !== undefined) {
+        room.occupants = room.occupants.filter(
+          (occupant) => occupant.kind !== 'slave' || occupant.slaveId !== slaveId,
+        );
+      }
+    }
+    state.dungeon.slaves.delete(slaveId);
+  }
+  const character = state.dungeon.characters.get(`npc-${npcId}`);
+  if (character !== undefined) {
+    character.status = 'free';
+    character.history.push({
+      id: `release-npc-${npcId}`,
+      day: state.day,
+      type: 'release',
+      description: 'Geass purified within the authorized window.',
+    });
+  }
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state), purified: result.purified };
 }
@@ -200,6 +224,26 @@ export function npcBreakCommand(state: GameState, payload: NpcPayload) {
   commitNpcChain(state, chain);
   if (result.killed) {
     state.dungeon.reputation = Math.max(0, state.dungeon.reputation - NTR_TUNING.break.killReputationPenalty);
+    const character = state.dungeon.characters.get(`npc-${npcId}`);
+    if (character !== undefined) {
+      character.status = 'dead';
+      character.history.push({
+        id: `death-npc-${npcId}`,
+        day: state.day,
+        type: 'death',
+        description: 'Killed by the mortal outcome of a yandere break.',
+      });
+    }
+  } else {
+    const character = state.dungeon.characters.get(`npc-${npcId}`);
+    if (character !== undefined) {
+      character.history.push({
+        id: `break-npc-${npcId}-${outcome}`,
+        day: state.day,
+        type: 'betrayal',
+        description: `Affected by the yandere break outcome: ${outcome}.`,
+      });
+    }
   }
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state), line: result.line };
@@ -210,6 +254,16 @@ export function npcRecruitDetteCommand(state: GameState, payload: NpcPayload) {
   const chain = buildNpcChain(state);
   const result = chain.recruitByDette(npcId);
   commitNpcChain(state, chain);
+  const character = state.dungeon.characters.get(`npc-${npcId}`);
+  if (character !== undefined) {
+    character.status = 'recruited';
+    character.history.push({
+      id: `recruit-npc-${npcId}`,
+      day: state.day,
+      type: 'recruit',
+      description: 'Recruited through debt while NTR is disabled.',
+    });
+  }
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state), recruited: result.npcId };
 }

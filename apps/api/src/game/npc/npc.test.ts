@@ -9,6 +9,7 @@ import {
   npcGeassCommand,
   npcInfiltrateCommand,
   npcLustActCommand,
+  npcPurifyCommand,
   npcSeduceCommand,
   npcSettingCommand,
 } from '../commands/npc.js';
@@ -91,6 +92,13 @@ describe('pont NTR api', () => {
     const slave = state.dungeon.slaves.get(geassed.slaveId);
     expect(slave?.originNpcId).toBe('neela');
     expect(slave?.bond).toBe('geass');
+    expect(slave?.characterId).toBe('npc-neela');
+    expect(state.dungeon.characters.get('npc-neela')).toMatchObject({
+      type: 'unique',
+      essential: false,
+      adult: true,
+      status: 'enslaved',
+    });
     expect(buildNpcChain(state).dto('neela').geassed).toBe(true);
   });
 
@@ -102,12 +110,35 @@ describe('pont NTR api', () => {
     expect(() => npcSeduceCommand(state, { npcId: 'neela' })).toThrow(/désactivé/);
   });
 
+  it('purifie un geass et rend au PNJ son identité libre', () => {
+    const state = readyState();
+    unlockGaze(state);
+    stageNpc(state, 'neela', { attachment: 80, convoitise: 100 });
+    state.player.mana = 5;
+    const geassed = npcGeassCommand(state, { npcId: 'neela' });
+
+    const purified = npcPurifyCommand(state, { npcId: 'neela' });
+
+    expect(purified.purified).toBe(true);
+    expect(state.dungeon.slaves.has(geassed.slaveId)).toBe(false);
+    expect(state.dungeon.characters.get('npc-neela')).toMatchObject({
+      id: 'npc-neela',
+      type: 'unique',
+      status: 'free',
+    });
+  });
+
   it('round-trip de sauvegarde : les liens NTR survivent', () => {
     const state = readyState();
-    stageNpc(state, 'neela', { attachment: 42, convoitise: 17 });
+    unlockGaze(state);
+    stageNpc(state, 'neela', { attachment: 42, convoitise: 100 });
+    state.player.mana = 5;
+    const geassed = npcGeassCommand(state, { npcId: 'neela' });
     const restored = restoreSave(state, exportSave(state));
     expect(restored.npcs?.states.find((entry) => entry.npcId === 'neela')?.attachment).toBe(42);
     expect(buildNpcChain(restored).dto('neela').attachment).toBe(42);
+    expect(restored.dungeon.characters.get('npc-neela')?.status).toBe('enslaved');
+    expect(restored.dungeon.slaves.get(geassed.slaveId)?.characterId).toBe('npc-neela');
   });
 
   it('break yandere : refus sous 100/100, issue unique au seuil', () => {
@@ -118,5 +149,15 @@ describe('pont NTR api', () => {
     expect(broken.line).toBeTruthy();
     expect(buildNpcChain(state).state('neela').brokenAtDay).toBe(state.day);
     expect(() => npcBreakCommand(state, { npcId: 'neela', outcome: 'kill' })).toThrow(/break/i);
+  });
+
+  it('marque le PNJ mort après l’issue kill du break', () => {
+    const state = readyState();
+    stageNpc(state, 'neela', { attachment: 100, convoitise: 100 });
+
+    npcBreakCommand(state, { npcId: 'neela', outcome: 'kill' });
+
+    expect(buildNpcChain(state).state('neela').geassed).toBe(false);
+    expect(state.dungeon.characters.get('npc-neela')?.status).toBe('dead');
   });
 });

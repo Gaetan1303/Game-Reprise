@@ -41,6 +41,24 @@ describe('registre Character', () => {
     expect(state.dungeon.slaves.get('slave-1')!.characterId).toBeUndefined();
   });
 
+  it('relié une ancienne esclave Geass à l’identité NPC stable existante', () => {
+    const state = createGameState();
+    const slave = state.dungeon.slaves.get('slave-1')!;
+    slave.characterId = undefined;
+    slave.originNpcId = 'neela';
+    slave.originRaiderId = undefined;
+
+    migrateCharacterRegistry(state.dungeon);
+
+    expect(state.dungeon.slaves.get('slave-1')!.characterId).toBe('npc-neela');
+    expect(state.dungeon.characters.get('npc-neela')).toMatchObject({
+      id: 'npc-neela',
+      type: 'unique',
+      originNpcId: 'neela',
+      status: 'enslaved',
+    });
+  });
+
   it('refuse une référence explicite orpheline', () => {
     const state = createGameState();
     state.dungeon.slaves.get('slave-1')!.characterId = 'missing-character';

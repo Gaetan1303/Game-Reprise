@@ -375,6 +375,13 @@ describe('game state and room actions', () => {
     expect(state.dungeon.slaves.get('market-slave-1')).toMatchObject({
       name: 'Nina',
       roomId: 'cell-1',
+      characterId: 'market-market-slave-1',
+    });
+    expect(state.dungeon.characters.get('market-market-slave-1')).toMatchObject({
+      type: 'unique',
+      essential: false,
+      adult: true,
+      status: 'resident',
     });
     expect(townLocationDto(state).offers).toHaveLength(1);
     expect(townLocationDto(state).offers?.[0]?.action.enabled).toBe(false);
