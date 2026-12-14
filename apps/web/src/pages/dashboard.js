@@ -10,7 +10,10 @@ const DESTINATIONS = [
 function findAction(actions, id) { return actions?.find((action) => action.id === id); }
 
 export function createDashboardView({ createDungeonAction }) {
-  function renderDashboard(dungeon, title = 'Centre de commandement') {
+  function renderDashboard(
+    dungeon,
+    title = dungeon.view === 'main-menu' ? 'Royaume Déchu · Menu principal' : 'Centre de commandement',
+  ) {
     const section = createElement('section', 'helliyard-dashboard');
     const heading = createElement('div', 'page-heading');
     const headingCopy = createElement('div');

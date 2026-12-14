@@ -55,7 +55,7 @@ export function createGuildView({ createActionButton, DUNGEON_ACTION_HANDLERS })
         createElement(
           'p',
           'room-meta',
-          `${dossier.kind === 'enemy' ? 'Enemy' : 'Character'} · discovered day ${dossier.discoveredDay}` +
+          `${dossier.kind === 'enemy' ? 'Ennemi' : 'Personnage'} · découvert au jour ${dossier.discoveredDay}` +
             (dossier.adventureStatus !== null ? ` · adventure ${dossier.adventureStatus}` : ''),
         ),
       );

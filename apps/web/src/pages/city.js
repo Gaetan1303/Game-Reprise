@@ -12,12 +12,12 @@ const STAGE_LABELS = {
   influence: 'Influence',
   unstable: 'Unstable',
   collapse: 'Collapse',
-  ready: 'Conquest ready',
+  ready: 'Conquête prête',
 };
 
 const MODE_LABELS = {
   independent: 'Independent',
-  'conquest-ready': 'On the brink',
+  'conquest-ready': 'Au seuil de la conquête',
   governed: 'Governed',
   contested: 'Contested',
 };
@@ -40,8 +40,8 @@ export function createCityView({ createElement, createActionButton, DUNGEON_ACTI
     section.setAttribute('aria-label', 'City overview');
 
     const header = createElement('div', 'city-header');
-    const title = createElement('h2', undefined, 'The City');
-    const clock = createElement('p', 'city-clock', `Day ${city.day} · ${city.clock.minute} · ${city.clock.remaining} left`);
+    const title = createElement('h2', undefined, 'La ville');
+    const clock = createElement('p', 'city-clock', `Jour ${city.day} · ${city.clock.minute} · ${city.clock.remaining} restant(s)`);
     const status = createElement('p', 'city-status', `${MODE_LABELS[city.mode] ?? city.mode} · ${STAGE_LABELS[city.stage] ?? city.stage}`);
     header.append(title, clock, status);
     section.append(header);
@@ -98,7 +98,7 @@ export function createCityView({ createElement, createActionButton, DUNGEON_ACTI
       log.append(createElement('h3', undefined, 'City Activity'));
       const list = createElement('ul', 'city-log-list');
       for (const entry of city.recentEvents.slice(0, 10)) {
-        const item = createElement('li', undefined, `Day ${entry.day} · ${entry.minute} — ${entry.message}`);
+        const item = createElement('li', undefined, `Jour ${entry.day} · ${entry.minute} — ${entry.message}`);
         list.append(item);
       }
       log.append(list);
@@ -138,7 +138,7 @@ export function createCityView({ createElement, createActionButton, DUNGEON_ACTI
     overlay.setAttribute('role', 'dialog');
     overlay.setAttribute('aria-label', `City event — ${event.title}`);
     const card = createElement('article', 'narrative-card');
-    card.append(createElement('p', 'narrative-speaker', 'The Town'));
+    card.append(createElement('p', 'narrative-speaker', 'La ville'));
     card.append(createElement('h3', undefined, event.title));
     card.append(createElement('p', 'narrative-text', event.text));
     const actions = createElement('div', 'narrative-actions city-event-actions');

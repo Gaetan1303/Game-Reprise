@@ -83,7 +83,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
         portraitPreview.hidden = false;
       } catch (error) {
         portraitInput.value = '';
-        showToast(error instanceof Error ? error.message : 'Could not read the portrait.', 'error');
+        showToast(error instanceof Error ? error.message : 'Impossible de lire le portrait.', 'error');
       }
     });
     card.append(portraitLabel);
@@ -103,7 +103,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
         await refresh();
         showToast('Character updated.');
       } catch (error) {
-        showToast(error instanceof Error ? error.message : 'Could not update character.', 'error');
+        showToast(error instanceof Error ? error.message : 'Impossible de mettre à jour le personnage.', 'error');
       } finally {
         saveButton.disabled = false;
       }
@@ -120,14 +120,14 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     const statsSection = createElement('section', 'hero-stats');
     statsSection.append(createHeading(
       'Statistics',
-      hero.statPoints > 0 ? `${hero.statPoints} Stat Points available` : 'No Stat Points available',
+      hero.statPoints > 0 ? `${hero.statPoints} points de caractéristiques disponibles` : 'Aucun point de caractéristique disponible',
     ));
     statsSection.append(renderStatGrid(hero.stats, createDungeonAction));
 
     const skillsSection = createElement('section', 'hero-skills');
     skillsSection.append(createHeading(
       'Skills',
-      hero.skillPoints > 0 ? `${hero.skillPoints} Skill Points available` : 'No Skill Points available',
+      hero.skillPoints > 0 ? `${hero.skillPoints} points de compétence disponibles` : 'Aucun point de compétence disponible',
     ));
     const skillGrid = createElement('div', 'spellbook-grid');
     for (const tree of ['Gestion','Combat','Exploration']) {
@@ -174,7 +174,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
 
 
     const portraitSection = createElement('section', 'hero-portraits');
-    portraitSection.append(createHeading('Portrait', 'Choose your appearance'));
+    portraitSection.append(createHeading('Portrait', 'Choisissez votre apparence'));
     const portraitGrid = createElement('div', 'portrait-grid');
     for (const portrait of hero.portraits) {
       const option = createElement('article', `portrait-option${portrait.selected ? ' is-selected' : ''}`);
@@ -201,7 +201,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
         } catch (error) { showToast(error.message, 'error'); }
       }),
       ['Character', card], ['Stats', statsSection], ['Skills', skillsSection],
-      ['Equipment', equipmentSection], ['Portrait', portraitSection],
+      ['Équipement', equipmentSection], ['Portrait', portraitSection],
     ], selection));
     section.append(sheet);
     return section;
@@ -214,11 +214,11 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
         if (typeof reader.result === 'string') {
           resolve(reader.result);
         } else {
-          reject(new Error('Could not read the selected portrait.'));
+      reject(new Error('Impossible de lire le portrait sélectionné.'));
         }
       });
       reader.addEventListener('error', () => {
-        reject(reader.error ?? new Error('Could not read the selected portrait.'));
+      reject(reader.error ?? new Error('Impossible de lire le portrait sélectionné.'));
       });
       reader.readAsDataURL(file);
     });

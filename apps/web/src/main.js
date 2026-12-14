@@ -105,7 +105,7 @@ const { renderStarterSetup, renderDestinySlide } = createStarterView({
       await DUNGEON_ACTION_HANDLERS[actionId]({ id: actionId });
       await refresh();
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'Could not save character identity.', 'error');
+      showToast(error instanceof Error ? error.message : 'Impossible d’enregistrer l’identité du personnage.', 'error');
       await refresh();
     }
   },
@@ -196,13 +196,13 @@ function renderScreen(dungeon, data) {
       screen.append(renderDashboard(dungeon));
     }
   } else if (dungeon.view === 'quick-menu') {
-    screen.append(renderDashboard(dungeon, 'Quick Menu'));
+    screen.append(renderDashboard(dungeon, 'Menu rapide'));
   } else if (dungeon.view === 'hero') {
     screen.append(renderHeroPage(dungeon));
   } else if (dungeon.view === 'dungeon-manager') {
     screen.append(renderDungeonManager(data.floors, dungeon));
   } else if (dungeon.view === 'slave-room-manager') {
-    screen.append(renderRoomGrid(data.rooms, 'Slave Rooms', 'Accommodation and room management'));
+    screen.append(renderRoomGrid(data.rooms, 'Chambres des esclaves', 'Hébergement et gestion des résidents'));
     screen.append(renderSlaves(data.slaves));
   } else if (dungeon.view === 'town') {
     screen.append(renderTown(data.town, dungeon));
@@ -217,11 +217,11 @@ function renderScreen(dungeon, data) {
   } else if (dungeon.view === 'amenity-room') {
     screen.append(renderAmenityDetail(data.amenity));
   } else if (dungeon.view === 'guidebook') {
-    screen.append(renderSimplePage('Guidebook', 'Dungeon reference', [
-      'Dungeon Manager: build and arrange floors, place traps and monsters, then manage their room actions.',
-      'Slave Rooms: build accommodation, assign residents, view their stats and train their abilities.',
-      'Buildings & Workshop: raise buildings (Quarry, Storeroom, Guard Post, Bathhouse), gather materials and craft equipment.',
-      'The Town: visit merchants and the Adventurers’ Guild. End Day resolves the economy, building production and upkeep, and the night raid.',
+      screen.append(renderSimplePage('Guide du royaume', 'Référence du donjon', [
+      'Gestion du donjon : construisez et organisez les étages, placez les pièges et les créatures, puis gérez leurs actions.',
+      'Chambres des esclaves : construisez les quartiers, affectez les résidents, consultez leurs caractéristiques et entraînez-les.',
+      'Bâtiments et atelier : développez la carrière, le dépôt, le poste de garde et les bains ; produisez des matériaux et fabriquez de l’équipement.',
+      'La ville : visitez les marchands et la Guilde des aventuriers. La fin de journée résout l’économie, la production, l’entretien et le raid nocturne.',
     ]));
   } else if (dungeon.view === 'encyclopedia') {
     if (data.encyclopedia !== null && data.encyclopedia !== undefined) {
@@ -230,9 +230,9 @@ function renderScreen(dungeon, data) {
       screen.append(renderSaveLoadPage());
     }
   } else if (dungeon.view === 'slave-packs') {
-    screen.append(renderSimplePage('Slave Packs', 'Roster content', [
-      'Slave pack editing is not part of this game-state slice yet.',
-      'Your current slaves and their assigned rooms are available from the Slave Rooms manager.',
+    screen.append(renderSimplePage('Packs d’esclaves', 'Contenu du registre', [
+      'La modification des packs d’esclaves ne fait pas encore partie de ce module du jeu.',
+      'Vos esclaves actuels et leurs chambres sont accessibles depuis le gestionnaire des chambres.',
     ]));
   } else {
     screen.append(renderSaveLoadPage());
@@ -357,7 +357,7 @@ async function runDungeonAction(action) {
   try {
     await post(`/dungeons/${DUNGEON_ID}/actions/${action.id}`, action.payload);
   } catch (error) {
-    showToast(error instanceof Error ? error.message : 'Action failed.', 'error');
+      showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
   }
   await refresh();
 }
@@ -367,5 +367,5 @@ globalThis.document.querySelector('#close-room-dialog').addEventListener('click'
 });
 
 refresh().catch((error) => {
-  showToast(error instanceof Error ? error.message : 'Could not load dungeon.', 'error');
+    showToast(error instanceof Error ? error.message : 'Impossible de charger le donjon.', 'error');
 });

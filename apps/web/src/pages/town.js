@@ -77,7 +77,7 @@ export function createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS, re
 
   function renderTownLocation(location, city) {
     const section = createElement('section', 'game-section');
-    section.append(createHeading(location.title, 'The Town'));
+    section.append(createHeading(location.title, 'La ville'));
     const card = createElement('article', 'location-detail');
     const image = createElement('img');
     image.src = location.image;
@@ -103,7 +103,7 @@ export function createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS, re
         }
         offerCard.append(createElement('h3', undefined, offer.title));
         offerCard.append(createElement('p', undefined, offer.description));
-        offerCard.append(createElement('p', 'room-meta', `Price: ${offer.cost} Gold`));
+        offerCard.append(createElement('p', 'room-meta', `Prix : ${offer.cost} or`));
         offerCard.append(createActionButton(
           offer.action,
           (action) => DUNGEON_ACTION_HANDLERS[action.id](action),

@@ -33,8 +33,8 @@ export function renderCaptureResolution(capture) {
     return section;
   }
   section.append(createHeading(
-    'Capture Resolution',
-    capture.captureCause === 'lust' ? 'Broken by LUST · dominate her before deciding' : 'Choose the raider’s fate',
+    'Résolution de la capture',
+    capture.captureCause === 'lust' ? 'Brisée par la LUXURE · dominez-la avant de décider' : 'Choisissez le destin du raider',
   ));
   const card = createElement('article', 'capture-card');
   card.append(createArtwork(
@@ -50,7 +50,7 @@ export function renderCaptureResolution(capture) {
     undefined,
     capture.captureCause === 'lust'
         ? 'Broken by LUST in this very room. Use a domination on her, then choose a resolution.'
-        : 'Choose a resolution: kissing grants Gold and experience; enslavement adds her to your roster.',
+        : 'Choisissez une résolution : embrasser rapporte de l’or et de l’expérience ; l’asservissement l’ajoute à votre registre.',
   ));
   card.append(details);
   section.append(card);

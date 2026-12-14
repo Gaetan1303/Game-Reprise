@@ -55,6 +55,19 @@ function stageNpc(state: ReturnType<typeof createGameState>, npcId: string, patc
 }
 
 describe('pont NTR api', () => {
+  it('restaure l horloge et la sequence si une depense est refusee', () => {
+    const state = readyState();
+    state.player.soul.coherence = 0;
+    state.dungeon.gold = 100n;
+    const clock = state.clockTick();
+    const sequence = state.idSequence();
+    const gold = state.dungeon.gold;
+    expect(() => npcSeduceCommand(state, { npcId: 'neela', gift: true, teteATete: true })).toThrow();
+    expect(state.clockTick()).toBe(clock);
+    expect(state.idSequence()).toBe(sequence);
+    expect(state.dungeon.gold).toBe(gold);
+  });
+
   it('refuse le geass sans envy.trunk.gaze et l\u2019autorise avec le talent actif', () => {
     const state = readyState();
     grantTaint(state, 'envy', 12, 'test:gaze-a');

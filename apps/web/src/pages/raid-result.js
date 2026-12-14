@@ -11,10 +11,10 @@ export function renderRaidResult(raid) {
     createElement('p', undefined, raid.report.defeated + ' defeated · ' + raid.report.captured + ' captured'));
   if (defeat) {
     card.append(createElement('h4', undefined, 'Loot taken'),
-      createElement('p', undefined, raid.report.goldStolen + ' Gold stolen'));
+      createElement('p', undefined, raid.report.goldStolen + ' or volé'));
     const loot = createElement('ul');
     for (const { payload } of escapes) {
-      loot.append(createElement('li', undefined, payload.raiderName + ' · ' + payload.goldStolen + ' Gold'));
+      loot.append(createElement('li', undefined, payload.raiderName + ' · ' + payload.goldStolen + ' or'));
     }
     for (const { payload } of freed) {
       loot.append(createElement('li', undefined, payload.raiderName + ' freed ' + payload.slaveName));

@@ -53,7 +53,7 @@ export function createRoomsView({ createRoomAction, roomDialog, roomDetail }) {
             : occupant.effect === 'slow'
               ? `Slow ${occupant.magnitude}%`
               : `Stun ${occupant.magnitude}`;
-        const state = occupant.armed === false ? ' · Disarmed' : '';
+        const state = occupant.armed === false ? ' · Désarmé' : '';
         details.append(createElement('span', 'occupant-progress', effect + state));
       }
       if (occupant.evolutions?.length > 0) {
@@ -64,18 +64,18 @@ export function createRoomsView({ createRoomAction, roomDialog, roomDetail }) {
         ));
       }
       if (occupant.armed !== undefined) {
-        details.append(createElement('span', 'occupant-progress', occupant.armed ? 'Armed' : 'Disarmed'));
+        details.append(createElement('span', 'occupant-progress', occupant.armed ? 'Armé' : 'Désarmé'));
       }
       item.append(details);
       occupants.append(item);
     }
     if (occupants.childElementCount === 0) {
-      occupants.append(createElement('div', 'occupant', 'Unoccupied'));
+      occupants.append(createElement('div', 'occupant', 'Inoccupé'));
     }
     card.append(occupants, createMedia(room.media));
 
     if (room.built === false) {
-      card.append(createElement('p', 'room-meta', `Construction cost: ${room.cost} Gold`));
+      card.append(createElement('p', 'room-meta', `Coût de construction : ${room.cost} or`));
     } else if (room.tier !== undefined) {
       card.append(createElement('p', 'room-meta', `Tier ${room.tier}`));
     }

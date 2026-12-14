@@ -14,7 +14,7 @@ export function createResidentsView({ createDungeonAction, renderRaiderProfileSh
       ['all', 'All characters'],
       ['unique', 'Unique characters'],
       ['raider', 'Raiders'],
-      ['enslaved', 'Enslaved'],
+      ['enslaved', 'Asservi'],
       ['resident', 'Residents'],
     ]) {
       const option = createElement('option');

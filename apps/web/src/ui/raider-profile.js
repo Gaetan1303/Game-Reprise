@@ -73,7 +73,7 @@ function renderHead(createElement, slave) {
     identity.append(createElement(
       'p',
       'raider-origin',
-      `Captured raider · ${slave.charmed ? 'charmed by lust' : 'taken by force'}`,
+      `Raider capturé · ${slave.charmed ? 'charmé par la luxure' : 'pris par la force'}`,
     ));
   }
   const vitals = createElement('div', 'raider-vitals');
@@ -219,8 +219,8 @@ export function createRaiderProfileRenderer({ createElement, createDungeonAction
       ['Équipement', renderEquipmentPanel(createDungeonAction, slave)],
     ], selections.get(slave.id)));
     const summary = createElement('aside', 'sheet-summary');
-    summary.append(createElement('h4', 'sheet-title', 'Status'),
-      createElement('p', undefined, slave.roomId ? 'Assigned: ' + slave.roomId : 'Unassigned'),
+    summary.append(createElement('h4', 'sheet-title', 'État'),
+      createElement('p', undefined, slave.roomId ? 'Affecté : ' + slave.roomId : 'Non affecté'),
       createElement('p', undefined, 'Duty: ' + slave.job));
     if (slave.task) summary.append(createElement('p', undefined, 'Task: ' + slave.task.replaceAll('-', ' ')));
     if (slave.lustStage) summary.append(createElement('p', undefined, 'Lust stage: ' + slave.lustStage));

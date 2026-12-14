@@ -96,6 +96,18 @@ describe('city receipts', () => {
     expect(state.dungeon.gold).toBe(gold);
   });
 
+  it('replays an identical request even when its original revision is now old', () => {
+    const state = readyState();
+    state.player.mana = 10;
+    state.player.energy = 10;
+    state.dungeon.gold = 1_000n;
+    const payload = request({ requestId: 'old-revision', expectedRevision: state.city.revision });
+    applyCityCommand(state, 'city-plant-chaos-seed', payload);
+    const after = structuredClone(state.city);
+    applyCityCommand(state, 'city-plant-chaos-seed', payload);
+    expect(state.city).toEqual(after);
+  });
+
   it('refuses the same requestId with a different payload', () => {
     const state = readyState();
     applyCityCommand(state, 'city-explore', request({ requestId: 'dup' }));

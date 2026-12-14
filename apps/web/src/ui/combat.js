@@ -6,15 +6,15 @@ import { renderBattleActions } from './battle-actions.js';
 export function createCombatRenderer({ createElement, createDungeonAction }) {
   function battleOutcomeLabel(outcome) {
     if (outcome.type === 'room-cleared') {
-      return 'The room is cleared: the raider pushes deeper into your dungeon.';
+      return 'La chambre est franchie : le raider s’enfonce dans votre donjon.';
     }
     if (outcome.type === 'raider-down') {
-      return 'The raider is down: capture her, enslave her, or resurrect her as a dungeon ally.';
+      return 'Le raider est à terre : capturez-le, asservissez-le ou faites-en un allié du donjon.';
     }
     if (outcome.type === 'raider-captured') {
-      return 'The raider reached full LUST: she can be captured and led through LUST scenes.';
+      return 'Le raider a atteint sa LUXURE maximale : il peut être capturé et conduit dans les scènes de LUXURE.';
     }
-    return 'The battle drags on: the raider withdraws from your dungeon.';
+    return 'Le combat s’éternise : le raider se retire de votre donjon.';
   }
 
   function renderBattle(battle, dungeon, slaves, journal, lustStage) {
@@ -23,14 +23,14 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     const header = createElement('header', 'battle-hub-header');
     const identity = createElement('div');
     identity.append(createElement('p', 'eyebrow', 'Tactical Encounter'));
-    identity.append(createElement('h3', 'battle-title', battle.roomTitle || 'Dungeon Battle'));
+    identity.append(createElement('h3', 'battle-title', battle.roomTitle || 'Combat du donjon'));
     const activeActor = battle.activeActorId === battle.lord?.id
       ? battle.playerActionUsed
-        ? 'Action used'
+        ? 'Action utilisée'
         : 'Your turn'
       : battle.actors.find((actor) => actor.id === battle.activeActorId)?.name ?? 'Awaiting turn';
     const turnState = createElement('div', 'battle-turn-state');
-    turnState.append(createElement('span', 'battle-round-chip', `Round ${battle.round}`));
+    turnState.append(createElement('span', 'battle-round-chip', `Tour ${battle.round}`));
     turnState.append(createElement('span', 'battle-active-label', activeActor));
     if (battle.lord !== null) {
       const player = createElement('div', 'battle-player-summary');
@@ -91,7 +91,7 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
       (actor) => actor.side === 'dungeon' && slaveIds.has(actor.id),
     );
     for (const actor of battleSlaves) {
-      partyMembers.append(renderBattleActor(actor, battle.activeActorId, 'Slave'));
+      partyMembers.append(renderBattleActor(actor, battle.activeActorId, 'Esclave'));
     }
     const otherAllies = battle.actors.filter(
       (actor) => actor.side === 'dungeon' && actor.kind !== 'monster' &&

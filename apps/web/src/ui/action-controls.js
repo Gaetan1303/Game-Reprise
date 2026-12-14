@@ -1,21 +1,72 @@
 const ROOM_ACTION_TOASTS = {
-  'build-room': () => 'Room built — a new floor joins the dungeon.',
+  'build-room': () => 'Chambre construite — un nouvel étage rejoint le donjon.',
   'place-monster': (action) =>
     `${describeOccupant(action)} now guards this room.`,
   'place-trap': (action) =>
     `${describeOccupant(action)} set in this room.`,
-  'arm-trap': () => 'Trap armed.',
-  'disarm-trap': () => 'Trap disarmed.',
-  'remove-occupant': () => 'Room cleared.',
-  'upgrade-room': () => 'Room upgraded.',
-  'assign-slave': () => 'Slave assigned to this room.',
-  'unassign-slave': () => 'Slave sent back to the quarters.',
-  'train-slave': () => 'Charm training session complete.',
-  'recover-slave': () => 'Your slave is recovering.',
-  'train-monster': () => 'Monster trained — it grows stronger.',
-  'evolve-monster': () => 'Monster evolved.',
-  'move-room-up': () => 'Room moved up.',
-  'move-room-down': () => 'Room moved down.',
+  'arm-trap': () => 'Piège armé.',
+  'disarm-trap': () => 'Piège désarmé.',
+  'remove-occupant': () => 'Chambre vidée.',
+  'upgrade-room': () => 'Chambre améliorée.',
+  'assign-slave': () => 'Esclave affecté à cette chambre.',
+  'unassign-slave': () => 'Esclave renvoyé dans les quartiers.',
+  'train-slave': () => 'Séance d’entraînement au charme terminée.',
+  'recover-slave': () => 'Votre esclave récupère.',
+  'train-monster': () => 'Créature entraînée — elle devient plus puissante.',
+  'evolve-monster': () => 'Créature évoluée.',
+  'move-room-up': () => 'Chambre remontée.',
+  'move-room-down': () => 'Chambre descendue.',
+};
+
+const ACTION_LABELS_FR = {
+  'open-dungeon-manager': 'Gestion du donjon',
+  'open-slave-rooms': 'Chambres des esclaves',
+  'open-buildings': 'Bâtiments et atelier',
+  'open-amenities': 'Aménagements',
+  'open-town': 'Ville',
+  'open-guidebook': 'Guide du royaume',
+  'open-encyclopedia': 'Encyclopédie',
+  'open-slave-packs': 'Packs d’esclaves',
+  'save-load': 'Sauvegarder / Charger',
+  'end-day': 'Terminer la journée',
+  'start-game': 'Commencer la partie',
+  'main-menu': 'Menu principal',
+  'quick-menu': 'Menu rapide',
+  'open-hero': 'Personnage et pouvoirs',
+  'open-raid-diary': 'Journal des raids',
+  'open-villages': 'Villages',
+  'open-church': 'Église',
+  'open-merchants': 'Marchands',
+  'open-factions': 'Factions',
+  'open-faction-war': 'Guerre des factions',
+  'open-npcs': 'Personnages',
+  'open-sewer': 'Égouts',
+  'open-world-map': 'Carte du monde',
+  'advance-raid': 'Faire avancer le raid',
+  'continue-raid': 'Continuer le raid',
+  'return-to-dungeon': 'Retour au donjon',
+  'resolve-capture': 'Résoudre la capture',
+  'skip-tutorial': 'Passer le tutoriel',
+  'edit-layout': 'Modifier la disposition',
+  'upgrade-research': 'Améliorer la recherche',
+  'craft-item': 'Fabriquer',
+  'construct-building': 'Construire le bâtiment',
+  'upgrade-building': 'Améliorer le bâtiment',
+  'build-amenity': 'Construire l’aménagement',
+  'enter-amenity': 'Entrer dans l’aménagement',
+  'back-to-amenities': 'Retour aux aménagements',
+  'purchase-market-slave': 'Acheter',
+  'assign-slave-job': 'Affecter le métier',
+  'recall-slave': 'Rappeler l’esclave',
+  'train-slave-stat': 'Entraîner',
+  'train-slave-skill': 'Entraîner la compétence',
+  'purchase-spell': 'Acheter le sort',
+  'upgrade-spell': 'Améliorer le sort',
+  'equip-skill': 'Équiper',
+  'unequip-skill': 'Déséquiper',
+  'equip-equipment': 'Équiper',
+  'unequip-equipment': 'Déséquiper',
+  'set-portrait': 'Choisir ce portrait',
 };
 
 function describeOccupant(action) {
@@ -82,14 +133,14 @@ function showActionScene(scene, createElement, spellResult) {
   const image = createElement('img');
   image.src = scene.image;
   image.alt = scene.label;
-  const close = createElement('button', 'action-button', 'Continue');
+  const close = createElement('button', 'action-button', 'Continuer');
   close.type = 'button';
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.append(image, createElement('strong', undefined, scene.label));
   if (spellResult) {
     dialog.append(createElement('p', undefined,
-      `Lust +${spellResult.lustGained} · Mana recovered ${spellResult.manaStolen}`));
+      `Luxure +${spellResult.lustGained} · Mana récupérée ${spellResult.manaStolen}`));
   }
   dialog.append(close);
   globalThis.document.body.append(dialog);
@@ -108,9 +159,16 @@ export function createActionControls({
   dungeonActionHandlers,
   roomActionHandlers,
 }) {
+  function actionLabel(action) {
+    if (ACTION_LABELS_FR[action.id] !== undefined) return ACTION_LABELS_FR[action.id];
+    return action.label
+      .replace(/^Free\b/, 'Libre')
+      .replace(/\bGold\b/g, 'or')
+      .replace(/\bMaterials\b/g, 'matériaux');
+  }
   function createActionButton(action, handler, className = 'action-button') {
     const wrapper = createElement('div', 'action-wrap');
-    const button = createElement('button', className, action.label);
+    const button = createElement('button', className, actionLabel(action));
     button.disabled = !action.enabled;
     if (action.confirm !== undefined) {
       button.dataset.confirm = action.confirm;
@@ -131,12 +189,12 @@ export function createActionControls({
         } else if (action.id === 'end-day') {
           const unpaidUpkeep = BigInt(result.economy.upkeepShortfall);
           showToast(
-            `Day ${result.day} ended · +${result.economy.income} Gold · ` +
+            `Jour ${result.day} terminé · +${result.economy.income} or · ` +
               `${result.economy.upkeepPaid}/${result.economy.upkeep} upkeep paid · Raiders incoming` +
               (unpaidUpkeep > 0n ? ` · ${unpaidUpkeep} upkeep unpaid` : ''),
           );
         } else if (action.id === 'start-game') {
-          showToast('Your character and first defenses are ready.');
+          showToast('Votre personnage et vos premières défenses sont prêts.');
         } else if (action.id === 'cast-spell') {
           if (isSpank) {
             playSpankAudio(spankAudio);
@@ -147,28 +205,28 @@ export function createActionControls({
                 : 'Spank cast.',
             );
           } else {
-            showToast('Spell cast.');
+          showToast('Sort lancé.');
           }
         } else if (action.id === 'shadow-strike') {
-          showToast('Shadow Strike dealt damage.');
+          showToast('Frappe d’ombre infligée.');
         } else if (action.id === 'advance-raid') {
-          showToast('The raiders advance.');
+          showToast('Les raiders avancent.');
         } else if (action.id === 'end-battle-turn') {
-          showToast('The turn resolves.');
+          showToast('Le tour est résolu.');
         } else if (action.id === 'battle-command') {
-          showToast('Your troop received its orders.');
+          showToast('Vos troupes ont reçu leurs ordres.');
         } else if (action.id === 'return-to-dungeon') {
-          showToast('Raid report recorded.');
+          showToast('Rapport du raid enregistré.');
         } else if (action.id === 'resolve-capture') {
-          showToast('Capture resolution recorded.');
+          showToast('Résolution de la capture enregistrée.');
         } else if (action.id === 'perform-domination') {
-          showToast('She submits to your domination.');
+          showToast('Elle se soumet à votre domination.');
         } else if (action.id === 'enter-town-location') {
-          showToast('Entering town location…');
+          showToast('Entrée dans le lieu…');
         } else if (action.id === 'enter-amenity') {
-          showToast('Opening room…');
+          showToast('Ouverture de la chambre…');
         } else if (action.id === 'build-amenity') {
-          showToast('Amenity built.');
+          showToast('Aménagement construit.');
         }
         if (
           action.id === 'open-room' &&
@@ -188,7 +246,7 @@ export function createActionControls({
         if (spankAudio !== null) {
           void spankAudio.close();
         }
-        showToast(error instanceof Error ? error.message : 'Action failed.', 'error');
+        showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
         await refresh();
       }
     });

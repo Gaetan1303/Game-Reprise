@@ -102,6 +102,11 @@ interface CityMutationSnapshot {
   ledgerLength: number;
   activeView: GameState['activeView'];
   searchHeat: number;
+  storyClues: number;
+  storyFlags: Record<string, boolean>;
+  ledger: GameState['dungeon']['ledger'];
+  idSequence: number;
+  clockTick: number;
 }
 
 function snapshotMutation(state: GameState, city: CityState): CityMutationSnapshot {
@@ -114,6 +119,11 @@ function snapshotMutation(state: GameState, city: CityState): CityMutationSnapsh
     ledgerLength: state.dungeon.ledger.length,
     activeView: state.activeView,
     searchHeat: state.searchHeat,
+    storyClues: state.storyClues,
+    storyFlags: structuredClone(state.storyFlags),
+    ledger: structuredClone(state.dungeon.ledger),
+    idSequence: state.idSequence(),
+    clockTick: state.clockTick(),
   };
 }
 
@@ -126,6 +136,10 @@ function restoreMutation(state: GameState, city: CityState, snapshot: CityMutati
   state.dungeon.ledger.length = snapshot.ledgerLength;
   state.activeView = snapshot.activeView;
   state.searchHeat = snapshot.searchHeat;
+  state.storyClues = snapshot.storyClues;
+  state.storyFlags = snapshot.storyFlags;
+  state.dungeon.ledger = snapshot.ledger;
+  state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
 }
 
 function cityMaterials(state: GameState): number {

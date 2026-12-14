@@ -3,7 +3,7 @@ import { createElement, createHeading } from '../ui/dom.js';
 
 export function renderRaidDiary(reports) {
   const section = createElement('section', 'game-section');
-  section.append(createHeading('Raid Diary', 'Night raid reports'));
+  section.append(createHeading('Journal des raids', 'Rapports des raids nocturnes'));
   if (reports.length === 0) {
     section.append(createElement('article', 'info-card', 'No completed raids yet.'));
     return section;
@@ -11,7 +11,7 @@ export function renderRaidDiary(reports) {
   const entries = createElement('div', 'raid-report-list');
   for (const report of reports) {
     const card = createElement('article', 'raid-report-card');
-    card.append(createElement('h3', undefined, `Day ${report.day}`));
+    card.append(createElement('h3', undefined, `Jour ${report.day}`));
     card.append(createElement(
       'p',
       undefined,

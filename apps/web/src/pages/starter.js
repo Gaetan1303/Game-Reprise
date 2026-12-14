@@ -347,7 +347,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
     section.append(createElement(
       'p',
       'setup-instructions',
-      'Choose one creature and one trap for your first two floors. Your first defenses are free.',
+      'Choisissez une créature et un piège pour vos deux premiers étages. Vos premières défenses sont gratuites.',
     ));
 
     const choicesById = new Map();
@@ -380,8 +380,8 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
     }
 
     for (const [actionId, title] of [
-      ['place-monster', 'Creatures'],
-      ['place-trap', 'Traps'],
+      ['place-monster', 'Créatures'],
+      ['place-trap', 'Pièges'],
     ]) {
       const kind = actionId === 'place-monster' ? 'monster' : 'trap';
       const choices = [...choicesById.values()].filter((choice) => choice.action.id === actionId);
@@ -401,7 +401,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         card.append(createElement(
           'p',
           'setup-choice-assignment',
-          `Assigned to ${selected.room.title}`,
+          `Affecté à ${selected.room.title}`,
         ));
         const removeAction = selected.room.actions.find((action) => action.id === 'remove-occupant');
         if (removeAction !== undefined) {
@@ -415,7 +415,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       } else {
         for (const choice of choices) {
           const card = createElement('article', 'setup-choice-card');
-          const name = choice.action.label.replace(/^Free\s*[·-]\s*/, '');
+          const name = choice.action.label.replace(/^(?:Free|Libre)\s*[·-]\s*/, '');
           const imageFallback = actionId === 'place-trap'
             ? '/images/icons/trap_icon.webp'
             : '/images/icons/creature_icon.webp';
@@ -423,7 +423,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
           card.append(createElement('h4', undefined, name));
           const targets = createElement('div', 'setup-choice-targets');
           for (const target of choice.targets) {
-            const label = choice.targets.length === 1 ? 'Free' : `Free · ${target.room.title}`;
+            const label = choice.targets.length === 1 ? 'Libre' : `Libre · ${target.room.title}`;
             targets.append(createActionButton(
               { ...target.action, label },
               () => ROOM_ACTION_HANDLERS[target.action.id](target.room.id, target.action),
@@ -435,7 +435,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         }
       }
       if (selected === undefined && choices.length === 0) {
-        grid.append(createElement('p', 'setup-choice-empty', `No ${title.toLowerCase()} are available.`));
+        grid.append(createElement('p', 'setup-choice-empty', `Aucun élément de type « ${title.toLowerCase()} » n’est disponible.`));
       }
       group.append(grid);
       section.append(group);
@@ -444,7 +444,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       section.append(createElement(
         'p',
         'setup-ready',
-        'Your creature and trap are ready. Choose a difficulty and begin the game.',
+        'Votre créature et votre piège sont prêts. Choisissez une difficulté et commencez la partie.',
       ));
     }
     return section;

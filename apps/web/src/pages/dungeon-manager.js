@@ -5,8 +5,8 @@ export function createDungeonManagerView({ createActionButton, createRoomAction,
     const builtFloors = floors.filter((room) => room.built !== false).length;
     const section = createElement('section', 'game-section dungeon-manager');
     if (floors.length === 0) {
-      section.append(createHeading('Dungeon Room Manager'));
-      section.append(createElement('p', 'setup-choice-empty', 'No dungeon floors are available.'));
+      section.append(createHeading('Gestion des chambres du donjon'));
+      section.append(createElement('p', 'setup-choice-empty', 'Aucun étage de donjon n’est disponible.'));
       return section;
     }
 
@@ -16,7 +16,7 @@ export function createDungeonManagerView({ createActionButton, createRoomAction,
     }
     roomSelection.id = null;
     section.append(createHeading(
-      'Dungeon Manager',
+      'Gestion du donjon',
       `Rank ${dungeon.rank} · ${builtFloors} of ${floors.length} floors built`,
     ));
     const grid = createElement('div', 'dungeon-room-list');
@@ -38,15 +38,15 @@ export function createDungeonManagerView({ createActionButton, createRoomAction,
         const occupants = room.occupants ?? (room.occupant === null ? [] : [room.occupant]);
         const summary = createElement('p', 'dungeon-room-summary');
         if (occupants.length === 0) {
-          summary.append(createElement('span', 'dungeon-room-summary-empty', 'Empty · click to add a trap or a creature'));
+          summary.append(createElement('span', 'dungeon-room-summary-empty', 'Vide · cliquez pour ajouter un piège ou une créature'));
         } else {
           summary.append(createElement('span', 'dungeon-room-summary-label', occupants.map((occupant) => occupant.label).join(' + ')));
           if (occupants.length === 1) {
-            summary.append(createElement('span', 'dungeon-room-summary-hint', 'Click to add the missing defense'));
+            summary.append(createElement('span', 'dungeon-room-summary-hint', 'Cliquez pour ajouter la défense manquante'));
           }
         }
         tile.append(summary);
-        const openButton = createElement('button', 'action-button', 'Open Room');
+        const openButton = createElement('button', 'action-button', 'Ouvrir la chambre');
         openButton.type = 'button';
         openButton.addEventListener('click', () => {
           roomSelection.id = room.id;
@@ -65,7 +65,7 @@ export function createDungeonManagerView({ createActionButton, createRoomAction,
   function renderDungeonRoomDetail(room, dungeon) {
     const section = createElement('section', 'game-section dungeon-manager dungeon-room-detail');
     section.append(createHeading(room.title, `Dungeon Manager · Rank ${dungeon.rank}`));
-    const back = createElement('button', 'action-button dungeon-room-back', 'Back to Floors');
+    const back = createElement('button', 'action-button dungeon-room-back', 'Retour aux étages');
     back.type = 'button';
     back.addEventListener('click', () => {
       roomSelection.id = null;
@@ -82,7 +82,7 @@ export function createDungeonManagerView({ createActionButton, createRoomAction,
         throw new Error(`Room ${room.id} is missing its build action.`);
       }
       panel.append(createActionButton(
-        { ...buildAction, label: 'Construct' },
+        { ...buildAction, label: 'Construire' },
         () => ROOM_ACTION_HANDLERS['build-room'](room.id, buildAction),
         'primary-button',
       ));
@@ -121,7 +121,7 @@ export function createDungeonManagerView({ createActionButton, createRoomAction,
 
     if (managementActions.length > 0) {
       const group = createElement('section', 'dungeon-room-section');
-      group.append(createElement('h3', undefined, 'Room management'));
+      group.append(createElement('h3', undefined, 'Gestion de la chambre'));
       group.append(createElement(
         'p',
         'room-meta',
@@ -137,7 +137,7 @@ export function createDungeonManagerView({ createActionButton, createRoomAction,
 
     if (layoutActions.length > 0) {
       const group = createElement('section', 'dungeon-room-section');
-      group.append(createElement('h3', undefined, 'Layout'));
+      group.append(createElement('h3', undefined, 'Disposition'));
       group.append(createElement('p', 'room-meta', 'Reorder this floor within the invasion path (requires Edit Layout).'));
       const actions = createElement('div', 'room-actions room-actions-grouped');
       for (const action of layoutActions) {
@@ -154,8 +154,8 @@ export function createDungeonManagerView({ createActionButton, createRoomAction,
     const panel = createElement('article', 'dungeon-room-choice-panel');
     panel.append(createMedia(room.media));
     for (const [actionId, title] of [
-      ['place-trap', 'Traps'],
-      ['place-monster', 'Creatures'],
+      ['place-trap', 'Pièges'],
+      ['place-monster', 'Créatures'],
     ]) {
       const choices = placementActions.filter((action) => action.id === actionId);
       if (choices.length === 0) {
@@ -186,7 +186,7 @@ export function createDungeonManagerView({ createActionButton, createRoomAction,
         card.append(
           details,
           createActionButton(
-            { ...action, label: 'Place here' },
+            { ...action, label: 'Placer ici' },
             () => ROOM_ACTION_HANDLERS[action.id](room.id, action),
             'primary-button',
           ),

@@ -29,7 +29,7 @@ export function createEncyclopediaView({ createElement, createArtwork, createHea
 
   function renderEncyclopedia(data) {
     const section = createElement('section', 'game-section');
-    section.append(createHeading('Encyclopedia', `Codex & game help — only what you have discovered · day ${data.currentDay}`));
+    section.append(createHeading('Encyclopédie', `Codex et aide du jeu — uniquement ce que vous avez découvert · jour ${data.currentDay}`));
 
     if (selection.categoryId === null || !data.categories.some((category) => category.id === selection.categoryId && category.entries.length > 0)) {
       const firstFilled = data.categories.find((category) => category.entries.length > 0);
@@ -85,7 +85,7 @@ export function createEncyclopediaView({ createElement, createArtwork, createHea
         const button = createElement('button', 'encyclopedia-recent-item', item.title);
         button.type = 'button';
         button.classList.toggle('is-new', item.isNew);
-        button.title = `Discovered on day ${item.day}`;
+        button.title = `Découvert au jour ${item.day}`;
         button.addEventListener('click', () => openEntry(data, item.id));
         row.append(button);
         if (item.isNew) {

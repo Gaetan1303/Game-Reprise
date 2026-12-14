@@ -106,12 +106,6 @@ export function checkCityReceipt(
   fingerprint: string,
   expectedRevision: number | undefined,
 ): CityReceiptCheck {
-  if (typeof expectedRevision === 'number' && expectedRevision !== city.revision) {
-    throw new CityError(
-      'CITY_STALE_REVISION',
-      'The city state changed since this action was prepared; refresh and retry.',
-    );
-  }
   const existing = city.receipts.find((receipt) => receipt.requestId === requestId);
   if (existing !== undefined) {
     if (existing.fingerprint !== fingerprint) {
@@ -121,6 +115,12 @@ export function checkCityReceipt(
       );
     }
     return { replayed: true };
+  }
+  if (typeof expectedRevision === 'number' && expectedRevision !== city.revision) {
+    throw new CityError(
+      'CITY_STALE_REVISION',
+      'The city state changed since this action was prepared; refresh and retry.',
+    );
   }
   return { replayed: false };
 }

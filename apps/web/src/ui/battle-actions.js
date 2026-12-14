@@ -2,21 +2,21 @@ import { createElement } from './dom.js';
 
 export function renderBattleActions(actions, createDungeonAction) {
   const panel = createElement('section', 'battle-action-dock');
-  panel.setAttribute('aria-label', 'Battle actions');
+  panel.setAttribute('aria-label', 'Actions de combat');
   const categories = [
     {
       id: 'skills',
-      title: 'Attack / Skills',
+      title: 'Attaque / Compétences',
       actions: actions.filter((action) => action.id === 'shadow-strike'),
     },
     {
       id: 'spells',
-      title: 'Cast a Spell',
+      title: 'Lancer un sort',
       actions: actions.filter((action) => action.id === 'cast-spell'),
     },
     {
       id: 'command',
-      title: 'Command',
+      title: 'Commandement',
       actions: actions.filter((action) => action.id === 'battle-command'),
     },
   ];
@@ -40,7 +40,7 @@ export function renderBattleActions(actions, createDungeonAction) {
       group.append(createElement(
         'p',
         'battle-action-empty',
-        `No ${category.title.toLowerCase()} actions are available in this encounter.`,
+        `Aucune action de type « ${category.title.toLowerCase()} » n’est disponible dans cette rencontre.`,
       ));
     }
     actionGrid.append(group);

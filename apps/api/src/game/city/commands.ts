@@ -74,6 +74,10 @@ export function applyCityCommand(
     energy: state.player.energy,
     ledgerLength: state.dungeon.ledger.length,
     activeView: state.activeView,
+    storyFlags: structuredClone(state.storyFlags),
+    ledger: structuredClone(state.dungeon.ledger),
+    idSequence: state.idSequence(),
+    clockTick: state.clockTick(),
   };
   try {
     runCityCommand(state, city, actionId, payload);
@@ -92,7 +96,10 @@ export function applyCityCommand(
     state.player.mana = snapshot.mana;
     state.player.energy = snapshot.energy;
     state.dungeon.ledger.length = snapshot.ledgerLength;
+    state.dungeon.ledger = snapshot.ledger;
     state.activeView = snapshot.activeView;
+    state.storyFlags = snapshot.storyFlags;
+    state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
     throw error;
   }
 }

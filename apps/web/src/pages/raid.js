@@ -27,7 +27,7 @@ export function createRaidView({ renderBattle }) {
     const title = typeof scene.title === 'string' ? scene.title : 'Raid Scene';
     const description = typeof scene.description === 'string'
       ? scene.description
-      : 'A scene interrupts the raider’s advance.';
+      : 'Une scène interrompt l’avancée du raider.';
     const card = createElement('article', 'raid-scene-card');
     card.append(createArtwork(image, title, 'raid-scene-image', raiderImage));
     const copy = createElement('div', 'raid-scene-copy');
@@ -94,7 +94,7 @@ export function createRaidView({ renderBattle }) {
       section.classList.add('raid-at-entrance');
     }
     section.append(createHeading(
-      atEntrance && raid.raiderNumber === 1 ? 'Dungeon Entrance' : `Night Raid · Day ${raid.day}`,
+      atEntrance && raid.raiderNumber === 1 ? 'Entrée du donjon' : `Raid nocturne · Jour ${raid.day}`,
       `Raider ${raid.raiderNumber} of ${raid.raiderCount}`,
     ));
     const progress = createElement('div', 'raid-progress');
@@ -161,12 +161,12 @@ export function createRaidView({ renderBattle }) {
         battle.append(createElement(
           'p',
           'combat-round-label',
-          `Round ${raid.round} · ${raid.playerActionUsed ? 'Bonus action used' : 'Bonus action available'}`,
+          `Tour ${raid.round} · ${raid.playerActionUsed ? 'Action bonus utilisée' : 'Action bonus disponible'}`,
         ));
       }
       for (const [label, value, max, kind] of [
-        ['Health', raid.raiderHp, raid.maxRaiderHp, 'health'],
-        ['Lust', raid.raiderLust, raid.maxRaiderLust, 'lust'],
+        ['Vitalité', raid.raiderHp, raid.maxRaiderHp, 'health'],
+        ['Luxure', raid.raiderLust, raid.maxRaiderLust, 'lust'],
         ['Mana', raid.raiderMana, raid.maxRaiderMana, 'mana'],
       ]) {
         battle.append(renderRaidMeter({ label, value, max, kind }));
@@ -178,7 +178,7 @@ export function createRaidView({ renderBattle }) {
         battle.append(createElement(
           'p',
           'raid-trap-encounter',
-          'Trap encounter: the trap applies its effect against the raider. You have one action this turn before she slips into the corridors.',
+          'Rencontre avec un piège : le piège applique son effet au raider. Vous disposez d’une action avant qu’il ne rejoigne les couloirs.',
         ));
       }
     }
@@ -186,7 +186,7 @@ export function createRaidView({ renderBattle }) {
       battle.append(createElement(
         'h3',
         undefined,
-        `${raid.currentRoom.title}${raid.round > 0 ? ` · Round ${raid.round}` : ''}`,
+        `${raid.currentRoom.title}${raid.round > 0 ? ` · Tour ${raid.round}` : ''}`,
       ));
       const occupants = createElement('div', 'room-occupants');
       for (const occupant of raid.currentRoom.occupants) {
@@ -216,17 +216,17 @@ export function createRaidView({ renderBattle }) {
           details.append(createElement(
             'span',
             'occupant-progress',
-            occupant.kind === 'trap' ? `Rank ${occupant.level}` : `Level ${occupant.level}`,
+            occupant.kind === 'trap' ? `Rang ${occupant.level}` : `Niveau ${occupant.level}`,
           ));
         }
         if (occupant.armed !== undefined) {
-          details.append(createElement('span', 'occupant-progress', occupant.armed ? 'Armed' : 'Disarmed'));
+          details.append(createElement('span', 'occupant-progress', occupant.armed ? 'Armé' : 'Désarmé'));
         }
         item.append(details);
         occupants.append(item);
       }
       if (occupants.childElementCount === 0) {
-        occupants.append(createElement('div', 'occupant', 'Unoccupied'));
+        occupants.append(createElement('div', 'occupant', 'Inoccupé'));
       }
       battle.append(occupants);
     } else if (
@@ -235,7 +235,7 @@ export function createRaidView({ renderBattle }) {
       !raid.complete &&
       !atEntrance
     ) {
-      battle.append(createElement('p', 'raid-paused', 'The raider is moving between rooms.'));
+      battle.append(createElement('p', 'raid-paused', 'Le raider se déplace entre les chambres.'));
     }
     if (raid.demonAlly !== null && raid.battle === null) {
       battle.append(createElement(

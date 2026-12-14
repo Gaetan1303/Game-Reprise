@@ -8,7 +8,7 @@ export function playerPortraitUrl(hero) {
 
 export function renderPlayerResources({ mana, energy, le }) {
   const list = createElement('dl', 'player-resources');
-  for (const [label, value] of [['Mana', mana], ['Energy', energy], ['Essence', le]]) {
+  for (const [label, value] of [['Mana', mana], ['Énergie', energy], ['Essence', le]]) {
     const entry = createElement('div');
     entry.append(createElement('dt', undefined, label), createElement('dd', undefined, String(value)));
     list.append(entry);

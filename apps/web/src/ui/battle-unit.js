@@ -32,7 +32,7 @@ function renderBattleActorCard(actor, activeActorId, imagePosition, roleLabel) {
   details.append(createElement(
     'span',
     'battle-actor-role',
-    roleLabel ?? (actor.kind === 'raider' ? 'Raider' : actor.kind === 'monster' ? 'Monster' : 'Ally'),
+    roleLabel ?? (actor.kind === 'raider' ? 'Raider' : actor.kind === 'monster' ? 'Créature' : 'Allié'),
   ));
   details.append(createElement(
     'span',
@@ -42,7 +42,7 @@ function renderBattleActorCard(actor, activeActorId, imagePosition, roleLabel) {
   for (const [label, value, max, kind] of [
     ['HP', actor.hp, actor.maxHp, 'health'],
     ...(actor.kind === 'raider' ? [['Mana', actor.mana, actor.maxMana, 'mana']] : []),
-    ...(actor.kind === 'raider' ? [['Lust', actor.lust, actor.maxLust, 'lust']] : []),
+    ...(actor.kind === 'raider' ? [['Luxure', actor.lust, actor.maxLust, 'lust']] : []),
   ]) {
     details.append(renderRaidMeter({ label, value, max, kind }));
   }

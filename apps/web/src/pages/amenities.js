@@ -3,7 +3,7 @@ import { createElement, createArtwork, createHeading } from '../ui/dom.js';
 export function createAmenitiesView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS }) {
   function renderAmenities(amenities) {
     const section = createElement('section', 'game-section');
-    section.append(createHeading('Amenity Rooms', 'Facilities and quarters'));
+    section.append(createHeading('Aménagements', 'Installations et quartiers'));
     const grid = createElement('div', 'amenity-grid');
     for (const amenity of amenities) {
       const card = createElement('article', 'amenity-card');
@@ -16,7 +16,7 @@ export function createAmenitiesView({ createActionButton, createDungeonAction, D
       details.append(createElement('h3', undefined, amenity.title));
       details.append(createElement('p', undefined, amenity.description));
       if (!amenity.built && amenity.cost !== undefined) {
-        details.append(createElement('p', 'room-meta', `Cost: ${amenity.cost} Gold`));
+        details.append(createElement('p', 'room-meta', `Coût : ${amenity.cost} or`));
       }
       details.append(createActionButton(
         amenity.action,
@@ -32,7 +32,7 @@ export function createAmenitiesView({ createActionButton, createDungeonAction, D
 
   function renderAmenityDetail(amenity) {
     const section = createElement('section', 'game-section');
-    section.append(createHeading(amenity.title, 'Amenity room'));
+    section.append(createHeading(amenity.title, 'Salle d’aménagement'));
     const card = createElement('article', 'location-detail');
     const image = createElement('img');
     image.src = amenity.image;
@@ -41,7 +41,7 @@ export function createAmenitiesView({ createActionButton, createDungeonAction, D
     section.append(card);
     if (amenity.spellbook !== undefined) {
       const spellbook = createElement('section', 'spellbook');
-      spellbook.append(createHeading('Spellbook', 'Prepare spells for the next raid'));
+      spellbook.append(createHeading('Grimoire', 'Préparez les sorts du prochain raid'));
       const grid = createElement('div', 'spellbook-grid');
       for (const spell of amenity.spellbook) {
         const spellCard = createElement('article', 'spell-card');
@@ -55,13 +55,13 @@ export function createAmenitiesView({ createActionButton, createDungeonAction, D
         spellCard.append(createElement(
           'p',
           undefined,
-          spell.known ? (spell.prepared ? 'Prepared' : 'Learned') : 'Not learned',
+          spell.known ? (spell.prepared ? 'Préparé' : 'Appris') : 'Non appris',
         ));
         if (spell.known) {
           spellCard.append(createElement(
             'p',
             'skill-status',
-            `Rank ${spell.rank}/${spell.maxRank} · Requires level ${spell.requiredLevel}`,
+            `Rang ${spell.rank}/${spell.maxRank} · Nécessite le niveau ${spell.requiredLevel}`,
           ));
         }
         spellCard.append(createDungeonAction(spell.action));

@@ -4,7 +4,7 @@ export function createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLER
   function renderBuildings(dungeon) {
     const section = createElement('section', 'game-section');
     section.append(createHeading(
-      'Buildings & Workshop',
+      'Bâtiments et atelier',
       `Materials ${dungeon.materials ?? 0}/${dungeon.materialsCap ?? 0} · buildings upkeep is paid every End Day`,
     ));
 
@@ -19,7 +19,7 @@ export function createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLER
       card.append(image);
       const details = createElement('div', 'amenity-card-content');
       details.append(createElement('h3', undefined, building.title));
-      details.append(createElement('p', 'building-level', building.built ? `Level ${building.level} / ${building.maxLevel}` : 'Not built'));
+      details.append(createElement('p', 'building-level', building.built ? `Niveau ${building.level} / ${building.maxLevel}` : 'Non construit'));
       details.append(createElement('p', undefined, building.description));
       const effects = createElement('ul', 'building-effects');
       for (const effect of building.effects) {
@@ -27,7 +27,7 @@ export function createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLER
       }
       details.append(effects);
       if (building.built) {
-        details.append(createElement('p', 'room-meta', `Upkeep: ${building.upkeep} Gold/day`));
+        details.append(createElement('p', 'room-meta', `Entretien : ${building.upkeep} or/jour`));
       }
       details.append(createActionButton(
         building.action,
@@ -40,7 +40,7 @@ export function createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLER
     section.append(buildingsGrid);
 
     const workshop = createElement('div', 'game-section workshop-section');
-    workshop.append(createHeading('Workshop', 'Spend Gold and Materials to craft equipment'));
+    workshop.append(createHeading('Atelier', 'Dépensez de l’or et des matériaux pour fabriquer de l’équipement'));
     const craftGrid = createElement('div', 'craft-grid');
     for (const recipe of dungeon.crafting ?? []) {
       const card = createElement('article', 'craft-card');

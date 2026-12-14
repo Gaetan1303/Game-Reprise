@@ -95,7 +95,7 @@ const HYPNOTIZE_COHERENCE_COST = 3;
 const INFILTRATE_COHERENCE_COST = 2;
 const BREAK_COHERENCE_COST = 4;
 
-export function npcSeduceCommand(state: GameState, payload: NpcPayload) {
+function npcSeduceCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
   const gift = payload.gift === true;
   const teteATete = payload.teteATete === true;
@@ -118,7 +118,7 @@ export function npcSeduceCommand(state: GameState, payload: NpcPayload) {
   return { dungeon: dungeonDto(state), line: result.line, success: result.success };
 }
 
-export function npcHypnotizeCommand(state: GameState, payload: NpcPayload) {
+function npcHypnotizeCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
   const chain = buildNpcChain(state);
   const result = chain.hypnotize(npcId, {
@@ -132,7 +132,7 @@ export function npcHypnotizeCommand(state: GameState, payload: NpcPayload) {
   return { dungeon: dungeonDto(state), line: result.line, success: result.success };
 }
 
-export function npcLustActCommand(state: GameState, payload: NpcPayload) {
+function npcLustActCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
   const act = requireLustAct(payload);
   const chain = buildNpcChain(state);
@@ -142,7 +142,7 @@ export function npcLustActCommand(state: GameState, payload: NpcPayload) {
   return { dungeon: dungeonDto(state), line: result.line, convoitise: result.convoitise };
 }
 
-export function npcInfiltrateCommand(state: GameState, payload: NpcPayload) {
+function npcInfiltrateCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
   const action = requireInfiltrationAction(payload);
   const chain = buildNpcChain(state);
@@ -153,7 +153,7 @@ export function npcInfiltrateCommand(state: GameState, payload: NpcPayload) {
   return { dungeon: dungeonDto(state), line: result.line, infiltrated: result.infiltrated };
 }
 
-export function npcGeassCommand(state: GameState, payload: NpcPayload) {
+function npcGeassCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
   const characterId = `npc-${npcId}`;
   const character = state.dungeon.characters.get(characterId);
@@ -182,7 +182,7 @@ export function npcGeassCommand(state: GameState, payload: NpcPayload) {
   return { dungeon: dungeonDto(state), line: result.line, slaveId: slave.id };
 }
 
-export function npcPurifyCommand(state: GameState, payload: NpcPayload) {
+function npcPurifyCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
   const chain = buildNpcChain(state);
   const result = chain.purify(npcId);
@@ -215,7 +215,7 @@ export function npcPurifyCommand(state: GameState, payload: NpcPayload) {
   return { dungeon: dungeonDto(state), purified: result.purified };
 }
 
-export function npcBreakCommand(state: GameState, payload: NpcPayload) {
+function npcBreakCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
   const outcome = requireOutcome(payload);
   const chain = buildNpcChain(state);
@@ -249,7 +249,7 @@ export function npcBreakCommand(state: GameState, payload: NpcPayload) {
   return { dungeon: dungeonDto(state), line: result.line };
 }
 
-export function npcRecruitDetteCommand(state: GameState, payload: NpcPayload) {
+function npcRecruitDetteCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
   const chain = buildNpcChain(state);
   const result = chain.recruitByDette(npcId);
@@ -269,7 +269,7 @@ export function npcRecruitDetteCommand(state: GameState, payload: NpcPayload) {
 }
 
 /** Réglage « Vol de PNJ (NTR) » : coupe la chaîne, la remplace par la dette. */
-export function npcSettingCommand(state: GameState, payload: NpcPayload) {
+function npcSettingCommandUnsafe(state: GameState, payload: NpcPayload) {
   const ntr = payload.ntr;
   if (typeof ntr !== 'boolean') {
     throw new Error('Le réglage NTR attend un booléen.');
@@ -282,4 +282,75 @@ export function npcSettingCommand(state: GameState, payload: NpcPayload) {
   ensureNpcSnapshot(state);
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state) };
+}
+
+interface NpcMutationSnapshot {
+  dungeon: GameState['dungeon'];
+  soul: GameState['player']['soul'];
+  npcs: GameState['npcs'];
+  storyFlags: Record<string, boolean>;
+  sequence: number;
+  clock: number;
+}
+
+/**
+ * Local transaction boundary for the NPC layer. NPC resolution may roll,
+ * allocate ids, spend resources and update the bond snapshot before a domain
+ * guard fails; all of those mutations are restored together on rejection.
+ */
+function withNpcTransaction<T>(state: GameState, operation: () => T): T {
+  const snapshot: NpcMutationSnapshot = {
+    dungeon: structuredClone(state.dungeon),
+    soul: structuredClone(state.player.soul),
+    npcs: structuredClone(state.npcs),
+    storyFlags: structuredClone(state.storyFlags),
+    sequence: state.idSequence(),
+    clock: state.clockTick(),
+  };
+  try {
+    return operation();
+  } catch (error) {
+    state.dungeon = snapshot.dungeon;
+    state.player.soul = snapshot.soul;
+    state.npcs = snapshot.npcs;
+    state.storyFlags = snapshot.storyFlags;
+    state.restoreCounters(snapshot.sequence, snapshot.clock);
+    throw error;
+  }
+}
+
+export function npcSeduceCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcSeduceCommandUnsafe(state, payload));
+}
+
+export function npcHypnotizeCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcHypnotizeCommandUnsafe(state, payload));
+}
+
+export function npcLustActCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcLustActCommandUnsafe(state, payload));
+}
+
+export function npcInfiltrateCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcInfiltrateCommandUnsafe(state, payload));
+}
+
+export function npcGeassCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcGeassCommandUnsafe(state, payload));
+}
+
+export function npcPurifyCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcPurifyCommandUnsafe(state, payload));
+}
+
+export function npcBreakCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcBreakCommandUnsafe(state, payload));
+}
+
+export function npcRecruitDetteCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcRecruitDetteCommandUnsafe(state, payload));
+}
+
+export function npcSettingCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcSettingCommandUnsafe(state, payload));
 }
