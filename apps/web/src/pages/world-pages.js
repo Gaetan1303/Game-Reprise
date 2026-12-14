@@ -58,6 +58,19 @@ const NPC_ALLEGIANCE_LABELS = {
   geass: 'Volée par le Geass',
 };
 
+const NPC_SERVICE_LABELS = {
+  'guard-duty': 'Parler des rondes',
+  'arcane-consultation': 'Consulter Olga',
+  pray: 'Prier',
+  purify: 'Purification',
+  quest: 'Demander une quête',
+  rumor: 'Écouter les rumeurs',
+  serve: 'Servir au comptoir',
+  manage: 'Gérer la taverne',
+  'debt-quest': 'Suivre la dette de Tsunade',
+  chat: 'Parler à la villageoise',
+};
+
 function ntrMeter(label, value, max = 100) {
   const meter = createElement('div', 'ntr-meter');
   meter.append(createElement('span', 'ntr-meter-label', `${label} · ${Math.max(0, Math.ceil(value))}/${max}`));
@@ -81,8 +94,11 @@ function renderNtrCard(deps, npc, ntrEnabled) {
   const card = createElement('article', 'world-page-card ntr-card');
   card.append(
     createElement('h3', undefined, npc.name),
-    createElement('small', 'muted', `${npc.stageLabel} · ${NPC_ALLEGIANCE_LABELS[npc.allegiance] ?? npc.allegiance}${npc.dead ? ' · morte' : ''}`),
+    createElement('small', 'muted', `${npc.role ?? 'PNJ'} · ${npc.stageLabel} · ${NPC_ALLEGIANCE_LABELS[npc.allegiance] ?? npc.allegiance}${npc.dead ? ' · morte' : ''}`),
   );
+  if (npc.locationId || npc.tags?.length) {
+    card.append(createElement('p', 'muted', [npc.locationId, ...(npc.tags ?? []).map((tag) => `#${tag}`)].filter(Boolean).join(' · ')));
+  }
   const gauges = createElement('div', 'ntr-gauges');
   gauges.append(
     ntrMeter('Attachement', npc.attachment),
@@ -120,6 +136,16 @@ function renderNtrCard(deps, npc, ntrEnabled) {
   }
   if (!ntrEnabled && npc.stealable) {
     actions.append(ntrButton(deps, 'npc-recruit-dette', { npcId: npc.npcId }, 'Recruter par dette', true, ''));
+  }
+  for (const service of npc.services ?? []) {
+    actions.append(ntrButton(
+      deps,
+      'npc-service',
+      { npcId: npc.npcId, service },
+      NPC_SERVICE_LABELS[service] ?? service,
+      !npc.dead,
+      'Interaction de ville · 30 minutes, sauf purification selon le rite de l’Église.',
+    ));
   }
   if (npc.dead) {
     actions.replaceChildren(createElement('p', 'muted', 'Elle est morte. Aucune action NTR.'));

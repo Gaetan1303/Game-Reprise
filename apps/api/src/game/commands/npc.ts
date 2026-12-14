@@ -6,7 +6,10 @@ import { sinSpendCoherence } from '../sins/engine.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 import { NTR_DISABLED_FLAG, buildNpcChain, commitNpcChain, ensureNpcSnapshot } from '../npc/chain.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
+import type { NpcServiceId } from '../../../../../packages/content/src/index.js';
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
+import { ensureCityState, consumeCityMinutes, pushCityLog } from '../city/state.js';
+import { fullPardon } from '../sins/engine.js';
 
 type NpcPayload = Readonly<Record<string, unknown>>;
 
@@ -53,6 +56,48 @@ function requireLustAct(payload: NpcPayload): string {
     throw new Error('Choisis un acte LUST connu.');
   }
   return act;
+}
+
+const NPC_SERVICE_LINES: Readonly<Record<NpcServiceId, string>> = Object.freeze({
+  'guard-duty': 'Kaede indique les rondes et les règles de la porte.',
+  'arcane-consultation': 'Olga examine les signes magiques et partage ses hypothèses.',
+  pray: 'La prière apaise les cendres et ouvre un moment de recueillement.',
+  purify: 'La Prêtresse accomplit le rite de purification de l’Église.',
+  quest: 'La Réceptionniste inscrit le héros sur le tableau des quêtes.',
+  rumor: 'La Réceptionniste partage une rumeur récente des Marches.',
+  serve: 'La Tavernière sert le comptoir et accueille les voyageurs.',
+  manage: 'La Tavernière explique les charges et les décisions de la taverne.',
+  'debt-quest': 'Tsunade révèle l’ampleur de sa dette : la suite de quête est ouverte.',
+  chat: 'La Villageoise raconte ce qu’elle a vu pendant sa promenade.',
+});
+
+function requireService(payload: NpcPayload): NpcServiceId {
+  const service = payload.service;
+  if (typeof service !== 'string' || !(service in NPC_SERVICE_LINES)) {
+    throw new Error('Service de PNJ inconnu.');
+  }
+  return service as NpcServiceId;
+}
+
+function npcServiceCommandUnsafe(state: GameState, payload: NpcPayload) {
+  const npcId = requireNpcId(payload);
+  const service = requireService(payload);
+  const definition = npcDefinitionById(npcId);
+  if (!definition?.services?.includes(service)) {
+    throw new Error(`Le PNJ ${npcId} ne propose pas ce service.`);
+  }
+
+  ensureCityState(state);
+  if (service === 'purify') {
+    fullPardon(state);
+  } else {
+    consumeCityMinutes(state.city, 30);
+  }
+  const flag = `NPC_SERVICE_${npcId.toUpperCase()}_${service.toUpperCase().replaceAll('-', '_')}`;
+  state.storyFlags[flag] = true;
+  pushCityLog(state.city, state.day, 'npc-service', NPC_SERVICE_LINES[service], () => state.nextId());
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state), line: NPC_SERVICE_LINES[service], npcId, service };
 }
 
 /** Crée l'esclave issue du geass : classe conservée, standing de faction perdu. */
@@ -287,6 +332,8 @@ function npcSettingCommandUnsafe(state: GameState, payload: NpcPayload) {
 interface NpcMutationSnapshot {
   dungeon: GameState['dungeon'];
   soul: GameState['player']['soul'];
+  sin: GameState['player']['sin'];
+  city: GameState['city'];
   npcs: GameState['npcs'];
   storyFlags: Record<string, boolean>;
   sequence: number;
@@ -302,6 +349,8 @@ function withNpcTransaction<T>(state: GameState, operation: () => T): T {
   const snapshot: NpcMutationSnapshot = {
     dungeon: structuredClone(state.dungeon),
     soul: structuredClone(state.player.soul),
+    sin: structuredClone(state.player.sin),
+    city: structuredClone(state.city),
     npcs: structuredClone(state.npcs),
     storyFlags: structuredClone(state.storyFlags),
     sequence: state.idSequence(),
@@ -312,6 +361,8 @@ function withNpcTransaction<T>(state: GameState, operation: () => T): T {
   } catch (error) {
     state.dungeon = snapshot.dungeon;
     state.player.soul = snapshot.soul;
+    state.player.sin = snapshot.sin;
+    state.city = snapshot.city;
     state.npcs = snapshot.npcs;
     state.storyFlags = snapshot.storyFlags;
     state.restoreCounters(snapshot.sequence, snapshot.clock);
@@ -353,4 +404,8 @@ export function npcRecruitDetteCommand(state: GameState, payload: NpcPayload) {
 
 export function npcSettingCommand(state: GameState, payload: NpcPayload) {
   return withNpcTransaction(state, () => npcSettingCommandUnsafe(state, payload));
+}
+
+export function npcServiceCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcServiceCommandUnsafe(state, payload));
 }

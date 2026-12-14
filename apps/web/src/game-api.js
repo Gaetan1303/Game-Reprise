@@ -174,6 +174,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'npc-break': (action) => postDungeonAction(action),
     'npc-recruit-dette': (action) => postDungeonAction(action),
     'npc-setting': (action) => postDungeonAction(action),
+    'npc-service': (action) => postDungeonAction(action),
   });
 
   return {

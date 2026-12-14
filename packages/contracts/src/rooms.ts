@@ -264,6 +264,7 @@ export type DungeonActionId =
   | 'npc-break'
   | 'npc-recruit-dette'
   | 'npc-setting'
+  | 'npc-service'
   | 'end-day'
   | 'start-game'
   | 'set-difficulty'

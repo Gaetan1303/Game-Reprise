@@ -88,6 +88,7 @@ import {
   npcRecruitDetteCommand,
   npcSeduceCommand,
   npcSettingCommand,
+  npcServiceCommand,
 } from './npc.js';
 
 type RaidCommand = (
@@ -383,6 +384,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['npc-break', npcBreakCommand],
   ['npc-recruit-dette', npcRecruitDetteCommand],
   ['npc-setting', npcSettingCommand],
+  ['npc-service', npcServiceCommand],
   ['city-explore', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-resolve-event', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-infiltrate', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],

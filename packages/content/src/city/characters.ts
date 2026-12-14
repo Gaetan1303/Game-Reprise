@@ -32,6 +32,15 @@ export const CITY_CHARACTERS: readonly CityCharacterDef[] = Object.freeze([
     adventureId: null,
     kind: 'enemy',
   },
+  {
+    id: 'villageoise',
+    name: 'La Villageoise',
+    title: 'Rencontre des Marches',
+    description: 'Une habitante que le héros peut croiser au hasard pendant une balade en ville.',
+    portrait: null,
+    adventureId: null,
+    kind: 'character',
+  },
 ]);
 
 export function cityCharacterById(id: string): CityCharacterDef | undefined {

@@ -11,6 +11,7 @@ import {
   npcLustActCommand,
   npcPurifyCommand,
   npcSeduceCommand,
+  npcServiceCommand,
   npcSettingCommand,
 } from '../commands/npc.js';
 import { buildNpcChain, npcsDto } from './chain.js';
@@ -55,6 +56,28 @@ function stageNpc(state: ReturnType<typeof createGameState>, npcId: string, patc
 }
 
 describe('pont NTR api', () => {
+  it('expose les nouveaux PNJ et branche les services de ville', () => {
+    const state = readyState();
+    const dto = npcsDto(state);
+    expect(dto.npcs.find((npc) => npc.npcId === 'kaede')).toMatchObject({ role: 'Garde de la ville', locationId: 'city-gate' });
+    expect(dto.npcs.find((npc) => npc.npcId === 'olga')).toMatchObject({ services: ['arcane-consultation'] });
+    expect(dto.npcs.find((npc) => npc.npcId === 'tsunade')).toMatchObject({ services: ['debt-quest'] });
+
+    const minute = state.city.minuteOfDay;
+    const result = npcServiceCommand(state, { npcId: 'receptionist', service: 'rumor' });
+    expect(result.line).toMatch(/rumeur/i);
+    expect(state.city.minuteOfDay).toBe(minute + 30);
+    expect(state.storyFlags.NPC_SERVICE_RECEPTIONIST_RUMOR).toBe(true);
+  });
+
+  it('refuse un service qui appartient Ã  un autre PNJ sans mutation', () => {
+    const state = readyState();
+    const minute = state.city.minuteOfDay;
+    expect(() => npcServiceCommand(state, { npcId: 'kaede', service: 'purify' })).toThrow(/ne propose pas/);
+    expect(state.city.minuteOfDay).toBe(minute);
+    expect(state.storyFlags.NPC_SERVICE_KAEDE_PURIFY).toBeUndefined();
+  });
+
   it('restaure l horloge et la sequence si une depense est refusee', () => {
     const state = readyState();
     state.player.soul.coherence = 0;

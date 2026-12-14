@@ -19,7 +19,25 @@ export interface NpcDefinition {
   readonly holderPresent: boolean;
   readonly essential: boolean;
   readonly questActive: boolean;
+  /** Lieu de rencontre principal dans la ville, quand le PNJ n'est pas itinérant. */
+  readonly locationId?: string;
+  /** Tags de branchement utilisés par l'interface et les actions LUST. */
+  readonly tags?: readonly string[];
+  /** Services narratifs disponibles auprès de ce PNJ. */
+  readonly services?: readonly NpcServiceId[];
 }
+
+export type NpcServiceId =
+  | 'guard-duty'
+  | 'arcane-consultation'
+  | 'pray'
+  | 'purify'
+  | 'quest'
+  | 'rumor'
+  | 'serve'
+  | 'manage'
+  | 'debt-quest'
+  | 'chat';
 
 export const NPC_FACTION_IDS = Object.freeze({
   crown: 'crown',
@@ -45,6 +63,132 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
     holderPresent: false,
     essential: false,
     questActive: false,
+  },
+  {
+    id: 'kaede',
+    name: 'Kaede',
+    role: 'Garde de la ville',
+    adult: true,
+    cha: 11,
+    ment: 10,
+    rank: 2,
+    oath: 'crown',
+    factionId: 'helmet-gray',
+    holderId: null,
+    holderPresent: false,
+    essential: false,
+    questActive: false,
+    locationId: 'city-gate',
+    tags: ['garde', 'couronne'],
+    services: ['guard-duty'],
+  },
+  {
+    id: 'olga',
+    name: 'Olga',
+    role: 'Mage de la ville',
+    adult: true,
+    cha: 10,
+    ment: 16,
+    rank: 3,
+    oath: null,
+    factionId: 'guild',
+    holderId: null,
+    holderPresent: false,
+    essential: false,
+    questActive: false,
+    locationId: 'arcane-emporium',
+    tags: ['mage', 'arcane'],
+    services: ['arcane-consultation'],
+  },
+  {
+    id: 'pretresse',
+    name: 'La Prêtresse',
+    role: 'Prêtresse de l’église',
+    adult: true,
+    cha: 12,
+    ment: 15,
+    rank: 3,
+    oath: 'church',
+    factionId: 'church',
+    holderId: null,
+    holderPresent: false,
+    essential: false,
+    questActive: false,
+    locationId: 'church',
+    tags: ['église', 'purification'],
+    services: ['pray', 'purify'],
+  },
+  {
+    id: 'receptionist',
+    name: 'La Réceptionniste',
+    role: 'Réceptionniste de la guilde',
+    adult: true,
+    cha: 14,
+    ment: 12,
+    rank: 2,
+    oath: null,
+    factionId: 'guild',
+    holderId: null,
+    holderPresent: false,
+    essential: false,
+    questActive: true,
+    locationId: 'adventurers-guild',
+    tags: ['guilde', 'rumeurs', 'quêtes'],
+    services: ['quest', 'rumor'],
+  },
+  {
+    id: 'taverniere',
+    name: 'La Tavernière',
+    role: 'Gérante de la taverne',
+    adult: true,
+    cha: 13,
+    ment: 9,
+    rank: 1,
+    oath: null,
+    factionId: null,
+    holderId: null,
+    holderPresent: false,
+    essential: false,
+    questActive: false,
+    locationId: 'tavern',
+    tags: ['taverne', 'service'],
+    services: ['serve', 'manage'],
+  },
+  {
+    id: 'tsunade',
+    name: 'Tsunade',
+    role: 'Joueuse endettée',
+    adult: true,
+    cha: 15,
+    ment: 11,
+    rank: 3,
+    oath: null,
+    factionId: null,
+    holderId: null,
+    holderPresent: false,
+    essential: true,
+    questActive: true,
+    locationId: 'tavern',
+    tags: ['dette', 'jeu', 'quête'],
+    services: ['debt-quest'],
+  },
+  {
+    id: 'villageoise',
+    name: 'La Villageoise',
+    role: 'Habitante des Marches',
+    adult: true,
+    cha: 10,
+    ment: 8,
+    rank: 1,
+    oath: null,
+    factionId: null,
+    holderId: null,
+    holderPresent: false,
+    essential: false,
+    questActive: false,
+    locationId: 'city-streets',
+    tags: ['rencontre', 'balade'],
+    services: ['chat'],
   },
   {
     id: 'liane',
