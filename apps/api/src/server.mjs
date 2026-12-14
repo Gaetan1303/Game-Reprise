@@ -22,6 +22,7 @@ import {
   townLocationDto,
 } from './gameState.ts';
 import { createPortraitStorage } from './portraitStorage.mjs';
+import { syncEncyclopediaKnowledge, encyclopediaDto } from './gameState.ts';
 
 let state = createGameState();
 const portraitStorage = createPortraitStorage(
@@ -97,7 +98,12 @@ const server = createServer(async (request, response) => {
     }
     if (request.method === 'GET' && segments[0] === 'dungeons' && segments[1] === 'demo') {
       if (segments.length === 2) {
+        syncEncyclopediaKnowledge(state);
         return sendJson(response, 200, dungeonDto(state));
+      }
+      if (segments[2] === 'encyclopedia' && segments.length === 3) {
+        syncEncyclopediaKnowledge(state);
+        return sendJson(response, 200, { encyclopedia: encyclopediaDto(state) });
       }
       if (segments[2] === 'rooms' && segments.length === 3) {
         return sendJson(
@@ -198,6 +204,10 @@ const server = createServer(async (request, response) => {
         }
         throw error;
       }
+      syncEncyclopediaKnowledge(state);
+      if (result && typeof result === 'object' && result.dungeon) {
+        result.dungeon = dungeonDto(state);
+      }
       if (
         previousPortraitUrl !== null &&
         previousPortraitUrl !== state.player.customPortraitUrl
@@ -213,7 +223,12 @@ const server = createServer(async (request, response) => {
       segments[2] === 'day' &&
       segments.length === 3
     ) {
-      return sendJson(response, 200, resolveEndDay(state));
+      const result = resolveEndDay(state);
+      syncEncyclopediaKnowledge(state);
+      if (result && typeof result === 'object' && result.dungeon) {
+        result.dungeon = dungeonDto(state);
+      }
+      return sendJson(response, 200, result);
     }
     if (
       request.method === 'POST' &&

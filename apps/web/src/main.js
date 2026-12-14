@@ -1,5 +1,5 @@
 import { renderRaidResult } from './pages/raid-result.js';
-import { createElement, createArtwork } from './ui/dom.js';
+import { createElement, createArtwork, createHeading } from './ui/dom.js';
 import { createActionControls } from './ui/action-controls.js';
 import { createToastHost } from './ui/feedback.js';
 import { createGameApi, DUNGEON_ID } from './game-api.js';
@@ -25,6 +25,7 @@ import { createResidentsView } from './pages/residents.js';
 import { renderSimplePage } from './pages/reference.js';
 import { renderWorldCodex } from './pages/world-codex.js';
 import { renderWorldPage } from './pages/world-pages.js';
+import { createEncyclopediaView } from './pages/encyclopedia.js';
 
 const roomSelection = { id: null };
 const {
@@ -105,6 +106,7 @@ const { renderTown, renderTownLocation } = createTownView({
 const { renderBuildings } = createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const { renderAmenities, renderAmenityDetail } = createAmenitiesView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
 const { renderSlaves } = createResidentsView({ createDungeonAction, renderRaiderProfileSheet });
+const { renderEncyclopedia, bindRerender: bindEncyclopediaRerender } = createEncyclopediaView({ createElement, createArtwork, createHeading });
 
 function renderNavigation(actions, view) {
   primaryNavigation.replaceChildren();
@@ -133,6 +135,7 @@ function renderNavigation(actions, view) {
     sewer: 'open-sewer',
     'world-map': 'open-world-map',
     'raid-diary': 'open-raid-diary',
+    encyclopedia: 'open-encyclopedia',
   };
   const links = createElement('div', 'primary-navigation-links');
   for (const action of actions) {
@@ -193,6 +196,12 @@ function renderScreen(dungeon, data) {
       'Buildings & Workshop: raise buildings (Quarry, Storeroom, Guard Post, Bathhouse), gather materials and craft equipment.',
       'The Town: visit merchants and the Adventurers’ Guild. End Day resolves the economy, building production and upkeep, and the night raid.',
     ]));
+  } else if (dungeon.view === 'encyclopedia') {
+    if (data.encyclopedia !== null && data.encyclopedia !== undefined) {
+      screen.append(renderEncyclopedia(data.encyclopedia));
+    } else {
+      screen.append(renderSaveLoadPage());
+    }
   } else if (dungeon.view === 'slave-packs') {
     screen.append(renderSimplePage('Slave Packs', 'Roster content', [
       'Slave pack editing is not part of this game-state slice yet.',
@@ -237,7 +246,7 @@ async function refresh() {
     dungeon.raid?.battle !== null &&
     dungeon.raid?.battle !== undefined;
   globalThis.document.body.classList.toggle('tactical-encounter-active', tacticalEncounter);
-  const [rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports] = await Promise.all([
+  const [rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopediaData] = await Promise.all([
     request(`/dungeons/${DUNGEON_ID}/rooms`),
     request(`/dungeons/${DUNGEON_ID}/floors`),
     request(`/dungeons/${DUNGEON_ID}/slaves`),
@@ -252,6 +261,9 @@ async function refresh() {
     dungeon.view === 'raid-diary'
       ? request(`/dungeons/${DUNGEON_ID}/raids`)
       : Promise.resolve([]),
+    dungeon.view === 'encyclopedia'
+      ? request(`/dungeons/${DUNGEON_ID}/encyclopedia`)
+      : Promise.resolve(null),
   ]);
   setText('#dungeon-name', dungeon.name);
   setText('#level', dungeon.level);
@@ -267,7 +279,8 @@ async function refresh() {
   setText('#rank', dungeon.rank);
   globalThis.document.querySelector('.topbar').hidden = dungeon.view === 'starter-setup' || tacticalEncounter;
   renderNavigation(dungeon.navigation ?? [], dungeon.view);
-  renderScreen(dungeon, { rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports });
+  renderScreen(dungeon, { rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopedia: encyclopediaData === null ? null : encyclopediaData.encyclopedia });
+  bindEncyclopediaRerender(() => renderScreen(dungeon, { rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopedia: encyclopediaData === null ? null : encyclopediaData.encyclopedia }));
   renderScreenActions(
     dungeon.actions,
     dungeon.view,

@@ -10,11 +10,16 @@ import { normalizeItemStock } from './saveValidator.js';
 import { materialsCap } from '../systems/materials.js';
 import { ensureCityState } from '../city/state.js';
 import { normalizeSinState } from '../sins/engine.js';
+import {
+  syncEncyclopediaKnowledge,
+  normalizeEncyclopediaKnowledge,
+} from '../encyclopedia/knowledge.js';
 
 export function exportSave(state: GameState): string {
   if (state.activeRaid !== null) {
     throw new Error('Save and load are only available between raids.');
   }
+  syncEncyclopediaKnowledge(state);
   const snapshot: SaveSnapshot = {
     format: 'game-reprise-save',
     version: 2,
@@ -46,6 +51,7 @@ export function exportSave(state: GameState): string {
     raidReports: state.raidReports,
     pendingDemon: state.pendingDemon,
     city: state.city,
+    encyclopedia: state.encyclopedia,
     idSequence: state.idSequence(),
     clockTick: state.clockTick(),
   };
@@ -148,6 +154,10 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
       state.player.soul.milestones.push('prologue');
     }
   }
+  // Les vieilles sauvegardes démarrent sans connaissance Encyclopédie ; le socle
+  // déjà acquis par la partie est recalculé sans toucher au reste de l'état.
+  state.encyclopedia = normalizeEncyclopediaKnowledge(snapshot.encyclopedia);
+  syncEncyclopediaKnowledge(state);
   state.activeView = snapshot.version === 1 ? 'hero' : 'main-menu';
   state.activeTownLocationId = null;
   state.activeAmenityId = null;

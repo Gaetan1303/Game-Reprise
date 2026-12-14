@@ -10,8 +10,7 @@ import { getAvailableSlaveRoom } from '../state/rooms.js';
 import { MANA_PHIAL_COST, SPELL_COSTS, spellDescription } from '../state/definitions.js';
 import { spells } from '../../../../../packages/content/src/index.js';
 
-const TOWN_LOCATIONS = [
-  {
+const TOWN_LOCATIONS = [  {
     id: 'slave-market',
     title: 'Slave Market',
     description: 'Meet the market manager and see the slaves and classes available today.',
@@ -61,6 +60,9 @@ const TOWN_LOCATIONS = [
     enabled: false,
   },
 ] as const;
+
+/** Identifiants stables des lieux de la ville ; utilisés par la connaissance Encyclopédie. */
+export const TOWN_LOCATION_IDS = TOWN_LOCATIONS.map((location) => location.id);
 
 export function townDto(state: GameState): TownDto {
   return {

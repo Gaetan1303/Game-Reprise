@@ -239,6 +239,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['open-sewer', openDungeonManagerCommand],
   ['open-world-map', openDungeonManagerCommand],
   ['open-guidebook', openDungeonManagerCommand],
+  ['open-encyclopedia', openDungeonManagerCommand],
   ['open-slave-packs', openDungeonManagerCommand],
   ['save-load', openDungeonManagerCommand],
   ['enter-town-location', enterTownLocationCommand],

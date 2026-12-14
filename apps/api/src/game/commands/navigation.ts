@@ -33,6 +33,7 @@ export function openDungeonManagerCommand(state: Pick<GameState, 'activeView' | 
     'open-sewer': 'sewer',
     'open-world-map': 'world-map',
     'open-guidebook': 'guidebook',
+    'open-encyclopedia': 'encyclopedia',
     'open-slave-packs': 'slave-packs',
     'save-load': 'save-load',
   };

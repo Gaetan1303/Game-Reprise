@@ -290,6 +290,7 @@ describe('game state and room actions', () => {
       'Amenities',
       'Town',
       'Guidebook',
+      'Encyclopedia',
       'Slave Packs',
       'Save / Load',
       'End Day',
