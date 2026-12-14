@@ -26,6 +26,7 @@ import {
   defaultAffinities,
   PRIMARY_STAT_CREATION_POINTS,
 } from '../../../../../packages/domain/src/stats.js';
+import { catalogCharacters } from '../systems/characterCatalog.js';
 
 export function createRoom(id: string, title: string, dungeonId: string, kind: Room['kind'], mediaId: string): Room {
   return {
@@ -173,7 +174,10 @@ export function createGameState(): GameState {
       history: [{ id: 'sera-arrival', day: 1, type: 'encounter', description: 'Known resident of the dungeon.' }],
     },
   ];
-  const dungeon = createDungeon(dungeonId, 'Helliyard', 1_000n, roomEntities, slaves, characters);
+  const dungeon = createDungeon(dungeonId, 'Helliyard', 1_000n, roomEntities, slaves, [
+    ...characters,
+    ...catalogCharacters(1),
+  ]);
   // Stock de départ : de quoi construire l'atelier et amorcer la boucle de craft.
   dungeon.materials = 20;
   for (const room of dungeon.rooms.values()) {

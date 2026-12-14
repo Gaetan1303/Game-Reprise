@@ -343,6 +343,7 @@ export interface DungeonAction {
 
 export interface TownLocationDto {
   id: string;
+  characterId?: string;
   title: string;
   description: string;
   image: string;
@@ -353,6 +354,7 @@ export interface TownLocationDto {
 
 export interface TownLocationDetailDto {
   id: string;
+  characterId?: string;
   title: string;
   description: string;
   image: string;

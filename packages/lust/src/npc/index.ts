@@ -48,6 +48,7 @@ export interface NpcActionView {
 
 export interface NpcBondDto {
   readonly npcId: string;
+  readonly characterId: string;
   readonly name: string;
   readonly stage: BondStageId;
   readonly stageLabel: string;
@@ -391,6 +392,7 @@ export class NpcBondChain {
     const dead = this.#deadIds.has(npcId);
     return {
       npcId,
+      characterId: `npc-${npcId}`,
       name: npc.name,
       stage: stage.id,
       stageLabel: STAGE_LABELS[stage.id],

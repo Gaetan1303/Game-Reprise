@@ -184,6 +184,7 @@ export interface Character {
   /** Only raiders use this value to reproduce a stable instance. */
   seed?: number;
   originRaiderId?: string;
+  originNpcId?: string;
 }
 
 export interface LedgerEntry {

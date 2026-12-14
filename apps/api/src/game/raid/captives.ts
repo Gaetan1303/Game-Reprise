@@ -48,7 +48,7 @@ export function createCapturedSlave(state: Pick<GameState, 'nextId' | 'dungeon' 
   };
 }
 
-export function createCapturedCharacter(state: Pick<GameState, 'dungeon'>, active: ActiveRaid, slave: Slave): Character {
+export function createCapturedCharacter(state: Pick<GameState, 'dungeon'>, active: ActiveRaid, slave: Slave, day: number): Character {
   const raider = active.raid.raider;
   const profile = raiderProfiles.find((item) => item.id === active.raiderProfileId);
   const originRaiderId = raider.id ?? active.pendingCapture?.id ?? slave.id;
@@ -97,7 +97,7 @@ export function createCapturedCharacter(state: Pick<GameState, 'dungeon'>, activ
     history: [
       {
         id: `capture-${originRaiderId}`,
-        day: state.dungeon.version,
+        day,
         type: 'capture',
         description: 'Captured during a raid and retained by the dungeon.',
       },

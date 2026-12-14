@@ -3,6 +3,7 @@ import { MASTER_DOMINATION_ACTS } from '../raid/dominationActs.js';
 import type { GameState } from '../state/types.js';
 import { heroCaptureExperienceBonusPercent, addPlayerExperience } from '../systems/hero.js';
 import { createCapturedCharacter, createCapturedSlave } from '../raid/captives.js';
+import { registerCharacter } from '../systems/characterRegistry.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
 import type { RaidDefeatedRaiderDto } from '../../../../../packages/contracts/src/rooms.js';
 import { DEFEAT_IMAGE } from '../state/definitions.js';
@@ -35,9 +36,14 @@ export function resolveCapture(state: GameState, choice: unknown) {
   let capturedRoomId: string | null = null;
   if (choice === 'enslave') {
     const slave = createCapturedSlave(state, active);
+    const character = createCapturedCharacter(state, active, slave, state.day);
+    // Validate the identity before changing either registry, so a collision cannot
+    // leave a half-created captive behind.
+    if (state.dungeon.slaves.has(slave.id)) {
+      throw new Error(`Slave ${slave.id} already exists; refusing to overwrite it.`);
+    }
+    registerCharacter(state.dungeon, character);
     state.dungeon.slaves.set(slave.id, slave);
-    const character = createCapturedCharacter(state, active, slave);
-    state.dungeon.characters.set(character.id, character);
     const room = getAvailableSlaveRoom(state);
     if (room !== undefined) {
       state.services.assignment.assign(state.dungeon, slave.id, room.roomId);

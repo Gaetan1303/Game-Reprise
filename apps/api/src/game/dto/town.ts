@@ -72,6 +72,7 @@ export function townDto(state: GameState): TownDto {
       const enabled = location.enabled && unlocked;
       return {
         ...location,
+        characterId: `merchant-${location.id}`,
         enabled,
         ...(!enabled ? { disabledReason: 'Currently unavailable.' } : {}),
         action: makeDungeonAction(
@@ -155,6 +156,7 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
   }
   return {
     id: location.id,
+    characterId: `merchant-${location.id}`,
     title: location.title,
     description: location.description,
     image: location.image,

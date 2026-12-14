@@ -5,7 +5,7 @@ import { isRecord, isInteger } from '../state/validation.js';
 import { encodeSaveValue } from './codec.js';
 import { MAX_RESEARCH_LEVEL } from '../state/definitions.js';
 import { createGameState } from '../state/factory.js';
-import { normalizeCharacter, normalizeSlave, normalizePlayer } from './migrations.js';
+import { migrateCharacterRegistry, normalizePlayer } from './migrations.js';
 import { normalizeItemStock } from './saveValidator.js';
 import { materialsCap } from '../systems/materials.js';
 import { ensureCityState } from '../city/state.js';
@@ -66,51 +66,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   }
   const snapshot = readSnapshot(serialized);
   const state = createGameState();
-  for (const [slaveId, slave] of snapshot.dungeon.slaves) {
-    snapshot.dungeon.slaves.set(slaveId, normalizeSlave(slave));
-  }
-  if (!(snapshot.dungeon.characters instanceof Map)) {
-    snapshot.dungeon.characters = new Map();
-  }
-  for (const [characterId, character] of snapshot.dungeon.characters) {
-    snapshot.dungeon.characters.set(characterId, normalizeCharacter(character));
-  }
-  for (const slave of snapshot.dungeon.slaves.values()) {
-    if (typeof slave.characterId === 'string' && snapshot.dungeon.characters.has(slave.characterId)) {
-      continue;
-    }
-    const type = slave.originRaiderId ? 'raider' : 'unique';
-    const characterId = slave.characterId ?? (type === 'raider'
-      ? `raider-${slave.originRaiderId}`
-      : `unique-${slave.id}`);
-    slave.characterId = characterId;
-    snapshot.dungeon.characters.set(characterId, {
-      id: characterId,
-      type,
-      essential: false,
-      adult: true,
-      identity: {
-        name: slave.name,
-        portrait: slave.portrait ?? '',
-        appearance: { portrait: slave.portrait ?? '', traits: [...(slave.physicalTraits ?? [])] },
-      },
-      factionId: null,
-      affiliations: [],
-      personality: { temperament: 'unknown', traits: [], qualities: [], flaws: [], fears: [], ambitions: [] },
-      beliefs: { politics: [], factions: {}, player: 'unknown', freedom: 'unknown', values: [] },
-      preferences: {
-        liked: [...(slave.kinks ?? [])],
-        disliked: [...(slave.turnOffs ?? [])],
-        social: [],
-        relationships: [],
-        intimate: true,
-      },
-      relationships: [],
-      status: slave.originRaiderId ? 'enslaved' : 'resident',
-      history: [],
-      originRaiderId: slave.originRaiderId,
-    });
-  }
+  migrateCharacterRegistry(snapshot.dungeon, snapshot.day);
   state.dungeon = snapshot.dungeon;
   state.player = normalizePlayer(snapshot.player);
   // Le registre des Péchés démarre vide sur les vieilles sauvegardes et se normalise sinon.

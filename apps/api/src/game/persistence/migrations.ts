@@ -8,10 +8,11 @@ import {
   resolveTalentId,
   skillById,
 } from '../../../../../packages/content/src/index.js';
-import type { Slave, Character } from '../../../../../packages/domain/src/models.js';
+import type { Dungeon, Slave, Character } from '../../../../../packages/domain/src/models.js';
 import type { PlayerResources } from '../state/types.js';
 import { isManagedPortraitUrl, isCustomPortraitDataUrl } from '../state/portraits.js';
 import { normalizePrimaryStats, normalizeAffinities } from '../../../../../packages/domain/src/stats.js';
+import { catalogCharacters } from '../systems/characterCatalog.js';
 
 function isRankRecord(value: unknown): value is Record<string, number> {
   return (
@@ -70,6 +71,86 @@ export function normalizeCharacter(character: Character): Character {
     relationships: Array.isArray(character.relationships) ? character.relationships : [],
     history: Array.isArray(character.history) ? character.history : [],
   };
+}
+
+/**
+ * Completes the Character registry for legacy saves in one validated transaction.
+ * Missing legacy links are assigned deterministic ids; explicit dangling links and
+ * id collisions are fatal, before any input map is changed.
+ */
+export function migrateCharacterRegistry(dungeon: Dungeon, day = 1): void {
+  const sourceCharacters = dungeon.characters instanceof Map ? dungeon.characters : new Map();
+  const characters = new Map<string, Character>();
+  for (const [key, rawCharacter] of sourceCharacters) {
+    if (key !== rawCharacter.id) {
+      throw new Error(`Character registry key ${key} does not match character id ${rawCharacter.id}.`);
+    }
+    if (characters.has(rawCharacter.id)) {
+      throw new Error(`Duplicate Character id ${rawCharacter.id}.`);
+    }
+    characters.set(rawCharacter.id, normalizeCharacter(rawCharacter));
+  }
+
+  // Seed the stable city catalogue before resolving legacy Slave references.
+  // This repairs old Geass saves that had the link but no central registry yet.
+  for (const catalogCharacter of catalogCharacters(day)) {
+    if (!characters.has(catalogCharacter.id)) {
+      characters.set(catalogCharacter.id, catalogCharacter);
+    }
+  }
+
+  const slaves = new Map<string, Slave>();
+  const links = new Map<string, string>();
+  for (const [key, rawSlave] of dungeon.slaves) {
+    if (key !== rawSlave.id || slaves.has(rawSlave.id)) {
+      throw new Error(`Invalid or duplicate Slave id ${rawSlave.id}.`);
+    }
+    const slave = normalizeSlave(rawSlave);
+    const characterId = slave.characterId ?? (
+      slave.originRaiderId ? `raider-${slave.originRaiderId}` : `unique-${slave.id}`
+    );
+    if (slave.characterId && !characters.has(characterId)) {
+      throw new Error(`Slave ${slave.id} references missing Character ${characterId}.`);
+    }
+    if (!slave.characterId && characters.has(characterId)) {
+      throw new Error(`Deterministic Character id ${characterId} collides with an existing identity.`);
+    }
+    if (links.has(characterId)) {
+      throw new Error(`Multiple Slaves resolve to Character ${characterId}.`);
+    }
+    links.set(characterId, slave.id);
+    slave.characterId = characterId;
+    if (!characters.has(characterId)) {
+      characters.set(characterId, {
+        id: characterId,
+        type: slave.originRaiderId ? 'raider' : 'unique',
+        essential: false,
+        adult: true,
+        identity: {
+          name: slave.name,
+          portrait: slave.portrait ?? '',
+          appearance: { portrait: slave.portrait ?? '', traits: [...(slave.physicalTraits ?? [])] },
+        },
+        factionId: null,
+        affiliations: [],
+        personality: { temperament: 'unknown', traits: [], qualities: [], flaws: [], fears: [], ambitions: [] },
+        beliefs: { politics: [], factions: {}, player: 'unknown', freedom: 'unknown', values: [] },
+        preferences: { liked: [...(slave.kinks ?? [])], disliked: [...(slave.turnOffs ?? [])], social: [], relationships: [], intimate: true },
+        relationships: [],
+        status: slave.originRaiderId ? 'enslaved' : 'resident',
+        history: [],
+        originRaiderId: slave.originRaiderId,
+        originNpcId: slave.originNpcId,
+      });
+    }
+    slaves.set(slave.id, slave);
+  }
+
+  // NPCs and merchants are identities even when no Slave representation exists.
+  // Existing entries win so Geass/history from an older save is never replaced.
+  // Commit only after every identity, reference and collision has been checked.
+  dungeon.characters = characters;
+  dungeon.slaves = slaves;
 }
 
 export function normalizePlayer(value: PlayerResources): PlayerResources {

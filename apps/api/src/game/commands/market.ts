@@ -1,7 +1,9 @@
 import type { GameState } from '../state/types.js';
+import type { Slave } from '../../../../../packages/domain/src/models.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
 import { SPELL_COSTS, MANA_PHIAL_COST } from '../state/definitions.js';
 import { spells } from '../../../../../packages/content/src/index.js';
+import { createCharacterForSlave, registerCharacter } from '../systems/characterRegistry.js';
 
 export function purchaseMarketSlaveCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const offerId = payload.offerId;
@@ -19,8 +21,12 @@ export function purchaseMarketSlaveCommand(state: GameState, payload: Readonly<R
   if (availableRoom === undefined) {
     throw new Error('Build or empty a slave room before purchasing a slave.');
   }
+  const characterId = `market-${offer.id}`;
+  if (state.dungeon.slaves.has(offer.id) || state.dungeon.characters.has(characterId)) {
+    throw new Error(`Market offer ${offer.id} is already materialized.`);
+  }
   state.services.ledger.apply(state.dungeon, -offer.price, `market-purchase:${offer.id}`);
-  state.dungeon.slaves.set(offer.id, {
+  const slave: Slave = {
     id: offer.id,
     dungeonId: state.dungeon.id,
     roomId: null,
@@ -39,7 +45,18 @@ export function purchaseMarketSlaveCommand(state: GameState, payload: Readonly<R
     kinks: [],
     turnOffs: [],
     skills: {},
+  };
+  const character = createCharacterForSlave(slave, {
+    id: characterId,
+    type: 'unique',
+    status: 'resident',
+    day: state.day,
+    event: 'encounter',
+    description: 'Purchased from the slave market.',
   });
+  registerCharacter(state.dungeon, character);
+  slave.characterId = characterId;
+  state.dungeon.slaves.set(offer.id, slave);
   state.services.assignment.assign(state.dungeon, offer.id, availableRoom.roomId);
   state.marketStock = state.marketStock.filter((item) => item.id !== offer.id);
 }

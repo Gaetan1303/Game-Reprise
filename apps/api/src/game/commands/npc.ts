@@ -155,6 +155,9 @@ export function npcInfiltrateCommand(state: GameState, payload: NpcPayload) {
 
 export function npcGeassCommand(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
+  const characterId = `npc-${npcId}`;
+  const character = state.dungeon.characters.get(characterId);
+  if (!character) throw new Error(`NPC ${npcId} has no registered Character identity.`);
   const chain = buildNpcChain(state);
   const npc = chain.entity(npcId);
   const tuning = NTR_TUNING.geass;
@@ -167,6 +170,14 @@ export function npcGeassCommand(state: GameState, payload: NpcPayload) {
   state.player.mana -= tuning.manaCost;
   commitNpcChain(state, chain);
   const slave = createGeassedSlave(state, npc.id, npc.name);
+  slave.characterId = characterId;
+  character.status = 'enslaved';
+  character.history.push({
+    id: `capture-${characterId}`,
+    day: state.day,
+    type: 'capture',
+    description: 'Bound by Geass and retained by the dungeon.',
+  });
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state), line: result.line, slaveId: slave.id };
 }
