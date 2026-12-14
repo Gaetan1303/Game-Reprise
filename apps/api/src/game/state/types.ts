@@ -23,6 +23,7 @@ import {
 } from '../../../../../packages/domain/src/services.js';
 import { World, RaidSim, SeededRandom } from '../../../../../packages/sim/src/index.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
+import type { NpcChainSnapshot } from '../../../../../packages/lust/src/npc/index.js';
 
 export interface RoomSlot {
   id: string;
@@ -140,6 +141,8 @@ export interface GameState {
   city: CityState;
   /** Savoir Encyclopédie du joueur ; absent des très vieilles sauvegardes. */
   encyclopedia?: EncyclopediaKnowledge;
+  /** Vol de PNJ (NTR) : instantané persistant de la chaîne de liens ; absent des vieilles sauvegardes. */
+  npcs?: NpcChainSnapshot;
   services: GameServices;
   nextId(): string;
   idSequence(): number;

@@ -26,6 +26,7 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
     activeRaid: state.activeRaid,
     dayEvent: state.dayEvent,
     city: structuredClone(city),
+    npcs: state.npcs === undefined ? undefined : { ...state.npcs },
   };
   try {
     const op=pendingAtInvasion(state);
@@ -40,6 +41,7 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
     return resolveDaily(state);
   } catch (error) {
     Object.assign(state, previous);
+    state.npcs = previous.npcs;
     state.restoreCounters(sequence, tick);
     throw error;
   }

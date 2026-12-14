@@ -1,0 +1,220 @@
+import type { Slave } from '../../../../../packages/domain/src/models.js';
+import type { GameState } from '../state/types.js';
+import { dungeonDto } from '../dto/dungeon.js';
+import { getAvailableSlaveRoom } from '../state/rooms.js';
+import { sinSpendCoherence } from '../sins/engine.js';
+import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
+import { NTR_DISABLED_FLAG, buildNpcChain, commitNpcChain, ensureNpcSnapshot } from '../npc/chain.js';
+import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
+import { SeededRandom } from '../../../../../packages/sim/src/index.js';
+
+type NpcPayload = Readonly<Record<string, unknown>>;
+
+/** Tirage déterministe : jour + horloge + séquence, avancé après chaque action. */
+export function npcRoll(state: GameState): number {
+  const rng = new SeededRandom(
+    0x6e7472 + Math.imul(state.day, 7919) + Math.imul(state.clockTick(), 104_729) + Math.imul(state.idSequence(), 7919),
+  );
+  const value = rng.next();
+  state.advanceClock();
+  return value;
+}
+
+function requireNpcId(payload: NpcPayload): string {
+  const npcId = payload.npcId;
+  if (typeof npcId !== 'string' || npcId === '') {
+    throw new Error('Un identifiant de PNJ est requis.');
+  }
+  if (npcDefinitionById(npcId) === undefined) {
+    throw new Error(`PNJ inconnu « ${npcId} ».`);
+  }
+  return npcId;
+}
+
+function requireOutcome(payload: NpcPayload): 'denounce' | 'sabotage' | 'kill' {
+  const outcome = payload.outcome;
+  if (outcome !== 'denounce' && outcome !== 'sabotage' && outcome !== 'kill') {
+    throw new Error('Choisis une issue de break : dénoncer, saboter ou tuer.');
+  }
+  return outcome;
+}
+
+function requireInfiltrationAction(payload: NpcPayload): 'trap' | 'charm-guard' | 'open-gate' | 'delay-patrol' {
+  const action = payload.action;
+  if (action !== 'trap' && action !== 'charm-guard' && action !== 'open-gate' && action !== 'delay-patrol') {
+    throw new Error('Choisis une action d\u2019infiltration connue.');
+  }
+  return action;
+}
+
+function requireLustAct(payload: NpcPayload): string {
+  const act = payload.act;
+  if (typeof act !== 'string' || !(act in NTR_TUNING.convoitisePerAct)) {
+    throw new Error('Choisis un acte LUST connu.');
+  }
+  return act;
+}
+
+/** Crée l'esclave issue du geass : classe conservée, standing de faction perdu. */
+function createGeassedSlave(state: GameState, npcId: string, name: string): Slave {
+  const slave: Slave = {
+    id: state.nextId(),
+    dungeonId: state.dungeon.id,
+    roomId: null,
+    name,
+    charm: 55,
+    obedience: 70,
+    corruption: 40,
+    fatigue: 0,
+    job: 'idle',
+    assignedAt: null,
+    stats: { strength: 6, magic: 8, espionage: 6, craft: 6, diplomacy: 10, command: 4 },
+    charmed: true,
+    originNpcId: npcId,
+    bond: 'geass',
+    level: 1,
+    experience: 0,
+    physicalTraits: [],
+    kinks: [],
+    turnOffs: [],
+    skills: {},
+  };
+  state.dungeon.slaves.set(slave.id, slave);
+  const room = getAvailableSlaveRoom(state);
+  if (room !== undefined) {
+    state.services.assignment.assign(state.dungeon, slave.id, room.roomId);
+  }
+  return slave;
+}
+
+/** Coûts COH des beats : séduction 2, hypnose 3, infiltration 2, break 4. */
+const SEDUCE_COHERENCE_COST = 2;
+const SEDUCE_TETE_A_TETE_EXTRA = 1;
+const GIFT_GOLD_COST = 10n;
+const HYPNOTIZE_COHERENCE_COST = 3;
+const INFILTRATE_COHERENCE_COST = 2;
+const BREAK_COHERENCE_COST = 4;
+
+export function npcSeduceCommand(state: GameState, payload: NpcPayload) {
+  const npcId = requireNpcId(payload);
+  const gift = payload.gift === true;
+  const teteATete = payload.teteATete === true;
+  const chain = buildNpcChain(state);
+  const result = chain.seduce(npcId, {
+    heroCha: state.player.stats.diplomacy,
+    gift,
+    teteATete,
+    roll: npcRoll(state),
+  });
+  if (gift) {
+    if (state.dungeon.gold < GIFT_GOLD_COST) {
+      throw new Error(`Un cadeau coûte ${GIFT_GOLD_COST} or.`);
+    }
+    state.services.ledger.apply(state.dungeon, -GIFT_GOLD_COST, 'npc-gift');
+  }
+  sinSpendCoherence(state, SEDUCE_COHERENCE_COST + (teteATete ? SEDUCE_TETE_A_TETE_EXTRA : 0));
+  commitNpcChain(state, chain);
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state), line: result.line, success: result.success };
+}
+
+export function npcHypnotizeCommand(state: GameState, payload: NpcPayload) {
+  const npcId = requireNpcId(payload);
+  const chain = buildNpcChain(state);
+  const result = chain.hypnotize(npcId, {
+    heroMent: state.player.stats.magic,
+    tick: state.clockTick(),
+    roll: npcRoll(state),
+  });
+  sinSpendCoherence(state, HYPNOTIZE_COHERENCE_COST);
+  commitNpcChain(state, chain);
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state), line: result.line, success: result.success };
+}
+
+export function npcLustActCommand(state: GameState, payload: NpcPayload) {
+  const npcId = requireNpcId(payload);
+  const act = requireLustAct(payload);
+  const chain = buildNpcChain(state);
+  const result = chain.lustAct(npcId, { act, tick: state.clockTick(), roll: npcRoll(state) });
+  commitNpcChain(state, chain);
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state), line: result.line, convoitise: result.convoitise };
+}
+
+export function npcInfiltrateCommand(state: GameState, payload: NpcPayload) {
+  const npcId = requireNpcId(payload);
+  const action = requireInfiltrationAction(payload);
+  const chain = buildNpcChain(state);
+  const result = chain.infiltrate(npcId, { action, roll: npcRoll(state) });
+  sinSpendCoherence(state, INFILTRATE_COHERENCE_COST);
+  commitNpcChain(state, chain);
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state), line: result.line, infiltrated: result.infiltrated };
+}
+
+export function npcGeassCommand(state: GameState, payload: NpcPayload) {
+  const npcId = requireNpcId(payload);
+  const chain = buildNpcChain(state);
+  const npc = chain.entity(npcId);
+  const tuning = NTR_TUNING.geass;
+  const result = chain.geass(npcId, {
+    coherence: state.player.soul.coherence,
+    mana: state.player.mana,
+    roll: npcRoll(state),
+  });
+  sinSpendCoherence(state, tuning.coherenceCost);
+  state.player.mana -= tuning.manaCost;
+  commitNpcChain(state, chain);
+  const slave = createGeassedSlave(state, npc.id, npc.name);
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state), line: result.line, slaveId: slave.id };
+}
+
+export function npcPurifyCommand(state: GameState, payload: NpcPayload) {
+  const npcId = requireNpcId(payload);
+  const chain = buildNpcChain(state);
+  const result = chain.purify(npcId);
+  commitNpcChain(state, chain);
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state), purified: result.purified };
+}
+
+export function npcBreakCommand(state: GameState, payload: NpcPayload) {
+  const npcId = requireNpcId(payload);
+  const outcome = requireOutcome(payload);
+  const chain = buildNpcChain(state);
+  const result = chain.break(npcId, { outcome, roll: npcRoll(state) });
+  sinSpendCoherence(state, BREAK_COHERENCE_COST);
+  commitNpcChain(state, chain);
+  if (result.killed) {
+    state.dungeon.reputation = Math.max(0, state.dungeon.reputation - NTR_TUNING.break.killReputationPenalty);
+  }
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state), line: result.line };
+}
+
+export function npcRecruitDetteCommand(state: GameState, payload: NpcPayload) {
+  const npcId = requireNpcId(payload);
+  const chain = buildNpcChain(state);
+  const result = chain.recruitByDette(npcId);
+  commitNpcChain(state, chain);
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state), recruited: result.npcId };
+}
+
+/** Réglage « Vol de PNJ (NTR) » : coupe la chaîne, la remplace par la dette. */
+export function npcSettingCommand(state: GameState, payload: NpcPayload) {
+  const ntr = payload.ntr;
+  if (typeof ntr !== 'boolean') {
+    throw new Error('Le réglage NTR attend un booléen.');
+  }
+  if (ntr) {
+    delete state.storyFlags[NTR_DISABLED_FLAG];
+  } else {
+    state.storyFlags[NTR_DISABLED_FLAG] = true;
+  }
+  ensureNpcSnapshot(state);
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
+}

@@ -9,6 +9,7 @@ import { startNightRaid } from '../raid/start.js';
 import { resolveCityDay } from '../city/lifecycle.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { resolveSinDayEnd } from '../sins/engine.js';
+import { buildNpcChain, commitNpcChain } from '../npc/chain.js';
 
 function recoverDefenders(state: GameState) {
   const bathhouseRecovery = buildingLevel(state, 'bathhouse') * BATHHOUSE_FATIGUE_RECOVERY_PER_LEVEL;
@@ -163,6 +164,10 @@ export function resolveDaily(state: GameState) {
   resolveBuildings(state);
   resolveCityDay(state);
   resolveSinDayEnd(state);
+  // Vol de PNJ : décroissance d'attachement, repos de discrétion, reset des plafonds.
+  const npcChain = buildNpcChain(state);
+  npcChain.rollDay(state.day);
+  commitNpcChain(state, npcChain);
   state.player.mana = Math.min(10, state.player.mana + state.dayEvent.manaBonus);
   state.advanceClock();
   const active = startNightRaid(state);

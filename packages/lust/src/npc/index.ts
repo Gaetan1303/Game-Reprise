@@ -502,4 +502,3 @@ export class NpcBondChain {
 export { breakYandere };
 export type { BreakOutcome, BreakOptions, BreakResult };
 export type { NpcBeatKind, NpcSceneBeat };
-export type { NpcChainSnapshot };

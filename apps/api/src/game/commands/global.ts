@@ -76,6 +76,17 @@ import {
   sinUseOnaholeCommand,
 } from './sins.js';
 import { touchSinManualAction } from '../sins/engine.js';
+import {
+  npcBreakCommand,
+  npcGeassCommand,
+  npcHypnotizeCommand,
+  npcInfiltrateCommand,
+  npcLustActCommand,
+  npcPurifyCommand,
+  npcRecruitDetteCommand,
+  npcSeduceCommand,
+  npcSettingCommand,
+} from './npc.js';
 
 type RaidCommand = (
   state: GameState,
@@ -283,6 +294,15 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['sin-craft-mold', sinCraftMoldCommand],
   ['sin-craft-onahole', sinCraftOnaholeCommand],
   ['sin-use-onahole', sinUseOnaholeCommand],
+  ['npc-seduce', npcSeduceCommand],
+  ['npc-hypnotize', npcHypnotizeCommand],
+  ['npc-lust-act', npcLustActCommand],
+  ['npc-infiltrate', npcInfiltrateCommand],
+  ['npc-geass', npcGeassCommand],
+  ['npc-purify', npcPurifyCommand],
+  ['npc-break', npcBreakCommand],
+  ['npc-recruit-dette', npcRecruitDetteCommand],
+  ['npc-setting', npcSettingCommand],
   ['city-explore', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-resolve-event', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-infiltrate', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
