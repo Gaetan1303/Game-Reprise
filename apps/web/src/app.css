@@ -9,3 +9,13 @@
 @import url('./styles/profile-user.css');
 @import url('./styles/design-pages.css');
 @import url('./styles/encyclopedia.css');
+
+.ntr-panel { display: flex; flex-direction: column; gap: 0.75rem; }
+.ntr-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.ntr-card { display: flex; flex-direction: column; gap: 0.5rem; }
+.ntr-gauges { display: flex; flex-direction: column; gap: 0.25rem; }
+.ntr-meter { display: flex; flex-direction: column; gap: 0.1rem; }
+.ntr-meter-label { font-size: 0.75rem; color: var(--text-muted, #99a); }
+.ntr-meter progress { width: 100%; height: 0.5rem; }
+.ntr-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.ntr-action { font-size: 0.8rem; }

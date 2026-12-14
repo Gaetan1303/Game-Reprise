@@ -36,7 +36,129 @@ function cards(items, className = 'world-page-grid') {
   return grid;
 }
 
-export function renderWorldPage(view, town, dungeon) {
+const NPC_ACT_LABELS = {
+  oral: 'Bouche',
+  breast: 'Poitrine',
+  vaginal: 'Sexe',
+  anal: 'Derrière',
+  bondage: 'Entrave',
+  cum: 'Finition',
+};
+
+const NPC_BREAK_LABELS = {
+  denounce: 'Dénoncer (faction exposée)',
+  sabotage: 'Saboter (défenses −25 %)',
+  kill: 'Tuer l’ancien amant',
+};
+
+const NPC_ALLEGIANCE_LABELS = {
+  holder: 'Liée à son détenteur',
+  contested: 'Contestée',
+  hero: 'À toi (dette)',
+  geass: 'Volée par le Geass',
+};
+
+function ntrMeter(label, value, max = 100) {
+  const meter = createElement('div', 'ntr-meter');
+  meter.append(createElement('span', 'ntr-meter-label', `${label} · ${Math.max(0, Math.ceil(value))}/${max}`));
+  const progress = createElement('progress');
+  progress.max = max;
+  progress.value = Math.max(0, value);
+  progress.setAttribute('aria-label', label);
+  meter.append(progress);
+  return meter;
+}
+
+function ntrButton(deps, id, payload, label, enabled, why) {
+  const button = createElement('button', 'action-button ntr-action', label);
+  button.disabled = !enabled;
+  button.title = why || '';
+  button.addEventListener('click', () => { deps.runNpcAction(id, payload); });
+  return button;
+}
+
+function renderNtrCard(deps, npc, ntrEnabled) {
+  const card = createElement('article', 'world-page-card ntr-card');
+  card.append(
+    createElement('h3', undefined, npc.name),
+    createElement('small', 'muted', `${npc.stageLabel} · ${NPC_ALLEGIANCE_LABELS[npc.allegiance] ?? npc.allegiance}${npc.dead ? ' · morte' : ''}`),
+  );
+  const gauges = createElement('div', 'ntr-gauges');
+  gauges.append(
+    ntrMeter('Attachement', npc.attachment),
+    ntrMeter('Convoitise', npc.convoitise),
+    ntrMeter('Discrétion', npc.discretion),
+    ntrMeter('Suspicion', npc.suspicion),
+  );
+  card.append(gauges);
+  const actions = createElement('div', 'ntr-actions');
+  for (const action of npc.actions) {
+    if (action.id === 'seduce') {
+      actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId }, `Séduire (${action.chance === null ? '?' : `${action.chance} %`})`, action.enabled, action.why));
+      actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId, gift: true }, 'Cadeau (10 or)', action.enabled, action.why));
+      actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId, teteATete: true }, 'Tête-à-tête', action.enabled, action.why));
+    } else if (action.id === 'hypnotize') {
+      actions.append(ntrButton(deps, 'npc-hypnotize', { npcId: npc.npcId }, `Hypnotiser · 3 COH (${action.chance === null ? '?' : `${action.chance} %`})`, action.enabled, action.why));
+    } else if (action.id === 'lust-act') {
+      for (const [act, label] of Object.entries(NPC_ACT_LABELS)) {
+        actions.append(ntrButton(deps, 'npc-lust-act', { npcId: npc.npcId, act }, `Acte : ${label}`, action.enabled, action.why));
+      }
+    } else if (action.id === 'infiltrate') {
+      for (const [infiltrationAction, label] of Object.entries({ trap: 'Piège', 'charm-guard': 'Charmé le garde', 'delay-patrol': 'Retarder la patrouille', 'open-gate': 'Ouvrir la porte' })) {
+        actions.append(ntrButton(deps, 'npc-infiltrate', { npcId: npc.npcId, action: infiltrationAction }, `Infiltration : ${label} · 2 COH`, action.enabled, action.why));
+      }
+    } else if (action.id === 'geass') {
+      actions.append(ntrButton(deps, 'npc-geass', { npcId: npc.npcId }, `Geass · ${action.cost}`, action.enabled, action.why));
+    } else if (action.id === 'break') {
+      actions.append(ntrButton(deps, 'npc-break', { npcId: npc.npcId, outcome: 'denounce' }, NPC_BREAK_LABELS.denounce, action.enabled, action.why));
+      actions.append(ntrButton(deps, 'npc-break', { npcId: npc.npcId, outcome: 'sabotage' }, NPC_BREAK_LABELS.sabotage, action.enabled, action.why));
+      actions.append(ntrButton(deps, 'npc-break', { npcId: npc.npcId, outcome: 'kill' }, NPC_BREAK_LABELS.kill, action.enabled, action.why));
+    }
+  }
+  if (npc.geassed) {
+    actions.append(ntrButton(deps, 'npc-purify', { npcId: npc.npcId }, 'Purification de l’Église', true, 'Défait le geass sous 3 jours.'));
+  }
+  if (!ntrEnabled && npc.stealable) {
+    actions.append(ntrButton(deps, 'npc-recruit-dette', { npcId: npc.npcId }, 'Recruter par dette', true, ''));
+  }
+  if (npc.dead) {
+    actions.replaceChildren(createElement('p', 'muted', 'Elle est morte. Aucune action NTR.'));
+  }
+  card.append(actions);
+  return card;
+}
+
+function renderNtrPanel(dungeon, deps) {
+  const npcs = dungeon.npcs;
+  const section = createElement('div', 'ntr-panel');
+  const header = createElement('div', 'ntr-header');
+  header.append(createElement('p', undefined, npcs.ntrEnabled
+    ? 'Vol de PNJ actif : séduction, hypnose, infiltration, geass, break.'
+    : 'Vol de PNJ désactivé : le recrutement passe par la dette.'));
+  header.append(ntrButton(
+    deps,
+    'npc-setting',
+    { ntr: !npcs.ntrEnabled },
+    npcs.ntrEnabled ? 'Couper le vol de PNJ' : 'Activer le vol de PNJ',
+    true,
+    '',
+  ));
+  section.append(header);
+  if (!npcs.ntrEnabled) {
+    section.append(createElement('p', 'muted', 'Les quêtes et fiches restent intactes : la chaîne reprend où elle s’est arrêtée.'));
+  }
+  if (!npcs.envyGazeOwned) {
+    section.append(createElement('p', 'muted', 'Le talent « envy.trunk.gaze » (palier I d’Envie) ouvre le Geass.'));
+  }
+  const grid = createElement('div', 'world-page-grid');
+  for (const npc of npcs.npcs) {
+    grid.append(renderNtrCard(deps, npc, npcs.ntrEnabled));
+  }
+  section.append(grid);
+  return section;
+}
+
+export function renderWorldPage(view, town, dungeon, deps = {}) {
   const [title, subtitle] = PAGE_META[view];
   const section = createElement('section', `game-section world-page world-page-${view}`);
   section.append(createHeading(title, subtitle));
@@ -45,7 +167,7 @@ export function renderWorldPage(view, town, dungeon) {
   section.append(context);
   if (view === 'factions') section.append(cards(FACTIONS));
   else if (view === 'villages') section.append(cards(VILLAGES));
-  else if (view === 'npcs') section.append(cards(NPCS));
+  else if (view === 'npcs') section.append(dungeon.npcs ? renderNtrPanel(dungeon, deps) : cards(NPCS));
   else if (view === 'church') section.append(cards(CHURCH));
   else if (view === 'merchants') section.append(cards(MERCHANTS));
   else if (view === 'sewer') {
