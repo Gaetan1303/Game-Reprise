@@ -543,7 +543,7 @@ export const sinTalents: readonly SinTalentDef[] = [
   {
     id: 'envy.trunk.gaze',
     title: 'Regard jaloux',
-    description: 'Révèle 1/2/3 traits de la cible, dont un exploitable.',
+    description: 'Révèle 1/2/3 traits de la cible, dont un exploitable. Son rang 1 ouvre le Geass : le vol définitif d\'un PNJ.',
     sinId: 'envy',
     branchId: 'trunk',
     sinTier: 1,
@@ -552,7 +552,6 @@ export const sinTalents: readonly SinTalentDef[] = [
     maxRank: 3,
     effects: [{ axis: 'revealedTraits', values: [1, 2, 3] }],
     taintRequired: SIN_TIER_TAINT[1],
-    featureFlag: 'sin-mimicry',
   },
   {
     id: 'envy.copy.copy',
@@ -613,14 +612,14 @@ export const sinTalents: readonly SinTalentDef[] = [
   {
     id: 'envy.crown.usurper',
     title: 'Usurpateur',
-    description: 'Le Geass : vol définitif d’un PNJ (allegiance « geass », réversible sous 3 jours par purification de l’Église) ; une copie peut atteindre le palier 3 et survivre à la rencontre.',
+    description: 'Une copie peut atteindre le palier 3 et survivre à la rencontre.',
     sinId: 'envy',
     branchId: 'crown',
     sinTier: 4,
     kind: 'passive',
     contexts: ['C', 'S'],
     maxRank: 1,
-    effects: [{ axis: 'npcGeass', values: [1, 1, 1] }],
+    effects: [{ axis: 'copyMaxTier', values: [3, 3, 3] }],
     taintRequired: SIN_TIER_TAINT[4],
     featureFlag: SIN_QUEST_IV_FLAG,
   },

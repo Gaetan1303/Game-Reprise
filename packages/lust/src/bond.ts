@@ -74,8 +74,8 @@ export interface NpcRivalry {
 export interface NtrSettings {
   /** Réglage « Vol de PNJ (NTR) » : coupe la chaîne, la remplace par la dette. */
   ntrEnabled: boolean;
-  /** Couronnement Envie `envy.crown.usurper` possédé : son effet EST le geass. */
-  usurperOwned: boolean;
+  /** Nœud tronc palier I `envy.trunk.gaze` possédé : c'est lui qui ouvre le Geass. */
+  envyGazeOwned: boolean;
   /** Rang de `envy.mirror.infiltration` : bonus de discrétion (jamais un déblocage). */
   envyInfiltrationRank: number;
 }

@@ -100,7 +100,7 @@ export class NpcBondChain {
     this.#day = options.day ?? 1;
     this.#settings = {
       ntrEnabled: options.settings?.ntrEnabled ?? true,
-      usurperOwned: options.settings?.usurperOwned ?? false,
+      envyGazeOwned: options.settings?.envyGazeOwned ?? false,
       envyInfiltrationRank: options.settings?.envyInfiltrationRank ?? 0,
     };
     if (options.hero !== undefined) this.#hero = options.hero;
@@ -313,14 +313,14 @@ export class NpcBondChain {
         : !this.#everHypnotized.has(npc.id) ? 'Aucune emprise préalable.'
         : state.discretion <= 0 ? 'Discrétion épuisée jusqu’au repos du jour.' : '',
     }));
-    const geassEnabled = !dead && this.#settings.ntrEnabled && this.#settings.usurperOwned &&
+    const geassEnabled = !dead && this.#settings.ntrEnabled && this.#settings.envyGazeOwned &&
       state.convoitise >= NTR_TUNING.geass.convoitiseMin && canSteal(npc) && !state.geassed;
     views.push(this.#actionView('geass', 'Geass', base, {
       chance: null,
       cost: `${NTR_TUNING.geass.coherenceCost} COH + ${NTR_TUNING.geass.manaCost} mana`,
       enabled: geassEnabled,
       why: dead ? 'Elle est morte.'
-        : !this.#settings.usurperOwned ? 'Couronnement « envy.crown.usurper » requis.'
+        : !this.#settings.envyGazeOwned ? 'Talent « envy.trunk.gaze » (palier I d\'Envie) requis.'
         : state.convoitise < NTR_TUNING.geass.convoitiseMin ? 'Convoitise insuffisante.'
         : !canSteal(npc) ? 'PNJ non volable hors quête.'
         : state.geassed ? 'Geass déjà posé.' : '',
