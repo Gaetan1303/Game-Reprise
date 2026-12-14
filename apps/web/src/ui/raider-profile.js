@@ -157,6 +157,41 @@ function renderPouvoirsPanel(createElement, createDungeonAction, slave) {
   return list;
 }
 
+function renderLustPanel(createElement, createDungeonAction, slave) {
+  const panel = createElement('div', 'lust-room-panel');
+  const heading = createElement('div', 'lust-room-heading');
+  heading.append(
+    createElement('div', 'eyebrow', 'Commande LUST'),
+    createElement('strong', undefined, `${slave.lust ?? 0} / 100`),
+    createElement('small', 'muted', `État : ${slave.lustStage ?? 'calme'}`),
+  );
+  panel.append(heading);
+  const acts = createElement('div', 'lust-act-grid');
+  for (const act of slave.lustActs ?? []) {
+    const card = createElement('article', 'lust-act-card');
+    card.append(createElement('h5', undefined, act.title));
+    card.append(createElement('p', undefined, 'Acte LUST disponible pour cette résidente.'));
+    card.append(createDungeonAction(act.action));
+    acts.append(card);
+  }
+  if (acts.childElementCount === 0) acts.append(createElement('p', 'raider-panel-empty', 'Aucun acte LUST disponible pour cette résidente.'));
+  panel.append(acts);
+  if ((slave.scenes ?? []).length > 0) {
+    panel.append(createElement('h4', 'lust-scenes-title', 'Scènes de domination'));
+    const scenes = createElement('div', 'lust-scene-grid');
+    for (const scene of slave.scenes) {
+      const card = createElement('article', 'lust-scene-card');
+      if (scene.image) {
+        const image = createElement('img'); image.src = scene.image; image.alt = scene.title; card.append(image);
+      }
+      card.append(createElement('strong', undefined, scene.title), createElement('small', 'muted', scene.description ?? scene.tags?.join(' · ') ?? ''), createDungeonAction(scene.action));
+      scenes.append(card);
+    }
+    panel.append(scenes);
+  }
+  return panel;
+}
+
 function renderEquipmentPanel(createDungeonAction, slave) {
   const actions = slave.actions ?? [];
   const worn = (slave.equippedItems ?? []).map(item => ({
@@ -180,6 +215,7 @@ export function createRaiderProfileRenderer({ createElement, createDungeonAction
       ['Perso', renderPersoPanel(createElement, slave)],
       ['Stats', renderStatsPanel(createElement, createDungeonAction, slave)],
       ['Pouvoirs', renderPouvoirsPanel(createElement, createDungeonAction, slave)],
+      ['LUST', renderLustPanel(createElement, createDungeonAction, slave)],
       ['Équipement', renderEquipmentPanel(createDungeonAction, slave)],
     ], selections.get(slave.id)));
     const summary = createElement('aside', 'sheet-summary');

@@ -85,6 +85,11 @@ export function dungeonDto(state: GameState) {
                         makeDungeonAction('back-to-town', 'Back to Town', true, ''),
                         makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
                       ]
+                    : ['villages', 'church', 'merchants', 'factions', 'faction-war', 'npcs', 'sewer', 'world-map'].includes(state.activeView)
+                      ? [
+                          makeDungeonAction('back-to-town', 'Back to Town', true, ''),
+                          makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+                        ]
                     : [
                         ...(state.activeView === 'dungeon-manager' || state.activeView === 'slave-room-manager'
                           ? [makeDungeonAction('edit-layout', state.layoutEditing ? 'Finish Layout' : 'Edit Layout', true, '')]
@@ -103,6 +108,14 @@ export function dungeonDto(state: GameState) {
         makeDungeonAction('open-buildings', 'Buildings', true, ''),
         makeDungeonAction('open-amenities', 'Amenities', true, ''),
         makeDungeonAction('open-town', 'Town', true, ''),
+        makeDungeonAction('open-villages', 'Villages', true, ''),
+        makeDungeonAction('open-world-map', 'World Map', true, ''),
+        makeDungeonAction('open-factions', 'Factions', true, ''),
+        makeDungeonAction('open-church', 'Church', true, ''),
+        makeDungeonAction('open-merchants', 'Merchants', true, ''),
+        makeDungeonAction('open-faction-war', 'Faction War', true, ''),
+        makeDungeonAction('open-npcs', 'Characters', true, ''),
+        makeDungeonAction('open-sewer', 'Sewer', true, ''),
         makeDungeonAction('open-raid-diary', 'Raid Diary', true, ''),
       ];
   return {

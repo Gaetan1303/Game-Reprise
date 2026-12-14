@@ -23,6 +23,8 @@ import { createBuildingsView } from './pages/buildings.js';
 import { createAmenitiesView } from './pages/amenities.js';
 import { createResidentsView } from './pages/residents.js';
 import { renderSimplePage } from './pages/reference.js';
+import { renderWorldCodex } from './pages/world-codex.js';
+import { renderWorldPage } from './pages/world-pages.js';
 
 const roomSelection = { id: null };
 const {
@@ -98,7 +100,7 @@ const { renderGuildBoard } = createGuildView({
 const { renderTown, renderTownLocation } = createTownView({
   createActionButton,
   DUNGEON_ACTION_HANDLERS,
-  renderCityPanel, renderGuildBoard,
+  renderCityPanel, renderGuildBoard, renderWorldCodex,
 });
 const { renderBuildings } = createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const { renderAmenities, renderAmenityDetail } = createAmenitiesView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
@@ -122,6 +124,14 @@ function renderNavigation(actions, view) {
     buildings: 'open-buildings',
     town: 'open-town',
     'town-location': 'open-town',
+    villages: 'open-villages',
+    church: 'open-church',
+    merchants: 'open-merchants',
+    factions: 'open-factions',
+    'faction-war': 'open-faction-war',
+    npcs: 'open-npcs',
+    sewer: 'open-sewer',
+    'world-map': 'open-world-map',
     'raid-diary': 'open-raid-diary',
   };
   const links = createElement('div', 'primary-navigation-links');
@@ -165,9 +175,11 @@ function renderScreen(dungeon, data) {
     screen.append(renderRoomGrid(data.rooms, 'Slave Rooms', 'Accommodation and room management'));
     screen.append(renderSlaves(data.slaves));
   } else if (dungeon.view === 'town') {
-    screen.append(renderTown(data.town));
+    screen.append(renderTown(data.town, dungeon));
   } else if (dungeon.view === 'town-location') {
     screen.append(renderTownLocation(data.townLocation, data.town.city));
+  } else if (['villages', 'church', 'merchants', 'factions', 'faction-war', 'npcs', 'sewer', 'world-map'].includes(dungeon.view)) {
+    screen.append(renderWorldPage(dungeon.view, data.town, dungeon));
   } else if (dungeon.view === 'amenities') {
     screen.append(renderAmenities(data.amenities));
   } else if (dungeon.view === 'buildings') {
