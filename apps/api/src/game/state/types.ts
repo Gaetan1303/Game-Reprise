@@ -89,6 +89,18 @@ export interface MarketSlaveOffer {
   fatigue: number;
 }
 
+/** Connaissance Encyclopédie acquise par le joueur ; persistée avec la partie. */
+export interface EncyclopediaKnowledge {
+  /** Niveau de connaissance atteint par entrée (0 = inconnue). */
+  levels: Record<string, number>;
+  /** Jour de première découverte par entrée. */
+  firstSeenDay: Record<string, number>;
+  /** Lieux de la ville visités au moins une fois. */
+  visitedTownLocations: string[];
+  /** Dernières découvertes, plus récentes d'abord. */
+  recent: { id: string; day: number }[];
+}
+
 export interface GameState {
   dungeon: Dungeon;
   player: PlayerResources;
@@ -126,6 +138,8 @@ export interface GameState {
   raidEvents: Map<string, DomainEvent[]>;
   raidReports: Map<string, RaidReportDto>;
   city: CityState;
+  /** Savoir Encyclopédie du joueur ; absent des très vieilles sauvegardes. */
+  encyclopedia?: EncyclopediaKnowledge;
   services: GameServices;
   nextId(): string;
   idSequence(): number;

@@ -29,6 +29,7 @@ export function dungeonDto(state: GameState) {
     makeDungeonAction('open-amenities', 'Amenities', true, ''),
     makeDungeonAction('open-town', 'Town', true, ''),
     makeDungeonAction('open-guidebook', 'Guidebook', true, ''),
+    makeDungeonAction('open-encyclopedia', 'Encyclopedia', true, ''),
     makeDungeonAction('open-slave-packs', 'Slave Packs', true, ''),
     makeDungeonAction('save-load', 'Save / Load', true, ''),
     makeDungeonAction('end-day', 'End Day', true, ''),
@@ -117,6 +118,7 @@ export function dungeonDto(state: GameState) {
         makeDungeonAction('open-npcs', 'Characters', true, ''),
         makeDungeonAction('open-sewer', 'Sewer', true, ''),
         makeDungeonAction('open-raid-diary', 'Raid Diary', true, ''),
+        makeDungeonAction('open-encyclopedia', 'Encyclopedia', true, ''),
       ];
   return {
     id: state.dungeon.id,

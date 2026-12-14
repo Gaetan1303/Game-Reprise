@@ -191,6 +191,7 @@ export type GameView =
   | 'sewer'
   | 'world-map'
   | 'guidebook'
+  | 'encyclopedia'
   | 'slave-packs'
   | 'save-load'
   | 'quick-menu';
@@ -253,6 +254,7 @@ export type DungeonActionId =
   | 'open-sewer'
   | 'open-world-map'
   | 'open-guidebook'
+  | 'open-encyclopedia'
   | 'open-slave-packs'
   | 'save-load'
   | 'edit-layout'

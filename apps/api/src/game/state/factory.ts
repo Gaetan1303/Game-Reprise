@@ -221,6 +221,12 @@ export function createGameState(): GameState {
     raidEvents: new Map(),
     raidReports: new Map(),
     city: createCityState(1),
+    encyclopedia: {
+      levels: {},
+      firstSeenDay: {},
+      visitedTownLocations: [],
+      recent: [],
+    },
     services,
     nextId: ids.next,
     idSequence: () => sequence,

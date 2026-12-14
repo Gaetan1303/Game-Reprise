@@ -47,6 +47,12 @@ export interface SaveSnapshot {
   raidReports: Map<string, RaidReportDto>;
   pendingDemon?: DemonAlly | null;
   city?: CityState;
+  encyclopedia?: {
+    levels?: Record<string, unknown>;
+    firstSeenDay?: Record<string, unknown>;
+    visitedTownLocations?: unknown;
+    recent?: unknown;
+  };
   idSequence: number;
   clockTick: number;
 }

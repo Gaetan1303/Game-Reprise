@@ -32,3 +32,5 @@ export { getRaidReport } from './game/raid/reports.js';
 export { listRaidReports } from './game/raid/reports.js';
 export { actionIdFrom } from './game/state/rooms.js';
 export { contentRoomIds } from './game/state/rooms.js';
+export { syncEncyclopediaKnowledge, createEncyclopediaKnowledge } from './game/encyclopedia/knowledge.js';
+export { buildEncyclopediaDto as encyclopediaDto } from './game/encyclopedia/dto.js';
