@@ -285,7 +285,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         cards.append(card);
       }
       layout.append(cards, detail);
-      section.append(layout);
+      section.append(origin, layout);
       showOrigin(hero.originId ?? hero.soul.paths[0]?.id ?? '');
       return section;
     }
