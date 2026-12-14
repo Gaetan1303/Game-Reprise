@@ -87,8 +87,13 @@ describe('game state and room actions', () => {
     expect(listSlaveDtos(state).map((slave) => slave.name)).toEqual(['Mira', 'Sera']);
   });
 
-  it('starts a new campaign at the awakening before character creation', () => {
+  it('starts a new campaign at the main menu, then walks the awakening', () => {
     const state = createGameState();
+    expect(dungeonDto(state).onboardingStage).toBe('main-menu');
+    expect(dungeonDto(state).actions).toContainEqual(
+      expect.objectContaining({ id: 'begin-onboarding', label: 'Commencer l’aventure' }),
+    );
+    applyGlobalAction(state, 'begin-onboarding');
     expect(dungeonDto(state).onboardingStage).toBe('awakening');
     expect(dungeonDto(state).actions).toContainEqual(
       expect.objectContaining({ id: 'continue-onboarding', label: 'Commencer la création de votre identité' }),
@@ -103,9 +108,45 @@ describe('game state and room actions', () => {
     expect(state.setupComplete).toBe(false);
   });
 
+  it('reaches the dawn of the Marches after the first raid and opens day one through the destiny choice', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    expect(dungeonDto(state).onboardingStage).toBe('dawn');
+    expect(() => applyGlobalAction(state, 'set-difficulty', { difficulty: 'brutal' })).toThrow(
+      'La difficulté est déjà choisie pour cette partie.',
+    );
+
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    finishActiveRaid(state);
+    applyGlobalAction(state, 'return-to-dungeon');
+    expect(dungeonDto(state).onboardingStage).toBe('destiny');
+    expect(dungeonDto(state).lastRaidReport).not.toBeNull();
+    expect(dungeonDto(state).actions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: 'set-difficulty', enabled: true }),
+      ]),
+    );
+
+    applyGlobalAction(state, 'set-difficulty', { difficulty: 'brutal' });
+    expect(state.difficulty).toBe('brutal');
+    expect(dungeonDto(state).onboardingStage).toBe('day-one');
+    expect(dungeonDto(state).actions).toContainEqual(
+      expect.objectContaining({ id: 'skip-tutorial', label: 'Passer le tutoriel' }),
+    );
+
+    applyGlobalAction(state, 'skip-tutorial');
+    expect(dungeonDto(state).actions).not.toContainEqual(
+      expect.objectContaining({ id: 'skip-tutorial' }),
+    );
+    expect(dungeonDto(state).onboardingStage).toBe('day-one');
+  });
+
   it('starts by requiring a free trap and monster in two different rooms', () => {
     const state = createGameState();
     const rooms = listSlaveRoomDtos(state);
+    applyGlobalAction(state, 'begin-onboarding');
+    applyGlobalAction(state, 'continue-onboarding');
 
     expect(dungeonDto(state)).toMatchObject({
       name: 'Helliyard',
@@ -120,7 +161,7 @@ describe('game state and room actions', () => {
       view: 'starter-setup',
     });
     expect(dungeonDto(state).actions).toContainEqual(
-      expect.objectContaining({ id: 'continue-onboarding', enabled: true }),
+      expect.objectContaining({ id: 'commit-character', enabled: true }),
     );
     expect(dungeonDto(state).actions).toContainEqual(
       expect.objectContaining({

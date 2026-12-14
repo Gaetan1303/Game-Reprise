@@ -112,6 +112,10 @@ const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
     }
     state.activeRaid = null;
     state.activeView = 'main-menu';
+    // L'aube des Marches : bilan de la première nuit, puis choix de la difficulté.
+    if (state.onboardingStage === 'dawn') {
+      state.onboardingStage = 'destiny';
+    }
     return undefined;
   },
 });
@@ -121,6 +125,14 @@ export function applyGlobalAction(
   actionId: string,
   payload: Readonly<Record<string, unknown>> = {},
 ) {
+  if (actionId === 'begin-onboarding') {
+    if (state.setupComplete || state.onboardingStage !== 'main-menu') {
+      throw new Error('Cette étape du parcours n’est plus disponible.');
+    }
+    state.onboardingStage = 'awakening';
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  }
   if (actionId === 'continue-onboarding') {
     if (state.setupComplete || !['awakening', 'last-faithful'].includes(state.onboardingStage)) {
       throw new Error('Cette étape du parcours n’est plus disponible.');
@@ -179,10 +191,16 @@ export function applyGlobalAction(
   }
   if (actionId === 'set-difficulty') {
     const difficulty = payload.difficulty;
-    if (state.setupComplete || (difficulty !== 'casual' && difficulty !== 'normal' && difficulty !== 'brutal')) {
+    if (difficulty !== 'casual' && difficulty !== 'normal' && difficulty !== 'brutal') {
       throw new Error('Choose a valid difficulty before beginning the game.');
     }
+    if (state.setupComplete && state.onboardingStage !== 'destiny') {
+      throw new Error('La difficulté est déjà choisie pour cette partie.');
+    }
     state.difficulty = difficulty;
+    if (state.onboardingStage === 'destiny') {
+      state.onboardingStage = 'day-one';
+    }
     return { dungeon: dungeonDto(state) };
   }
   if (actionId === 'end-day') {
@@ -241,15 +259,19 @@ export function applyGlobalAction(
     if (state.setupComplete || !hasStarterDefenses(state)) {
       throw new Error('Choose one trap and one monster in different rooms first.');
     }
-    if (!soulSignatures.some(s => s.id === payload.signatureId)) {
+    if (payload.signatureId !== undefined && !soulSignatures.some(s => s.id === payload.signatureId)) {
       throw new Error('Signature inconnue.');
     }
     if (payload.name !== undefined || payload.classId !== undefined) {
       updateHero(state, payload);
     }
-    awaken(state.player.soul, payload.signatureId);
+    if (payload.signatureId !== undefined && state.player.soul.origin === null) {
+      awaken(state.player.soul, payload.signatureId);
+    }
     state.setupComplete = true;
     state.activeView = 'main-menu';
+    // La première nuit commence : la difficulté sera choisie à l'aube des Marches.
+    state.onboardingStage = 'dawn';
     if (!hasStoryFlag(state, TUTORIAL_SKIPPED_FLAG)) {
       setStoryFlag(state, 'PROLOGUE_STARTED');
       setNarrativeStep(state, PROLOGUE_FIRST_STEP);

@@ -35,11 +35,11 @@ const {
   dungeonActionHandlers: DUNGEON_ACTION_HANDLERS,
 } = createGameApi({
   getStartGamePayload: () => ({
-    name: globalThis.document.querySelector('#hero-name').value,
-    signatureId: globalThis.document.querySelector('#hero-signature').value,
+    name: globalThis.document.querySelector('#hero-name')?.value || undefined,
+    signatureId: globalThis.document.querySelector('#hero-signature')?.value || undefined,
   }),
   getCharacterCommitPayload: () => ({
-    name: globalThis.document.querySelector('#hero-name').value,
+    name: globalThis.document.querySelector('#hero-name')?.value || undefined,
     portraitId: globalThis.document.querySelector('#hero-portrait')?.value || undefined,
     appearance: {
       hair: globalThis.document.querySelector('#hero-hair')?.value,
@@ -97,7 +97,7 @@ const { createRoomCard, showRoomDialog, renderRoomGrid } = createRoomsView({ cre
 const { renderDashboard } = createDashboardView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
 const { renderHeroPage } = createHeroView({ createDungeonAction, post, showToast, refresh });
 const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, refresh });
-const { renderStarterSetup } = createStarterView({
+const { renderStarterSetup, renderDestinySlide } = createStarterView({
   createActionButton,
   ROOM_ACTION_HANDLERS,
   onOnboardingAction: async (actionId) => {
@@ -177,7 +177,7 @@ function renderScreen(dungeon, data) {
     roomSelection.id = null;
   }
   if (dungeon.view === 'starter-setup') {
-    screen.append(renderStarterSetup(data.floors, dungeon.hero, dungeon.onboardingStage));
+    screen.append(renderStarterSetup(data.floors, dungeon.hero, dungeon.onboardingStage, dungeon));
   } else if (dungeon.view === 'raid') {
     if (dungeon.raid === null) {
       throw new Error('The active raid view is missing its raid state.');
@@ -190,7 +190,11 @@ function renderScreen(dungeon, data) {
   } else if (dungeon.view === 'capture-resolution') {
     screen.append(renderCaptureResolution(dungeon.capturePending));
   } else if (dungeon.view === 'main-menu') {
-    screen.append(renderDashboard(dungeon));
+    if (dungeon.onboardingStage === 'destiny') {
+      screen.append(renderDestinySlide(dungeon, (payload) => runDungeonAction({ id: 'set-difficulty', payload })));
+    } else {
+      screen.append(renderDashboard(dungeon));
+    }
   } else if (dungeon.view === 'quick-menu') {
     screen.append(renderDashboard(dungeon, 'Quick Menu'));
   } else if (dungeon.view === 'hero') {

@@ -10,6 +10,7 @@ import { listBuildingDtos, listCraftRecipeDtos } from './workshop.js';
 import { narrativeStepDto } from '../systems/narrative.js';
 import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
 import { npcsDto } from '../npc/chain.js';
+import { hasStoryFlag } from '../systems/narrative.js';
 import { INITIAL_SURVIVOR_NPC_IDS } from '../systems/characterCatalog.js';
 
 export function dungeonDto(state: GameState) {
@@ -36,8 +37,20 @@ export function dungeonDto(state: GameState) {
     makeDungeonAction('save-load', 'Save / Load', true, ''),
     makeDungeonAction('end-day', 'End Day', true, ''),
   ];
+  const difficultyChoices = (['casual', 'normal', 'brutal'] as const).map((difficulty) =>
+    makeDungeonAction(
+      'set-difficulty',
+      `${difficulty[0]!.toUpperCase()}${difficulty.slice(1)}${state.difficulty === difficulty ? ' · Selected' : ''}`,
+      state.onboardingStage === 'destiny',
+      state.onboardingStage === 'destiny' ? '' : 'La difficulté sera choisie à l’aube des Marches.',
+      { difficulty },
+    ),
+  );
   const actions = !state.setupComplete
     ? [
+        ...(state.onboardingStage === 'main-menu'
+          ? [makeDungeonAction('begin-onboarding', 'Commencer l’aventure', true, '')]
+          : []),
         ...(state.onboardingStage === 'awakening'
           ? [makeDungeonAction('continue-onboarding', 'Commencer la création de votre identité', true, '')]
           : []),
@@ -53,15 +66,7 @@ export function dungeonDto(state: GameState) {
         ...(state.onboardingStage === 'last-faithful'
           ? [makeDungeonAction('continue-onboarding', 'Préparer la première nuit', true, '')]
           : []),
-        ...(['casual', 'normal', 'brutal'] as const).map((difficulty) =>
-          makeDungeonAction(
-            'set-difficulty',
-            `${difficulty[0]!.toUpperCase()}${difficulty.slice(1)}${state.difficulty === difficulty ? ' · Selected' : ''}`,
-            state.onboardingStage === 'first-night',
-            state.onboardingStage === 'first-night' ? '' : 'La difficulté sera choisie après le tutoriel.',
-            { difficulty },
-          ),
-        ),
+        ...difficultyChoices,
         ...(state.onboardingStage === 'first-night' ? [makeDungeonAction(
           'start-game',
           'Begin Game',
@@ -72,7 +77,16 @@ export function dungeonDto(state: GameState) {
     : state.activeRaid !== null && (!state.activeRaid.complete || state.activeView === 'raid-result')
       ? raidActions(state)
       : state.activeView === 'main-menu'
-        ? menuActions
+        ? state.onboardingStage === 'destiny'
+          ? difficultyChoices
+          : [
+              ...menuActions,
+              ...(state.onboardingStage === 'day-one' &&
+              !hasStoryFlag(state, 'PROLOGUE_DONE') &&
+              !hasStoryFlag(state, 'TUTORIAL_SKIPPED')
+                ? [makeDungeonAction('skip-tutorial', 'Passer le tutoriel', true, '')]
+                : []),
+            ]
         : state.activeView === 'quick-menu'
           ? [
               ...menuActions.slice(0, 4),
@@ -116,7 +130,9 @@ export function dungeonDto(state: GameState) {
                         makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
                         makeDungeonAction('end-day', 'End Day', true, ''),
                       ];
-  const navigation = !state.setupComplete || state.activeView === 'raid-result' || (state.activeRaid !== null && !state.activeRaid.complete)
+  const navigation = !state.setupComplete ||
+    state.onboardingStage === 'destiny' ||
+    state.activeView === 'raid-result' || (state.activeRaid !== null && !state.activeRaid.complete)
     ? []
     : [
         makeDungeonAction('main-menu', 'Main Menu', true, ''),
@@ -169,6 +185,8 @@ export function dungeonDto(state: GameState) {
     crafting: listCraftRecipeDtos(state),
     view: state.activeView,
     onboardingStage: state.onboardingStage,
+    lastRaidReport:
+      [...state.raidReports.values()].sort((a, b) => b.day - a.day)[0] ?? null,
     narrative:
       state.narrativeStepId === null
         ? null
