@@ -10,6 +10,7 @@ import { normalizeItemStock } from './saveValidator.js';
 import { materialsCap } from '../systems/materials.js';
 import { ensureCityState } from '../city/state.js';
 import { normalizeSinState } from '../sins/engine.js';
+import { normalizeNpcChainSnapshot } from '../../../../../packages/lust/src/index.js';
 import {
   syncEncyclopediaKnowledge,
   normalizeEncyclopediaKnowledge,
@@ -52,6 +53,7 @@ export function exportSave(state: GameState): string {
     pendingDemon: state.pendingDemon,
     city: state.city,
     encyclopedia: state.encyclopedia,
+    npcs: state.npcs,
     idSequence: state.idSequence(),
     clockTick: state.clockTick(),
   };
@@ -71,6 +73,8 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.player = normalizePlayer(snapshot.player);
   // Le registre des Péchés démarre vide sur les vieilles sauvegardes et se normalise sinon.
   state.player.sin = normalizeSinState(snapshot.player.sin, snapshot.day);
+  // La chaîne NTR démarre vide sur les vieilles sauvegardes et se normalise sinon.
+  state.npcs = normalizeNpcChainSnapshot(snapshot.npcs, snapshot.day);
   state.day = snapshot.day;
   state.reputationGoal = snapshot.reputationGoal;
   state.threat = snapshot.threat;

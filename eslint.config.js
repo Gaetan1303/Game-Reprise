@@ -31,7 +31,7 @@ export default tseslint.config(
           policies: [
             {
               from: { element: { type: 'api' } },
-              allow: { to: { element: { types: ['api', 'contracts', 'domain', 'sim', 'content'] } } },
+              allow: { to: { element: { types: ['api', 'contracts', 'domain', 'sim', 'content', 'lust'] } } },
             },
             {
               from: { element: { type: 'web' } },

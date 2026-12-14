@@ -28,7 +28,7 @@ export interface GeassResult {
 }
 
 /**
- * Geass (couronnement `envy.crown.usurper`) : le vol définitif.
+ * Geass (nœud tronc palier I `envy.trunk.gaze`) : le vol définitif.
  * Requiert le nœud, la convoitise au seuil du tuning, un PNJ volable et le
  * réglage NTR actif. Coût 6 COH + 2 Mana ; réversible par purification
  * de l'Église sous 3 jours seulement.
@@ -45,8 +45,8 @@ export function geass(
     throw new Error(`« ${npc.name} » est morte : aucune action NTR.`);
   }
   const tuning = NTR_TUNING.geass;
-  if (ctx.settings.usurperOwned !== true) {
-    throw new Error('Le couronnement « envy.crown.usurper » est requis pour le geass.');
+  if (ctx.settings.envyGazeOwned !== true) {
+    throw new Error('Le talent « envy.trunk.gaze » (palier I d\'Envie) est requis pour le geass.');
   }
   if (state.convoitise < tuning.convoitiseMin) {
     throw new Error(

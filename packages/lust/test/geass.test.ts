@@ -4,20 +4,20 @@ import { makeChain, ESSENTIALS } from './fixtures/npcs.js';
 const FULL = { coherence: 20, mana: 10, roll: 0 };
 
 describe('geass', () => {
-  it('refuse sans le couronnement envy.crown.usurper', () => {
+  it('refuse sans le talent envy.trunk.gaze (palier I d\'Envie)', () => {
     const chain = makeChain();
     chain.state('lys').convoitise = 100;
-    expect(() => chain.geass('lys', FULL)).toThrow(/usurper/);
+    expect(() => chain.geass('lys', FULL)).toThrow(/envy.trunk.gaze/);
   });
 
   it('refuse sans convoitise suffisante', () => {
-    const chain = makeChain({ settings: { usurperOwned: true } });
-    chain.state('lys').convoitise = 99;
+    const chain = makeChain({ settings: { envyGazeOwned: true } });
+    chain.state('lys').convoitise = 9;
     expect(() => chain.geass('lys', FULL)).toThrow(/convoitise/);
   });
 
   it('refuse les PNJ essentiels non volables hors quête', () => {
-    const chain = makeChain({ settings: { usurperOwned: true } });
+    const chain = makeChain({ settings: { envyGazeOwned: true } });
     for (const npc of ESSENTIALS) {
       chain.state(npc.id).convoitise = 100;
       expect(() => chain.geass(npc.id, FULL)).toThrow(/volable hors quête/);
@@ -26,7 +26,7 @@ describe('geass', () => {
   });
 
   it('vole définitivement un PNJ volable : allegiance geass, jour du vol, coûts 6 COH + 2 Mana', () => {
-    const chain = makeChain({ settings: { usurperOwned: true } });
+    const chain = makeChain({ settings: { envyGazeOwned: true } });
     chain.state('lys').convoitise = 100;
     const result = chain.geass('lys', FULL);
     expect(result.geassed).toBe(true);
@@ -39,7 +39,7 @@ describe('geass', () => {
   });
 
   it('refuse si les ressources de You sont insuffisantes', () => {
-    const chain = makeChain({ settings: { usurperOwned: true } });
+    const chain = makeChain({ settings: { envyGazeOwned: true } });
     chain.state('lys').convoitise = 100;
     expect(() => chain.geass('lys', { coherence: 5, mana: 10, roll: 0 })).toThrow(/cohérence/);
     expect(() => chain.geass('lys', { coherence: 20, mana: 1, roll: 0 })).toThrow(/mana/);
@@ -47,7 +47,7 @@ describe('geass', () => {
   });
 
   it('reste réversible par purification de l\u2019Église sous 3 jours, pas au-delà', () => {
-    const chain = makeChain({ settings: { usurperOwned: true } });
+    const chain = makeChain({ settings: { envyGazeOwned: true } });
     chain.state('lys').convoitise = 100;
     chain.geass('lys', FULL);
     chain.setDay(4); // 3 jours après le vol
@@ -56,7 +56,7 @@ describe('geass', () => {
     expect(chain.state('lys').geassed).toBe(false);
     expect(chain.state('lys').stolenAtDay).toBeNull();
 
-    const chainLate = makeChain({ settings: { usurperOwned: true }, day: 1 });
+    const chainLate = makeChain({ settings: { envyGazeOwned: true }, day: 1 });
     chainLate.state('lys').convoitise = 100;
     chainLate.geass('lys', FULL);
     chainLate.setDay(5);

@@ -67,6 +67,100 @@ export interface NpcBondDto {
   readonly breakOptions: readonly BreakOutcome[];
 }
 
+/**
+ * État persistable de la chaîne : la machine est reconstruite à chaque appel,
+ * cet instantané est la seule chose que l'appelant conserve (sauvegarde).
+ */
+export interface NpcChainSnapshot {
+  readonly day: number;
+  readonly tick: number;
+  readonly states: readonly NpcBondState[];
+  readonly metIds: readonly string[];
+  readonly everHypnotized: readonly string[];
+  readonly deadIds: readonly string[];
+  readonly rivalries: readonly NpcRivalry[];
+  /** Journal tronqué côté appelant : seuls les événements récents survivent. */
+  readonly journal: readonly NpcDomainEvent[];
+  readonly dailyAttachment: Readonly<Record<string, number>>;
+  readonly dailyConvoitise: Readonly<Record<string, number>>;
+  readonly visitedToday: readonly string[];
+}
+
+function clampHundred(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 0;
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+function optionalDay(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
+}
+
+/** Normalisation défensive d'un instantané restauré (sauvegarde ancienne ou corrompue). */
+export function normalizeNpcChainSnapshot(raw: unknown, day: number): NpcChainSnapshot {
+  const ALLEGIANCES: readonly string[] = ['holder', 'contested', 'hero', 'geass'];
+  const source = (raw !== null && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const statesRaw = Array.isArray(source.states) ? source.states : [];
+  const states = statesRaw
+    .filter((entry): entry is Record<string, unknown> => entry !== null && typeof entry === 'object')
+    .map((entry) => ({
+      npcId: typeof entry.npcId === 'string' ? entry.npcId : '',
+      attachment: clampHundred(entry.attachment),
+      convoitise: clampHundred(entry.convoitise),
+      allegiance: (ALLEGIANCES.includes(entry.allegiance as string) ? entry.allegiance : 'contested') as Allegiance,
+      holderId: typeof entry.holderId === 'string' ? entry.holderId : null,
+      hypnoUntilTick: optionalDay(entry.hypnoUntilTick) ?? 0,
+      infiltrated: entry.infiltrated === true,
+      discretion: clampHundred(entry.discretion ?? 100),
+      suspicion: clampHundred(entry.suspicion),
+      geassed: entry.geassed === true,
+      brokenAtDay: optionalDay(entry.brokenAtDay),
+      stolenAtDay: optionalDay(entry.stolenAtDay),
+    }))
+    .filter((entry) => entry.npcId !== '');
+  const stringList = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+  const counterRecord = (value: unknown): Record<string, number> => {
+    if (value === null || typeof value !== 'object') return {};
+    const entries = Object.entries(value as Record<string, unknown>)
+      .filter((entry): entry is [string, number] => typeof entry[0] === 'string' && typeof entry[1] === 'number' && Number.isFinite(entry[1]))
+      .map((entry) => [entry[0], Math.max(0, Math.floor(entry[1]))] as const);
+    return Object.fromEntries(entries);
+  };
+  const journalRaw = Array.isArray(source.journal) ? source.journal : [];
+  const journal = journalRaw
+    .filter((entry): entry is Record<string, unknown> => entry !== null && typeof entry === 'object')
+    .filter((entry) => typeof entry.type === 'string' && typeof entry.npcId === 'string')
+    .map((entry) => ({
+      type: entry.type as NpcDomainEvent['type'],
+      npcId: entry.npcId as string,
+      holderId: typeof entry.holderId === 'string' ? entry.holderId : null,
+      day: optionalDay(entry.day) ?? day,
+      delta: typeof entry.delta === 'number' && Number.isFinite(entry.delta) ? entry.delta : 0,
+    }));
+  return {
+    day: optionalDay(source.day) ?? day,
+    tick: optionalDay(source.tick) ?? 0,
+    states,
+    metIds: stringList(source.metIds),
+    everHypnotized: stringList(source.everHypnotized),
+    deadIds: stringList(source.deadIds),
+    rivalries: Array.isArray(source.rivalries)
+      ? source.rivalries
+          .filter((entry): entry is Record<string, unknown> => entry !== null && typeof entry === 'object')
+          .filter((entry) => typeof entry.holderId === 'string' && typeof entry.npcId === 'string')
+          .map((entry) => ({
+            holderId: entry.holderId as string,
+            npcId: entry.npcId as string,
+            sinceDay: optionalDay(entry.sinceDay) ?? day,
+          }))
+      : [],
+    journal,
+    dailyAttachment: counterRecord(source.dailyAttachment),
+    dailyConvoitise: counterRecord(source.dailyConvoitise),
+    visitedToday: stringList(source.visitedToday),
+  };
+}
+
 const STAGE_LABELS: Readonly<Record<BondStageId, string>> = Object.freeze({
   neutral: 'Neutre',
   curious: 'Curieuse',
@@ -100,7 +194,7 @@ export class NpcBondChain {
     this.#day = options.day ?? 1;
     this.#settings = {
       ntrEnabled: options.settings?.ntrEnabled ?? true,
-      usurperOwned: options.settings?.usurperOwned ?? false,
+      envyGazeOwned: options.settings?.envyGazeOwned ?? false,
       envyInfiltrationRank: options.settings?.envyInfiltrationRank ?? 0,
     };
     if (options.hero !== undefined) this.#hero = options.hero;
@@ -138,6 +232,10 @@ export class NpcBondChain {
 
   setDay(day: number): void {
     this.#day = day;
+  }
+
+  setTick(tick: number): void {
+    this.#tick = Math.max(0, tick);
   }
 
   advanceTick(steps = 1): void {
@@ -249,6 +347,42 @@ export class NpcBondChain {
     return { npcId: npc.id, allegiance: state.allegiance, tag: 'dette' };
   }
 
+  /** Instantané persistable de la chaîne (états clonés, compteurs quotidiens inclus). */
+  snapshot(): NpcChainSnapshot {
+    return {
+      day: this.#day,
+      tick: this.#tick,
+      states: [...this.#states.values()].map((entry) => ({ ...entry })),
+      metIds: [...this.#metIds],
+      everHypnotized: [...this.#everHypnotized],
+      deadIds: [...this.#deadIds],
+      rivalries: this.#rivalries.map((entry) => ({ ...entry })),
+      journal: this.#journal.map((entry) => ({ ...entry })),
+      dailyAttachment: Object.fromEntries(this.#dailyAttachment),
+      dailyConvoitise: Object.fromEntries(this.#dailyConvoitise),
+      visitedToday: [...this.#visitedToday],
+    };
+  }
+
+  /** Restaure un instantané : les PNJ inconnus sont ignorés explicitement. */
+  restore(snapshot: NpcChainSnapshot): void {
+    this.#day = snapshot.day;
+    this.#tick = snapshot.tick;
+    this.#journal = snapshot.journal.map((entry) => ({ ...entry }));
+    this.#metIds = new Set(snapshot.metIds);
+    this.#everHypnotized = new Set(snapshot.everHypnotized);
+    this.#deadIds = new Set(snapshot.deadIds);
+    this.#rivalries = snapshot.rivalries.map((entry) => ({ ...entry }));
+    this.#dailyAttachment = new Map(Object.entries(snapshot.dailyAttachment));
+    this.#dailyConvoitise = new Map(Object.entries(snapshot.dailyConvoitise));
+    this.#visitedToday = new Set(snapshot.visitedToday);
+    for (const entry of snapshot.states) {
+      if (this.#states.has(entry.npcId)) {
+        this.#states.set(entry.npcId, { ...entry });
+      }
+    }
+  }
+
   /** Payload de la fiche PNJ : quatre jauges, palier en clair, actions et `why`. */
   dto(npcId: string): NpcBondDto {
     const npc = this.entity(npcId);
@@ -313,14 +447,14 @@ export class NpcBondChain {
         : !this.#everHypnotized.has(npc.id) ? 'Aucune emprise préalable.'
         : state.discretion <= 0 ? 'Discrétion épuisée jusqu’au repos du jour.' : '',
     }));
-    const geassEnabled = !dead && this.#settings.ntrEnabled && this.#settings.usurperOwned &&
+    const geassEnabled = !dead && this.#settings.ntrEnabled && this.#settings.envyGazeOwned &&
       state.convoitise >= NTR_TUNING.geass.convoitiseMin && canSteal(npc) && !state.geassed;
     views.push(this.#actionView('geass', 'Geass', base, {
       chance: null,
       cost: `${NTR_TUNING.geass.coherenceCost} COH + ${NTR_TUNING.geass.manaCost} mana`,
       enabled: geassEnabled,
       why: dead ? 'Elle est morte.'
-        : !this.#settings.usurperOwned ? 'Couronnement « envy.crown.usurper » requis.'
+        : !this.#settings.envyGazeOwned ? 'Talent « envy.trunk.gaze » (palier I d\'Envie) requis.'
         : state.convoitise < NTR_TUNING.geass.convoitiseMin ? 'Convoitise insuffisante.'
         : !canSteal(npc) ? 'PNJ non volable hors quête.'
         : state.geassed ? 'Geass déjà posé.' : '',

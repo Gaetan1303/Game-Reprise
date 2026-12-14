@@ -156,6 +156,15 @@ export function createGameApi({ getStartGamePayload, setSelectedDungeonRoomId })
     'city-audience': (action) => postDungeonAction(action),
     'city-conquer': (action) => postDungeonAction(action),
     'city-govern': (action) => postDungeonAction(action),
+    'npc-seduce': (action) => postDungeonAction(action),
+    'npc-hypnotize': (action) => postDungeonAction(action),
+    'npc-lust-act': (action) => postDungeonAction(action),
+    'npc-infiltrate': (action) => postDungeonAction(action),
+    'npc-geass': (action) => postDungeonAction(action),
+    'npc-purify': (action) => postDungeonAction(action),
+    'npc-break': (action) => postDungeonAction(action),
+    'npc-recruit-dette': (action) => postDungeonAction(action),
+    'npc-setting': (action) => postDungeonAction(action),
   });
 
   return {

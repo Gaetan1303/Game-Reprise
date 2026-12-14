@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest';
+import { normalizeNpcChainSnapshot } from '../../../../../packages/lust/src/index.js';
+import { createGameState } from '../state/factory.js';
+import { ensureCityState } from '../city/state.js';
+import { exportSave, restoreSave } from '../persistence/save.js';
+import { grantTaint, learnSinTalent } from '../sins/engine.js';
+import {
+  npcBreakCommand,
+  npcGeassCommand,
+  npcInfiltrateCommand,
+  npcLustActCommand,
+  npcSeduceCommand,
+  npcSettingCommand,
+} from '../commands/npc.js';
+import { buildNpcChain, npcsDto } from './chain.js';
+
+function readyState() {
+  const state = createGameState();
+  state.setupComplete = true;
+  state.player.level = 6;
+  state.player.skillPoints = 10;
+  ensureCityState(state);
+  return state;
+}
+
+/** Ouvre le Geass : Souillure d'Envie au-dessus du palier I, talent appris et actif. */
+function unlockGaze(state: ReturnType<typeof createGameState>): void {
+  grantTaint(state, 'envy', 12, 'test:gaze-1');
+  state.day += 1;
+  grantTaint(state, 'envy', 12, 'test:gaze-2');
+  learnSinTalent(state, 'envy.trunk.gaze');
+}
+
+/** Pose l'état NTR persistant d'un PNJ (attachement, convoitise, emprise active). */
+function stageNpc(state: ReturnType<typeof createGameState>, npcId: string, patch: Record<string, unknown>): void {
+  const base = normalizeNpcChainSnapshot(state.npcs, state.day);
+  const states = base.states.filter((entry) => entry.npcId !== npcId);
+  states.push({
+    npcId,
+    attachment: 0,
+    convoitise: 0,
+    allegiance: 'contested',
+    holderId: null,
+    hypnoUntilTick: 0,
+    infiltrated: false,
+    discretion: 100,
+    suspicion: 0,
+    geassed: false,
+    brokenAtDay: null,
+    stolenAtDay: null,
+    ...patch,
+  });
+  state.npcs = { ...base, states, everHypnotized: ['neela'] };
+}
+
+describe('pont NTR api', () => {
+  it('refuse le geass sans envy.trunk.gaze et l\u2019autorise avec le talent actif', () => {
+    const state = readyState();
+    grantTaint(state, 'envy', 12, 'test:gaze-a');
+    state.day += 1;
+    grantTaint(state, 'envy', 12, 'test:gaze-b');
+    stageNpc(state, 'neela', { convoitise: 100 });
+    expect(() => npcGeassCommand(state, { npcId: 'neela' })).toThrow(/envy.trunk.gaze/);
+
+    unlockGaze(state);
+    expect(buildNpcChain(state).settings.envyGazeOwned).toBe(true);
+    state.player.mana = 5;
+    const geassed = npcGeassCommand(state, { npcId: 'neela' });
+    expect(geassed.slaveId).toBeTruthy();
+    expect(buildNpcChain(state).state('neela').allegiance).toBe('geass');
+  });
+
+  it('joue la chaîne complète : séduction, acte, infiltration, geass, esclave créée', () => {
+    const state = readyState();
+    unlockGaze(state);
+    const seduced = npcSeduceCommand(state, { npcId: 'neela', teteATete: true });
+    expect(typeof seduced.success).toBe('boolean');
+    expect(state.player.soul.coherence).toBeLessThan(100);
+
+    stageNpc(state, 'neela', { attachment: 80, convoitise: 9, hypnoUntilTick: Number.MAX_SAFE_INTEGER });
+    const act = npcLustActCommand(state, { npcId: 'neela', act: 'oral' });
+    expect(act.convoitise).toBeGreaterThan(0);
+
+    const infiltrated = npcInfiltrateCommand(state, { npcId: 'neela', action: 'trap' });
+    expect(infiltrated.infiltrated).toBe(true);
+    expect(buildNpcChain(state).dto('neela').suspicion).toBeGreaterThan(0);
+
+    state.player.mana = 5;
+    const geassed = npcGeassCommand(state, { npcId: 'neela' });
+    expect(geassed.slaveId).toBeTruthy();
+    const slave = state.dungeon.slaves.get(geassed.slaveId);
+    expect(slave?.originNpcId).toBe('neela');
+    expect(slave?.bond).toBe('geass');
+    expect(buildNpcChain(state).dto('neela').geassed).toBe(true);
+  });
+
+  it('réglage NTR coupé : la chaîne refuse et le DTO l\u2019expose', () => {
+    const state = readyState();
+    npcSettingCommand(state, { ntr: false });
+    expect(state.storyFlags['ntr-disabled']).toBe(true);
+    expect(npcsDto(state).ntrEnabled).toBe(false);
+    expect(() => npcSeduceCommand(state, { npcId: 'neela' })).toThrow(/désactivé/);
+  });
+
+  it('round-trip de sauvegarde : les liens NTR survivent', () => {
+    const state = readyState();
+    stageNpc(state, 'neela', { attachment: 42, convoitise: 17 });
+    const restored = restoreSave(state, exportSave(state));
+    expect(restored.npcs?.states.find((entry) => entry.npcId === 'neela')?.attachment).toBe(42);
+    expect(buildNpcChain(restored).dto('neela').attachment).toBe(42);
+  });
+
+  it('break yandere : refus sous 100/100, issue unique au seuil', () => {
+    const state = readyState();
+    expect(() => npcBreakCommand(state, { npcId: 'neela', outcome: 'kill' })).toThrow();
+    stageNpc(state, 'neela', { attachment: 100, convoitise: 100 });
+    const broken = npcBreakCommand(state, { npcId: 'neela', outcome: 'sabotage' });
+    expect(broken.line).toBeTruthy();
+    expect(buildNpcChain(state).state('neela').brokenAtDay).toBe(state.day);
+    expect(() => npcBreakCommand(state, { npcId: 'neela', outcome: 'kill' })).toThrow(/break/i);
+  });
+});

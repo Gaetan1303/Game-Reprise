@@ -182,7 +182,7 @@ function renderScreen(dungeon, data) {
   } else if (dungeon.view === 'town-location') {
     screen.append(renderTownLocation(data.townLocation, data.town.city));
   } else if (['villages', 'church', 'merchants', 'factions', 'faction-war', 'npcs', 'sewer', 'world-map'].includes(dungeon.view)) {
-    screen.append(renderWorldPage(dungeon.view, data.town, dungeon));
+    screen.append(renderWorldPage(dungeon.view, data.town, dungeon, { runNpcAction }));
   } else if (dungeon.view === 'amenities') {
     screen.append(renderAmenities(data.amenities));
   } else if (dungeon.view === 'buildings') {
@@ -237,6 +237,19 @@ function renderScreenActions(actions, view, hideDuringBattle = false) {
 
 function setText(selector, value) {
   globalThis.document.querySelector(selector).textContent = String(value ?? '—');
+}
+
+async function runNpcAction(id, payload = {}) {
+  const handler = DUNGEON_ACTION_HANDLERS[id];
+  if (handler === undefined) {
+    throw new Error(`No frontend handler is registered for action "${id}".`);
+  }
+  try {
+    await handler({ id, payload });
+    await refresh();
+  } catch (error) {
+    showToast(error.message, 'error');
+  }
 }
 
 async function refresh() {

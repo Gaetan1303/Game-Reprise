@@ -74,8 +74,8 @@ export interface NpcRivalry {
 export interface NtrSettings {
   /** Réglage « Vol de PNJ (NTR) » : coupe la chaîne, la remplace par la dette. */
   ntrEnabled: boolean;
-  /** Couronnement Envie `envy.crown.usurper` possédé : son effet EST le geass. */
-  usurperOwned: boolean;
+  /** Nœud tronc palier I `envy.trunk.gaze` possédé : c'est lui qui ouvre le Geass. */
+  envyGazeOwned: boolean;
   /** Rang de `envy.mirror.infiltration` : bonus de discrétion (jamais un déblocage). */
   envyInfiltrationRank: number;
 }
@@ -156,8 +156,8 @@ export const NTR_TUNING = Object.freeze({
     envyDiscountPerRank: [0, 10, 15, 20] as readonly number[],
   }),
   geass: Object.freeze({
-    /** Seuil de convoitise exigé par les tests obligatoires (le doc dit 10 : à arbitrer). */
-    convoitiseMin: 100,
+    /** Seuil de convoitise (Envie) du geass : arbitré à 10. */
+    convoitiseMin: 10,
     coherenceCost: 6,
     manaCost: 2,
     purificationDays: 3,

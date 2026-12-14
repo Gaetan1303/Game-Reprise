@@ -47,6 +47,8 @@ export interface SaveSnapshot {
   raidReports: Map<string, RaidReportDto>;
   pendingDemon?: DemonAlly | null;
   city?: CityState;
+  /** Instantané du vol de PNJ ; absent des très vieilles sauvegardes. */
+  npcs?: unknown;
   encyclopedia?: {
     levels?: Record<string, unknown>;
     firstSeenDay?: Record<string, unknown>;

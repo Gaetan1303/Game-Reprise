@@ -9,6 +9,7 @@ import { dungeonMaterials, materialsCap } from '../systems/materials.js';
 import { listBuildingDtos, listCraftRecipeDtos } from './workshop.js';
 import { narrativeStepDto } from '../systems/narrative.js';
 import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
+import { npcsDto } from '../npc/chain.js';
 
 export function dungeonDto(state: GameState) {
   const researchCost = RESEARCH_LEVEL_COSTS[state.researchLevel] ?? 0n;
@@ -157,6 +158,7 @@ export function dungeonDto(state: GameState) {
         : narrativeStepDto(PROLOGUE_STEPS[state.narrativeStepId]!),
     storyFlags: { ...state.storyFlags },
     storyClues: state.storyClues,
+    npcs: npcsDto(state),
     raid: state.activeRaid === null ? null : raidView(state),
     capturePending:
       state.activeRaid?.pendingCapture === null || state.activeRaid === null
