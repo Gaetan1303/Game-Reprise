@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { NTR_TUNING, type NpcEntity } from '../src/bond.js';
+import { makeChain, MIRI } from './fixtures/npcs.js';
+
+function prepare(chain: ReturnType<typeof makeChain>, npcId: string): void {
+  chain.state(npcId).attachment = 80;
+  chain.hypnotize(npcId, { heroMent: 10, tick: 0, roll: 0 });
+}
+
+/** Variante de Miri avec son détenteur en ville : suspicion +25. */
+const MIRI_HOLDERS_TOWN: NpcEntity = { ...MIRI, id: 'mira', name: 'Mira', holderPresent: true, essential: false };
+
+describe('infiltration', () => {
+  it('refuse sous 75 d\u2019attachement', () => {
+    const chain = makeChain();
+    chain.state('lys').attachment = 74;
+    chain.hypnotize('lys', { heroMent: 10, tick: 0, roll: 0 });
+    expect(() => chain.infiltrate('lys', { action: 'trap', roll: 0 }))
+      .toThrow(/75 d'attachement/);
+  });
+
+  it('refuse sans emprise préalable, même à 100 d\u2019attachement', () => {
+    const chain = makeChain();
+    chain.state('lys').attachment = 100;
+    expect(() => chain.infiltrate('lys', { action: 'trap', roll: 0 }))
+      .toThrow(/jamais subi d'emprise/);
+  });
+
+  it('coûte de la discrétion par action et monte la suspicion de 15', () => {
+    const chain = makeChain();
+    prepare(chain, 'lys');
+    const result = chain.infiltrate('lys', { action: 'trap', roll: 0 });
+    expect(result.discretionCost).toBe(10);
+    expect(result.discretion).toBe(90);
+    expect(result.suspicion).toBe(15);
+    expect(result.infiltrated).toBe(true);
+    expect(chain.state('lys').allegiance).toBe('contested');
+    expect(chain.journal.at(-1)?.type).toBe('NPC_INFILTRATED');
+  });
+
+  it('monte la suspicion de 25 quand le détenteur est en ville', () => {
+    const chain = makeChain();
+    chain.register(MIRI_HOLDERS_TOWN);
+    prepare(chain, 'mira');
+    const result = chain.infiltrate('mira', { action: 'trap', roll: 0 });
+    expect(result.suspicion).toBe(25);
+  });
+
+  it('à suspicion 100 : NPC_BLOWN, convoitise −20, infiltration annulée, rien d\u2019autre', () => {
+    const chain = makeChain();
+    prepare(chain, 'lys');
+    chain.state('lys').convoitise = 40;
+    chain.state('lys').suspicion = 95;
+    chain.journal.length = 0;
+    const blown = chain.infiltrate('lys', { action: 'trap', roll: 0 });
+    expect(blown.blown).toBe(true);
+    expect(blown.infiltrated).toBe(false);
+    expect(chain.state('lys').infiltrated).toBe(false);
+    expect(chain.state('lys').convoitise).toBe(20);
+    expect(chain.state('lys').suspicion).toBe(NTR_TUNING.infiltration.blownAt);
+    expect(chain.state('lys').attachment).toBe(80);
+    expect(chain.journal).toHaveLength(1);
+    expect(chain.journal[0]!.type).toBe('NPC_BLOWN');
+  });
+
+  it('bloque toute action à discrétion 0 jusqu\u2019au repos d\u2019un jour', () => {
+    const chain = makeChain();
+    prepare(chain, 'lys');
+    chain.state('lys').discretion = 0;
+    expect(() => chain.infiltrate('lys', { action: 'trap', roll: 0 })).toThrow(/Discrétion épuisée/);
+    chain.rollDay(2);
+    const result = chain.infiltrate('lys', { action: 'trap', roll: 0 });
+    expect(result.discretion).toBe(90);
+  });
+
+  it('applique le bonus du nœud envy.mirror.infiltration sans jamais débloquer quoi que ce soit', () => {
+    const chain = makeChain({ settings: { envyInfiltrationRank: 3 } });
+    prepare(chain, 'lys');
+    const result = chain.infiltrate('lys', { action: 'open-gate', roll: 0 });
+    expect(result.discretionCost).toBe(20); // 25 − 20 % (arrondi au-dessus)
+    const chainOver = makeChain({ settings: { envyInfiltrationRank: 9 } });
+    prepare(chainOver, 'lys');
+    expect(chainOver.infiltrate('lys', { action: 'open-gate', roll: 0 }).discretionCost).toBe(20);
+    const chainNoNode = makeChain({ settings: { envyInfiltrationRank: 0 } });
+    prepare(chainNoNode, 'lys');
+    expect(chainNoNode.infiltrate('lys', { action: 'open-gate', roll: 0 }).discretionCost).toBe(25);
+  });
+});
