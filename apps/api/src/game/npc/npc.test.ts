@@ -77,7 +77,7 @@ describe('pont NTR api', () => {
     expect(typeof seduced.success).toBe('boolean');
     expect(state.player.soul.coherence).toBeLessThan(100);
 
-    stageNpc(state, 'neela', { attachment: 80, convoitise: 99, hypnoUntilTick: Number.MAX_SAFE_INTEGER });
+    stageNpc(state, 'neela', { attachment: 80, convoitise: 9, hypnoUntilTick: Number.MAX_SAFE_INTEGER });
     const act = npcLustActCommand(state, { npcId: 'neela', act: 'oral' });
     expect(act.convoitise).toBeGreaterThan(0);
 

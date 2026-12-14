@@ -12,7 +12,7 @@ describe('geass', () => {
 
   it('refuse sans convoitise suffisante', () => {
     const chain = makeChain({ settings: { envyGazeOwned: true } });
-    chain.state('lys').convoitise = 99;
+    chain.state('lys').convoitise = 9;
     expect(() => chain.geass('lys', FULL)).toThrow(/convoitise/);
   });
 
