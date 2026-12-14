@@ -1,5 +1,5 @@
 import type { GameState, ActiveRaid } from '../state/types.js';
-import type { Slave } from '../../../../../packages/domain/src/models.js';
+import type { Slave, Character } from '../../../../../packages/domain/src/models.js';
 import {
   type RaiderSheetDef,
   raiderSheetFor,
@@ -15,11 +15,14 @@ export function createCapturedSlave(state: Pick<GameState, 'nextId' | 'dungeon' 
   }
   const profile = raiderProfiles.find((item) => item.id === active.raiderProfileId);
   const raider = active.raid.raider;
+  const slaveId = state.nextId();
+  const characterId = raider.id ? `raider-${raider.id}` : `raider-${slaveId}`;
   return {
-    id: state.nextId(),
+    id: slaveId,
     dungeonId: state.dungeon.id,
     roomId: null,
     name: raider.name ?? `Captured Raider ${active.raiderIndex + 1}`,
+    characterId,
     charm: 40,
     obedience: 30,
     corruption: 0,
@@ -42,5 +45,64 @@ export function createCapturedSlave(state: Pick<GameState, 'nextId' | 'dungeon' 
     kinks: [...sheet.kinks],
     turnOffs: [...sheet.turnOffs],
     skills: { ...sheet.skills },
+  };
+}
+
+export function createCapturedCharacter(state: Pick<GameState, 'dungeon'>, active: ActiveRaid, slave: Slave): Character {
+  const raider = active.raid.raider;
+  const profile = raiderProfiles.find((item) => item.id === active.raiderProfileId);
+  const originRaiderId = raider.id ?? active.pendingCapture?.id ?? slave.id;
+  const name = raider.name ?? slave.name;
+  const seed = [...originRaiderId].reduce((hash, char) => (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0, 2166136261);
+  return {
+    id: slave.characterId ?? `raider-${originRaiderId}`,
+    type: 'raider',
+    essential: false,
+    adult: true,
+    identity: {
+      name,
+      portrait: slave.portrait ?? profile?.image ?? '/images/icons/captured_icon.webp',
+      appearance: {
+        portrait: slave.portrait ?? profile?.image ?? '/images/icons/captured_icon.webp',
+        armor: profile?.title ?? active.raiderProfileId,
+        traits: [...(slave.physicalTraits ?? [])],
+      },
+    },
+    factionId: profile?.id ?? null,
+    affiliations: [active.raiderProfileId],
+    personality: {
+      temperament: 'determined',
+      traits: [...(raider.traits ?? [])],
+      qualities: [],
+      flaws: [],
+      fears: [],
+      ambitions: [],
+    },
+    beliefs: {
+      politics: [],
+      factions: {},
+      player: 'unknown',
+      freedom: 'unknown',
+      values: [],
+    },
+    preferences: {
+      liked: [...(slave.kinks ?? [])],
+      disliked: [...(slave.turnOffs ?? [])],
+      social: [],
+      relationships: [],
+      intimate: true,
+    },
+    relationships: [],
+    status: 'enslaved',
+    history: [
+      {
+        id: `capture-${originRaiderId}`,
+        day: state.dungeon.version,
+        type: 'capture',
+        description: 'Captured during a raid and retained by the dungeon.',
+      },
+    ],
+    seed,
+    originRaiderId,
   };
 }

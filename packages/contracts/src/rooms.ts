@@ -143,6 +143,28 @@ export interface CharacterSheetDto {
 
 export interface SlaveDto extends CharacterSheetDto {
   id: string;
+  characterId: string;
+  characterType: 'unique' | 'raider';
+  status: 'free' | 'resident' | 'employed' | 'recruited' | 'captured' | 'detained' | 'enslaved' | 'fleeing' | 'disappeared' | 'dead';
+  factionId: string | null;
+  affiliations: string[];
+  personality: {
+    temperament: string;
+    traits: string[];
+    qualities: string[];
+    flaws: string[];
+  };
+  beliefs: {
+    player: string;
+    freedom: string;
+    values: string[];
+  };
+  preferences: {
+    liked: string[];
+    disliked: string[];
+  };
+  relationshipCount: number;
+  historyCount: number;
   name: string;
   roomId: string | null;
   portrait: string | null;

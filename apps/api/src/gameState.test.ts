@@ -959,6 +959,20 @@ describe('character management', () => {
 });
 
 describe('raider and slave character sheets', () => {
+  it('centralizes unique residents and preserves them through save migration', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const mira = requireValue(listSlaveDtos(state).find((slave) => slave.name === 'Mira'));
+    expect(mira.characterId).toBe('unique-mira');
+    expect(mira.characterType).toBe('unique');
+    expect(mira.status).toBe('resident');
+
+    const restored = restoreSave(createGameState(), exportSave(state));
+    const restoredMira = requireValue(listSlaveDtos(restored).find((slave) => slave.name === 'Mira'));
+    expect(restoredMira.characterId).toBe('unique-mira');
+    expect(restored.dungeon.characters.get('unique-mira')?.identity.name).toBe('Mira');
+  });
+
   it('keeps the raider identity, sheet and progression when enslaving a capture', () => {
     const state = createGameState();
     startReadyGame(state);
@@ -985,6 +999,10 @@ describe('raider and slave character sheets', () => {
     expect(captured.experienceToNextLevel).toBe(captured.level * 100);
     expect(captured.scenes).toHaveLength(7);
     expect(captured.scenes.every((scene) => scene.action.id === 'hold-scene')).toBe(true);
+    expect(captured.characterType).toBe('raider');
+    expect(captured.status).toBe('enslaved');
+    expect(captured.characterId).toBe(`raider-${capturedRaiderId}`);
+    expect(state.dungeon.characters.get(captured.characterId)?.originRaiderId).toBe(capturedRaiderId);
   });
 
   it('marks a slave as charmed when the capture was caused by lust', () => {

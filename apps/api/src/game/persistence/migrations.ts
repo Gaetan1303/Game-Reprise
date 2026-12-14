@@ -8,7 +8,7 @@ import {
   resolveTalentId,
   skillById,
 } from '../../../../../packages/content/src/index.js';
-import type { Slave } from '../../../../../packages/domain/src/models.js';
+import type { Slave, Character } from '../../../../../packages/domain/src/models.js';
 import type { PlayerResources } from '../state/types.js';
 import { isManagedPortraitUrl, isCustomPortraitDataUrl } from '../state/portraits.js';
 import { normalizePrimaryStats, normalizeAffinities } from '../../../../../packages/domain/src/stats.js';
@@ -52,6 +52,23 @@ export function normalizeSlave(slave: Slave): Slave {
     physicalTraits: normalizeSlavePreferences(slave.physicalTraits),
     kinks: normalizeSlavePreferences(slave.kinks),
     turnOffs: normalizeSlavePreferences(slave.turnOffs),
+  };
+}
+
+export function normalizeCharacter(character: Character): Character {
+  const candidateStatus = [
+    'free', 'resident', 'employed', 'recruited', 'captured', 'detained',
+    'enslaved', 'fleeing', 'disappeared', 'dead',
+  ].includes(character.status) ? character.status : 'enslaved';
+  const status = candidateStatus as Character['status'];
+  return {
+    ...character,
+    adult: character.adult !== false,
+    essential: character.essential === true,
+    status,
+    affiliations: normalizeSlavePreferences(character.affiliations),
+    relationships: Array.isArray(character.relationships) ? character.relationships : [],
+    history: Array.isArray(character.history) ? character.history : [],
   };
 }
 

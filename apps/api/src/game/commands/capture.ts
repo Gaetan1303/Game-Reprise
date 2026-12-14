@@ -2,7 +2,7 @@ import { raiderActImage } from '../raid/images.js';
 import { MASTER_DOMINATION_ACTS } from '../raid/dominationActs.js';
 import type { GameState } from '../state/types.js';
 import { heroCaptureExperienceBonusPercent, addPlayerExperience } from '../systems/hero.js';
-import { createCapturedSlave } from '../raid/captives.js';
+import { createCapturedCharacter, createCapturedSlave } from '../raid/captives.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
 import type { RaidDefeatedRaiderDto } from '../../../../../packages/contracts/src/rooms.js';
 import { DEFEAT_IMAGE } from '../state/definitions.js';
@@ -36,6 +36,8 @@ export function resolveCapture(state: GameState, choice: unknown) {
   if (choice === 'enslave') {
     const slave = createCapturedSlave(state, active);
     state.dungeon.slaves.set(slave.id, slave);
+    const character = createCapturedCharacter(state, active, slave);
+    state.dungeon.characters.set(character.id, character);
     const room = getAvailableSlaveRoom(state);
     if (room !== undefined) {
       state.services.assignment.assign(state.dungeon, slave.id, room.roomId);

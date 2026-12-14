@@ -57,6 +57,8 @@ export interface Slave {
   dungeonId: string;
   roomId: string | null;
   name: string;
+  /** Stable link to the central character registry. */
+  characterId?: string;
   charm: number;
   obedience: number;
   corruption: number;
@@ -90,6 +92,100 @@ export interface Slave {
   equipment?: string[];
 }
 
+export type CharacterType = 'unique' | 'raider';
+
+export type CharacterStatus =
+  | 'free'
+  | 'resident'
+  | 'employed'
+  | 'recruited'
+  | 'captured'
+  | 'detained'
+  | 'enslaved'
+  | 'fleeing'
+  | 'disappeared'
+  | 'dead';
+
+export interface CharacterAppearance {
+  portrait: string;
+  hair?: string;
+  build?: string;
+  armor?: string;
+  traits: string[];
+}
+
+export interface CharacterPersonality {
+  temperament: string;
+  traits: string[];
+  qualities: string[];
+  flaws: string[];
+  fears: string[];
+  ambitions: string[];
+}
+
+export interface CharacterBeliefs {
+  politics: string[];
+  factions: Record<string, string>;
+  player: string;
+  freedom: string;
+  values: string[];
+}
+
+export interface CharacterPreferences {
+  liked: string[];
+  disliked: string[];
+  social: string[];
+  relationships: string[];
+  intimate: boolean;
+}
+
+export interface CharacterRelationship {
+  targetId: string;
+  type:
+    | 'friend'
+    | 'rival'
+    | 'loyal'
+    | 'kin'
+    | 'romantic'
+    | 'spouse'
+    | 'debt'
+    | 'oath'
+    | 'professional'
+    | 'master';
+  strength: number;
+  description?: string;
+}
+
+export interface CharacterEvent {
+  id: string;
+  day: number;
+  type: 'encounter' | 'capture' | 'release' | 'recruit' | 'betrayal' | 'marriage' | 'death' | 'disappearance' | 'other';
+  description: string;
+}
+
+export interface Character {
+  id: string;
+  type: CharacterType;
+  essential: boolean;
+  adult: boolean;
+  identity: {
+    name: string;
+    portrait: string;
+    appearance: CharacterAppearance;
+  };
+  factionId: string | null;
+  affiliations: string[];
+  personality: CharacterPersonality;
+  beliefs: CharacterBeliefs;
+  preferences: CharacterPreferences;
+  relationships: CharacterRelationship[];
+  status: CharacterStatus;
+  history: CharacterEvent[];
+  /** Only raiders use this value to reproduce a stable instance. */
+  seed?: number;
+  originRaiderId?: string;
+}
+
 export interface LedgerEntry {
   id: string;
   dungeonId: string;
@@ -108,6 +204,8 @@ export interface Dungeon {
   version: number;
   rooms: Map<string, Room>;
   slaves: Map<string, Slave>;
+  /** Central registry for every known unique character and every created raider instance. */
+  characters: Map<string, Character>;
   upgrades: Map<string, RoomTier>;
   ledger: LedgerEntry[];
 }
@@ -167,6 +265,7 @@ export function createDungeon(
   initialGold: bigint,
   rooms: readonly Room[],
   slaves: readonly Slave[] = [],
+  characters: readonly Character[] = [],
 ): Dungeon {
   if (initialGold < 0n) {
     throw new RangeError('Initial gold cannot be negative');
@@ -174,7 +273,12 @@ export function createDungeon(
 
   const dungeonRooms = new Map(rooms.map((room) => [room.id, room]));
   const dungeonSlaves = new Map(slaves.map((slave) => [slave.id, slave]));
-  if (dungeonRooms.size !== rooms.length || dungeonSlaves.size !== slaves.length) {
+  const dungeonCharacters = new Map(characters.map((character) => [character.id, character]));
+  if (
+    dungeonRooms.size !== rooms.length ||
+    dungeonSlaves.size !== slaves.length ||
+    dungeonCharacters.size !== characters.length
+  ) {
     throw new Error('Entity identifiers must be unique within a dungeon');
   }
 
@@ -186,6 +290,7 @@ export function createDungeon(
     version: 1,
     rooms: dungeonRooms,
     slaves: dungeonSlaves,
+    characters: dungeonCharacters,
     upgrades: new Map(),
     ledger: [
       {

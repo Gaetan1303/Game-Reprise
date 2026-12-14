@@ -1,5 +1,5 @@
 import { newSoul } from '../soul/architecture.js';
-import { type Room, type Slave, createDungeon } from '../../../../../packages/domain/src/models.js';
+import { type Room, type Slave, type Character, createDungeon } from '../../../../../packages/domain/src/models.js';
 import { createCityState } from '../../../../../packages/domain/src/city.js';
 import type { GameState, RoomSlot, DungeonFloorSlot, GameServices } from './types.js';
 import {
@@ -77,6 +77,7 @@ export function createGameState(): GameState {
       dungeonId,
       roomId: null,
       name: 'Mira',
+      characterId: 'unique-mira',
       charm: 62,
       obedience: 71,
       corruption: 18,
@@ -99,6 +100,7 @@ export function createGameState(): GameState {
       dungeonId,
       roomId: null,
       name: 'Sera',
+      characterId: 'unique-sera',
       charm: 48,
       obedience: 64,
       corruption: 12,
@@ -117,7 +119,61 @@ export function createGameState(): GameState {
       skills: { 'soothing-touch': 1 },
     },
   ];
-  const dungeon = createDungeon(dungeonId, 'Helliyard', 1_000n, roomEntities, slaves);
+  const characters: Character[] = [
+    {
+      id: 'unique-mira',
+      type: 'unique',
+      essential: false,
+      adult: true,
+      identity: {
+        name: 'Mira',
+        portrait: '/images/classes/dancer/calm/0_00001_.png',
+        appearance: { portrait: '/images/classes/dancer/calm/0_00001_.png', traits: ['velvet-voice', 'lithe-frame'] },
+      },
+      factionId: null,
+      affiliations: [],
+      personality: {
+        temperament: 'expressive',
+        traits: ['playful', 'observant'],
+        qualities: ['charismatic'],
+        flaws: ['impulsive'],
+        fears: ['losing her freedom'],
+        ambitions: ['choose her own patron'],
+      },
+      beliefs: { politics: ['values personal freedom'], factions: {}, player: 'cautiously curious', freedom: 'high', values: ['autonomy', 'art'] },
+      preferences: { liked: ['praise', 'teasing'], disliked: ['humiliation'], social: ['warm and expressive'], relationships: ['consent and trust'], intimate: true },
+      relationships: [],
+      status: 'resident',
+      history: [{ id: 'mira-arrival', day: 1, type: 'encounter', description: 'Known resident of the dungeon.' }],
+    },
+    {
+      id: 'unique-sera',
+      type: 'unique',
+      essential: false,
+      adult: true,
+      identity: {
+        name: 'Sera',
+        portrait: '/images/classes/priestess/calm/0_00001_.png',
+        appearance: { portrait: '/images/classes/priestess/calm/0_00001_.png', traits: ['alabaster-skin'] },
+      },
+      factionId: null,
+      affiliations: [],
+      personality: {
+        temperament: 'measured',
+        traits: ['devout', 'empathetic'],
+        qualities: ['patient'],
+        flaws: ['guilt-prone'],
+        fears: ['forced to abandon her vows'],
+        ambitions: ['preserve life'],
+      },
+      beliefs: { politics: ['faith must remain voluntary'], factions: {}, player: 'guarded', freedom: 'high', values: ['mercy', 'vows'] },
+      preferences: { liked: ['ritual'], disliked: ['filth'], social: ['private and thoughtful'], relationships: ['mutual respect'], intimate: true },
+      relationships: [],
+      status: 'resident',
+      history: [{ id: 'sera-arrival', day: 1, type: 'encounter', description: 'Known resident of the dungeon.' }],
+    },
+  ];
+  const dungeon = createDungeon(dungeonId, 'Helliyard', 1_000n, roomEntities, slaves, characters);
   // Stock de départ : de quoi construire l'atelier et amorcer la boucle de craft.
   dungeon.materials = 20;
   for (const room of dungeon.rooms.values()) {

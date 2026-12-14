@@ -127,6 +127,7 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     isInteger(dungeon.version) &&
     dungeon.rooms instanceof Map &&
     dungeon.slaves instanceof Map &&
+    (dungeon.characters === undefined || dungeon.characters instanceof Map) &&
     dungeon.upgrades instanceof Map &&
     isLedger(dungeon.ledger);
   const validPlayer =

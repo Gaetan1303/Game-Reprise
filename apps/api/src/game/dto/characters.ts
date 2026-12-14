@@ -51,8 +51,33 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       const postedRoom = slave.roomId === null ? undefined : state.dungeon.rooms.get(slave.roomId);
       const postedInFloor = postedRoom !== undefined && postedRoom.kind !== 'slave_room';
       const managementLocked = state.activeRaid !== null && !state.activeRaid.complete;
+      const character = slave.characterId
+        ? state.dungeon.characters.get(slave.characterId)
+        : undefined;
       return {
       id: slave.id,
+      characterId: character?.id ?? slave.characterId ?? slave.id,
+      characterType: character?.type ?? (slave.originRaiderId ? 'raider' : 'unique'),
+      status: character?.status ?? (slave.originRaiderId ? 'enslaved' : 'resident'),
+      factionId: character?.factionId ?? null,
+      affiliations: [...(character?.affiliations ?? [])],
+      personality: {
+        temperament: character?.personality.temperament ?? 'unknown',
+        traits: [...(character?.personality.traits ?? [])],
+        qualities: [...(character?.personality.qualities ?? [])],
+        flaws: [...(character?.personality.flaws ?? [])],
+      },
+      beliefs: {
+        player: character?.beliefs.player ?? 'unknown',
+        freedom: character?.beliefs.freedom ?? 'unknown',
+        values: [...(character?.beliefs.values ?? [])],
+      },
+      preferences: {
+        liked: [...(character?.preferences.liked ?? [])],
+        disliked: [...(character?.preferences.disliked ?? [])],
+      },
+      relationshipCount: character?.relationships.length ?? 0,
+      historyCount: character?.history.length ?? 0,
       name: slave.name,
       roomId: slave.roomId,
       portrait: residentPortrait(slave.portrait, slaveLustStage(slave).stage),
