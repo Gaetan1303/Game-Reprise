@@ -66,6 +66,10 @@ export interface Slave {
   stats: Record<string, number>;
   charmed?: boolean;
   originRaiderId?: string;
+  /** Vol de PNJ : id du PNJ d'origine quand l'esclave vient d'un geass. */
+  originNpcId?: string;
+  /** Type du lien posé au vol (ex. « geass »). */
+  bond?: string;
   portrait?: string | null;
   archetypeId?: string;
   level?: number;

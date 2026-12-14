@@ -16,3 +16,4 @@ export * from './items.js';
 export * from './crafting.js';
 export * from './encyclopedia.js';
 export * from './city/index.js';
+export * from './npcs.js';
