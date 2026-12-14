@@ -12,7 +12,8 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
       ...options,
       headers: { 'Content-Type': 'application/json', ...options.headers },
     });
-    const result = await response.json();
+    const raw = await response.text();
+    const result = raw.trim() === '' ? {} : JSON.parse(raw);
     if (!response.ok) {
       throw new Error(result.error ?? `Request failed with ${response.status}`);
     }
@@ -130,6 +131,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'back-to-town': (action) => postDungeonAction(action),
     'enter-town-location': (action) => postDungeonAction(action),
     'purchase-market-slave': (action) => postDungeonAction(action),
+    'sell-slave': (action) => postDungeonAction(action),
     'assign-slave-job': (action) => postDungeonAction(action),
     'assign-slave-task': (action) => postDungeonAction(action),
     'give-slave-item': (action) => postDungeonAction(action),
@@ -165,6 +167,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'city-audience': (action) => postDungeonAction(action),
     'city-conquer': (action) => postDungeonAction(action),
     'city-govern': (action) => postDungeonAction(action),
+    'sin-learn': (action) => postDungeonAction(action),
     'npc-seduce': (action) => postDungeonAction(action),
     'npc-hypnotize': (action) => postDungeonAction(action),
     'npc-lust-act': (action) => postDungeonAction(action),

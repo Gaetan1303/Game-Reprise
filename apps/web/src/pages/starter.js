@@ -566,6 +566,12 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         'Votre créature et votre piège sont prêts. Choisissez une difficulté et commencez la partie.',
       ));
     }
+    if (selectedByKind.has('monster') && selectedByKind.has('trap')) {
+      const start = createElement('button', 'primary-button setup-start-button', 'Commencer la partie');
+      start.type = 'button';
+      start.addEventListener('click', () => onOnboardingAction?.('start-game'));
+      section.append(start);
+    }
     return section;
   }
 

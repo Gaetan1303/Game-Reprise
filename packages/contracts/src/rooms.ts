@@ -300,6 +300,7 @@ export type DungeonActionId =
   | 'back-to-town'
   | 'enter-town-location'
   | 'purchase-market-slave'
+  | 'sell-slave'
   | 'assign-slave-job'
   | 'assign-slave-task'
   | 'give-slave-item'

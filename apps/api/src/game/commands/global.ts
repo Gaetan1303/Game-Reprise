@@ -40,7 +40,7 @@ import {
   mainMenuCommand,
   quickMenuCommand,
 } from './navigation.js';
-import { purchaseMarketSlaveCommand, purchaseSpellCommand, purchaseTreasureCommand } from './market.js';
+import { purchaseMarketSlaveCommand, sellSlaveCommand, purchaseSpellCommand, purchaseTreasureCommand } from './market.js';
 import {
   togglePreparedSpellCommand,
   allocateStatCommand,
@@ -117,7 +117,7 @@ const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
     if (state.onboardingStage === 'dawn') {
       state.onboardingStage = 'destiny';
     }
-    return undefined;
+    return { dungeon: dungeonDto(state) };
   },
 });
 
@@ -337,6 +337,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['enter-town-location', enterTownLocationCommand],
   ['back-to-town', backToTownCommand],
   ['purchase-market-slave', purchaseMarketSlaveCommand],
+  ['sell-slave', sellSlaveCommand],
   ['purchase-spell', purchaseSpellCommand],
   ['purchase-treasure', purchaseTreasureCommand],
   ['toggle-prepared-spell', togglePreparedSpellCommand],

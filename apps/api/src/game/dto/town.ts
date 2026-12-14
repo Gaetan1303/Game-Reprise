@@ -8,6 +8,7 @@ import { cityDto } from '../city/dto.js';
 import { makeDungeonAction } from './actions.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
 import { MANA_PHIAL_COST, SPELL_COSTS, spellDescription } from '../state/definitions.js';
+import { slaveSalePrice } from '../commands/market.js';
 import { spells } from '../../../../../packages/content/src/index.js';
 
 const TOWN_LOCATIONS = [  {
@@ -111,6 +112,24 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
         ),
       };
     });
+    offers.push(...[...state.dungeon.slaves.values()].map((slave) => {
+      const price = slaveSalePrice(slave);
+      const character = slave.characterId === undefined ? undefined : state.dungeon.characters.get(slave.characterId);
+      const essential = character?.essential === true;
+      return {
+        id: `sell-${slave.id}`,
+        title: slave.name,
+        description: `Reprise · Charme ${slave.charm} · Obéissance ${slave.obedience} · Corruption ${slave.corruption}`,
+        cost: price.toString(),
+        action: makeDungeonAction(
+          'sell-slave',
+          `Vendre · ${price} or`,
+          !essential,
+          essential ? 'Ce personnage essentiel ne peut pas être vendu.' : '',
+          { slaveId: slave.id },
+        ),
+      };
+    }));
   } else if (location.id === 'treasure-shop') {
     const enabled = state.player.mana < 10 && state.dungeon.gold >= MANA_PHIAL_COST;
     offers = [{

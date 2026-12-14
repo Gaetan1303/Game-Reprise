@@ -11,7 +11,7 @@ import { createRoomsView } from './pages/rooms.js';
 import { createDashboardView } from './pages/dashboard.js';
 import { createHeroView } from './pages/hero.js';
 import { createSaveLoadView } from './pages/save-load.js';
-import { createStarterView } from './pages/starter.js';
+import { createStarterView, renderDestinySlide } from './pages/starter.js';
 import { createDungeonManagerView } from './pages/dungeon-manager.js';
 import { createRaidView } from './pages/raid.js';
 import { renderRaidDiary } from './pages/raid-diary.js';
@@ -97,7 +97,7 @@ const { createRoomCard, showRoomDialog, renderRoomGrid } = createRoomsView({ cre
 const { renderDashboard } = createDashboardView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
 const { renderHeroPage } = createHeroView({ createDungeonAction, post, showToast, refresh });
 const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, refresh });
-const { renderStarterSetup, renderDestinySlide } = createStarterView({
+const { renderStarterSetup } = createStarterView({
   createActionButton,
   ROOM_ACTION_HANDLERS,
   onOnboardingAction: async (actionId) => {

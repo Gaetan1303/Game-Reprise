@@ -453,9 +453,45 @@ describe('game state and room actions', () => {
       adult: true,
       status: 'resident',
     });
-    expect(townLocationDto(state).offers).toHaveLength(1);
-    expect(townLocationDto(state).offers?.[0]?.action.enabled).toBe(false);
+    const remainingPurchase = townLocationDto(state).offers?.find((entry) => entry.id === 'market-slave-2');
+    expect(remainingPurchase).toBeDefined();
+    expect(remainingPurchase?.action.enabled).toBe(false);
     expect(sumLedger(state.dungeon.ledger)).toBe(state.dungeon.gold);
+  });
+
+  it('sells a non-essential slave through the slave market', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyGlobalAction(state, 'open-town');
+    const market = townDto(state).locations.find((location) => location.id === 'slave-market');
+    applyGlobalAction(state, 'enter-town-location', market!.action.payload);
+    const slave = state.dungeon.slaves.get('slave-1')!;
+    const before = state.dungeon.gold;
+    const sale = townLocationDto(state).offers?.find((offer) => offer.action.id === 'sell-slave' && offer.action.payload?.slaveId === slave.id);
+    expect(sale?.action.enabled).toBe(true);
+    applyGlobalAction(state, sale!.action.id, sale!.action.payload);
+    expect(state.dungeon.slaves.has(slave.id)).toBe(false);
+    expect(state.dungeon.gold).toBeGreaterThan(before);
+    expect(state.dungeon.ledger.at(-1)?.reason).toBe(`market-sale:${slave.id}`);
+  });
+
+  it('refuses to sell an essential NPC slave', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const npcSlave = {
+      ...state.dungeon.slaves.get('slave-1')!,
+      id: 'essential-slave',
+      originNpcId: 'kael',
+      characterId: 'npc-kael',
+    };
+    state.dungeon.slaves.set(npcSlave.id, npcSlave);
+    applyGlobalAction(state, 'open-town');
+    const market = townDto(state).locations.find((location) => location.id === 'slave-market');
+    applyGlobalAction(state, 'enter-town-location', market!.action.payload);
+    const sale = townLocationDto(state).offers?.find((offer) => offer.action.payload?.slaveId === npcSlave.id);
+    expect(sale?.action.enabled).toBe(false);
+    expect(() => applyGlobalAction(state, 'sell-slave', { slaveId: npcSlave.id })).toThrow(/essential/);
+    expect(state.dungeon.slaves.has(npcSlave.id)).toBe(true);
   });
 
   it('buys and prepares spells before the raid', () => {

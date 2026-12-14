@@ -4,6 +4,37 @@ import { getAvailableSlaveRoom } from '../state/rooms.js';
 import { SPELL_COSTS, MANA_PHIAL_COST } from '../state/definitions.js';
 import { spells } from '../../../../../packages/content/src/index.js';
 import { createCharacterForSlave, registerCharacter } from '../systems/characterRegistry.js';
+import { dungeonDto } from '../dto/dungeon.js';
+
+/** Valeur de reprise volontairement inférieure au prix d'achat du marché. */
+export function slaveSalePrice(slave: Pick<Slave, 'charm' | 'obedience' | 'corruption'>): bigint {
+  return BigInt(Math.max(50, Math.round(100 + (slave.charm + slave.obedience) / 2 - slave.corruption / 4)));
+}
+
+export function sellSlaveCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  if (state.activeView !== 'town-location' || state.activeTownLocationId !== 'slave-market') {
+    throw new Error('The Slave Market is not open.');
+  }
+  const slaveId = payload.slaveId;
+  if (typeof slaveId !== 'string' || slaveId.length === 0) {
+    throw new TypeError('A slave id is required.');
+  }
+  const slave = state.dungeon.slaves.get(slaveId);
+  if (slave === undefined) throw new Error('Slave not found.');
+  const character = slave.characterId === undefined
+    ? undefined
+    : state.dungeon.characters.get(slave.characterId);
+  if (character?.essential === true) {
+    throw new Error('This essential character cannot be sold.');
+  }
+  const price = slaveSalePrice(slave);
+  state.services.assignment.unassign(state.dungeon, slave.id);
+  state.dungeon.slaves.delete(slave.id);
+  if (slave.characterId !== undefined) state.dungeon.characters.delete(slave.characterId);
+  state.services.ledger.apply(state.dungeon, price, `market-sale:${slave.id}`);
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state), soldSlaveId: slave.id, goldEarned: price.toString() };
+}
 
 export function purchaseMarketSlaveCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const offerId = payload.offerId;

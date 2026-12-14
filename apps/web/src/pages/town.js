@@ -103,7 +103,7 @@ export function createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS, re
         }
         offerCard.append(createElement('h3', undefined, offer.title));
         offerCard.append(createElement('p', undefined, offer.description));
-        offerCard.append(createElement('p', 'room-meta', `Prix : ${offer.cost} or`));
+        offerCard.append(createElement('p', 'room-meta', `${offer.action.id === 'sell-slave' ? 'Valeur de reprise' : 'Prix'} : ${offer.cost} or`));
         offerCard.append(createActionButton(
           offer.action,
           (action) => DUNGEON_ACTION_HANDLERS[action.id](action),

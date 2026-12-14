@@ -301,7 +301,10 @@ async function normalizePortraitInSave(serialized) {
 
 function sendJson(response, status, body) {
   response.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' });
-  response.end(JSON.stringify(body));
+  // Every JSON endpoint must have a body. Some command handlers historically
+  // returned undefined after a phase transition, which produced an empty HTTP
+  // response and broke the frontend's response.json() call.
+  response.end(JSON.stringify(body === undefined ? {} : body));
 }
 
 async function readJson(request, maximumBytes = 5_000_000) {

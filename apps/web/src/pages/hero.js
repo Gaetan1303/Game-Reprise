@@ -6,6 +6,63 @@ import { createElement, createArtwork, createHeading } from '../ui/dom.js';
 import { DUNGEON_ID } from '../game-api.js';
 import { playerPortraitUrl, renderPlayerResources } from '../ui/player-summary.js';
 
+const SIN_LABELS = {
+  lust: 'Luxure', gluttony: 'Gourmandise', greed: 'Avarice', pride: 'Orgueil',
+  envy: 'Envie', wrath: 'Colère', sloth: 'Paresse',
+};
+
+const SIN_BRANCH_LABELS = { trunk: 'Tronc', crown: 'Couronnement' };
+
+function sinRankCost(talent, rank) {
+  if (rank === 1) return talent.branchId === 'crown' ? 2 : 1;
+  if (rank === 2) return 0;
+  return 1;
+}
+
+function renderSinSkills(sin, createDungeonAction) {
+  const section = createElement('section', 'hero-sin-skills');
+  section.append(
+    createElement('h2', undefined, 'Talents des sept Péchés'),
+    createElement('p', 'muted', 'Achetez les rangs avec vos points de compétence. La Souillure, le niveau et les prérequis restent validés par le moteur.'),
+  );
+  const catalog = sin?.catalog ?? [];
+  const learned = sin?.learned ?? {};
+  const grid = createElement('div', 'spellbook-grid');
+  for (const sinId of Object.keys(SIN_LABELS)) {
+    const talents = catalog.filter((talent) => talent.sinId === sinId);
+    if (talents.length === 0) continue;
+    const group = createElement('section', 'info-card');
+    group.append(createElement('h3', undefined, SIN_LABELS[sinId]));
+    for (const talent of talents) {
+      const current = learned[talent.id]?.rank ?? 0;
+      const nextRank = current + 1;
+      const card = createElement('article', 'spell-card skill-card');
+      card.append(
+        createElement('h4', undefined, talent.title),
+        createElement('p', 'skill-meta', `${SIN_BRANCH_LABELS[talent.branchId] ?? talent.branchId} · Palier ${talent.sinTier} · ${talent.kind}`),
+        createElement('p', undefined, talent.description),
+        createElement('p', 'skill-status', current > 0 ? `Rang ${current}/${talent.maxRank}` : 'Non appris'),
+      );
+      if (nextRank <= talent.maxRank) {
+        const cost = sinRankCost(talent, nextRank);
+        card.append(createDungeonAction({
+          id: 'sin-learn',
+          label: `Apprendre le rang ${nextRank} · ${cost} PG`,
+          enabled: talent.blockers.length === 0,
+          disabledReason: talent.blockers[0] ?? '',
+          payload: { id: talent.id, rank: nextRank },
+        }));
+      } else {
+        card.append(createElement('small', 'muted', 'Rang maximum atteint.'));
+      }
+      group.append(card);
+    }
+    grid.append(group);
+  }
+  section.append(grid);
+  return section;
+}
+
 export function createHeroView({ createDungeonAction, post, showToast, refresh }) {
   const selection = {};
 
@@ -200,6 +257,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
           await refresh();
         } catch (error) { showToast(error.message, 'error'); }
       }),
+      ['Péchés', renderSinSkills(hero.sin, createDungeonAction)],
       ['Character', card], ['Stats', statsSection], ['Skills', skillsSection],
       ['Équipement', equipmentSection], ['Portrait', portraitSection],
     ], selection));
