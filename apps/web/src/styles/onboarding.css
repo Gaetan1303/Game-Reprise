@@ -10,6 +10,13 @@
   padding: 16px 18px;
 }
 
+.starter-setup .screen-heading {
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: flex-start;
+  text-align: left;
+}
+
 .onboarding-panel h3 {
   color: #d5b577;
   font: 1.25rem Georgia, serif;
@@ -46,6 +53,24 @@
   gap: 2px;
   padding: 10px 12px;
   text-align: left;
+}
+
+.origin-card-image,
+.rpg-class-image,
+.lust-class-card img {
+  background: #13131a;
+  border: 1px solid #49414e;
+  border-radius: 10px;
+  height: 64px;
+  object-fit: contain;
+  padding: 6px;
+  width: 64px;
+}
+
+.origin-card-image {
+  float: left;
+  margin-bottom: 4px;
+  margin-right: 8px;
 }
 
 .origin-card small {
@@ -90,6 +115,14 @@
   display: grid;
   gap: 4px;
   padding-bottom: 10px;
+}
+
+.origin-detail-header .rpg-class-image {
+  float: left;
+  height: 96px;
+  margin-bottom: 6px;
+  margin-right: 12px;
+  width: 96px;
 }
 
 .origin-detail-header small {
@@ -155,6 +188,83 @@
   color: #a9a0a9;
   font-size: .8rem;
   margin: 2px 0 0;
+}
+
+.rpg-stat-grid {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}
+
+.rpg-stat {
+  background: #13131a;
+  border: 1px solid #49414e;
+  border-radius: 8px;
+  display: grid;
+  gap: 3px;
+  padding: 8px;
+}
+
+.rpg-stat strong {
+  color: #d5b577;
+  font-size: 1.2rem;
+}
+
+.rpg-stat small {
+  color: #a9a0a9;
+  font-size: .68rem;
+}
+
+.lust-class-section {
+  margin-top: 22px;
+}
+
+.lust-class-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+
+.lust-class-card {
+  background: #1b1b24;
+  border: 1px solid #49414e;
+  border-radius: 10px;
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+}
+
+.lust-class-copy {
+  display: grid;
+  gap: 5px;
+}
+
+.lust-class-copy h4,
+.lust-class-copy p {
+  margin: 0;
+}
+
+.lust-class-copy h4 {
+  color: #d5b577;
+}
+
+.lust-class-copy p {
+  color: #cfc4b0;
+  font-size: .8rem;
+}
+
+.lust-class-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: #d3b77b;
+  font-size: .72rem;
+}
+
+.lust-class-meta span {
+  border: 1px solid #49414e;
+  border-radius: 999px;
+  padding: 3px 6px;
 }
 
 /* Derniers fidèles. */
@@ -243,5 +353,11 @@
 @media (max-width: 900px) {
   .origin-explorer {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .lust-class-card {
+    flex-direction: column;
   }
 }

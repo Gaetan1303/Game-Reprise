@@ -247,6 +247,7 @@ function renderScreenActions(actions, view, hideDuringBattle = false) {
   if (
     hideDuringBattle ||
     actions.length === 0 ||
+    view === 'starter-setup' ||
     view === 'main-menu' ||
     view === 'quick-menu'
   ) {

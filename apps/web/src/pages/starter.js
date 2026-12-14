@@ -28,6 +28,101 @@ const ORIGIN_PROFILES = {
   void: { focus: 'Le vide qui annule : dissipation, pactes et concepts fondamentaux — la voie la plus lourde.' },
 };
 
+const PATH_IMAGES = {
+  blood: '/images/icons/mark_of_lust_icon.webp',
+  beasts: '/images/icons/creature_icon.webp',
+  souls: '/images/icons/witch_icon.webp',
+  mind: '/images/icons/trance_icon.webp',
+  laws: '/images/icons/spell_icon.webp',
+  shadows: '/images/icons/thief_icon.webp',
+  surface: '/images/icons/alchemist_icon.webp',
+  void: '/images/misc/unknown.webp',
+};
+
+const SIN_IMAGES = {
+  lust: '/images/icons/lust_icon.webp',
+  gluttony: '/images/icons/grow_icon.webp',
+  greed: '/images/icons/treasure_icon.webp',
+  pride: '/images/icons/trophy_icon.webp',
+  envy: '/images/icons/perception.webp',
+  wrath: '/images/icons/fiery.webp',
+  sloth: '/images/icons/drowsy_icon.webp',
+};
+
+const STAT_LABELS_FR = {
+  strength: 'Force', magic: 'Magie', espionage: 'Espionnage',
+  craft: 'Artisanat', diplomacy: 'Diplomatie', command: 'Commandement',
+};
+
+const STAT_DESCRIPTIONS_FR = {
+  strength: 'Dégâts physiques, force et bris de défenses.',
+  magic: 'Puissance des sorts, mana et défense magique.',
+  espionage: 'Initiative, détection, furtivité et contre-mesures.',
+  craft: 'Pièges, réparations, salles et équipement.',
+  diplomacy: 'Négociation, recrutement et réduction des tensions.',
+  command: 'Efficacité des alliés, coordination et défenses.',
+};
+
+const SIN_FALLBACK_LABELS = {
+  lust: 'Luxure', gluttony: 'Gourmandise', greed: 'Avarice', pride: 'Orgueil',
+  envy: 'Envie', wrath: 'Colère', sloth: 'Paresse',
+};
+
+function renderStatSummary(hero) {
+  const stats = createElement('div', 'rpg-stat-grid');
+  for (const stat of hero.stats ?? []) {
+    const card = createElement('div', 'rpg-stat');
+    card.append(
+      createElement('span', undefined, STAT_LABELS_FR[stat.id] ?? stat.label ?? stat.id),
+      createElement('strong', undefined, String(stat.value ?? 0)),
+      createElement('small', undefined, STAT_DESCRIPTIONS_FR[stat.id] ?? stat.description ?? ''),
+    );
+    stats.append(card);
+  }
+  return stats;
+}
+
+function renderSinClasses(hero) {
+  const section = createElement('section', 'lust-class-section');
+  section.append(
+    createElement('h3', undefined, 'Classes LUST — les sept péchés'),
+    createElement('p', 'field-help', 'Les péchés sont une seconde progression. La Souillure débloque leurs talents, leurs bonus et leurs paliers ; elle ne remplace pas votre voie fondamentale.'),
+  );
+  const grid = createElement('div', 'lust-class-grid');
+  const sin = hero.sin ?? {};
+  const labels = sin.labels ?? SIN_FALLBACK_LABELS;
+  const catalog = sin.catalog ?? [];
+  for (const id of Object.keys(SIN_FALLBACK_LABELS)) {
+    const firstTalent = catalog.find((talent) => talent.sinId === id && talent.sinTier === 1);
+    const card = createElement('article', 'lust-class-card');
+    const image = createElement('img');
+    image.src = SIN_IMAGES[id];
+    image.alt = labels[id] ?? SIN_FALLBACK_LABELS[id];
+    image.loading = 'lazy';
+    card.append(image, createElement('div', 'lust-class-copy'));
+    const copy = card.lastElementChild;
+    copy.append(
+      createElement('small', undefined, 'Classe LUST'),
+      createElement('h4', undefined, labels[id] ?? SIN_FALLBACK_LABELS[id]),
+      createElement('p', undefined, firstTalent?.description ?? 'Talents de péché disponibles selon la Souillure.'),
+    );
+    const meta = createElement('div', 'lust-class-meta');
+    meta.append(
+      createElement('span', undefined, `Souillure · ${sin.taint?.[id] ?? 0}`),
+      createElement('span', undefined, `Palier I · niveau ${sin.tierLevel?.[1] ?? 2}`),
+    );
+    if (firstTalent !== undefined) {
+      meta.append(createElement('span', undefined, `Bonus : ${firstTalent.title}`));
+      const effect = firstTalent.effects?.[0];
+      if (effect !== undefined) meta.append(createElement('span', undefined, `${effect.axis} · ${effect.values.join(' / ')}`));
+    }
+    copy.append(meta);
+    grid.append(card);
+  }
+  section.append(grid);
+  return section;
+}
+
 const FIRST_SURVIVORS = [
   ['Kael', 'Servante · Gardienne de la Maison', 'Garde du corps d’élite, intendante du domaine et tutrice de l’ombre : elle veille sur votre survie physique et politique.'],
   ['Vaelen', 'Vétéran des Marches', 'Vétéran brisé portant la mémoire militaire des Marches : remparts, garnison et organisation défensive.'],
@@ -131,10 +226,15 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       section.append(next);
       return section;
     }
-    section.append(createHeading(
-      onboardingStage === 'identity' ? 'Reconstruire son identité' : 'Les derniers fidèles',
-      onboardingStage === 'identity' ? 'Royaume Déchu' : 'Préparation du domaine',
-    ));
+    const onboardingHeadings = {
+      identity: ['Reconstruire son identité', 'Royaume Déchu'],
+      origin: ['Les fragments d’une existence', 'Royaume Déchu · Classes et origines'],
+      'first-awakening': ['Le Premier Éveil', 'Royaume Déchu · Signature de la Cicatrice'],
+      'last-faithful': ['Les derniers fidèles', 'Préparation du domaine'],
+      'first-night': ['La première nuit', 'Défenses et raid'],
+    };
+    const [onboardingTitle, onboardingSubtitle] = onboardingHeadings[onboardingStage] ?? onboardingHeadings.identity;
+    section.append(createHeading(onboardingTitle, onboardingSubtitle));
     if (onboardingStage === 'identity') {
       section.append(createElement(
         'p',
@@ -224,6 +324,11 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         const axis = axisByPathId[path.id] ?? 'ESE';
         detail.replaceChildren();
         const header = createElement('header', 'origin-detail-header');
+        const classImage = createElement('img', 'rpg-class-image');
+        classImage.src = PATH_IMAGES[path.id] ?? '/images/misc/unknown.webp';
+        classImage.alt = path.title;
+        classImage.loading = 'lazy';
+        header.append(classImage);
         header.append(
           createElement('small', undefined, `${ORIGIN_AXIS_LABELS[axis] ?? 'Voie fondamentale'} · Voie fondamentale`),
           createElement('h3', undefined, path.title),
@@ -251,8 +356,17 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         }
         detail.append(signatureBlock);
 
+        const statsBlock = createElement('section', 'origin-detail-section');
+        statsBlock.append(createElement('h4', undefined, 'Statistiques de votre personnage'));
+        statsBlock.append(renderStatSummary(hero));
+        const affinities = hero.affinities ?? [];
+        if (affinities.length > 0) {
+          statsBlock.append(createElement('p', 'field-help', `Affinités · ${affinities.map((item) => `${ORIGIN_AXIS_LABELS[item.id] ?? item.id} ${item.value}`).join(' · ')}`));
+        }
+        detail.append(statsBlock);
+
         const powerBlock = createElement('section', 'origin-detail-section');
-        powerBlock.append(createElement('h4', undefined, 'Magie et pouvoirs de rang I'));
+        powerBlock.append(createElement('h4', undefined, 'Bonus et pouvoirs de départ'));
         const starterPowers = hero.soul.powers.filter((item) => item.rank === 'I' && item.id.startsWith(`${path.id}.`));
         if (starterPowers.length === 0) {
           powerBlock.append(createElement('p', 'field-help', 'Les pouvoirs de cette voie se découvrent en jeu, dès le Premier Éveil.'));
@@ -276,7 +390,12 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         card.type = 'button';
         card.dataset.originId = path.id;
         const axis = ORIGIN_AXIS_LABELS[axisByPathId[path.id]] ?? 'Voie fondamentale';
+        const classImage = createElement('img', 'origin-card-image');
+        classImage.src = PATH_IMAGES[path.id] ?? '/images/misc/unknown.webp';
+        classImage.alt = path.title;
+        classImage.loading = 'lazy';
         card.append(
+          classImage,
           createElement('small', undefined, axis),
           createElement('h3', undefined, path.title),
           createElement('p', undefined, path.branches),
@@ -285,7 +404,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         cards.append(card);
       }
       layout.append(cards, detail);
-      section.append(origin, layout);
+      section.append(origin, layout, renderSinClasses(hero));
       showOrigin(hero.originId ?? hero.soul.paths[0]?.id ?? '');
       return section;
     }
