@@ -494,6 +494,7 @@ export interface DungeonSummaryDto {
     statPoints: number;
     skillPoints: number;
     stats: HeroStatDto[];
+    derivedStats: HeroDerivedStatDto[];
     affinities: Array<{ id: 'ESP' | 'ESE' | 'TRA'; value: number }>;
     skills: HeroSkillDto[];
     equipment: HeroEquipmentDto[];
@@ -529,8 +530,23 @@ export interface HeroStatDto {
   id: HeroStatId;
   label: string;
   value: number;
+  base?: number;
+  invested?: number;
+  permanent?: number;
+  temporary?: number;
+  effective?: number;
+  formula?: string;
+  sources?: string[];
   description: string;
   action: DungeonAction;
+}
+
+export interface HeroDerivedStatDto {
+  id: string;
+  label: string;
+  value: number;
+  formula: string;
+  sources: string[];
 }
 
 export interface HeroSkillDto {
@@ -553,6 +569,10 @@ export interface HeroSkillDto {
   maxRank: number;
   unlocked: boolean;
   equipped: boolean;
+  status: 'catalogued' | 'locked' | 'available' | 'learned' | 'equipped' | 'maximum' | 'feature-unavailable';
+  currentEffects: Record<string, number>;
+  nextEffects: Record<string, number>;
+  prerequisites: string[];
   actions: DungeonAction[];
 }
 

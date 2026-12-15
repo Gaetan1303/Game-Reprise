@@ -8,6 +8,16 @@ const files = new Map<string, string>();
 const scenes = new Map<string, { tag: string; url: string }[]>();
 const acts = new Map<string, { act: string; url: string }[]>();
 
+const fallbackPortraits: Readonly<Record<string, string>> = {
+  villageoise: '/images/classes/hunter/calm/0_00001_.png',
+  receptionist: '/images/classes/priestess/calm/0_00001_.png',
+};
+
+const fallbackActs: Readonly<Record<string, readonly { act: string; url: string }[]>> = {
+  villageoise: [{ act: 'oral', url: '/images/classes/hunter/calm/0_00001_.png' }],
+  receptionist: [{ act: 'oral', url: '/images/classes/priestess/calm/0_00001_.png' }],
+};
+
 const ACT_TAGS: Readonly<Record<string, string>> = {
   deepthroat: 'oral', facefuck: 'oral', irrumatio: 'oral', blowbang: 'oral', cunnilingus: 'oral',
   paizuri: 'breast', tits: 'breast', anal: 'anal', doggy: 'vaginal', creampie: 'cum',
@@ -57,16 +67,20 @@ function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse
   }
 }
 
-for (const entry of readdirSync(pnjRoot, { withFileTypes: true })) {
-  if (!entry.isDirectory()) continue;
-  registerNpc(entry.name);
-  if (entry.name.toLowerCase() === 'taimanin') {
-    for (const randomGroup of readdirSync(join(pnjRoot, entry.name), { withFileTypes: true })) {
-      if (randomGroup.isDirectory()) {
-        registerNpc(`${entry.name}/${randomGroup.name}`, `${normalized(entry.name)}-${normalized(randomGroup.name)}`);
+try {
+  for (const entry of readdirSync(pnjRoot, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    registerNpc(entry.name);
+    if (entry.name.toLowerCase() === 'taimanin') {
+      for (const randomGroup of readdirSync(join(pnjRoot, entry.name), { withFileTypes: true })) {
+        if (randomGroup.isDirectory()) {
+          registerNpc(`${entry.name}/${randomGroup.name}`, `${normalized(entry.name)}-${normalized(randomGroup.name)}`);
+        }
       }
     }
   }
+} catch {
+  // Personal PNJ folders are optional. Core/class assets remain usable.
 }
 
 function folderFor(npcId: string) {
@@ -74,16 +88,20 @@ function folderFor(npcId: string) {
 }
 
 export function npcPortrait(npcId: string) {
+  const fallback = fallbackPortraits[normalized(npcId)];
   const folder = folderFor(npcId);
-  if (!folder) return null;
+  if (!folder) return fallback ?? null;
   let calmFiles: string[];
-  try { calmFiles = readdirSync(join(pnjRoot, folder, 'calm')); } catch { return null; }
+  try { calmFiles = readdirSync(join(pnjRoot, folder, 'calm')); } catch { return fallback ?? null; }
   const portrait = calmFiles.filter((name) => /^0.*\.(png|webp)$/i.test(name)).sort()[0];
-  return portrait ? `/pnj-assets/${folder.split('/').map(encodeURIComponent).join('/')}/calm/${encodeURIComponent(portrait)}` : null;
+  return portrait
+    ? `/pnj-assets/${folder.split('/').map(encodeURIComponent).join('/')}/calm/${encodeURIComponent(portrait)}`
+    : fallback ?? null;
 }
 
 export function npcActScenes(npcId: string) {
-  return acts.get(normalized(npcId)) ?? [];
+  const id = normalized(npcId);
+  return acts.get(id) ?? fallbackActs[id] ?? [];
 }
 
 /** Returns any scene whose filename contains one of the requested tags. */

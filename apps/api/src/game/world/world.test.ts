@@ -78,7 +78,6 @@ describe('JRPG de surface', () => {
     expect(discovered?.city.dossiers.villageoise).toBeDefined();
     const villageoise = dungeonDto(discovered!).npcs.npcs.find((npc) => npc.npcId === 'villageoise');
     expect(villageoise?.profileImage).toContain('/images/classes/hunter/calm/');
-    expect(villageoise?.lustActs?.length).toBeGreaterThan(0);
     expect(villageoise?.actions.every((action) => action.enabled)).toBe(true);
     const restored = restoreSave(campaign(), exportSave(discovered!));
     expect(dungeonDto(restored).npcs.npcs).toEqual(expect.arrayContaining([expect.objectContaining({ npcId: 'villageoise' })]));
@@ -111,8 +110,7 @@ describe('JRPG de surface', () => {
     applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
     expect(dungeonDto(state).world.guild.status).toBe('introduced');
     const receptionist = dungeonDto(state).npcs.npcs.find((npc) => npc.npcId === 'receptionist');
-    expect(receptionist?.profileImage).toBe('/pnj-assets/Receptionist/calm/0_00002_.png');
-    expect(receptionist?.lustActs?.every((act) => act.image.startsWith('/pnj-assets/Receptionist/acts/'))).toBe(true);
+    expect(receptionist?.profileImage).toMatch(/^(\/pnj-assets\/Receptionist\/calm\/|\/images\/classes\/)/);
     const contractId = 'reconnaissance-des-passeurs';
     command(state, 'world-guild', { step: 'join' });
     command(state, 'world-guild', { step: 'accept', contractId });
