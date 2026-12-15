@@ -163,7 +163,7 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
   } else if (location.id === 'arcane-emporium') {
     const blackMarketOpen = state.storyFlags.NPC_SERVICE_OLGA_BLACK_MARKET_SPELLS === true;
     offers = spells
-      .filter((spell) => SPELL_COSTS[spell.id] !== undefined && (BLACK_MARKET_SPELL_IDS.has(spell.id) === blackMarketOpen))
+      .filter((spell) => SPELL_COSTS[spell.id] !== undefined && (!BLACK_MARKET_SPELL_IDS.has(spell.id) || blackMarketOpen))
       .map((spell) => {
         const cost = SPELL_COSTS[spell.id]!;
         const known = state.knownSpellIds.has(spell.id);

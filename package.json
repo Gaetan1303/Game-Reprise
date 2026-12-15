@@ -6,10 +6,12 @@
   "scripts": {
     "typecheck": "tsc --noEmit && tsc -p apps/api/tsconfig.game.json",
     "lint": "eslint --no-error-on-unmatched-pattern src apps packages",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.0",
     "eslint": "^10.16.0",
     "eslint-plugin-boundaries": "^7.4.5",
     "typescript": "^5.9.3",

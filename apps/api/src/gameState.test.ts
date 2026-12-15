@@ -579,6 +579,38 @@ describe('game state and room actions', () => {
     expect(dungeonDto(state)).toMatchObject({ mana: 5, gold: '880' });
   });
 
+  it('keeps classic spell offers listed once the black market opens', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    visitTown(state);
+    const emporium = requireValue(townDto(state).locations.find(
+      (location) => location.id === 'arcane-emporium',
+    ));
+    applyGlobalAction(state, emporium.action.id, emporium.action.payload);
+    expect(townLocationDto(state).offers?.find((offer) => offer.id === 'jolt')).toBeDefined();
+    expect(townLocationDto(state).offers?.find((offer) => offer.id === 'hypnosis')).toBeUndefined();
+
+    state.storyFlags.NPC_SERVICE_OLGA_BLACK_MARKET_SPELLS = true;
+    const offers = townLocationDto(state).offers ?? [];
+    expect(offers.find((offer) => offer.id === 'jolt')).toBeDefined();
+    expect(offers.find((offer) => offer.id === 'hypnosis')).toBeDefined();
+  });
+
+  it('refuses to equip a feature-flagged talent even from an old save', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    const flagged = 'general.management.supply-planning';
+    state.player.skills[flagged] = 1;
+    state.player.equippedSkillIds.push(flagged);
+    expect(() => applyGlobalAction(state, 'equip-skill', { skillId: flagged })).toThrow(/Coming soon/);
+
+    const restored = restoreSave(state, exportSave(state));
+    expect(restored.player.equippedSkillIds).toContain(flagged);
+    expect(() => applyGlobalAction(restored, 'equip-skill', { skillId: flagged })).toThrow(/Coming soon/);
+    expect(requireValue(dungeonDto(restored).hero).skills.find((skill) => skill.id === flagged)?.status)
+      .toBe('feature-unavailable');
+  });
+
   it('blocks market purchases when no slave room is available', () => {
     const state = createGameState();
     startReadyGame(state);

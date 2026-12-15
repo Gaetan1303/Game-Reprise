@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import { Lust, type LustStage } from '../../../../../packages/lust/src/stages.js';
 import { RAIDER_IMAGE } from '../state/definitions.js';
+import { classImageVariants, classProfileFolder } from '../assets/classes.js';
 import type { ActiveRaid } from '../state/types.js';
 
 const root = fileURLToPath(new URL('../../../../../images/classes/', import.meta.url));
@@ -31,24 +32,23 @@ for (const folder of readdirSync(root, { withFileTypes: true })) {
   }
 }
 
-function folderFor(classId: string) {
-  return classId === 'sorcerer' ? 'sorceress' : classId;
-}
-
 export function stagePortrait(classId: string, stage: LustStage, fallback: string) {
   return stagePortraitForVariant(classId, stage, fallback);
 }
 
 function preferredVariant(classId: string, requested?: string) {
-  const profileId = folderFor(classId);
-  const available = variants.get(profileId) ?? [];
+  classId = classProfileFolder(classId);
+  const indexed = variants.get(classId) ?? [];
+  const available = indexed.length > 0 ? indexed : classImageVariants(classId);
   return requested && available.includes(requested)
     ? requested
     : available.includes('0') ? '0' : available[0] ?? '0';
 }
 
 export function classVariantIds(classId: string) {
-  return [...(variants.get(folderFor(classId)) ?? [])];
+  const folder = classProfileFolder(classId);
+  const indexed = variants.get(folder) ?? [];
+  return [...(indexed.length > 0 ? indexed : classImageVariants(folder))];
 }
 
 export function classVariantFromPortrait(portrait: string | null | undefined) {
@@ -56,7 +56,7 @@ export function classVariantFromPortrait(portrait: string | null | undefined) {
 }
 
 export function stagePortraitForVariant(classId: string, stage: LustStage, fallback: string, variantId?: string) {
-  const folder = folderFor(classId);
+  const folder = classProfileFolder(classId);
   const selected = preferredVariant(classId, variantId);
   return scenes.get(`${folder}/${selected}/${stage}`)?.[0]
     ?? scenes.get(`${folder}/${preferredVariant(classId)}/${stage}`)?.[0]
@@ -64,7 +64,7 @@ export function stagePortraitForVariant(classId: string, stage: LustStage, fallb
 }
 
 export function actImages(classId: string, act: string, variantId?: string) {
-  const folder = folderFor(classId);
+  const folder = classProfileFolder(classId);
   return scenes.get(`${folder}/${preferredVariant(classId, variantId)}/acts/${act}`) ?? [];
 }
 

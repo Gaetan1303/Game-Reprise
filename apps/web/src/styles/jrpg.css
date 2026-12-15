@@ -262,8 +262,10 @@
   .jrpg-actions .action-wrap { max-width: 100%; }
 }
 .ntr-profile-image { display:block; width: min(100%, 20rem); max-height: 24rem; object-fit: cover; object-position: center 12%; border-radius: .75rem; margin-block: .75rem; }
+.portrait-missing { display:flex; align-items:center; justify-content:center; min-height: 6rem; padding: .75rem; border: 1px dashed var(--border, #5a4a3a); border-radius: .75rem; color: var(--muted, #a89a8a); font-size: .85rem; text-align:center; }
 .ntr-lust-scenes { margin-block: .75rem; }
 .ntr-lust-scenes summary { cursor:pointer; }
 .ntr-lust-gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(8rem,1fr)); gap:.5rem; margin-top:.5rem; }
 .ntr-lust-gallery figure { margin:0; }
-.ntr-lust-gallery img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:.5rem; }
+.ntr-lust-gallery img, .ntr-lust-gallery .portrait-missing { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:.5rem; }
+.ntr-lust-gallery .portrait-missing { display:flex; align-items:center; justify-content:center; min-height:0; padding:.5rem; font-size:.7rem; }

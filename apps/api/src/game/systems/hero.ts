@@ -97,7 +97,8 @@ function heroBonus(state: Pick<GameState, 'player'>): HeroBonus {
     const skill = skillById(skillId);
     if (
       skill === undefined ||
-      rank < 1
+      rank < 1 ||
+      talentFeatureReason(skill) !== null
     ) {
       continue;
     }

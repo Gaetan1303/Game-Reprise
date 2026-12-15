@@ -243,6 +243,7 @@ function npcGeassCommandUnsafe(state: GameState, payload: NpcPayload) {
 function npcPurifyCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
   const chain = buildNpcChain(state);
+  const npc = chain.entity(npcId);
   const result = chain.purify(npcId);
   commitNpcChain(state, chain);
   for (const [slaveId, slave] of state.dungeon.slaves) {
@@ -270,7 +271,7 @@ function npcPurifyCommandUnsafe(state: GameState, payload: NpcPayload) {
     });
   }
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), purified: result.purified };
+  return { dungeon: dungeonDto(state), purified: result.purified, line: `« ${npc.name} » est libérée du geass par la purification de l’Église.` };
 }
 
 function npcBreakCommandUnsafe(state: GameState, payload: NpcPayload) {
@@ -310,6 +311,7 @@ function npcBreakCommandUnsafe(state: GameState, payload: NpcPayload) {
 function npcRecruitDetteCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
   const chain = buildNpcChain(state);
+  const npc = chain.entity(npcId);
   const result = chain.recruitByDette(npcId);
   commitNpcChain(state, chain);
   const character = state.dungeon.characters.get(`npc-${npcId}`);
@@ -323,7 +325,7 @@ function npcRecruitDetteCommandUnsafe(state: GameState, payload: NpcPayload) {
     });
   }
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), recruited: result.npcId };
+  return { dungeon: dungeonDto(state), recruited: result.npcId, line: `« ${npc.name} » rejoint votre domaine en règlement de sa dette.` };
 }
 
 /** Réglage « Vol de PNJ (NTR) » : coupe la chaîne, la remplace par la dette. */
@@ -339,7 +341,12 @@ function npcSettingCommandUnsafe(state: GameState, payload: NpcPayload) {
   }
   ensureNpcSnapshot(state);
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state) };
+  return {
+    dungeon: dungeonDto(state),
+    line: ntr
+      ? 'Vol de PNJ (NTR) activé : séduction, hypnose, infiltration, geass, break.'
+      : 'Vol de PNJ (NTR) désactivé : le recrutement passe par la dette.',
+  };
 }
 
 interface NpcMutationSnapshot {

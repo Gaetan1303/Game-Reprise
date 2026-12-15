@@ -2,6 +2,7 @@ import { renderRaidResult } from './pages/raid-result.js';
 import { createElement, createArtwork, createHeading } from './ui/dom.js';
 import { createActionControls } from './ui/action-controls.js';
 import { createToastHost } from './ui/feedback.js';
+import { createCommandRunner } from './ui/command-runner.js';
 import { createGameApi, DUNGEON_ID } from './game-api.js';
 import { createCombatRenderer } from './ui/combat.js';
 import { createNarrativeOverlay } from './ui/narrative.js';
@@ -66,6 +67,8 @@ const toast = createToastHost();
 function showToast(message, kind = 'success') {
   toast.show(message, kind);
 }
+
+const runCommand = createCommandRunner({ showToast, refresh });
 
 const {
   createActionButton,
@@ -291,14 +294,13 @@ function setText(selector, value) {
 async function runNpcAction(id, payload = {}) {
   const handler = DUNGEON_ACTION_HANDLERS[id];
   if (handler === undefined) {
-    throw new Error(`No frontend handler is registered for action "${id}".`);
+    showToast(`Aucune commande frontend n’est raccordée pour « ${id} ».`, 'error');
+    return null;
   }
-  try {
-    await handler({ id, payload });
-    await refresh();
-  } catch (error) {
-    showToast(error.message, 'error');
-  }
+  return runCommand(
+    { send: () => handler({ id, payload }) },
+    { feedback: (result) => (result && typeof result.line === 'string' ? result.line : '') },
+  );
 }
 
 async function refresh() {
@@ -381,12 +383,7 @@ async function refresh() {
 }
 
 async function runDungeonAction(action) {
-  try {
-    await post(`/dungeons/${DUNGEON_ID}/actions/${action.id}`, action.payload);
-  } catch (error) {
-      showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
-  }
-  await refresh();
+  return runCommand({ send: () => post(`/dungeons/${DUNGEON_ID}/actions/${action.id}`, action.payload) });
 }
 
 globalThis.document.querySelector('#close-room-dialog').addEventListener('click', () => {
