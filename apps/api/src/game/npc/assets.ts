@@ -9,13 +9,13 @@ const scenes = new Map<string, { tag: string; url: string }[]>();
 const acts = new Map<string, { act: string; url: string }[]>();
 
 const fallbackPortraits: Readonly<Record<string, string>> = {
-  villageoise: '/images/classes/hunter/calm/0_00001_.png',
-  receptionist: '/images/classes/priestess/calm/0_00001_.png',
+  villageoise: '/images/classes/hunter/0/calm/0_00001_.png',
+  receptionist: '/images/classes/priestess/0/calm/0_00001_.png',
 };
 
 const fallbackActs: Readonly<Record<string, readonly { act: string; url: string }[]>> = {
-  villageoise: [{ act: 'oral', url: '/images/classes/hunter/calm/0_00001_.png' }],
-  receptionist: [{ act: 'oral', url: '/images/classes/priestess/calm/0_00001_.png' }],
+  villageoise: [{ act: 'oral', url: '/images/classes/hunter/0/calm/0_00001_.png' }],
+  receptionist: [{ act: 'oral', url: '/images/classes/priestess/0/calm/0_00001_.png' }],
 };
 
 const ACT_TAGS: Readonly<Record<string, string>> = {

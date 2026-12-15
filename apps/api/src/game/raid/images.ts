@@ -7,6 +7,7 @@ import type { ActiveRaid } from '../state/types.js';
 
 const root = fileURLToPath(new URL('../../../../../images/classes/', import.meta.url));
 const scenes = new Map<string, string[]>();
+const variants = new Map<string, string[]>();
 
 // Only index shipped images. Thumbnails and alternate exports are not scenes.
 for (const folder of readdirSync(root, { withFileTypes: true })) {
@@ -14,9 +15,16 @@ for (const folder of readdirSync(root, { withFileTypes: true })) {
   const files = readdirSync(join(root, folder.name), { recursive: true, encoding: 'utf8' }).sort();
   for (const file of files) {
     const relative = file.replaceAll('\\', '/');
-    const match = /^(?:(calm|horny|edging|broken)\/0(?:_[\d_]+)?|acts\/([\w-]+)\/scene(?:_[\d_]*)?)\.(?:png|webp)$/i.exec(relative);
+    const match = /^(?:([^/]+)\/)?(?:(calm|horny|edging|broken)\/0(?:_[\d_]+)?|acts\/([\w-]+)\/scene(?:_[\d_]*)?)\.(?:png|webp)$/i.exec(relative);
     if (!match) continue;
-    const key = folder.name + '/' + (match[1] ?? 'acts/' + match[2]);
+    const variant = match[1] ?? '0';
+    const profileVariants = variants.get(folder.name) ?? [];
+    if (!profileVariants.includes(variant)) {
+      profileVariants.push(variant);
+      profileVariants.sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
+      variants.set(folder.name, profileVariants);
+    }
+    const key = folder.name + '/' + variant + '/' + (match[2] ?? 'acts/' + match[3]);
     const pool = scenes.get(key) ?? [];
     pool.push('/images/classes/' + folder.name + '/' + relative);
     scenes.set(key, pool);
@@ -28,28 +36,53 @@ function folderFor(classId: string) {
 }
 
 export function stagePortrait(classId: string, stage: LustStage, fallback: string) {
-  return scenes.get(folderFor(classId) + '/' + stage)?.[0] ?? fallback;
+  return stagePortraitForVariant(classId, stage, fallback);
 }
 
-export function actImages(classId: string, act: string) {
-  return scenes.get(folderFor(classId) + '/acts/' + act) ?? [];
+function preferredVariant(classId: string, requested?: string) {
+  const profileId = folderFor(classId);
+  const available = variants.get(profileId) ?? [];
+  return requested && available.includes(requested)
+    ? requested
+    : available.includes('0') ? '0' : available[0] ?? '0';
+}
+
+export function classVariantIds(classId: string) {
+  return [...(variants.get(folderFor(classId)) ?? [])];
+}
+
+export function classVariantFromPortrait(portrait: string | null | undefined) {
+  return portrait?.match(/^\/images\/classes\/[^/]+\/([^/]+)\/(?:calm|horny|edging|broken|acts)\//i)?.[1];
+}
+
+export function stagePortraitForVariant(classId: string, stage: LustStage, fallback: string, variantId?: string) {
+  const folder = folderFor(classId);
+  const selected = preferredVariant(classId, variantId);
+  return scenes.get(`${folder}/${selected}/${stage}`)?.[0]
+    ?? scenes.get(`${folder}/${preferredVariant(classId)}/${stage}`)?.[0]
+    ?? fallback;
+}
+
+export function actImages(classId: string, act: string, variantId?: string) {
+  const folder = folderFor(classId);
+  return scenes.get(`${folder}/${preferredVariant(classId, variantId)}/acts/${act}`) ?? [];
 }
 
 export function raiderActImage(active: ActiveRaid, act: string) {
-  return actImages(active.raiderProfileId, act)[0] ??
+  return actImages(active.raiderProfileId, act, classVariantFromPortrait(active.raid.raider.image))[0] ??
     raiderStatusImage(active, active.raid.raider.lust, active.raid.raider.maxLust);
 }
 
 export function raiderStatusImage(active: ActiveRaid, lust: number, maxLust: number) {
-  return stagePortrait(active.raiderProfileId, Lust.of(lust, maxLust).stage, active.raid.raider.image ?? RAIDER_IMAGE);
+  return stagePortraitForVariant(active.raiderProfileId, Lust.of(lust, maxLust).stage, active.raid.raider.image ?? RAIDER_IMAGE, classVariantFromPortrait(active.raid.raider.image));
 }
 
 export function residentActImage(portrait: string | null | undefined, stage: LustStage, act: string) {
   const classId = portrait?.match(/^\/images\/classes\/([^/]+)\//)?.[1];
-  return (classId && actImages(classId, act)[0]) || residentPortrait(portrait, stage);
+  return (classId && actImages(classId, act, classVariantFromPortrait(portrait))[0]) || residentPortrait(portrait, stage);
 }
 
 export function residentPortrait(portrait: string | null | undefined, stage: LustStage) {
   const classId = portrait?.match(/^\/images\/classes\/([^/]+)\//)?.[1];
-  return classId && portrait ? stagePortrait(classId, stage, portrait) : portrait ?? null;
+  return classId && portrait ? stagePortraitForVariant(classId, stage, portrait, classVariantFromPortrait(portrait)) : portrait ?? null;
 }

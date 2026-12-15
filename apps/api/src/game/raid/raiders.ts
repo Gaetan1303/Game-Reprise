@@ -20,13 +20,13 @@ import { buildingLevel, GUARD_POST_RAIDER_HP_REDUCTION_PER_LEVEL } from '../syst
 import { createRaidState } from '../../../../../packages/sim/src/index.js';
 import { emitRaidEvent } from './events.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
-import { actImages, raiderActImage, raiderStatusImage, stagePortrait } from './images.js';
+import { actImages, classVariantFromPortrait, classVariantIds, raiderActImage, raiderStatusImage, stagePortraitForVariant } from './images.js';
 import { prologueNarrativeEnabled, hasStoryFlag, setNarrativeStep } from '../systems/narrative.js';
 import { resetCityClock, pushCityLog } from '../city/state.js';
 import { clampIndicator } from '../../../../../packages/domain/src/city.js';
 import { heroEnergyPerNight, heroManaPerNight } from '../systems/hero.js';
 
-function identifyRaider(active: ActiveRaid, profileIndex: number, levelBonus: number): void {
+function identifyRaider(active: ActiveRaid, profileIndex: number, levelBonus: number, variantRoll: number): void {
   const number = active.raiderIndex + 1;
   const profile = raiderProfiles[profileIndex];
   if (profile === undefined) {
@@ -34,10 +34,12 @@ function identifyRaider(active: ActiveRaid, profileIndex: number, levelBonus: nu
   }
   const sheet = raiderSheetFor(profile.id);
   const combat = sheet === undefined ? undefined : characterStatCombatBonuses(sheet.stats);
+  const variants = classVariantIds(profile.id);
+  const variantId = variants[Math.min(variants.length - 1, Math.floor(variantRoll * variants.length))] ?? '0';
   active.raiderProfileId = profile.id;
   active.raid.raider.id = `${active.id}-raider-${number}`;
   active.raid.raider.name = `${profile.title} ${number}`;
-  active.raid.raider.image = stagePortrait(profile.id, 'calm', profile.image);
+  active.raid.raider.image = stagePortraitForVariant(profile.id, 'calm', profile.image, variantId);
   active.raid.raider.damage = profile.damage + (combat?.damage ?? 0) + levelBonus;
   active.raid.raider.traits = [...profile.traits];
   active.raid.raider.resistances = {
@@ -48,7 +50,7 @@ function identifyRaider(active: ActiveRaid, profileIndex: number, levelBonus: nu
 }
 
 export function createRaider(state: GameState, active: ActiveRaid): void {
-  active.rng.next();
+  const variantRoll = active.rng.next();
   const profileIndex = active.raiderProfileIndexes[active.raiderIndex];
   const profile = raiderProfiles[profileIndex];
   if (profile === undefined) {
@@ -71,7 +73,7 @@ export function createRaider(state: GameState, active: ActiveRaid): void {
   active.raid.lordAway = (state.player.soul.operation ?? state.player.soul.ritual)?.attending ?? false;
   active.raid.demonAlly = active.demonAlly;
   active.raid.allies = active.allies;
-  identifyRaider(active, profileIndex, levelBonus);
+  identifyRaider(active, profileIndex, levelBonus, variantRoll);
   active.raid.spells = raidSpellbook(state);
   active.domination = null;
   active.dominationResult = null;
@@ -150,7 +152,7 @@ export function finishCurrentRaider(state: GameState, active: ActiveRaid): void 
         name: raider.name ?? `Raider ${active.raiderIndex + 1}`,
         classId: active.raiderProfileId,
         assets: Object.fromEntries(['anal', 'vaginal', 'oral', 'breast', 'bondage', 'cum', 'tentacle'].map(tag => {
-          const images = actImages(active.raiderProfileId, tag);
+          const images = actImages(active.raiderProfileId, tag, classVariantFromPortrait(raider.image));
           return [tag, images.length ? images : [raiderActImage(active, tag)]];
         })),
         lust: raider.lust,

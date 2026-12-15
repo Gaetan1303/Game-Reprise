@@ -77,7 +77,7 @@ describe('JRPG de surface', () => {
     }
     expect(discovered?.city.dossiers.villageoise).toBeDefined();
     const villageoise = dungeonDto(discovered!).npcs.npcs.find((npc) => npc.npcId === 'villageoise');
-    expect(villageoise?.profileImage).toContain('/images/classes/hunter/calm/');
+    expect(villageoise?.profileImage).toContain('/images/classes/hunter/0/calm/');
     expect(villageoise?.actions.every((action) => action.enabled)).toBe(true);
     const restored = restoreSave(campaign(), exportSave(discovered!));
     expect(dungeonDto(restored).npcs.npcs).toEqual(expect.arrayContaining([expect.objectContaining({ npcId: 'villageoise' })]));

@@ -16,7 +16,7 @@ export const raiderProfiles: readonly RaiderProfileDef[] = [
   {
     id: 'hunter',
     title: 'Hunter',
-    image: '/images/classes/hunter/calm/0_00001_.png',
+    image: '/images/classes/hunter/0/calm/0_00001_.png',
     hp: 82,
     damage: 7,
     traits: ['quick', 'trapwise'],
@@ -25,7 +25,7 @@ export const raiderProfiles: readonly RaiderProfileDef[] = [
   {
     id: 'sorcerer',
     title: 'Sorcerer',
-    image: '/images/classes/sorceress/calm/0_00001_.png',
+    image: '/images/classes/sorceress/0/calm/0_00001_.png',
     hp: 112,
     damage: 12,
     traits: ['disciplined', 'lust-resistant'],
@@ -34,7 +34,7 @@ export const raiderProfiles: readonly RaiderProfileDef[] = [
   {
     id: 'knight',
     title: 'Knight',
-    image: '/images/classes/knight/calm/0_00001_.png',
+    image: '/images/classes/knight/0/calm/0_00001_.png',
     hp: 74,
     damage: 6,
     traits: ['arcane', 'fragile'],
@@ -43,7 +43,7 @@ export const raiderProfiles: readonly RaiderProfileDef[] = [
   {
     id: 'warrior',
     title: 'Warrior',
-    image: '/images/classes/warrior/calm/0_00001_.png',
+    image: '/images/classes/warrior/0/calm/0_00001_.png',
     hp: 96,
     damage: 10,
     traits: ['parry', 'steadfast'],
@@ -52,7 +52,7 @@ export const raiderProfiles: readonly RaiderProfileDef[] = [
   {
     id: 'priestess',
     title: 'Priestess',
-    image: '/images/classes/priestess/calm/0_00001_.png',
+    image: '/images/classes/priestess/0/calm/0_00001_.png',
     hp: 88,
     damage: 8,
     traits: ['resolute', 'healer'],
@@ -61,7 +61,7 @@ export const raiderProfiles: readonly RaiderProfileDef[] = [
   {
     id: 'thief',
     title: 'Thief',
-    image: '/images/classes/thief/calm/0_00001_.png',
+    image: '/images/classes/thief/0/calm/0_00001_.png',
     hp: 76,
     damage: 9,
     traits: ['quick', 'evasive'],
@@ -70,7 +70,7 @@ export const raiderProfiles: readonly RaiderProfileDef[] = [
   {
     id: 'alchemist',
     title: 'Alchemist',
-    image: '/images/classes/alchemist/calm/0_00001_.png',
+    image: '/images/classes/alchemist/0/calm/0_00001_.png',
     hp: 90,
     damage: 8,
     traits: ['resourceful', 'poisonwise'],
@@ -79,7 +79,7 @@ export const raiderProfiles: readonly RaiderProfileDef[] = [
   {
     id: 'witch',
     title: 'Witch',
-    image: '/images/classes/witch/calm/0_00001_.png',
+    image: '/images/classes/witch/Nouveau dossier/calm/0_00001_.png',
     hp: 78,
     damage: 9,
     traits: ['arcane', 'fragile'],
@@ -88,7 +88,7 @@ export const raiderProfiles: readonly RaiderProfileDef[] = [
   {
     id: 'dancer',
     title: 'Dancer',
-    image: '/images/classes/dancer/calm/0_00001_.png',
+    image: '/images/classes/dancer/0/calm/0_00001_.png',
     hp: 80,
     damage: 7,
     traits: ['agile', 'charming'],
@@ -97,7 +97,7 @@ export const raiderProfiles: readonly RaiderProfileDef[] = [
   {
     id: 'brawler',
     title: 'Brawler',
-    image: '/images/classes/brawler/calm/0_00001_.png',
+    image: '/images/classes/brawler/0/calm/0_00001_.png',
     hp: 105,
     damage: 12,
     traits: ['strong', 'steadfast'],

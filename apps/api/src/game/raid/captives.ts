@@ -32,7 +32,7 @@ export function createCapturedSlave(state: Pick<GameState, 'nextId' | 'dungeon' 
     stats: { ...sheet.stats },
     charmed: raider.lust >= raider.maxLust,
     originRaiderId: raider.id ?? active.pendingCapture?.id,
-    portrait: profile?.image ?? null,
+    portrait: raider.image ?? profile?.image ?? null,
     archetypeId: sheet.archetypeId,
     level: Math.min(
       sheet.level,
