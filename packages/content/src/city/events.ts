@@ -59,6 +59,30 @@ export const CITY_NOTHING_EVENT: CityEventDef = Object.freeze<CityEventDef>({
 
 export const CITY_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<CityEventDef[]>([
   {
+    id: 'random-taimanin-patrol',
+    category: 'npc',
+    title: 'Une patrouille Taimanin de passage',
+    text: 'Quelques combattantes Taimanin traversent le Bas Quartier. Leurs visages et leurs noms changent selon les patrouilles ; elles ne forment pas un dossier de personnage unique.',
+    weight: 8,
+    portrait: '/pnj-assets/Taimanin/Random0/calm/0_00001_.png',
+    districts: ['city-streets', 'market'],
+    unique: false,
+    choices: [
+      {
+        id: 'observe-patrol',
+        label: 'Observer leur entraînement',
+        outcome: 'Vous repartez avec quelques gestes tactiques à étudier.',
+        effects: [{ type: 'log', message: 'Une patrouille Taimanin vous laisse observer son entraînement.' }],
+      },
+      {
+        id: 'leave-patrol',
+        label: 'Les laisser passer',
+        outcome: 'La patrouille disparaît dans les rues.',
+        effects: [{ type: 'log', message: 'Vous laissez passer une patrouille Taimanin.' }],
+      },
+    ],
+  },
+  {
     id: 'npc-villageoise',
     category: 'npc',
     title: 'Une habitante des Marches',

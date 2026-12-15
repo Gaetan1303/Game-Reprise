@@ -47,8 +47,11 @@ const server = createServer(async (request, response) => {
     if (request.method === 'GET' && url.pathname === '/health') {
       return sendJson(response, 200, { status: 'ok' });
     }
-    if (request.method === 'GET' && segments[0] === 'pnj-assets' && segments.length === 4) {
-      const [folder, section, filename] = segments.slice(1).map(decodeURIComponent);
+    if (request.method === 'GET' && segments[0] === 'pnj-assets' && (segments.length === 4 || segments.length === 5)) {
+      const decoded = segments.slice(1).map(decodeURIComponent);
+      const filename = decoded.at(-1);
+      const section = decoded.at(-2);
+      const folder = decoded.slice(0, -2).join('/');
       const path = readNpcAsset(folder, section, filename);
       if (!path) return sendJson(response, 404, { error: 'PNJ asset not found' });
       const image = await readFile(path);

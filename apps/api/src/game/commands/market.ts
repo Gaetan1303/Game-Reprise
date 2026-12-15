@@ -1,7 +1,7 @@
 import type { GameState } from '../state/types.js';
 import type { Slave } from '../../../../../packages/domain/src/models.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
-import { SPELL_COSTS, MANA_PHIAL_COST, MANA_PHIAL_ID, MANA_PHIAL_RECOVERY, PLAYER_MANA_CAP } from '../state/definitions.js';
+import { BLACK_MARKET_SPELL_IDS, SPELL_COSTS, MANA_PHIAL_COST, MANA_PHIAL_ID, MANA_PHIAL_RECOVERY, PLAYER_MANA_CAP } from '../state/definitions.js';
 import { spells } from '../../../../../packages/content/src/index.js';
 import { createCharacterForSlave, registerCharacter } from '../systems/characterRegistry.js';
 import { dungeonDto } from '../dto/dungeon.js';
@@ -104,6 +104,9 @@ export function purchaseSpellCommand(state: GameState, payload: Readonly<Record<
   const spell = spells.find((item) => item.id === spellId);
   if (cost === undefined || spell === undefined) {
     throw new Error('Spell offer not found.');
+  }
+  if (BLACK_MARKET_SPELL_IDS.has(spellId) && state.storyFlags.NPC_SERVICE_OLGA_BLACK_MARKET_SPELLS !== true) {
+    throw new Error('Olga ne vous a pas encore ouvert son catalogue au noir.');
   }
   if (state.player.level < spell.requiredLevel) {
     throw new Error(`Learning this spell requires level ${spell.requiredLevel}.`);

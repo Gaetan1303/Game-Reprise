@@ -261,7 +261,7 @@
   .jrpg-pin-label { font-size: .62rem; }
   .jrpg-actions .action-wrap { max-width: 100%; }
 }
-.ntr-profile-image { display:block; width: min(100%, 20rem); max-height: 24rem; object-fit: cover; border-radius: .75rem; margin-block: .75rem; }
+.ntr-profile-image { display:block; width: min(100%, 20rem); max-height: 24rem; object-fit: cover; object-position: center 12%; border-radius: .75rem; margin-block: .75rem; }
 .ntr-lust-scenes { margin-block: .75rem; }
 .ntr-lust-scenes summary { cursor:pointer; }
 .ntr-lust-gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(8rem,1fr)); gap:.5rem; margin-top:.5rem; }

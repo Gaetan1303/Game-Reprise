@@ -16,6 +16,8 @@ import { npcsDto } from '../npc/chain.js';
 import { hasStoryFlag } from '../systems/narrative.js';
 import { DEFERRED_SURVIVOR_NPC_IDS } from '../systems/characterCatalog.js';
 import { npcActScenes, npcPortrait, npcScenesByTags } from '../npc/assets.js';
+import { NPC_INFORMATION_COST } from '../state/definitions.js';
+import { stagePortrait } from '../raid/images.js';
 
 
 function visibleNpcs(state: GameState) {
@@ -27,17 +29,29 @@ function visibleNpcs(state: GameState) {
         const accessReason = npcAccessReason(state, npc.npcId);
         const character = state.dungeon.characters.get(`npc-${npc.npcId}`);
         const captured = character?.status === 'enslaved';
-        const taggedScenes = captured
-          ? npcScenesByTags(npc.npcId, ['hypno', 'geass']).map(({ tag, url }) => ({ act: tag, image: url }))
-          : npcActScenes(npc.npcId).map(({ act, url }) => ({ act, image: url }));
-        const profileImage = npcPortrait(npc.npcId);
+        const scenesUnlocked = npc.attachment > 0 || npc.hypnoActive || npc.geassed ||
+          npc.allegiance === 'hero' || npc.stolenAtDay !== null || npc.brokenAtDay !== null || npc.dead || captured;
+        const taggedScenes = !scenesUnlocked
+          ? []
+          : npc.geassed || captured
+            ? npcScenesByTags(npc.npcId, ['hypno', 'geass']).map(({ tag, url }) => ({ act: tag, image: url }))
+            : npc.hypnoActive
+              ? npcScenesByTags(npc.npcId, ['hypno']).map(({ tag, url }) => ({ act: tag, image: url }))
+              : npcActScenes(npc.npcId).map(({ act, url }) => ({ act, image: url }));
+        const profileImage = npcPortrait(npc.npcId) ?? (npc.npcId === 'pretresse'
+          ? stagePortrait('priestess', 'calm', '/images/classes/priestess/calm/0_00001_.png')
+          : null);
         return ({ ...npc, actions: accessReason ? [] : npc.actions.filter((action) => action.enabled),
         ...(profileImage ? { profileImage } : {}),
         ...(taggedScenes.length ? { lustActs: taggedScenes } : {}),
         lastLocation: state.surface.knownNpcs[npc.npcId] ?? HOME,
         serviceActions: npc.services.flatMap((service) => {
           const reason = npcAccessReason(state, npc.npcId, service === 'purify' ? 60 : 30);
-          return reason ? [] : [makeDungeonAction('npc-service', service, true, '', { npcId: npc.npcId, service })];
+          if (reason) return [];
+          const actionReason = service === 'sell-information' && state.dungeon.gold < NPC_INFORMATION_COST
+            ? `Un renseignement coûte ${NPC_INFORMATION_COST} or.`
+            : '';
+          return [makeDungeonAction('npc-service', service, !actionReason, actionReason, { npcId: npc.npcId, service })];
         }),
       }); }),
   };

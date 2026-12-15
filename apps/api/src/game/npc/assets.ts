@@ -3,7 +3,6 @@ import { fileURLToPath } from 'node:url';
 import { extname, join } from 'node:path';
 
 const pnjRoot = fileURLToPath(new URL('../../../../../PNJ/', import.meta.url));
-const aliases: Readonly<Record<string, string>> = { pretresse: 'Pretress' };
 const folders = new Map<string, string>();
 const files = new Map<string, string>();
 const scenes = new Map<string, { tag: string; url: string }[]>();
@@ -24,8 +23,7 @@ function tagTokens(filename: string) {
     .split(/[^a-z]+/).filter((token) => token.length > 1);
 }
 
-function registerNpc(folder: string) {
-  const npcId = folder === 'Pretress' ? 'pretresse' : normalized(folder);
+function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse' : normalized(folder)) {
   folders.set(npcId, folder);
   const root = join(pnjRoot, folder);
   for (const section of ['calm', 'horny', 'edging', 'broken', 'acts']) {
@@ -36,7 +34,8 @@ function registerNpc(folder: string) {
       if (!/\.(png|webp)$/i.test(filename)) continue;
       const absolute = join(sectionPath, filename);
       try { if (!statSync(absolute).isFile()) continue; } catch { continue; }
-      const url = `/pnj-assets/${encodeURIComponent(folder)}/${section}/${encodeURIComponent(filename)}`;
+      const encodedFolder = folder.split('/').map(encodeURIComponent).join('/');
+      const url = `/pnj-assets/${encodedFolder}/${section}/${encodeURIComponent(filename)}`;
       files.set(`${folder}/${section}/${filename}`, absolute);
       if (section !== 'acts') continue;
 
@@ -59,11 +58,19 @@ function registerNpc(folder: string) {
 }
 
 for (const entry of readdirSync(pnjRoot, { withFileTypes: true })) {
-  if (entry.isDirectory()) registerNpc(entry.name);
+  if (!entry.isDirectory()) continue;
+  registerNpc(entry.name);
+  if (entry.name.toLowerCase() === 'taimanin') {
+    for (const randomGroup of readdirSync(join(pnjRoot, entry.name), { withFileTypes: true })) {
+      if (randomGroup.isDirectory()) {
+        registerNpc(`${entry.name}/${randomGroup.name}`, `${normalized(entry.name)}-${normalized(randomGroup.name)}`);
+      }
+    }
+  }
 }
 
 function folderFor(npcId: string) {
-  return aliases[normalized(npcId)] ?? folders.get(normalized(npcId));
+  return folders.get(normalized(npcId));
 }
 
 export function npcPortrait(npcId: string) {
@@ -72,7 +79,7 @@ export function npcPortrait(npcId: string) {
   let calmFiles: string[];
   try { calmFiles = readdirSync(join(pnjRoot, folder, 'calm')); } catch { return null; }
   const portrait = calmFiles.filter((name) => /^0.*\.(png|webp)$/i.test(name)).sort()[0];
-  return portrait ? `/pnj-assets/${encodeURIComponent(folder)}/calm/${encodeURIComponent(portrait)}` : null;
+  return portrait ? `/pnj-assets/${folder.split('/').map(encodeURIComponent).join('/')}/calm/${encodeURIComponent(portrait)}` : null;
 }
 
 export function npcActScenes(npcId: string) {

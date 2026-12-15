@@ -60,8 +60,12 @@ const NPC_ALLEGIANCE_LABELS = {
 };
 
 const NPC_SERVICE_LABELS = {
-  'guard-duty': 'Parler des rondes',
+  'guard-duty': 'Consulter la cheffe de la garde',
   'arcane-consultation': 'Consulter Olga',
+  'black-market-spells': 'Voir les sorts au noir',
+  'sell-information': 'Acheter un renseignement · 10 or',
+  espionage: 'Lancer une opération d’espionnage',
+  'knight-briefing': 'Briefing des chevaliers',
   pray: 'Prier',
   purify: 'Purification',
   quest: 'Demander une quête',
@@ -170,7 +174,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
       deps,
       'npc-service',
       { npcId: npc.npcId, service },
-      `${NPC_SERVICE_LABELS[service] ?? service} · ${service === 'purify' ? 60 : 30} min`,
+      `${NPC_SERVICE_LABELS[service] ?? service}${service === 'sell-information' ? '' : ` · ${service === 'purify' ? 60 : 30} min`}`,
       action.enabled && !npc.dead,
       action.disabledReason ?? 'Interaction de ville',
     ));

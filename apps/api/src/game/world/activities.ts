@@ -22,6 +22,7 @@ export function exploreDistrict(state: GameState, district: unknown): void {
   state.activeTownLocationId = null;
   if (found.id === 'city-gate') {
     state.surface.knownNpcs.kaede = found.id;
+    state.surface.knownNpcs.olivier = found.id;
     state.surface.knownNpcs.brann = found.id;
     if (state.city.mode === 'governed' || state.city.mode === 'contested') {
       state.surface.knownNpcs.alderic = found.id;
@@ -30,6 +31,7 @@ export function exploreDistrict(state: GameState, district: unknown): void {
   }
   if (found.id === 'city-streets' && state.city.dossiers['enemy-veiled-hand']) {
     state.surface.knownNpcs.neela = NPC_LOCATIONS.neela!;
+    state.surface.knownNpcs.ino = NPC_LOCATIONS.ino!;
   }
 }
 
@@ -40,7 +42,10 @@ function arrive(state: GameState, to: string) {
   if (!world.visited.includes(to)) world.visited.push(to);
   world.district = 'city-gate';
   world.service = null;
-  if (to === CITY) world.knownNpcs.kaede = world.district;
+  if (to === CITY) {
+    world.knownNpcs.kaede = world.district;
+    world.knownNpcs.olivier = world.district;
+  }
   state.activeTownLocationId = null;
   state.activeView = to === HOME ? 'main-menu' : to === CITY ? 'town' : 'settlement';
   if (to === STONE && world.investigation.stage === 'confirmed') world.investigation.stage = 'resolved';

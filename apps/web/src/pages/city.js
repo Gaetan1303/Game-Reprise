@@ -1,3 +1,5 @@
+import { resolveApiAssetUrl } from '../game-api.js';
+
 /**
  * City panel and event overlay for the Town view.
  *
@@ -142,7 +144,7 @@ export function createCityView({ createElement, createActionButton, DUNGEON_ACTI
     card.append(createElement('p', 'narrative-text', event.text));
     if (event.portrait) {
       const portrait = createElement('img', 'jrpg-encounter-portrait');
-      portrait.src = event.portrait;
+      portrait.src = resolveApiAssetUrl(event.portrait);
       portrait.alt = '';
       card.prepend(portrait);
     }

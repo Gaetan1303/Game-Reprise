@@ -10,6 +10,7 @@ import type { NpcServiceId } from '../../../../../packages/content/src/index.js'
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
 import { ensureCityState, consumeDayMinutes, pushCityLog } from '../city/state.js';
 import { fullPardon } from '../sins/engine.js';
+import { NPC_INFORMATION_COST } from '../state/definitions.js';
 
 type NpcPayload = Readonly<Record<string, unknown>>;
 
@@ -59,8 +60,12 @@ function requireLustAct(payload: NpcPayload): string {
 }
 
 const NPC_SERVICE_LINES: Readonly<Record<NpcServiceId, string>> = Object.freeze({
-  'guard-duty': 'Kaede indique les rondes et les règles de la porte.',
-  'arcane-consultation': 'Olga examine les signes magiques et partage ses hypothèses.',
+  'guard-duty': 'Kaede, cheffe de la garde, indique les rondes et les règles de la porte.',
+  'arcane-consultation': 'Olga, sorcière du marché noir, examine les signes magiques et partage ses hypothèses.',
+  'black-market-spells': 'Olga ouvre son catalogue clandestin de sorts.',
+  'sell-information': 'Ino vend un renseignement vérifiable sur les réseaux du Bas Quartier.',
+  espionage: 'Ino mobilise son réseau d’espionnage et détourne l’attention des autorités.',
+  'knight-briefing': 'Olivier, cheffe des chevaliers, partage les consignes et les mouvements de patrouille.',
   pray: 'La prière apaise les cendres et ouvre un moment de recueillement.',
   purify: 'La Prêtresse accomplit le rite de purification de l’Église.',
   quest: 'La Réceptionniste inscrit le héros sur le tableau des quêtes.',
@@ -88,6 +93,14 @@ function npcServiceCommandUnsafe(state: GameState, payload: NpcPayload) {
   }
 
   ensureCityState(state);
+  if (service === 'sell-information') {
+    const price = NPC_INFORMATION_COST;
+    if (state.dungeon.gold < price) throw new Error(`Un renseignement coûte ${price} or.`);
+    state.services.ledger.apply(state.dungeon, -price, `ino:intel:${state.day}:${state.clockTick()}`);
+    state.storyClues += 1;
+  } else if (service === 'espionage') {
+    state.searchHeat = Math.max(0, state.searchHeat - 1);
+  }
   if (service === 'purify') {
     fullPardon(state);
   } else {
@@ -336,6 +349,8 @@ interface NpcMutationSnapshot {
   city: GameState['city'];
   npcs: GameState['npcs'];
   storyFlags: Record<string, boolean>;
+  storyClues: number;
+  searchHeat: number;
   sequence: number;
   clock: number;
 }
@@ -353,6 +368,8 @@ function withNpcTransaction<T>(state: GameState, operation: () => T): T {
     city: structuredClone(state.city),
     npcs: structuredClone(state.npcs),
     storyFlags: structuredClone(state.storyFlags),
+    storyClues: state.storyClues,
+    searchHeat: state.searchHeat,
     sequence: state.idSequence(),
     clock: state.clockTick(),
   };
@@ -365,6 +382,8 @@ function withNpcTransaction<T>(state: GameState, operation: () => T): T {
     state.city = snapshot.city;
     state.npcs = snapshot.npcs;
     state.storyFlags = snapshot.storyFlags;
+    state.storyClues = snapshot.storyClues;
+    state.searchHeat = snapshot.searchHeat;
     state.restoreCounters(snapshot.sequence, snapshot.clock);
     throw error;
   }

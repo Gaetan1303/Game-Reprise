@@ -81,12 +81,12 @@ export const CITY_SERVICE_DISTRICT: Readonly<Record<string, string>> = {
 };
 
 export const NPC_LOCATIONS: Readonly<Record<string, string>> = {
-  kaede: 'city-gate', brann: 'city-gate', alderic: 'city-gate', selyne: 'city-gate',
+  kaede: 'city-gate', olivier: 'city-gate', brann: 'city-gate', alderic: 'city-gate', selyne: 'city-gate',
   olga: 'arcane-emporium',
   pretresse: 'church', seraphine: 'church', liane: 'church', anselme: 'church', aldous: 'church',
   receptionist: 'adventurers-guild', harsk: 'adventurers-guild',
   taverniere: 'tavern', tsunade: 'tavern', ysolt: 'tavern', joran: 'tavern',
-  villageoise: 'city-streets', neela: 'city-streets',
+  villageoise: 'city-streets', ino: 'city-streets', neela: 'city-streets',
 };
 
 export const INVESTIGATION_STEPS = [

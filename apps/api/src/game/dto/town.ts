@@ -9,7 +9,7 @@ import { serviceReason, timeReason } from '../world/rules.js';
 import { cityDto } from '../city/dto.js';
 import { makeDungeonAction } from './actions.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
-import { MANA_PHIAL_COST, MANA_PHIAL_ID, MANA_PHIAL_RECOVERY, PLAYER_MANA_CAP, SPELL_COSTS, spellDescription } from '../state/definitions.js';
+import { BLACK_MARKET_SPELL_IDS, MANA_PHIAL_COST, MANA_PHIAL_ID, MANA_PHIAL_RECOVERY, PLAYER_MANA_CAP, SPELL_COSTS, spellDescription } from '../state/definitions.js';
 import { slaveSalePrice } from '../commands/market.js';
 import { spells } from '../../../../../packages/content/src/index.js';
 
@@ -161,8 +161,9 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
       action: makeDungeonAction('purchase-treasure', 'Acheter et ranger', affordable, 'Or insuffisant.', { itemId: MANA_PHIAL_ID, store: true }),
     }];
   } else if (location.id === 'arcane-emporium') {
+    const blackMarketOpen = state.storyFlags.NPC_SERVICE_OLGA_BLACK_MARKET_SPELLS === true;
     offers = spells
-      .filter((spell) => SPELL_COSTS[spell.id] !== undefined)
+      .filter((spell) => SPELL_COSTS[spell.id] !== undefined && (BLACK_MARKET_SPELL_IDS.has(spell.id) === blackMarketOpen))
       .map((spell) => {
         const cost = SPELL_COSTS[spell.id]!;
         const known = state.knownSpellIds.has(spell.id);
@@ -198,11 +199,15 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
     message:
       location.id === 'church' || location.id === 'tavern' ? location.description : location.id === 'slave-market'
         ? 'Browse the available slaves. You need an empty slave room and enough Gold to buy one.'
-        : location.id === 'adventurers-guild'
-          ? 'La réceptionniste accueille les voyageurs et tient le registre des contrats.'
-          : location.id === 'arcane-emporium'
-            ? 'Buy spells here, then prepare up to four from Loki’s Quarters.'
-            : 'Purchase a Mana Phial to restore Mana before the next raid.',
+        : location.id === 'arcane-emporium'
+          ? state.storyFlags.NPC_SERVICE_OLGA_BLACK_MARKET_SPELLS === true
+            ? 'Olga garde les ouvrages licites en vitrine et vous propose désormais les sorts de son catalogue au noir.'
+            : 'Olga tient les ouvrages licites en vitrine. Ses sorts au noir restent cachés jusqu’à ce qu’elle vous fasse confiance.'
+          : location.id === 'adventurers-guild'
+            ? 'La réceptionniste accueille les voyageurs et tient le registre des contrats.'
+            : location.id === 'treasure-shop'
+              ? 'Purchase a Mana Phial to restore Mana before the next raid.'
+              : 'Explorez les services de la ville.',
     ...(offers.length === 0 ? {} : { offers: offers.map((offer) => {
       const reason = serviceReason(state, location.id);
       return reason ? { ...offer, action: { ...offer.action, enabled: false, disabledReason: reason } } : offer;

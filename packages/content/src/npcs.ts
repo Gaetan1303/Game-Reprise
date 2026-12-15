@@ -30,6 +30,10 @@ export interface NpcDefinition {
 export type NpcServiceId =
   | 'guard-duty'
   | 'arcane-consultation'
+  | 'black-market-spells'
+  | 'sell-information'
+  | 'espionage'
+  | 'knight-briefing'
   | 'pray'
   | 'purify'
   | 'quest'
@@ -67,7 +71,7 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
   {
     id: 'kaede',
     name: 'Kaede',
-    role: 'Garde de la ville',
+    role: 'Cheffe de la garde du Heaume Gris',
     adult: true,
     cha: 11,
     ment: 10,
@@ -85,7 +89,7 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
   {
     id: 'olga',
     name: 'Olga',
-    role: 'Mage de la ville',
+    role: 'Sorcière du marché noir',
     adult: true,
     cha: 10,
     ment: 16,
@@ -98,7 +102,43 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
     questActive: false,
     locationId: 'arcane-emporium',
     tags: ['mage', 'arcane'],
-    services: ['arcane-consultation'],
+    services: ['arcane-consultation', 'black-market-spells'],
+  },
+  {
+    id: 'ino',
+    name: 'Ino',
+    role: 'Cheffe des Ruelles Sombres · renseignements et espionnage du Bas Quartier',
+    adult: true,
+    cha: 15,
+    ment: 16,
+    rank: 4,
+    oath: null,
+    factionId: 'shadows',
+    holderId: null,
+    holderPresent: false,
+    essential: true,
+    questActive: true,
+    locationId: 'city-streets',
+    tags: ['ruelles-sombres', 'bas-quartier', 'renseignements', 'espionnage'],
+    services: ['sell-information', 'espionage'],
+  },
+  {
+    id: 'olivier',
+    name: 'Olivier',
+    role: 'Cheffe des chevaliers du Heaume Gris',
+    adult: true,
+    cha: 13,
+    ment: 12,
+    rank: 4,
+    oath: 'crown',
+    factionId: 'helmet-gray',
+    holderId: null,
+    holderPresent: false,
+    essential: true,
+    questActive: false,
+    locationId: 'city-gate',
+    tags: ['chevaliers', 'garde', 'couronne'],
+    services: ['knight-briefing'],
   },
   {
     id: 'pretresse',

@@ -29,6 +29,7 @@ export const STAT_POINTS_PER_LEVEL = 2;
 export const SKILL_POINTS_PER_LEVEL = 2;
 
 export const SPELL_UPGRADE_COST = 250n;
+export const NPC_INFORMATION_COST = 10n;
 
 export const SPELL_RANK_MAGNITUDE_BONUS_PERCENT = 25;
 
@@ -179,6 +180,8 @@ export const SPELL_COSTS: Record<string, bigint> = {
   hypnosis: 500n,
   shatter: 600n,
 };
+
+export const BLACK_MARKET_SPELL_IDS = new Set(['hypnosis', 'frailty', 'lust-siphon']);
 
 export function spellDescription(spell: (typeof spells)[number]): string {
   const base = `${spell.effect} · ${spell.manaCost} Mana · ${spell.cooldownTicks}-tick cooldown`;
