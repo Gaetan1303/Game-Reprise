@@ -94,7 +94,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     const profilePortraitUrl = playerPortraitUrl(hero);
     if (profilePortraitUrl) profilePortrait.src = profilePortraitUrl;
     const profileIdentity = createElement('div', 'profile-header-identity');
-    profileIdentity.append(createElement('span', 'eyebrow', 'Personnage / You'), createElement('h1', undefined, hero.name), createElement('p', undefined, `${hero.classTitle} · Niveau ${dungeon.level}`), createElement('small', 'muted', 'La blessure est le réceptacle des fragments de ton âme.'));
+    profileIdentity.append(createElement('span', 'eyebrow', `Personnage / ${hero.name}`), createElement('h1', undefined, hero.name), createElement('p', undefined, `${hero.classTitle} · Niveau ${dungeon.level}`), createElement('small', 'muted', 'La blessure est le réceptacle des fragments de ton âme.'));
     profileHeader.append(profilePortrait, profileIdentity, renderSpiritualWound(hero));
     section.append(profileHeader, createElement('div', 'profile-notice', `Cohérence ${hero.soul.coherence}/100 · Charge spirituelle ${hero.soul.load}/${hero.soul.capacity}`));
     const card = createElement('article', 'hero-profile-card');

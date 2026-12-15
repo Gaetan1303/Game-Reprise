@@ -7,7 +7,7 @@ import {
 import { resolveCurrentRaidStep } from './raid.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { spendMaterials } from '../systems/materials.js';
-import { ensureCityState, consumeCityMinutes } from '../city/state.js';
+import { ensureCityState, consumeDayMinutes } from '../city/state.js';
 import { requireString } from './validation.js';
 import {
   SIN_ACT_COHERENCE_COST,
@@ -80,7 +80,7 @@ export function sinCraftMoldCommand(state: GameState, payload: Readonly<Record<s
   if (state.player.energy < 1) throw new Error('Not enough Energy.');
   if ((state.dungeon.materials ?? 0) < 2) throw new Error('Not enough Materials.');
   ensureCityState(state);
-  consumeCityMinutes(state.city, 60);
+  consumeDayMinutes(state, 60);
   state.player.energy -= 1;
   spendMaterials(state, 2);
   sin.molds.push({
@@ -105,7 +105,7 @@ export function sinCraftOnaholeCommand(state: GameState, payload: Readonly<Recor
   if (state.player.energy < 2) throw new Error('Not enough Energy.');
   if ((state.dungeon.materials ?? 0) < 3) throw new Error('Not enough Materials.');
   ensureCityState(state);
-  consumeCityMinutes(state.city, 120);
+  consumeDayMinutes(state, 120);
   state.player.energy -= 2;
   spendMaterials(state, 3);
   const item = { id: state.nextId(), moldId, uses: sinOnaholeUses(state) };

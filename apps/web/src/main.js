@@ -18,13 +18,14 @@ import { renderRaidDiary } from './pages/raid-diary.js';
 import { renderCaptureResolution } from './pages/capture.js';
 import { createTownView } from './pages/town.js';
 import { createCityView } from './pages/city.js';
-import { createGuildView } from './pages/guild.js';
+import { createCityActions } from './pages/city-actions.js';
+import { createJrpgPages } from './pages/jrpg.js';
+import { renderWorldCodex } from './pages/world-codex.js';
 import { createBuildingsView } from './pages/buildings.js';
 import { createAmenitiesView } from './pages/amenities.js';
 import { createResidentsView } from './pages/residents.js';
 import { renderSimplePage } from './pages/reference.js';
-import { renderWorldCodex } from './pages/world-codex.js';
-import { renderWorldPage } from './pages/world-pages.js';
+import { renderNtrPanel, renderWorldPage } from './pages/world-pages.js';
 import { createEncyclopediaView } from './pages/encyclopedia.js';
 
 const roomSelection = { id: null };
@@ -117,15 +118,9 @@ const { renderCityPanel, renderCityEventOverlay } = createCityView({
   createActionButton,
   DUNGEON_ACTION_HANDLERS,
 });
-const { renderGuildBoard } = createGuildView({
-  createActionButton,
-  DUNGEON_ACTION_HANDLERS,
-});
-const { renderTown, renderTownLocation } = createTownView({
-  createActionButton,
-  DUNGEON_ACTION_HANDLERS,
-  renderCityPanel, renderGuildBoard, renderWorldCodex,
-});
+const { cityButton } = createCityActions({ createActionButton, DUNGEON_ACTION_HANDLERS });
+const jrpg = createJrpgPages({ createDungeonAction, cityButton, runNpcAction });
+const { renderTownLocation } = createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const { renderBuildings } = createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const { renderAmenities, renderAmenityDetail } = createAmenitiesView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
 const { renderSlaves } = createResidentsView({ createDungeonAction, renderRaiderProfileSheet });
@@ -140,15 +135,18 @@ function renderNavigation(actions, view) {
   primaryNavigation.hidden = false;
   const activeActionByView = {
     'main-menu': 'main-menu',
-    'quick-menu': 'main-menu',
-    'dungeon-manager': 'open-dungeon-manager',
+    'quick-menu': 'quick-menu',
+    'dungeon-manager': 'main-menu',
     hero: 'open-hero',
     'slave-room-manager': 'open-slave-rooms',
     amenities: 'open-amenities',
     'amenity-room': 'open-amenities',
     buildings: 'open-buildings',
-    town: 'open-town',
-    'town-location': 'open-town',
+    town: 'open-world-map',
+    'town-location': 'open-world-map',
+    settlement: 'open-world-map',
+    inventory: 'open-inventory',
+    journal: 'open-journal',
     villages: 'open-villages',
     church: 'open-church',
     merchants: 'open-merchants',
@@ -177,7 +175,7 @@ function renderScreen(dungeon, data) {
     roomSelection.id = null;
   }
   if (dungeon.view === 'starter-setup') {
-    screen.append(renderStarterSetup(data.floors, dungeon.hero, dungeon.onboardingStage, dungeon));
+    screen.append(renderStarterSetup(data.floors, dungeon.hero, dungeon.onboardingStage));
   } else if (dungeon.view === 'raid') {
     if (dungeon.raid === null) {
       throw new Error('The active raid view is missing its raid state.');
@@ -196,7 +194,16 @@ function renderScreen(dungeon, data) {
       screen.append(renderDashboard(dungeon));
     }
   } else if (dungeon.view === 'quick-menu') {
-    screen.append(renderDashboard(dungeon, 'Menu rapide'));
+    const menu = createElement('section', 'jrpg-page');
+    menu.append(createHeading('Système', dungeon.world.location));
+    const actions = createElement('div', 'jrpg-actions');
+    actions.append(...dungeon.actions.map(createDungeonAction), createDungeonAction({
+      id: 'npc-setting', enabled: true,
+      label: dungeon.npcs.ntrEnabled ? 'Désactiver la chaîne de vol de PNJ' : 'Activer la chaîne de vol de PNJ',
+      payload: { ntr: !dungeon.npcs.ntrEnabled },
+    }));
+    menu.append(actions);
+    screen.append(menu);
   } else if (dungeon.view === 'hero') {
     screen.append(renderHeroPage(dungeon));
   } else if (dungeon.view === 'dungeon-manager') {
@@ -204,11 +211,21 @@ function renderScreen(dungeon, data) {
   } else if (dungeon.view === 'slave-room-manager') {
     screen.append(renderRoomGrid(data.rooms, 'Chambres des esclaves', 'Hébergement et gestion des résidents'));
     screen.append(renderSlaves(data.slaves));
+    const residents = dungeon.npcs.npcs.filter((npc) => npc.lastLocation === 'helliyard');
+    if (residents.length) screen.append(renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: residents } }, { runNpcAction }));
   } else if (dungeon.view === 'town') {
-    screen.append(renderTown(data.town, dungeon));
+    screen.append(jrpg.renderCity(data.town, dungeon, renderCityPanel));
   } else if (dungeon.view === 'town-location') {
-    screen.append(renderTownLocation(data.townLocation, data.town.city));
-  } else if (['villages', 'church', 'merchants', 'factions', 'faction-war', 'npcs', 'sewer', 'world-map'].includes(dungeon.view)) {
+    screen.append(renderTownLocation(data.townLocation), jrpg.renderService(data.townLocation, dungeon));
+  } else if (dungeon.view === 'world-map' || dungeon.view === 'villages') {
+    screen.append(dungeon.world.travel ? jrpg.renderTravel(dungeon.world) : jrpg.renderMap(dungeon.world));
+  } else if (dungeon.view === 'settlement') {
+    screen.append(jrpg.renderSettlement(dungeon.world));
+  } else if (dungeon.view === 'journal') {
+    screen.append(jrpg.renderJournal(dungeon));
+  } else if (dungeon.view === 'inventory') {
+    screen.append(jrpg.renderInventory(dungeon));
+  } else if (['church', 'merchants', 'factions', 'faction-war', 'npcs', 'sewer'].includes(dungeon.view)) {
     screen.append(renderWorldPage(dungeon.view, data.town, dungeon, { runNpcAction }));
   } else if (dungeon.view === 'amenities') {
     screen.append(renderAmenities(data.amenities));
@@ -222,7 +239,7 @@ function renderScreen(dungeon, data) {
       'Chambres des esclaves : construisez les quartiers, affectez les résidents, consultez leurs caractéristiques et entraînez-les.',
       'Bâtiments et atelier : développez la carrière, le dépôt, le poste de garde et les bains ; produisez des matériaux et fabriquez de l’équipement.',
       'La ville : visitez les marchands et la Guilde des aventuriers. La fin de journée résout l’économie, la production, l’entretien et le raid nocturne.',
-    ]));
+    ]), renderWorldCodex({ town: data.town, dungeon }));
   } else if (dungeon.view === 'encyclopedia') {
     if (data.encyclopedia !== null && data.encyclopedia !== undefined) {
       screen.append(renderEncyclopedia(data.encyclopedia));
@@ -236,6 +253,9 @@ function renderScreen(dungeon, data) {
     ]));
   } else {
     screen.append(renderSaveLoadPage());
+    if (dungeon.world.travel || data.town?.city?.pendingEvent) {
+      screen.append(createDungeonAction({ id: 'resume-encounter', label: 'Reprendre la rencontre', enabled: true }));
+    }
   }
 }
 
@@ -264,7 +284,8 @@ function renderScreenActions(actions, view, hideDuringBattle = false) {
 }
 
 function setText(selector, value) {
-  globalThis.document.querySelector(selector).textContent = String(value ?? '—');
+  const element = globalThis.document.querySelector(selector);
+  if (element) element.textContent = String(value ?? '—');
 }
 
 async function runNpcAction(id, payload = {}) {
@@ -306,19 +327,22 @@ async function refresh() {
       ? request(`/dungeons/${DUNGEON_ID}/encyclopedia`)
       : Promise.resolve(null),
   ]);
-  setText('#dungeon-name', dungeon.name);
-  setText('#level', dungeon.level);
+  setText('#dungeon-name', dungeon.world.location);
+  setText('#world-hour', dungeon.world.hour);
+  setText('#world-phase', dungeon.world.phase);
+  let system = globalThis.document.querySelector('#system-control');
+  if (!system) {
+    system = createElement('div');
+    system.id = 'system-control';
+    globalThis.document.querySelector('.topbar .resources')?.append(system);
+  }
+  if (system) system.replaceChildren(...(dungeon.systemAction ? [createDungeonAction(dungeon.systemAction)] : []));
   setText('#gold', dungeon.gold);
-  setText('#materials', dungeon.materials !== undefined ? `${dungeon.materials}/${dungeon.materialsCap}` : '—');
-  setText('#le', dungeon.le);
   setText('#energy', dungeon.energy);
   setText('#mana', dungeon.mana);
   setText('#day', dungeon.day);
-  setText('#reputation', dungeon.reputation);
-  setText('#reputation-goal', dungeon.reputationGoal);
-  setText('#threat', dungeon.threat);
-  setText('#rank', dungeon.rank);
-  globalThis.document.querySelector('.topbar').hidden = dungeon.view === 'starter-setup' || tacticalEncounter;
+  const topbar = globalThis.document.querySelector('.topbar');
+  if (topbar) topbar.hidden = dungeon.view === 'starter-setup' || tacticalEncounter;
   renderNavigation(dungeon.navigation ?? [], dungeon.view);
   renderScreen(dungeon, { rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopedia: encyclopediaData === null ? null : encyclopediaData.encyclopedia });
   bindEncyclopediaRerender(() => renderScreen(dungeon, { rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopedia: encyclopediaData === null ? null : encyclopediaData.encyclopedia }));
@@ -331,7 +355,7 @@ async function refresh() {
   if (previousOverlay !== null) {
     previousOverlay.remove();
   }
-  const blockedViews = new Set(['starter-setup', 'raid', 'raid-result', 'capture-resolution']);
+  const blockedViews = new Set(['starter-setup', 'raid', 'raid-result', 'capture-resolution', 'save-load']);
   if (
     !blockedViews.has(dungeon.view) &&
     town?.city?.pendingEvent !== null &&
@@ -339,7 +363,9 @@ async function refresh() {
   ) {
     const cityOverlay = renderCityEventOverlay(town.city);
     if (cityOverlay !== null) {
+      cityOverlay.querySelector('.narrative-card').append(createDungeonAction({ id: 'save-load', label: 'Sauvegarder / Charger', enabled: true }));
       screen.append(cityOverlay);
+      cityOverlay.querySelector('button:not(:disabled)')?.focus();
     }
   }
   if (dungeon.narrative !== null && dungeon.narrative !== undefined) {
@@ -367,6 +393,18 @@ globalThis.document.querySelector('#close-room-dialog').addEventListener('click'
   roomDialog.close();
 });
 
-refresh().catch((error) => {
-    showToast(error instanceof Error ? error.message : 'Impossible de charger le donjon.', 'error');
-});
+async function start() {
+  try {
+    await refresh();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Impossible de charger la partie.';
+    const retry = createElement('button', 'action-button', 'Réessayer');
+    retry.addEventListener('click', () => { retry.disabled = true; void start(); });
+    const panel = createElement('section', 'jrpg-panel');
+    panel.setAttribute('role', 'alert');
+    panel.append(createElement('p', undefined, message), retry);
+    screen.replaceChildren(panel);
+  }
+}
+
+void start();

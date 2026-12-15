@@ -40,7 +40,7 @@ export function createCityView({ createElement, createActionButton, DUNGEON_ACTI
     section.setAttribute('aria-label', 'City overview');
 
     const header = createElement('div', 'city-header');
-    const title = createElement('h2', undefined, 'La ville');
+    const title = createElement('h2', undefined, 'Situation locale');
     const clock = createElement('p', 'city-clock', `Jour ${city.day} · ${city.clock.minute} · ${city.clock.remaining} restant(s)`);
     const status = createElement('p', 'city-status', `${MODE_LABELS[city.mode] ?? city.mode} · ${STAGE_LABELS[city.stage] ?? city.stage}`);
     header.append(title, clock, status);
@@ -64,10 +64,9 @@ export function createCityView({ createElement, createActionButton, DUNGEON_ACTI
 
     const actions = createElement('div', 'city-actions');
     for (const action of city.actions) {
+      if (action.id === 'city-explore' || action.id === 'city-govern') continue;
       const control = cityButton(city, action);
-      if (control !== null) {
-        actions.append(control);
-      }
+      if (control !== null) actions.append(control);
     }
     if (city.seeds.active > 0 || city.seeds.dormant > 0) {
       const seeds = createElement('p', 'city-seeds', `Seeds · ${city.seeds.active} active / ${city.seeds.dormant} dormant / ${city.seeds.capacity} capacity · ${city.seeds.plantedToday}/2 planted today`);
@@ -95,7 +94,7 @@ export function createCityView({ createElement, createActionButton, DUNGEON_ACTI
 
     if (city.recentEvents.length > 0) {
       const log = createElement('div', 'city-log');
-      log.append(createElement('h3', undefined, 'City Activity'));
+      log.append(createElement('h3', undefined, 'Événements récents'));
       const list = createElement('ul', 'city-log-list');
       for (const entry of city.recentEvents.slice(0, 10)) {
         const item = createElement('li', undefined, `Jour ${entry.day} · ${entry.minute} — ${entry.message}`);
@@ -141,9 +140,15 @@ export function createCityView({ createElement, createActionButton, DUNGEON_ACTI
     card.append(createElement('p', 'narrative-speaker', 'La ville'));
     card.append(createElement('h3', undefined, event.title));
     card.append(createElement('p', 'narrative-text', event.text));
+    if (event.portrait) {
+      const portrait = createElement('img', 'jrpg-encounter-portrait');
+      portrait.src = event.portrait;
+      portrait.alt = '';
+      card.prepend(portrait);
+    }
     const actions = createElement('div', 'narrative-actions city-event-actions');
     for (const choice of event.choices) {
-      actions.append(createActionButton(withReceipt(city, choice.action), runCityAction, 'narrative-choice'));
+      actions.append(createActionButton(withReceipt(city, { ...choice.action, description: choice.outcome }), runCityAction, 'narrative-choice'));
     }
     card.append(actions);
     overlay.append(card);

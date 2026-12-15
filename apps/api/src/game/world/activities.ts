@@ -1,0 +1,170 @@
+import type { GameState } from '../state/types.js';
+import type { WorldActionDto } from '../../../../../packages/contracts/src/world.js';
+import { CITY, FERRY, HOME, STONE, DISTRICTS, NPC_LOCATIONS, GUILD_CONTRACTS, SURFACE_BALANCE as balance, WORLD_PLACES } from '../../../../../packages/content/src/worldMap.js';
+import { cityChannelRandom } from '../../../../../packages/sim/src/index.js';
+import { consumeCityMinutes, pushCityLog } from '../city/state.js';
+import { sinNap, sinTalentActiveRank } from '../sins/engine.js';
+import { cityAccessReason, placeUnlocked, returnMinutes, routeBetween, serviceReason, surfaceBlock, timeReason, travelReason, travelMinutes } from './rules.js';
+
+type Activity = { action: WorldActionDto; apply: () => void };
+const guildId = 'adventurers-guild';
+
+export function worldAction(id: WorldActionDto['id'], label: string, reason?: string, payload?: WorldActionDto['payload'], minutes?: number, description?: string): WorldActionDto {
+  return { id, label, enabled: reason === undefined, ...(reason ? { disabledReason: reason } : {}), ...(payload ? { payload } : {}), ...(minutes !== undefined ? { minutes } : {}), ...(description ? { description } : {}) };
+}
+
+export function exploreDistrict(state: GameState, district: unknown): void {
+  const found = DISTRICTS.find((item) => item.id === district);
+  if (!found) throw new Error('Quartier inconnu.');
+  state.surface.district = found.id;
+  state.surface.service = null;
+  state.activeView = 'town';
+  state.activeTownLocationId = null;
+  if (found.id === 'city-gate') {
+    state.surface.knownNpcs.kaede = found.id;
+    state.surface.knownNpcs.brann = found.id;
+    if (state.city.mode === 'governed' || state.city.mode === 'contested') {
+      state.surface.knownNpcs.alderic = found.id;
+      state.surface.knownNpcs.selyne = found.id;
+    }
+  }
+  if (found.id === 'city-streets' && state.city.dossiers['enemy-veiled-hand']) {
+    state.surface.knownNpcs.neela = NPC_LOCATIONS.neela!;
+  }
+}
+
+function arrive(state: GameState, to: string) {
+  const world = state.surface;
+  world.position = to;
+  delete world.legacyReturn;
+  if (!world.visited.includes(to)) world.visited.push(to);
+  world.district = 'city-gate';
+  world.service = null;
+  if (to === CITY) world.knownNpcs.kaede = world.district;
+  state.activeTownLocationId = null;
+  state.activeView = to === HOME ? 'main-menu' : to === CITY ? 'town' : 'settlement';
+  if (to === STONE && world.investigation.stage === 'confirmed') world.investigation.stage = 'resolved';
+  pushCityLog(state.city, state.day, 'travel', `Arrivée à ${WORLD_PLACES.find((place) => place.id === to)!.name}.`, state.nextId);
+}
+
+export function startTravel(state: GameState, to: unknown) {
+  if (typeof to !== 'string') throw new Error('Choisissez une destination.');
+  const reason = travelReason(state, to);
+  if (reason) throw new Error(reason);
+  const route = routeBetween(state.surface.position, to)!;
+  consumeCityMinutes(state.city, travelMinutes(state, to), returnMinutes(state.surface, to));
+  if (route.danger > 0) {
+    const rng = cityChannelRandom(state.city, 'world-travel', state.day);
+    state.city.rngCounter += 1;
+    if (rng() * 100 < route.danger) {
+      state.surface.travel = { id: state.nextId(), to };
+      state.activeView = 'world-map';
+      return;
+    }
+  }
+  arrive(state, to);
+}
+
+export function resolveTravel(state: GameState, id: unknown, choice: unknown) {
+  const travel = state.surface.travel;
+  if (!travel || id !== travel.id || (choice !== 'speak' && choice !== 'pass')) {
+    throw new Error('Ce choix de rencontre est indisponible.');
+  }
+  if (choice === 'speak') state.storyClues += 1;
+  pushCityLog(state.city, state.day, 'travel', choice === 'speak'
+    ? 'Un voyageur vous renseigne sur les passages des Marches.'
+    : 'Vous poursuivez votre route sans vous arrêter.', state.nextId);
+  state.surface.travel = null;
+  arrive(state, travel.to);
+}
+
+export function investigationActions(state: GameState): Activity[] {
+  const world = state.surface;
+  const investigation = world.investigation;
+  const inFerry = world.position === FERRY;
+  const inCity = world.position === CITY;
+  if (!inFerry && !inCity) return [];
+  const actions: Activity[] = [];
+  const street = world.district === 'city-streets';
+  const gate = world.district === 'city-gate';
+  const unavailable = inCity ? cityAccessReason(state) : surfaceBlock(state);
+  const add = (step: string, label: string, minutes: number, reason: string | undefined, apply: () => void) => {
+    actions.push({ action: worldAction('world-investigate', label, unavailable ?? reason ?? timeReason(state, minutes), { step }, minutes), apply });
+  };
+  if (inCity && investigation.stage === 'unknown') {
+    add('discover', 'Vérifier la rumeur de Pierre-Muette', balance.discoveryMinutes,
+      street ? undefined : 'Visitez les rues basses.', () => { investigation.stage = 'discovered'; });
+  }
+  if ((investigation.stage === 'discovered' || investigation.stage === 'active') && !investigation.interviewed && inCity) {
+    add('interview', 'Interroger Kaede sur la borne', Math.max(balance.evidenceFloor, balance.interviewMinutes - state.player.stats.diplomacy),
+      gate ? undefined : 'Rejoignez la porte du Heaume Gris.', () => {
+        investigation.interviewed = true;
+        investigation.stage = 'active';
+        world.knownNpcs.kaede = 'city-gate';
+      });
+  }
+  if ((investigation.stage === 'discovered' || investigation.stage === 'active') && !investigation.observed && inFerry) {
+    add('observe', 'Observer les marques du passage', Math.max(balance.evidenceFloor, balance.observeMinutes - state.player.stats.espionage),
+      undefined, () => { investigation.observed = true; investigation.stage = 'active'; });
+  }
+  if (inCity && investigation.stage === 'active') {
+    add('confirm', 'Recouper les indices', balance.confirmMinutes,
+      !street ? 'Revenez dans les rues basses.' : !investigation.observed || !investigation.interviewed ? 'Il manque le témoignage ou les marques du passage.' : undefined,
+      () => { investigation.stage = 'confirmed'; state.storyClues += 1; });
+  }
+  return actions;
+}
+
+export function guildActions(state: GameState): Activity[] {
+  const world = state.surface;
+  const guild = world.guild;
+  const inGuild = world.position === CITY && world.service === guildId;
+  const actions: Activity[] = [];
+  const add = (step: string, label: string, minutes: number, apply: () => void, description?: string, contractId?: string, blocked?: string) => {
+    const reason = (inGuild ? serviceReason(state, guildId, minutes) : surfaceBlock(state)) ?? timeReason(state, minutes) ?? blocked;
+    const payload: WorldActionDto['payload'] = contractId ? { step, contractId } : { step };
+    actions.push({ action: worldAction('world-guild', label, reason, payload, minutes, description), apply });
+  };
+  if (inGuild && guild.status === 'introduced') {
+    add('join', 'S’inscrire à la Guilde', balance.guildJoinMinutes, () => { guild.status = 'member'; },
+      'Maître Harsk et la réceptionniste vous inscrivent au rang d’Aspirant. Inscription gratuite.');
+  }
+  if (guild.status !== 'member') return actions;
+  for (const contract of GUILD_CONTRACTS) {
+    const status = guild.contracts[contract.id];
+    if (inGuild && !status) {
+      const locked = guild.renown < contract.renown ? 'Rang Éclaireur requis.' :
+        !placeUnlocked(world, contract.place) ? 'Reconnaissez la route avant d’accepter ce contrat.' : undefined;
+      add('accept', `Accepter · ${contract.title}`, 0, () => { guild.contracts[contract.id] = 'active'; },
+        `${contract.category} · ${contract.objective}`, contract.id, locked);
+    } else if (world.position === contract.place && status === 'active') {
+      add('survey', contract.action, contract.minutes, () => { guild.contracts[contract.id] = 'ready'; }, undefined, contract.id);
+    } else if (inGuild && status === 'ready') {
+      add('claim', `Remettre le rapport · ${contract.title}`, 0, () => {
+        state.services.ledger.apply(state.dungeon, contract.gold, `guild:${contract.id}`);
+        guild.renown += balance.contractStanding;
+        guild.contracts[contract.id] = 'claimed';
+      }, `${contract.gold} or et ${balance.contractStanding} renommée de guilde.`, contract.id);
+    }
+  }
+  return actions;
+}
+
+export function restActions(state: GameState): Activity[] {
+  if (state.surface.position !== CITY || state.surface.service !== 'tavern') return [];
+  const minutes = 60;
+  const reason = serviceReason(state, 'tavern', minutes) ?? timeReason(state, minutes) ??
+    (sinTalentActiveRank(state, 'sloth.rest.nap') === 0 ? 'Requiert le talent Sieste.' :
+      state.player.soul.coherence >= 100 ? 'Votre cohérence est déjà pleine.' : undefined);
+  return [{ action: worldAction('world-rest', 'Se reposer', reason, undefined, minutes, 'Récupérez de la cohérence selon le rang du talent Sieste.'), apply: () => { sinNap(state); } }];
+}
+
+export function applyWorldActivity(state: GameState, id: string, payload: Readonly<Record<string, unknown>>) {
+  const candidates = id === 'world-investigate' ? investigationActions(state) : id === 'world-guild' ? guildActions(state) : restActions(state);
+  const selected = candidates.find(({ action }) => action.payload?.step === payload.step &&
+    action.payload?.contractId === payload.contractId);
+  if (!selected || !selected.action.enabled) throw new Error(selected?.action.disabledReason ?? 'Cette activité est indisponible.');
+  if (id !== 'world-rest') consumeCityMinutes(state.city, selected.action.minutes ?? 0, returnMinutes(state.surface));
+  selected.apply();
+  pushCityLog(state.city, state.day, id, selected.action.label, state.nextId);
+}

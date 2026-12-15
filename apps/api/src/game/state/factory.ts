@@ -1,3 +1,4 @@
+import { createWorldProgress } from '../../../../../packages/domain/src/worldProgress.js';
 import { newSoul } from '../soul/architecture.js';
 import { type Room, type Slave, type Character, createDungeon } from '../../../../../packages/domain/src/models.js';
 import { createCityState } from '../../../../../packages/domain/src/city.js';
@@ -253,6 +254,7 @@ export function createGameState(): GameState {
     layoutEditing: false,
     activeView: 'starter-setup',
     activeTownLocationId: null,
+    surface: createWorldProgress(),
     activeAmenityId: null,
     setupComplete: false,
     onboardingStage: 'main-menu',

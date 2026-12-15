@@ -18,10 +18,6 @@ export function setNarrativeStep(state: GameState, stepId: string): void {
     throw new Error(`Unknown narrative step "${stepId}".`);
   }
   setStoryFlag(state, `SEEN_${stepId}`);
-  if (stepId === 'prologue-abduction') {
-    setStoryFlag(state, 'FLAG_KAEL_TAKEN');
-    setStoryFlag(state, 'FLAG_NTR_UNLOCKED');
-  }
   state.narrativeStepId = stepId;
 }
 

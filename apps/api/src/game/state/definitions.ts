@@ -187,7 +187,10 @@ export function spellDescription(spell: (typeof spells)[number]): string {
     : `${base} · steals up to ${spell.manaSteal} raider Mana`;
 }
 
+export const MANA_PHIAL_ID = 'mana-phial';
 export const MANA_PHIAL_COST = 120n;
+export const MANA_PHIAL_RECOVERY = 2;
+export const PLAYER_MANA_CAP = 10;
 
 export const SLAVE_JOB_LABELS: Record<SlaveJob, string> = {
   idle: 'Rest',

@@ -1,20 +1,20 @@
 import { createElement, createHeading } from '../ui/dom.js';
-import { FACTIONS, VILLAGES, NPCS } from './world-codex.js';
+import { FACTIONS, NPCS } from './world-codex.js';
 
 const PAGE_META = {
   villages: ['Villages', 'Lieux rattachés aux factions et aux failles'],
-  church: ['Église de l’Aube Blanche', 'Soins, bénédictions, confession et purification'],
+  church: ['Ã‰glise de l’Aube Blanche', 'Soins, bénédictions, confession et purification'],
   merchants: ['Marchands', 'Commerce de la ville, des failles et des frontières'],
   factions: ['Fiches des factions', 'Géopolitique du Royaume Déchu'],
   'faction-war': ['Guerre des factions', 'Relations, influence et camps de la ville'],
   npcs: ['Personnages', 'Interlocuteurs connus et figures du lore'],
-  sewer: ['L’Égout', 'Refuge, corruption et première étape de conquête'],
+  sewer: ['L’Ã‰gout', 'Refuge, corruption et première étape de conquête'],
   'world-map': ['Carte du monde', 'Trois couches reliées par les failles'],
 };
 
 const CHURCH = [
   ['Mère Séraphine', 'Haute Prêtresse', 'Bénédictions et direction du clergé.'],
-  ['Sœur Liane', 'Prêtresse guérisseuse', 'Soins et accueil des blessés.'],
+  ['SÅ“ur Liane', 'Prêtresse guérisseuse', 'Soins et accueil des blessés.'],
   ['Père Anselme', 'Prêtre confesseur', 'Confession, offrandes et écoute.'],
   ['Frère Aldous', 'Exorciste', 'Purification et lutte contre la corruption.'],
 ];
@@ -47,14 +47,14 @@ const NPC_ACT_LABELS = {
 
 const NPC_BREAK_LABELS = {
   denounce: 'Dénoncer (faction exposée)',
-  sabotage: 'Saboter (défenses −25 %)',
+  sabotage: 'Saboter (défenses âˆ’25 %)',
   kill: 'Tuer l’ancien amant',
 };
 
 const NPC_ALLEGIANCE_LABELS = {
   holder: 'Liée à son détenteur',
   contested: 'Contestée',
-  hero: 'À toi (dette)',
+  hero: 'Ã€ toi (dette)',
   geass: 'Volée par le Geass',
 };
 
@@ -64,7 +64,7 @@ const NPC_SERVICE_LABELS = {
   pray: 'Prier',
   purify: 'Purification',
   quest: 'Demander une quête',
-  rumor: 'Écouter les rumeurs',
+  rumor: 'Ã‰couter les rumeurs',
   serve: 'Servir au comptoir',
   manage: 'Gérer la taverne',
   'debt-quest': 'Suivre la dette de Tsunade',
@@ -86,7 +86,12 @@ function ntrButton(deps, id, payload, label, enabled, why) {
   const button = createElement('button', 'action-button ntr-action', label);
   button.disabled = !enabled;
   button.title = why || '';
-  button.addEventListener('click', () => { deps.runNpcAction(id, payload); });
+  button.addEventListener('click', async () => {
+    if (button.disabled) return;
+    button.disabled = true;
+    try { await deps.runNpcAction(id, payload); }
+    finally { button.disabled = !enabled; }
+  });
   return button;
 }
 
@@ -96,9 +101,30 @@ function renderNtrCard(deps, npc, ntrEnabled) {
     createElement('h3', undefined, npc.name),
     createElement('small', 'muted', `${npc.role ?? 'PNJ'} · ${npc.stageLabel} · ${NPC_ALLEGIANCE_LABELS[npc.allegiance] ?? npc.allegiance}${npc.dead ? ' · morte' : ''}`),
   );
-  if (npc.locationId || npc.tags?.length) {
-    card.append(createElement('p', 'muted', [npc.locationId, ...(npc.tags ?? []).map((tag) => `#${tag}`)].filter(Boolean).join(' · ')));
+  if (npc.profileImage) {
+    const portrait = createElement('img', 'ntr-profile-image');
+    portrait.src = npc.profileImage;
+    portrait.alt = `Portrait de ${npc.name}`;
+    portrait.loading = 'lazy';
+    card.append(portrait);
   }
+  if (npc.lustActs?.length) {
+    const scenes = createElement('details', 'ntr-lust-scenes');
+    scenes.append(createElement('summary', undefined, 'Scènes LUST'));
+    const gallery = createElement('div', 'ntr-lust-gallery');
+    for (const scene of npc.lustActs) {
+      const figure = createElement('figure');
+      const image = createElement('img');
+      image.src = scene.image;
+      image.alt = `Scène ${scene.act} · ${npc.name}`;
+      image.loading = 'lazy';
+      figure.append(image, createElement('figcaption', undefined, scene.act));
+      gallery.append(figure);
+    }
+    scenes.append(gallery);
+    card.append(scenes);
+  }
+  if (npc.lastLocation) card.append(createElement('p', 'muted', `Dernière localisation · ${npc.lastLocation}`));
   const gauges = createElement('div', 'ntr-gauges');
   gauges.append(
     ntrMeter('Attachement', npc.attachment),
@@ -108,7 +134,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
   );
   card.append(gauges);
   const actions = createElement('div', 'ntr-actions');
-  for (const action of npc.actions) {
+  for (const action of npc.actions.filter((item) => item.enabled)) {
     if (action.id === 'seduce') {
       actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId }, `Séduire (${action.chance === null ? '?' : `${action.chance} %`})`, action.enabled, action.why));
       actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId, gift: true }, 'Cadeau (10 or)', action.enabled, action.why));
@@ -132,19 +158,20 @@ function renderNtrCard(deps, npc, ntrEnabled) {
     }
   }
   if (npc.geassed) {
-    actions.append(ntrButton(deps, 'npc-purify', { npcId: npc.npcId }, 'Purification de l’Église', true, 'Défait le geass sous 3 jours.'));
+    actions.append(ntrButton(deps, 'npc-purify', { npcId: npc.npcId }, 'Purification de l’Ã‰glise', true, 'Défait le geass sous 3 jours.'));
   }
   if (!ntrEnabled && npc.stealable) {
     actions.append(ntrButton(deps, 'npc-recruit-dette', { npcId: npc.npcId }, 'Recruter par dette', true, ''));
   }
-  for (const service of npc.services ?? []) {
+  for (const action of npc.serviceActions ?? []) {
+    const service = action.payload.service;
     actions.append(ntrButton(
       deps,
       'npc-service',
       { npcId: npc.npcId, service },
-      NPC_SERVICE_LABELS[service] ?? service,
-      !npc.dead,
-      'Interaction de ville · 30 minutes, sauf purification selon le rite de l’Église.',
+      `${NPC_SERVICE_LABELS[service] ?? service} · ${service === 'purify' ? 60 : 30} min`,
+      action.enabled && !npc.dead,
+      action.disabledReason ?? 'Interaction de ville',
     ));
   }
   if (npc.dead) {
@@ -154,7 +181,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
   return card;
 }
 
-function renderNtrPanel(dungeon, deps) {
+export function renderNtrPanel(dungeon, deps, showSettings = false) {
   const npcs = dungeon.npcs;
   const section = createElement('div', 'ntr-panel');
   const header = createElement('div', 'ntr-header');
@@ -169,68 +196,47 @@ function renderNtrPanel(dungeon, deps) {
     true,
     '',
   ));
-  section.append(header);
-  if (!npcs.ntrEnabled) {
+  if (showSettings) section.append(header);
+  if (showSettings && !npcs.ntrEnabled) {
     section.append(createElement('p', 'muted', 'Les quêtes et fiches restent intactes : la chaîne reprend où elle s’est arrêtée.'));
   }
-  if (!npcs.envyGazeOwned) {
+  if (showSettings && !npcs.envyGazeOwned) {
     section.append(createElement('p', 'muted', 'Le talent « envy.trunk.gaze » (palier I d’Envie) ouvre le Geass.'));
   }
   const grid = createElement('div', 'world-page-grid');
   for (const npc of npcs.npcs) {
     grid.append(renderNtrCard(deps, npc, npcs.ntrEnabled));
   }
-  section.append(grid);
+  if (grid.children.length) section.append(grid);
+  else section.append(createElement('p', 'muted', 'Aucun personnage rencontré dans ce lieu.'));
   return section;
 }
 
-function renderInitialResidents(dungeon) {
-  const residents = dungeon.initialResidents ?? [];
-  const section = createElement('section', 'world-page-card initial-residents');
-  section.append(
-    createElement('h2', undefined, 'Survivants de la Brèche-Sèche'),
-    createElement('p', 'muted', 'Les gardiens et spécialistes présents au début de la campagne. Ils ne sont pas des esclaves.'),
-  );
-  const grid = createElement('div', 'world-page-grid');
-  for (const resident of residents) {
-    const card = createElement('article', 'world-page-card');
-    card.append(
-      createElement('h3', undefined, resident.name),
-      createElement('small', 'muted', resident.role),
-      createElement('p', undefined, resident.essential ? 'Personnage essentiel de la campagne.' : 'Survivant connu du domaine.'),
-    );
-    grid.append(card);
-  }
-  section.append(grid);
-  return section;
-}
 
 export function renderWorldPage(view, town, dungeon, deps = {}) {
   const [title, subtitle] = PAGE_META[view];
   const section = createElement('section', `game-section world-page world-page-${view}`);
   section.append(createHeading(title, subtitle));
   const context = createElement('div', 'world-page-context');
-  context.append(createElement('span', 'eyebrow', 'État de campagne'), createElement('span', undefined, `Jour ${dungeon.day} · ${dungeon.name} · Menace ${dungeon.threat}`));
+  context.append(createElement('span', 'eyebrow', 'Ã‰tat de campagne'), createElement('span', undefined, `Jour ${dungeon.day} · ${dungeon.name} · Menace ${dungeon.threat}`));
   section.append(context);
   if (view === 'factions') section.append(cards(FACTIONS));
-  else if (view === 'villages') section.append(cards(VILLAGES));
   else if (view === 'npcs') {
-    section.append(renderInitialResidents(dungeon));
     section.append(dungeon.npcs ? renderNtrPanel(dungeon, deps) : cards(NPCS));
   }
   else if (view === 'church') section.append(cards(CHURCH));
   else if (view === 'merchants') section.append(cards(MERCHANTS));
   else if (view === 'sewer') {
     section.append(cards([
-      ['Refuge', 'État actuel', 'Le lore décrit l’égout comme le refuge initial du protagoniste.'],
+      ['Refuge', 'Ã‰tat actuel', 'Le lore décrit l’égout comme le refuge initial du protagoniste.'],
       ['Corruption', 'Ville', town?.city ? `Chaos actuel : ${town.city.indicators.chaos.toFixed(2)} · Infamie : ${town.city.indicators.infamy}%` : 'Données de ville indisponibles.'],
       ['Progression', 'Tutoriel', 'Les étapes de conquête de la ville restent à connecter au scheduler du moteur.'],
     ]));
   } else if (view === 'faction-war') {
     section.append(cards([
-      ['Camps de la ville', 'Couronne · Église · Chevaliers · Compagnie', 'Les relations et actions de guerre sont décrites dans factions.md.'],
+      ['Camps de la ville', 'Couronne · Ã‰glise · Chevaliers · Compagnie', 'Les relations et actions de guerre sont décrites dans factions.md.'],
       ['Influence', 'Données disponibles', town?.city ? `Influence ${town.city.indicators.influence}% · Stabilité ${town.city.indicators.stability}%` : 'Données indisponibles.'],
-      ['Actions', 'À connecter', 'Financer, saboter et corrompre nécessitent encore un état de guerre persistant côté API.'],
+      ['Actions', 'Ã€ connecter', 'Financer, saboter et corrompre nécessitent encore un état de guerre persistant côté API.'],
     ]));
   } else {
     section.append(cards([

@@ -1,3 +1,4 @@
+import { returnMinutes } from '../world/rules.js';
 import type { GameState } from '../state/types.js';
 import {
   CITY_CLOCK_CLOSE_MINUTE,
@@ -33,11 +34,15 @@ export function resetCityClock(city: CityState): void {
   city.pendingEvent = null;
 }
 
-export function consumeCityMinutes(city: CityState, minutes: number): void {
-  if (city.minuteOfDay + minutes > CITY_CLOCK_CLOSE_MINUTE) {
+export function consumeDayMinutes(state: GameState, minutes: number): void {
+  consumeCityMinutes(state.city, minutes, returnMinutes(state.surface));
+}
+
+export function consumeCityMinutes(city: CityState, minutes: number, returnTrip = 0): void {
+  if (city.minuteOfDay + minutes + returnTrip > CITY_CLOCK_CLOSE_MINUTE) {
     throw new CityError(
       'CITY_TIME_EXHAUSTED',
-      'The town is closing for the day.',
+      returnTrip > 0 ? 'Gardez assez de temps pour rentrer avant la nuit.' : 'The town is closing for the day.',
     );
   }
   city.minuteOfDay += minutes;

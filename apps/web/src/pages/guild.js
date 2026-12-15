@@ -59,6 +59,8 @@ export function createGuildView({ createActionButton, DUNGEON_ACTION_HANDLERS })
             (dossier.adventureStatus !== null ? ` · adventure ${dossier.adventureStatus}` : ''),
         ),
       );
+      if (dossier.relationship) card.append(createElement('p', 'room-meta', `Confiance ${dossier.relationship.trust} · Affinité ${dossier.relationship.affinity} · Suspicion ${dossier.relationship.suspicion}`));
+      if (dossier.lastLocation) card.append(createElement('p', 'room-meta', dossier.lastLocation));
       if (dossier.action !== undefined) {
         card.append(createActionButton(withReceipt(city, dossier.action), runCityAction, 'action-button'));
       }

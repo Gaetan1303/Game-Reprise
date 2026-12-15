@@ -1,3 +1,6 @@
+import { worldDto, inventoryDto } from '../world/dto.js';
+import { npcAccessReason } from '../world/navigation.js';
+import { HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
 import { pendingAtInvasion } from '../soul/sanctuary.js';
 import type { GameState } from '../state/types.js';
 import { RESEARCH_LEVEL_COSTS, MAX_RESEARCH_LEVEL } from '../state/definitions.js';
@@ -11,7 +14,40 @@ import { narrativeStepDto } from '../systems/narrative.js';
 import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
 import { npcsDto } from '../npc/chain.js';
 import { hasStoryFlag } from '../systems/narrative.js';
-import { INITIAL_SURVIVOR_NPC_IDS } from '../systems/characterCatalog.js';
+import { DEFERRED_SURVIVOR_NPC_IDS } from '../systems/characterCatalog.js';
+import { actImages, stagePortrait } from '../raid/images.js';
+
+const NPC_ART_CLASS: Readonly<Record<string, string>> = {
+  kaede: 'knight', olga: 'alchemist', seraphine: 'priestess', pretresse: 'priestess', liane: 'priestess',
+  receptionist: 'thief', taverniere: 'dancer', tsunade: 'witch', villageoise: 'hunter', neela: 'hunter',
+  selyne: 'sorceress', ysolt: 'dancer',
+};
+const NPC_ART_ACTS = ['oral', 'vaginal', 'anal', 'breast', 'bondage', 'cum', 'kiss', 'tease', 'hypnosis'];
+
+function visibleNpcs(state: GameState) {
+  const dto = npcsDto(state);
+  return {
+    ...dto,
+    npcs: dto.npcs.filter((npc) => (!DEFERRED_SURVIVOR_NPC_IDS.includes(npc.npcId as typeof DEFERRED_SURVIVOR_NPC_IDS[number]) || state.storyFlags.MAIN_QUEST_SURVIVORS_UNLOCKED === true) && (Object.hasOwn(state.surface.knownNpcs, npc.npcId) || NPC_LOCATIONS[npc.npcId] === HOME))
+      .map((npc) => {
+        const artClass = NPC_ART_CLASS[npc.npcId];
+        const accessReason = npcAccessReason(state, npc.npcId);
+        return ({ ...npc, actions: accessReason ? [] : npc.actions.filter((action) => action.enabled),
+        ...(artClass ? {
+          profileImage: stagePortrait(artClass, 'calm', `/images/classes/${artClass}/Profile_00001_.png`),
+          lustActs: NPC_ART_ACTS.flatMap((act) => {
+            const image = actImages(artClass, act)[0];
+            return image ? [{ act, image }] : [];
+          }),
+        } : {}),
+        lastLocation: state.surface.knownNpcs[npc.npcId] ?? HOME,
+        serviceActions: npc.services.flatMap((service) => {
+          const reason = npcAccessReason(state, npc.npcId, service === 'purify' ? 60 : 30);
+          return reason ? [] : [makeDungeonAction('npc-service', service, true, '', { npcId: npc.npcId, service })];
+        }),
+      }); }),
+  };
+}
 
 export function dungeonDto(state: GameState) {
   const researchCost = RESEARCH_LEVEL_COSTS[state.researchLevel] ?? 0n;
@@ -30,11 +66,6 @@ export function dungeonDto(state: GameState) {
     makeDungeonAction('open-slave-rooms', 'Slave Rooms', true, ''),
     makeDungeonAction('open-buildings', 'Buildings & Workshop', true, ''),
     makeDungeonAction('open-amenities', 'Amenities', true, ''),
-    makeDungeonAction('open-town', 'Town', true, ''),
-    makeDungeonAction('open-guidebook', 'Guidebook', true, ''),
-    makeDungeonAction('open-encyclopedia', 'Encyclopedia', true, ''),
-    makeDungeonAction('open-slave-packs', 'Slave Packs', true, ''),
-    makeDungeonAction('save-load', 'Save / Load', true, ''),
     makeDungeonAction('end-day', 'End Day', true, ''),
   ];
   const difficultyChoices = (['casual', 'normal', 'brutal'] as const).map((difficulty) =>
@@ -63,9 +94,6 @@ export function dungeonDto(state: GameState) {
         ...(state.onboardingStage === 'first-awakening'
           ? [makeDungeonAction('commit-awakening', 'Confirmer le Premier Éveil', true, '')]
           : []),
-        ...(state.onboardingStage === 'last-faithful'
-          ? [makeDungeonAction('continue-onboarding', 'Préparer la première nuit', true, '')]
-          : []),
         ...difficultyChoices,
         ...(state.onboardingStage === 'first-night' ? [makeDungeonAction(
           'start-game',
@@ -89,8 +117,11 @@ export function dungeonDto(state: GameState) {
             ]
         : state.activeView === 'quick-menu'
           ? [
-              ...menuActions.slice(0, 4),
-              makeDungeonAction('main-menu', 'Main Menu', true, ''),
+              makeDungeonAction('save-load', 'Sauvegarder / Charger', state.activeRaid === null, 'Disponible entre deux raids.'),
+              makeDungeonAction('open-guidebook', 'Guide du royaume', true, ''),
+              makeDungeonAction('open-encyclopedia', 'Encyclopédie', true, ''),
+              makeDungeonAction('open-raid-diary', 'Journal des raids', true, ''),
+              makeDungeonAction('open-slave-packs', 'Packs des résidents', state.surface.position === 'helliyard', 'Disponible à Helliyard.'),
             ]
           : state.activeView === 'hero'
             ? [
@@ -114,13 +145,12 @@ export function dungeonDto(state: GameState) {
                     ]
                   : state.activeView === 'town-location'
                     ? [
-                        makeDungeonAction('back-to-town', 'Back to Town', true, ''),
+                        makeDungeonAction('back-to-town', 'Revenir au quartier', true, ''),
                         makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
                       ]
                     : ['villages', 'church', 'merchants', 'factions', 'faction-war', 'npcs', 'sewer', 'world-map'].includes(state.activeView)
                       ? [
-                          makeDungeonAction('back-to-town', 'Back to Town', true, ''),
-                          makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
+                          ...(state.activeView === 'world-map' ? [] : [makeDungeonAction('open-world-map', 'Carte du monde', true, '')]),
                         ]
                     : [
                         ...(state.activeView === 'dungeon-manager' || state.activeView === 'slave-room-manager'
@@ -128,30 +158,18 @@ export function dungeonDto(state: GameState) {
                           : []),
                         makeDungeonAction('main-menu', 'Main Menu', true, ''),
                         makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
-                        makeDungeonAction('end-day', 'End Day', true, ''),
+                        ...(state.surface.position === 'helliyard' && ['dungeon-manager', 'buildings', 'slave-room-manager'].includes(state.activeView) ? [makeDungeonAction('end-day', 'End Day', true, '')] : []),
                       ];
   const navigation = !state.setupComplete ||
     state.onboardingStage === 'destiny' ||
     state.activeView === 'raid-result' || (state.activeRaid !== null && !state.activeRaid.complete)
     ? []
     : [
-        makeDungeonAction('main-menu', 'Main Menu', true, ''),
-        makeDungeonAction('open-dungeon-manager', 'Dungeon', true, ''),
-          makeDungeonAction('open-hero', 'Character', true, ''),
-        makeDungeonAction('open-slave-rooms', 'Slave Rooms', true, ''),
-        makeDungeonAction('open-buildings', 'Buildings', true, ''),
-        makeDungeonAction('open-amenities', 'Amenities', true, ''),
-        makeDungeonAction('open-town', 'Town', true, ''),
-        makeDungeonAction('open-villages', 'Villages', true, ''),
-        makeDungeonAction('open-world-map', 'World Map', true, ''),
-        makeDungeonAction('open-factions', 'Factions', true, ''),
-        makeDungeonAction('open-church', 'Church', true, ''),
-        makeDungeonAction('open-merchants', 'Merchants', true, ''),
-        makeDungeonAction('open-faction-war', 'Faction War', true, ''),
-        makeDungeonAction('open-npcs', 'Characters', true, ''),
-        makeDungeonAction('open-sewer', 'Sewer', true, ''),
-        makeDungeonAction('open-raid-diary', 'Raid Diary', true, ''),
-        makeDungeonAction('open-encyclopedia', 'Encyclopedia', true, ''),
+        makeDungeonAction('main-menu', 'Donjon', true, ''),
+        makeDungeonAction('open-world-map', 'Monde', true, ''),
+        makeDungeonAction('open-hero', state.player.name, true, ''),
+        makeDungeonAction('open-inventory', 'Inventaire', true, ''),
+        makeDungeonAction('open-journal', 'Journal', true, ''),
       ];
   return {
     id: state.dungeon.id,
@@ -193,18 +211,10 @@ export function dungeonDto(state: GameState) {
         : narrativeStepDto(PROLOGUE_STEPS[state.narrativeStepId]!),
     storyFlags: { ...state.storyFlags },
     storyClues: state.storyClues,
-    npcs: npcsDto(state),
-    initialResidents: INITIAL_SURVIVOR_NPC_IDS.flatMap((npcId) => {
-      const character = state.dungeon.characters.get(`npc-${npcId}`);
-      return character === undefined ? [] : [{
-      id: character.id,
-      name: character.identity.name,
-      role: character.identity.appearance.traits[0] ?? 'Survivant de la Brèche-Sèche',
-      status: character.status,
-      essential: character.essential,
-      portrait: character.identity.portrait || null,
-      }];
-    }),
+    world: worldDto(state),
+    inventory: state.activeView === 'inventory' ? inventoryDto(state) : null,
+    npcs: visibleNpcs(state),
+    systemAction: navigation.length && !state.city.pendingEvent && !state.surface.travel ? makeDungeonAction('quick-menu', 'Système', true, '') : null,
     raid: state.activeRaid === null ? null : raidView(state),
     capturePending:
       state.activeRaid?.pendingCapture === null || state.activeRaid === null
@@ -213,14 +223,11 @@ export function dungeonDto(state: GameState) {
             ...state.activeRaid.pendingCapture!,
             domination: state.activeRaid.dominationResult,
           },
-    news: [
-      'The Slave Market has new slaves and classes available.',
-      'The Quest Board in the Adventurers’ Guild has new postings.',
-    ],
+    news: state.city.history.slice(-4).reverse().map((entry) => entry.message),
     actions: actions.flatMap(a=> a.id === 'end-day' && pendingAtInvasion(state) ? [
       {...a,label:'Suspendre le rituel · −2 cohérence et défendre',payload:{ritual:'interrupt'}},
-      {...a,label:'Poursuivre le rituel · défense sans You',payload:{ritual:'continue'}},
+      {...a,label:`Poursuivre le rituel · défense sans ${state.player.name}`,payload:{ritual:'continue'}},
     ] : [a]),
-    navigation,
+    navigation: state.surface.travel || state.city.pendingEvent ? [] : navigation,
   };
 }

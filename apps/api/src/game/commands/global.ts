@@ -40,7 +40,7 @@ import {
   mainMenuCommand,
   quickMenuCommand,
 } from './navigation.js';
-import { purchaseMarketSlaveCommand, sellSlaveCommand, purchaseSpellCommand, purchaseTreasureCommand } from './market.js';
+import { purchaseMarketSlaveCommand, sellSlaveCommand, purchaseSpellCommand, purchaseTreasureCommand, useConsumableCommand } from './market.js';
 import {
   togglePreparedSpellCommand,
   allocateStatCommand,
@@ -66,6 +66,7 @@ import {
 } from './characterTraining.js';
 import { upgradeResearchCommand, buildAmenityCommand, backToAmenitiesCommand } from './dungeon.js';
 import { constructBuildingCommand, craftItemCommand } from './workshop.js';
+import { assertSurfaceCommand, openCurrentPlace } from '../world/navigation.js';
 import { applyCityCommand } from '../city/commands.js';
 import {
   sinCraftMoldCommand,
@@ -126,6 +127,7 @@ export function applyGlobalAction(
   actionId: string,
   payload: Readonly<Record<string, unknown>> = {},
 ) {
+  assertSurfaceCommand(state, actionId, payload);
   if (actionId === 'begin-onboarding') {
     if (state.setupComplete || state.onboardingStage !== 'main-menu') {
       throw new Error('Cette étape du parcours n’est plus disponible.');
@@ -135,10 +137,10 @@ export function applyGlobalAction(
     return { dungeon: dungeonDto(state) };
   }
   if (actionId === 'continue-onboarding') {
-    if (state.setupComplete || !['awakening', 'last-faithful'].includes(state.onboardingStage)) {
+    if (state.setupComplete || state.onboardingStage !== 'awakening') {
       throw new Error('Cette étape du parcours n’est plus disponible.');
     }
-    state.onboardingStage = state.onboardingStage === 'awakening' ? 'identity' : 'first-night';
+    state.onboardingStage = 'identity';
     state.dungeon.version += 1;
     return { dungeon: dungeonDto(state) };
   }
@@ -177,7 +179,7 @@ export function applyGlobalAction(
       throw new Error('Choisissez une signature de la Cicatrice valide.');
     }
     awaken(state.player.soul, payload.signatureId);
-    state.onboardingStage = 'last-faithful';
+    state.onboardingStage = 'first-night';
     state.dungeon.version += 1;
     return { dungeon: dungeonDto(state) };
   }
@@ -301,8 +303,16 @@ export function applyGlobalAction(
       return {dungeon:dungeonDto(state)};
     }
     const handler = managementCommands.get(actionId);
-    if (!handler) throw new Error('Unknown dungeon action.');
+    if (!handler) {
+      if (!WORLD_COMMANDS.has(actionId)) throw new Error('Unknown dungeon action.');
+      applyCityCommand(state, actionId, payload);
+      state.dungeon.version += 1;
+      return { dungeon: dungeonDto(state) };
+    }
+    const minute = state.city.minuteOfDay;
+    const revision = state.city.revision;
     const result = handler(state, payload, actionId);
+    if (minute !== state.city.minuteOfDay && revision === state.city.revision) state.city.revision += 1;
     touchSinManualAction(state);
     if (actionId === 'upgrade-research' || actionId === 'craft-item') discoverFragment(state);
     soulMasteryForWork(state,actionId);
@@ -313,6 +323,8 @@ export function applyGlobalAction(
   return { dungeon: dungeonDto(state) };
 }
 
+const WORLD_COMMANDS = new Set(['world-travel', 'world-resolve-travel', 'world-investigate', 'world-guild', 'world-rest']);
+
 const managementCommands = new Map<string, (state: GameState, payload: Readonly<Record<string, unknown>>, actionId: string) => void | { dungeon: ReturnType<typeof dungeonDto> }>([
   ['edit-layout', editLayoutCommand],
   ['set-hero', setHeroCommand],
@@ -321,7 +333,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['open-slave-rooms', openDungeonManagerCommand],
   ['open-amenities', openDungeonManagerCommand],
   ['open-buildings', openDungeonManagerCommand],
-  ['open-town', openDungeonManagerCommand],
+  ['open-town', backToTownCommand],
   ['open-villages', openDungeonManagerCommand],
   ['open-church', openDungeonManagerCommand],
   ['open-merchants', openDungeonManagerCommand],
@@ -330,6 +342,13 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['open-npcs', openDungeonManagerCommand],
   ['open-sewer', openDungeonManagerCommand],
   ['open-world-map', openDungeonManagerCommand],
+  ['open-inventory', openDungeonManagerCommand],
+  ['open-journal', openDungeonManagerCommand],
+  ['world-open-place', openCurrentPlace],
+  ['resume-encounter', (state) => {
+    if (!state.surface.travel && !state.city.pendingEvent) throw new Error('Aucune rencontre en cours.');
+    state.activeView = state.surface.travel ? 'world-map' : 'town';
+  }],
   ['open-guidebook', openDungeonManagerCommand],
   ['open-encyclopedia', openDungeonManagerCommand],
   ['open-slave-packs', openDungeonManagerCommand],
@@ -340,6 +359,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['sell-slave', sellSlaveCommand],
   ['purchase-spell', purchaseSpellCommand],
   ['purchase-treasure', purchaseTreasureCommand],
+  ['use-consumable', useConsumableCommand],
   ['toggle-prepared-spell', togglePreparedSpellCommand],
   ['allocate-stat', allocateStatCommand],
   ['unlock-skill', unlockSkillCommand],

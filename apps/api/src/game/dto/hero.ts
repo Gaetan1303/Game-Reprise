@@ -135,7 +135,7 @@ export function heroDto(state: GameState) {
       mutations: soul.mutations.map(id=>soul.knownMutations.includes(id)?mutations.find(m=>m.id===id)?.title:'Altération inconnue'),
       hybrids: activeHybrids(soul), hybridsSeen: [...soul.hybridsSeen], title:soul.title, operation: soul.operation && {kind:soul.operation.kind,signature: soul.operation.signature, due: soul.operation.due}, capacity: capacity(state.player.level), load: architectureLoad(soul.active, soul.instanceMastery),
       rankCosts, trainable: detailed ? [...trainablePowers] : [], paths: detailed ? soulPaths : [], signatures: detailed ? soulSignatures : [], powers: detailed ? soulPowers.filter(p=>(p.rank==='I' || trainablePowers.has(p.id) || p.id.startsWith('hybrid.')) && (!p.id.startsWith('hybrid.') || activeHybrids(soul).some(h=>h.power===p.id))) : [], available: availablePowers(soul).map(p => p.id),
-      sanctuary: !!state.storyFlags.PROLOGUE_DONE, minute: state.city.minuteOfDay },
+      sanctuary: !!state.storyFlags.PROLOGUE_DONE && state.surface.position === 'helliyard', minute: state.city.minuteOfDay },
     sin: sinDto(state),
     classes: soulPaths.map(p => ({id: p.id, title: p.title, passiveTitle: p.branches, passiveDescription: p.origin})),
     level: state.player.level,

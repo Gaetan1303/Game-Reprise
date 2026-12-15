@@ -10,6 +10,7 @@
 @import url('./styles/onboarding.css');
 @import url('./styles/design-pages.css');
 @import url('./styles/encyclopedia.css');
+@import url('./styles/jrpg.css');
 
 .ntr-panel { display: flex; flex-direction: column; gap: 0.75rem; }
 .ntr-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }

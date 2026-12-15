@@ -1,3 +1,5 @@
+import { returnMinutes } from '../world/rules.js';
+import { DISTRICTS } from '../../../../../packages/content/src/worldMap.js';
 import { audienceFactions, explorationMinutes } from '../soul/context.js';
 import type { GameState } from '../state/types.js';
 import type {
@@ -67,7 +69,7 @@ function cityResourceSummary(state: GameState): { mana: number; energy: number; 
 
 export function cityExploreAction(state: GameState, city: CityState) {
   const minutes = explorationMinutes(state);
-  const timeOk = city.minuteOfDay + minutes <= CITY_CLOCK_CLOSE_MINUTE;
+  const timeOk = city.minuteOfDay + minutes <= CITY_CLOCK_CLOSE_MINUTE - returnMinutes(state.surface) - returnMinutes(state.surface) - returnMinutes(state.surface) - returnMinutes(state.surface) - returnMinutes(state.surface) - returnMinutes(state.surface);
   const reasons: string[] = [];
   if (cityBlocked(city, state.day)) reasons.push('The guards closed the streets to you today.');
   if (city.pendingEvent !== null) reasons.push('Resolve the current event first.');
@@ -233,12 +235,13 @@ export function cityPendingEventDto(state: GameState, city: CityState): CityEven
   const narrowed = city.pendingEvent.narrowedChoices;
   const choices = event.choices
     .filter((choice) => narrowed === undefined || narrowed.includes(choice.id))
-    .map((choice) => eventChoiceDto(state, city, choice, true, undefined));
+    .map((choice) => ({ ...eventChoiceDto(state, city, choice, true, undefined), outcome: choice.outcome }));
   return {
     id: city.pendingEvent.id,
     eventId: city.pendingEvent.id,
     title: event.title,
     text: event.text,
+    portrait: event.portrait ?? null,
     choices,
   };
 }
@@ -291,6 +294,8 @@ export function cityDossierDtos(state: GameState, city: CityState): CityDossierD
         title: character?.title ?? 'Unknown',
         description: character?.description ?? '',
         discoveredDay: dossier.discoveredDay,
+        relationship: city.relationships[dossier.targetId] ?? null,
+        lastLocation: DISTRICTS.find((district) => district.id === state.surface.knownNpcs[dossier.targetId])?.name ?? (dossier.targetId === 'isolde' ? 'Rues basses' : null),
         adventureStatus: adventure?.status ?? null,
         ...(dossierAction === undefined ? {} : { action: dossierAction }),
       };
@@ -369,7 +374,7 @@ export function cityDto(state: GameState): CityDto {
     ...cityInfiltrateActions(state, city),
     ...audienceFactions(state).map(faction=>{
       const reason = city.pendingEvent ? 'Terminez la rencontre.' : state.player.soul.lastAudienceDay === state.day ?
-        'Revenez demain.' : city.minuteOfDay+60>CITY_CLOCK_CLOSE_MINUTE ? 'La ville ferme avant la fin de l’audience.' : undefined;
+        'Revenez demain.' : city.minuteOfDay+60>CITY_CLOCK_CLOSE_MINUTE - returnMinutes(state.surface) ? 'La ville ferme avant la fin de l’audience.' : undefined;
       const standing = state.player.soul.factionStanding[faction] ?? 0;
       return action('city-audience',faction+' · manifester son Essence · réputation '+standing+'/100'+(standing===2?' · offre de fragment':''),!reason,reason,{faction},'1 h');
     }),

@@ -1,6 +1,8 @@
 import type { GameState } from '../state/types.js';
 import { updateHero } from '../systems/hero.js';
 import type { GameView } from '../../../../../packages/contracts/src/rooms.js';
+import { CITY_SERVICE_DISTRICT, NPC_LOCATIONS, SURFACE_BALANCE } from '../../../../../packages/content/src/worldMap.js';
+import { consumeDayMinutes } from '../city/state.js';
 import { townDto } from '../dto/town.js';
 import { requireString } from './validation.js';
 
@@ -32,6 +34,8 @@ export function openDungeonManagerCommand(state: Pick<GameState, 'activeView' | 
     'open-npcs': 'npcs',
     'open-sewer': 'sewer',
     'open-world-map': 'world-map',
+    'open-inventory': 'inventory',
+    'open-journal': 'journal',
     'open-guidebook': 'guidebook',
     'open-encyclopedia': 'encyclopedia',
     'open-slave-packs': 'slave-packs',
@@ -47,11 +51,21 @@ export function enterTownLocationCommand(state: GameState, payload: Readonly<Rec
   if (location === undefined || !location.enabled) {
     throw new Error(location?.disabledReason ?? 'Town location not found.');
   }
+  if (state.surface.service !== locationId) consumeDayMinutes(state, SURFACE_BALANCE.serviceWalkMinutes);
+  state.surface.service = locationId;
+  state.surface.district = CITY_SERVICE_DISTRICT[locationId]!;
+  for (const [npcId, place] of Object.entries(NPC_LOCATIONS)) {
+    if (place === locationId) state.surface.knownNpcs[npcId] = locationId;
+  }
+  if (locationId === 'adventurers-guild' && state.surface.guild.status === 'unknown') {
+    state.surface.guild.status = 'introduced';
+  }
   state.activeView = 'town-location';
   state.activeTownLocationId = locationId;
 }
 
-export function backToTownCommand(state: Pick<GameState, 'activeView' | 'activeTownLocationId'>) {
+export function backToTownCommand(state: GameState) {
+  state.surface.service = null;
   state.activeView = 'town';
   state.activeTownLocationId = null;
 }

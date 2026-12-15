@@ -1,0 +1,55 @@
+import type { GameState } from '../state/types.js';
+import { isRecord } from '../state/validation.js';
+import { CITY, HOME, DISTRICTS, CITY_SERVICE_DISTRICT, GUILD_CONTRACTS, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
+import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city.js';
+import { createWorldProgress, type WorldProgress } from '../../../../../packages/domain/src/worldProgress.js';
+import { placeUnlocked, returnMinutes, routeBetween } from './rules.js';
+
+export function validateWorldProgress(value: unknown): WorldProgress {
+  if (!isRecord(value) || value.version !== 1 || typeof value.position !== 'string' ||
+      !Array.isArray(value.visited) || !value.visited.every((id) => typeof id === 'string') ||
+      !value.visited.includes(value.position) || !value.visited.includes(HOME) ||
+      !DISTRICTS.some((district) => district.id === value.district) ||
+      (value.service !== null && (value.position !== CITY || typeof value.service !== 'string' ||
+        !Object.hasOwn(CITY_SERVICE_DISTRICT, value.service) || CITY_SERVICE_DISTRICT[value.service] !== value.district)) ||
+      !isRecord(value.knownNpcs) || Object.entries(value.knownNpcs).some(([id, district]) =>
+        !Object.hasOwn(NPC_LOCATIONS, id) || (!DISTRICTS.some((entry) => entry.id === district) && !Object.hasOwn(CITY_SERVICE_DISTRICT, String(district)) && district !== HOME)) ||
+      !isRecord(value.investigation) || !['unknown', 'discovered', 'active', 'confirmed', 'resolved'].includes(String(value.investigation.stage)) ||
+      typeof value.investigation.observed !== 'boolean' || typeof value.investigation.interviewed !== 'boolean' ||
+      !isRecord(value.guild) || !['unknown', 'introduced', 'member'].includes(String(value.guild.status)) ||
+      !isRecord(value.guild.contracts) || Object.entries(value.guild.contracts).some(([id, status]) =>
+        !GUILD_CONTRACTS.some((contract) => contract.id === id) || !['active', 'ready', 'claimed'].includes(String(status))) ||
+      !Number.isSafeInteger(value.guild.renown) || Number(value.guild.renown) < 0 ||
+      (value.legacyReturn !== undefined && (value.legacyReturn !== true || value.position !== CITY)) ||
+      (value.travel !== null && (!isRecord(value.travel) || typeof value.travel.id !== 'string' ||
+        typeof value.travel.to !== 'string' || !routeBetween(value.position, value.travel.to)))) {
+    throw new TypeError('Progression du monde invalide dans cette sauvegarde.');
+  }
+  const world = value as unknown as WorldProgress;
+  if (!world.visited.every((id) => placeUnlocked(world, id)) ||
+      (world.travel && !placeUnlocked(world, world.travel.to))) throw new TypeError('Destination sauvegardée invalide.');
+  return world;
+}
+
+export function restoreWorld(state: GameState, saved: WorldProgress | undefined): void {
+  const world = saved ?? createWorldProgress(state.city.pendingEvent ? CITY : HOME);
+  if (!saved) {
+    for (const id of state.npcs?.metIds ?? []) {
+      if (Object.hasOwn(NPC_LOCATIONS, id)) world.knownNpcs[id] = NPC_LOCATIONS[id]!;
+    }
+    if (state.city.dossiers.villageoise) world.knownNpcs.villageoise = 'city-streets';
+    if (state.city.pendingEvent && state.city.minuteOfDay + returnMinutes(world) > CITY_CLOCK_CLOSE_MINUTE) {
+      world.legacyReturn = true;
+    }
+  } else if ((!world.legacyReturn && state.city.minuteOfDay + returnMinutes(world, world.travel?.to ?? world.position) > CITY_CLOCK_CLOSE_MINUTE) ||
+      (state.city.pendingEvent && (world.position !== CITY || world.travel !== null))) {
+    throw new TypeError('L’heure, la position ou la rencontre sont incompatibles dans cette sauvegarde.');
+  }
+  state.surface = world;
+  if (!state.setupComplete) return;
+  if (world.travel) state.activeView = 'world-map';
+  else if (world.position === CITY) {
+    state.activeTownLocationId = world.service;
+    state.activeView = world.service ? 'town-location' : 'town';
+  } else if (world.position !== HOME) state.activeView = 'settlement';
+}

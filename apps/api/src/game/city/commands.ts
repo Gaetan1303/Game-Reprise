@@ -1,3 +1,4 @@
+import { applyWorldActivity, exploreDistrict, resolveTravel, startTravel } from '../world/activities.js';
 import { audienceFactions, citySoulOutcome, explorationMinutes } from '../soul/context.js';
 import { resolveSoulOperation, discoverFragment } from '../soul/sanctuary.js';
 import type { GameState } from '../state/types.js';
@@ -35,7 +36,7 @@ import {
   CityError,
   checkCityReceipt,
   cityCommandFingerprint,
-  consumeCityMinutes,
+  consumeDayMinutes,
   ensureCityState,
   pushCityLog,
   recordCityReceipt,
@@ -66,6 +67,8 @@ export function applyCityCommand(
 
   const snapshot = {
     city: structuredClone(city),
+    world: structuredClone(state.surface),
+    activeTownLocationId: state.activeTownLocationId,
     soul: structuredClone(state.player.soul),
     searchHeat: state.searchHeat, storyClues: state.storyClues,
     gold: state.dungeon.gold,
@@ -89,6 +92,8 @@ export function applyCityCommand(
     recordCityReceipt(city, requestId, fingerprint);
   } catch (error) {
     Object.assign(city, snapshot.city);
+    state.surface = snapshot.world;
+    state.activeTownLocationId = snapshot.activeTownLocationId;
     state.player.soul = snapshot.soul;
     state.searchHeat = snapshot.searchHeat; state.storyClues = snapshot.storyClues;
     state.dungeon.gold = snapshot.gold;
@@ -118,7 +123,7 @@ function runCityCommand(
       if (typeof faction !== 'string' || !audienceFactions(state).includes(faction) || soul.lastAudienceDay === state.day || city.pendingEvent) {
         throw new CityError('CITY_INVALID_CHOICE','Audience indisponible.');
       }
-      consumeCityMinutes(city,60);
+      consumeDayMinutes(state,60);
       soul.lastAudienceDay = state.day;
       const previous = soul.factionStanding[faction] ?? 0;
       soul.factionStanding[faction] = Math.min(100,previous+1);
@@ -127,8 +132,16 @@ function runCityCommand(
       pushCityLog(city,state.day,'event',faction+' · manifestation reconnue'+(reward?' · offre de fragment.':'.'),state.nextId);
       return;
     }
+    case 'world-travel':
+      return startTravel(state, payload.destination);
+    case 'world-resolve-travel':
+      return resolveTravel(state, payload.encounterId, payload.choice);
+    case 'world-investigate':
+    case 'world-guild':
+    case 'world-rest':
+      return applyWorldActivity(state, actionId, payload);
     case 'city-explore':
-      return cityExploreCommand(state, city);
+      return cityExploreCommand(state, city, payload.district);
     case 'city-resolve-event':
       return cityResolveEventCommand(state, city, payload);
     case 'city-infiltrate':
@@ -150,9 +163,10 @@ function runCityCommand(
 
 // --- Exploration -----------------------------------------------------------
 
-function cityExploreCommand(state: GameState, city: CityState): void {
+function cityExploreCommand(state: GameState, city: CityState, district: unknown): void {
   assertCityAvailable(state);
-  consumeCityMinutes(city, explorationMinutes(state));
+  consumeDayMinutes(state, explorationMinutes(state));
+  if (district !== undefined) exploreDistrict(state, district);
 
   const discoverable = new Set(
     CITY_CHARACTERS.filter((character) => city.dossiers[character.id] === undefined).map(
@@ -172,9 +186,14 @@ function cityExploreCommand(state: GameState, city: CityState): void {
     defense: city.defense,
     chaosPoints: city.chaosBp / 100,
   });
+  if (district === 'market' && city.minuteOfDay < 1020) weights.theft += 12;
+  if (district === 'city-gate') weights.guard += 15;
+  if (district === 'city-streets') weights.npc += 15;
   const eligibleByCategory = new Map<string, CityEventDef[]>();
   for (const category of Object.keys(weights) as Array<keyof typeof weights>) {
-    const events = cityEventsInCategory(category).filter((event) => isEventEligible(event, eligibility));
+    const events = cityEventsInCategory(category).filter((event) => isEventEligible(event, eligibility) &&
+      (!event.districts || (typeof district === 'string' && event.districts.includes(district))) &&
+      (!event.undiscovered || !city.dossiers[event.undiscovered]));
     eligibleByCategory.set(category, [...events]);
     if (events.length === 0 && category !== 'nothing') {
       weights[category] = 0;
@@ -234,11 +253,12 @@ function cityResolveEventCommand(
   const effects = resolveEventEffects(state, city, event, choice.id, choice.effects);
   applyCityEffects(state, city, effects, `event:${event.id}:${choice.id}`);
 
-  if (event.unique) {
+  if (event.unique && (!event.undiscovered || city.dossiers[event.undiscovered])) {
     city.consumedEventIds.push(event.id);
   }
   city.lastEventDay[event.id] = state.day;
   city.pendingEvent = null;
+  if (city.dossiers.villageoise && !state.surface.knownNpcs.villageoise) state.surface.knownNpcs.villageoise = state.surface.district;
   city.rngCounter += 1;
 }
 
@@ -349,13 +369,13 @@ function cityInfiltrateCommand(
     return;
   }
   const undiscovered = CITY_CHARACTERS.filter(
-    (character) => city.dossiers[character.id] === undefined,
+    (character) => character.id !== 'villageoise' && city.dossiers[character.id] === undefined,
   ).sort((left, right) => left.id.localeCompare(right.id));
   if (undiscovered.length === 0) {
     throw new CityError('CITY_NO_ELIGIBLE_CONTENT', 'You already follow every lead worth pursuing.');
   }
   spendCityResources(state, { mana: 0, energy: 1, gold: 0n, materials: 0 });
-  consumeCityMinutes(city, CITY_ACTION_MINUTES.infiltrateSearch);
+  consumeDayMinutes(state, CITY_ACTION_MINUTES.infiltrateSearch);
   const target = undiscovered[0]!;
   city.dossiers[target.id] = {
     id: target.id,
@@ -392,7 +412,7 @@ function cityInfiltrateDossier(
     return;
   }
   spendCityResources(state, { mana: 0, energy: 1, gold: 0n, materials: 0 });
-  consumeCityMinutes(city, CITY_ACTION_MINUTES.infiltrateDossier);
+  consumeDayMinutes(state, CITY_ACTION_MINUTES.infiltrateDossier);
   const adventure = cityAdventureById(character.adventureId)!;
   city.adventures[adventure.id] = {
     adventureId: adventure.id,
@@ -444,7 +464,7 @@ function cityAdventureChoiceCommand(
   if (!plan.ok) {
     throw new CityError('CITY_INVALID_CHOICE', plan.reason ?? 'This choice is unavailable.');
   }
-  consumeCityMinutes(city, plan.minutes);
+  consumeDayMinutes(state, plan.minutes);
   applyCityEffects(state, city, plan.effects, `adventure:${adventureId}:${payload.choiceId}`);
   city.adventures[adventureId] = plan.next!;
   if (plan.relationshipStatus !== undefined) {
@@ -488,7 +508,7 @@ function cityPlantSeedCommand(state: GameState, city: CityState): void {
     throw new CityError('CITY_SEED_CAPACITY', 'You can only plant two seeds per day.');
   }
   spendCityResources(state, { ...CITY_COST.plantSeed, materials: CITY_COST.plantSeed.materials });
-  consumeCityMinutes(city, CITY_ACTION_MINUTES.plantSeed);
+  consumeDayMinutes(state, CITY_ACTION_MINUTES.plantSeed);
   const id = `seed-${state.day}-${seedsPlantedOnDay(city.seeds, state.day) + 1}`;
   city.seeds.push({ id, plantedDay: state.day, status: 'dormant' });
   applyCityEffects(state, city, [
@@ -507,7 +527,7 @@ function cityConquerCommand(state: GameState, city: CityState): void {
     throw new CityError('CITY_NOT_AVAILABLE', 'The city is not ready for conquest.');
   }
   spendCityResources(state, { ...CITY_COST.conquer, materials: 0 });
-  consumeCityMinutes(city, CITY_ACTION_MINUTES.conquer);
+  consumeDayMinutes(state, CITY_ACTION_MINUTES.conquer);
   city.mode = 'governed';
   city.stability = 30;
   city.governance = { legitimacy: 40, resistance: 50, lastDirectiveDay: null };
@@ -535,7 +555,7 @@ function cityGovernCommand(
     throw new CityError('CITY_ALREADY_RESOLVED', 'One directive per day.');
   }
   spendCityResources(state, { mana: directive.mana, energy: 0, gold: directive.gold, materials: 0 });
-  consumeCityMinutes(city, CITY_ACTION_MINUTES.directive);
+  consumeDayMinutes(state, CITY_ACTION_MINUTES.directive);
   city.governance = {
     legitimacy: Math.max(0, Math.min(100, (city.governance?.legitimacy ?? 40) + directive.legitimacyDelta)),
     resistance: Math.max(0, Math.min(100, (city.governance?.resistance ?? 50) + directive.resistanceDelta)),

@@ -2,7 +2,7 @@ import { acquireMutation, removeMutation, expireMutations } from './mutations.js
 import { powerContext, slotLimits, fitsTrap } from '../../../../../packages/content/src/soulContexts.js';
 import type { GameState } from '../state/types.js';
 import { soulSignatures, soulPowers } from '../../../../../packages/content/src/soul.js';
-import { consumeCityMinutes } from '../city/state.js';
+import { consumeDayMinutes } from '../city/state.js';
 import type { SoulState } from './architecture.js';
 import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city.js';
 import { rankCosts, trainablePowers } from './progression.js';
@@ -18,7 +18,7 @@ export function pendingAtInvasion(state: GameState) {
 type Ritual = NonNullable<SoulState['ritual']>;
 function commitRitual(state: GameState, mode: Ritual['mode'], minutes: number, ids: string[] = [], target: string | null = null) {
   state.player.soul.ritual = {mode,ids:[...ids],target,due:soulMinute(state)+minutes,attending:false};
-  consumeCityMinutes(state.city,Math.min(minutes,CITY_CLOCK_CLOSE_MINUTE-state.city.minuteOfDay));
+  consumeDayMinutes(state,Math.min(minutes,CITY_CLOCK_CLOSE_MINUTE-state.city.minuteOfDay));
   state.city.revision++;
   resolveSoulOperation(state);
   if (state.player.soul.ritual) state.activeView='main-menu';
@@ -180,7 +180,7 @@ export function soulCommand(state: GameState, payload: Readonly<Record<string, u
       return;
     }
   }
-  if (!soul.origin || !state.storyFlags.PROLOGUE_DONE || state.activeView !== 'hero') throw new Error('Rendez-vous au Sanctuaire après le prologue.');
+  if (!soul.origin || !state.storyFlags.PROLOGUE_DONE || state.activeView !== 'hero' || state.surface.position !== 'helliyard') throw new Error('Rendez-vous au Sanctuaire après le prologue.');
   if (payload.mode === 'remove-preset' || payload.mode === 'rename-preset') {
     if (typeof id!=='string' || !Object.hasOwn(soul.presets,id)) throw new Error('Configuration inconnue.');
     if (payload.mode === 'rename-preset') {

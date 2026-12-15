@@ -123,13 +123,6 @@ function renderSinClasses(hero) {
   return section;
 }
 
-const FIRST_SURVIVORS = [
-  ['Kael', 'Servante · Gardienne de la Maison', 'Garde du corps d’élite, intendante du domaine et tutrice de l’ombre : elle veille sur votre survie physique et politique.'],
-  ['Vaelen', 'Vétéran des Marches', 'Vétéran brisé portant la mémoire militaire des Marches : remparts, garnison et organisation défensive.'],
-  ['Miri', 'Technicienne · ancienne transfuge d’Ouroboros', 'Ingénieuse et débrouillarde : artisanat, récupération de matériel et atelier.'],
-  ['Frère Sylas', 'Scribe et archiviste', 'Conservateur des fragments d’histoire et des registres anciens de la Brèche.'],
-];
-
 const DIFFICULTY_PROFILES = {
   casual: { title: 'Décontractée', copy: 'Pour prendre la boucle en main : raids plus cléments, marges d’erreur larges.' },
   normal: { title: 'Normale', copy: 'L’équilibre prévu entre économie du jour et invasions de la nuit.' },
@@ -163,8 +156,8 @@ export function renderDestinySlide(dungeon, onChooseDifficulty) {
   }
   if (dungeon.storyFlags?.FLAG_PRAGMATIC_LORD === true) {
     recap.append(createElement('p', 'field-help', 'Votre choix : exploiter la manne que cette mystérieuse bienfaitrice vous envoie.'));
-  } else if (dungeon.storyFlags?.FLAG_INVESTIGATE_SISTER === true) {
-    recap.append(createElement('p', 'field-help', 'Votre choix : inspecter chaque cadavre pour découvrir qui vous manipule.'));
+  } else if (dungeon.storyFlags?.FLAG_INVESTIGATE_SOURCE === true) {
+    recap.append(createElement('p', 'field-help', 'Votre choix : examiner les cartes pour découvrir qui vous manipule.'));
   }
   section.append(recap);
 
@@ -194,7 +187,7 @@ export function renderDestinySlide(dungeon, onChooseDifficulty) {
 
 export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, onOnboardingAction }) {
   const draft = {name:null, signature:null};
-  function renderStarterSetup(floors, hero, onboardingStage = 'identity', dungeon = null) {
+  function renderStarterSetup(floors, hero, onboardingStage = 'identity') {
     const section = createElement('section', 'game-section starter-setup');
     if (onboardingStage === 'main-menu') {
       section.append(createHeading('Royaume Déchu', 'Chronique du Sang, de la Cendre et du Vide'));
@@ -214,8 +207,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       const awakening = createElement('article', 'onboarding-panel awakening-panel');
       for (const paragraph of [
         'Quinze ans ont passé depuis la Purge des Marches. Vous rouvrez les yeux dans les ruines de la Brèche-Sèche, reconstruit en secret après la Nuit du Siphonnage.',
-        'Votre corps est relié au Nexus. Au centre de votre être, la Cicatrice de Sang creuse un vide spirituel — un défaut devenu pouvoir : il n’attend que ses premières essences.',
-        'Kael, servante et gardienne de la Maison, veille sur votre réveil. « Respirez doucement, Seigneur. Le foyer tient encore — et la nuit, elle, ne pardonne pas. »',
+        'Votre corps est relié au Nexus. Au centre de votre être, la Cicatrice de Sang creuse un vide spirituel — un défaut devenu pouvoir : il n’attend que ses premières essences.',        'Le Nexus vous arrache aux cendres et relie votre corps à sa puissance. Vous devrez rebâtir votre domaine et tenir jusqu’à l’aube.',
       ]) {
         awakening.append(createElement('p', undefined, paragraph));
       }
@@ -229,9 +221,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
     const onboardingHeadings = {
       identity: ['Reconstruire son identité', 'Royaume Déchu'],
       origin: ['Les fragments d’une existence', 'Royaume Déchu · Classes et origines'],
-      'first-awakening': ['Le Premier Éveil', 'Royaume Déchu · Signature de la Cicatrice'],
-      'last-faithful': ['Les derniers fidèles', 'Préparation du domaine'],
-      'first-night': ['La première nuit', 'Défenses et raid'],
+      'first-awakening': ['Le Premier Éveil', 'Royaume Déchu · Signature de la Cicatrice'],      'first-night': ['La première nuit', 'Défenses et raid'],
     };
     const [onboardingTitle, onboardingSubtitle] = onboardingHeadings[onboardingStage] ?? onboardingHeadings.identity;
     section.append(createHeading(onboardingTitle, onboardingSubtitle));
@@ -414,54 +404,13 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       awakening.panel.addEventListener('change', () => { draft.signature = awakening.signature.value; });
       awakening.panel.id = 'first-awakening-panel';
       section.append(awakening.panel);
-      const next = createElement('button', 'primary-button', 'Suivant : les derniers fidèles');
+      const next = createElement('button', 'primary-button', 'Préparer la première nuit');
       next.type = 'button';
       next.onclick = () => onOnboardingAction?.('commit-awakening');
       section.append(next);
       return section;
     }
-    if (onboardingStage === 'last-faithful') {
-      section.append(createHeading('Les derniers fidèles', 'Royaume Déchu · La Brèche-Sèche'));
-      section.append(createElement(
-        'p',
-        'setup-instructions',
-        'Kael vous présente ceux qui ont survécu à la chute de la Maison. Ils tiennent le foyer — à vous de le faire vivre.',
-      ));
-      const survivors = createElement('div', 'survivor-grid');
-      for (const [name, role, copy] of FIRST_SURVIVORS) {
-        const card = createElement('article', 'survivor-card');
-        card.append(createElement('h3', undefined, name), createElement('small', undefined, role), createElement('p', undefined, copy));
-        survivors.append(card);
-      }
-      section.append(survivors);
 
-      const state = createElement('article', 'onboarding-panel');
-      state.append(createElement('h3', undefined, 'État du domaine'));
-      const metrics = createElement('div', 'origin-signature-list');
-      const builtFloors = (floors ?? []).filter((floor) => floor.built !== false).length;
-      for (const [label, value] of [
-        ['Jour', String(dungeon?.day ?? 1)],
-        ['Or', dungeon?.gold !== undefined ? String(dungeon.gold) : '—'],
-        ['Matériaux', dungeon?.materials !== undefined ? `${dungeon.materials}/${dungeon.materialsCap}` : '—'],
-        ['Paliers construits', String(builtFloors)],
-        ['Menace', String(dungeon?.threat ?? 0)],
-      ]) {
-        metrics.append(createElement('span', 'origin-signature', `${label} · ${value}`));
-      }
-      state.append(metrics);
-      state.append(createElement(
-        'p',
-        'field-help',
-        'Chaque salle a un coût d’entretien réglé à la fin de la journée. Consultez toujours le bilan prévisionnel avant de clore la journée.',
-      ));
-      section.append(state);
-
-      const next = createElement('button', 'primary-button', 'Préparer la première nuit');
-      next.type = 'button';
-      next.onclick = () => onOnboardingAction?.('continue-onboarding');
-      section.append(next);
-      return section;
-    }
     if (onboardingStage !== 'first-night') return section;
     section.append(createElement(
       'p',

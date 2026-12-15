@@ -31,6 +31,9 @@ export function applyRoomAction(
   actionId: string,
   payload: Readonly<Record<string, unknown>> = {},
 ): { room?: RoomDto; dungeon: ReturnType<typeof dungeonDto> } {
+  if (state.surface.travel !== null || state.city.pendingEvent !== null) {
+    throw new Error('Le donjon se gère hors déplacement et hors rencontre.');
+  }
   if (state.activeRaid !== null && !state.activeRaid.complete) {
     throw new Error('Room defenses cannot be changed during a raid.');
   }

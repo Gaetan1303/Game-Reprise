@@ -106,6 +106,7 @@ export interface EncyclopediaKnowledge {
 }
 
 export interface GameState {
+  surface: import('../../../../../packages/domain/src/worldProgress.js').WorldProgress;
   dungeon: Dungeon;
   player: PlayerResources;
   day: number;

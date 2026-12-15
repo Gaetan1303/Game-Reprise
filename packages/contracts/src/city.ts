@@ -31,6 +31,7 @@ export interface CityEventChoiceDto {
   disabledReason?: string;
   cost?: string;
   action: DungeonAction;
+  outcome?: string;
 }
 
 export interface CityEventDto {
@@ -39,6 +40,7 @@ export interface CityEventDto {
   title: string;
   text: string;
   outcome?: string;
+  portrait?: string | null;
   choices: CityEventChoiceDto[];
 }
 
@@ -50,6 +52,8 @@ export interface CityDossierDto {
   title: string;
   description: string;
   discoveredDay: number;
+  relationship?: { trust: number; affinity: number; suspicion: number } | null;
+  lastLocation?: string | null;
   adventureStatus: 'active' | 'completed' | 'declined' | 'abandoned' | null;
   action?: DungeonAction;
 }

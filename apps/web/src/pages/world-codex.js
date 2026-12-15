@@ -18,24 +18,7 @@ export const FACTIONS = [
   ['Compagnie du Sablier Brisé','Externe','PROPOSITION','Mercenaires-banquiers, contrats et crédit.'],
 ];
 
-export const VILLAGES = [
-  ['Hameau des Passeurs','Transfuges','Village frontalier · information, contrebande et recrues.'],
-  ['Pierre-Muette','Confédération des Marches','Village de clan · alliance, défense et vivres.'],
-  ['Comptoir des Invoqués','Guilde','Quêtes, arrivées isekai et futurs raiders.'],
-  ['Hameau de la Bête','Conclave','Élevage, marché et évolution de monstres.'],
-  ['Ruines de Yozakura','Tisseurs d’Ombre','Mémoire, revenants et recrues transfuges.'],
-  ['Poste de l’ASU','ASU','Avant-poste de répression et déserteurs.'],
-  ['Fief de lignée','Conclave','Diplomatie, serments et Bêtes Mythiques.'],
-  ['Camp des Crocs Brisés','Clans barbares','Razzias, duels et mercenaires.'],
-  ['Val-Putride','Hameaux corrompus','Corruption, ressources dangereuses et purification.'],
-  ['Station d’interférence','Ouroboros','Camp de recherche qui cherche à percer le brouillard.'],
-];
-
 export const NPCS = [
-  ['Kael','Gardienne du Foyer','Donjon et survie de la Brèche-Sèche.'],
-  ['Vaelen','Défense militaire','Remparts, garnison et journal des raids.'],
-  ['Miri','Artisanat et technique','Atelier, bâtiments et fabrication.'],
-  ['Frère Sylas','Mémoire et archives','Lore, archives et secrets de la Brèche.'],
   ['Mère Séraphine','Haute Prêtresse','Bénédictions et services de l’Église.'],
   ['Le Courtier','Marché noir','Portails, esclaves, classes et contrebande.'],
 ];
@@ -71,10 +54,10 @@ export function renderWorldCodex({ town, dungeon, createActionButton, actions })
   addTab('city','État réel',city);
 
   const factionPage=createElement('div','codex-page'); factionPage.append(createElement('div','eyebrow','Workflow · factions.md'),createElement('h2',undefined,'Factions')); const fg=createElement('div','codex-grid'); FACTIONS.forEach(([name,world,status,desc])=>fg.append(makeCard('codex-card',name,`${world} · ${status}`,desc))); factionPage.append(fg); addTab('factions','Factions',factionPage);
-  const villagePage=createElement('div','codex-page'); villagePage.append(createElement('div','eyebrow','Workflow · lore.md'),createElement('h2',undefined,'Villages et lieux rattachés')); const vg=createElement('div','codex-grid'); VILLAGES.forEach(([name,faction,desc])=>vg.append(makeCard('codex-card',name,faction,desc))); villagePage.append(vg); addTab('villages','Villages',villagePage);
+  const villagePage=createElement('div','codex-page'); villagePage.append(createElement('div','eyebrow','Workflow · lore.md'),createElement('h2',undefined,'Villages et lieux rattachés')); const vg=createElement('div','codex-grid'); dungeon.world.places.filter(place => place.kind === 'village').forEach(place => vg.append(makeCard('codex-card', place.name, 'Marches', place.description))); villagePage.append(vg); addTab('villages','Villages',villagePage);
   const npcPage=createElement('div','codex-page'); npcPage.append(createElement('div','eyebrow','Personnages du lore'),createElement('h2',undefined,'PNJ et interlocuteurs')); const ng=createElement('div','codex-grid'); NPCS.forEach(([name,role,desc])=>ng.append(makeCard('codex-card',name,role,desc))); npcPage.append(ng); addTab('npcs','PNJ',npcPage);
-  const church=makeCard('codex-feature','Église de l’Aube Blanche','Ville · services proposés dans le lore','Mère Séraphine, Sœur Liane, Père Anselme et Frère Aldous représentent les soins, bénédictions, confessions et purifications. Les commandes de service ne sont pas encore présentes dans le contrat API.'); addTab('church','Église',church);
-  const merchants=makeCard('codex-feature','Marchands','Données de commerce actuellement jouables','Les lieux et offres actifs sont ceux retournés par town-location : marché aux esclaves, boutique aux trésors et emporium arcanique.'); addTab('merchants','Marchands',merchants);
+  const church=makeCard('codex-feature','Église de l’Aube Blanche','Ville · services proposés dans le lore','Mère Séraphine, Sœur Liane, Père Anselme et Frère Aldous représentent les soins, bénédictions, confessions et purifications. La prière et la purification sont accessibles à l’Église pendant ses heures d’ouverture.'); addTab('church','Église',church);
+  const merchants=makeCard('codex-feature','Marchands','Données de commerce actuellement jouables','Le quartier des marchés réunit le marché aux esclaves, la boutique aux trésors et l’emporium arcanique.'); addTab('merchants','Marchands',merchants);
   const sewer=makeCard('codex-feature','L’Égout','Tutoriel de corruption · proposition du lore','Le lore décrit l’égout comme refuge et première étape de conquête de la ville. Le moteur actuel ne publie pas encore son état ni ses commandes.'); addTab('sewer','Égout',sewer);
   const budget=createElement('div','codex-page'); budget.append(createElement('div','eyebrow','Workflow · budget-points.md'),createElement('h2',undefined,'Budgets de progression')); const bg=createElement('div','codex-grid'); bg.append(makeCard('codex-card','PG disponibles',`${dungeon?.hero?.skillPoints ?? '—'} points`,`Points généraux exposés par le héros actuel.`),makeCard('codex-card','PS disponibles',`${dungeon?.hero?.soul?.specialization ? Object.values(dungeon.hero.soul.specialization).reduce((sum,value)=>sum+value,0) : '—'} points`,`Spécialisation calculée depuis les voies actives du héros.`),makeCard('codex-card','Règle de référence','30 PG + 30 PS proposés','Le document budget précise que plusieurs récompenses restent à valider et ne doivent pas être confondues avec une économie déjà simulée.')); budget.append(bg); addTab('budget','Budgets',budget);
   section.append(tabs,body); show('city'); return section;

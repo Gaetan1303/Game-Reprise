@@ -216,6 +216,9 @@ export type GameView =
   | 'encyclopedia'
   | 'slave-packs'
   | 'save-load'
+  | 'settlement'
+  | 'inventory'
+  | 'journal'
   | 'quick-menu';
 
 export type DungeonActionId =
@@ -308,6 +311,7 @@ export type DungeonActionId =
   | 'recall-slave'
   | 'purchase-spell'
   | 'purchase-treasure'
+  | 'use-consumable'
   | 'toggle-prepared-spell'
   | 'build-amenity'
   | 'enter-amenity'
@@ -324,7 +328,16 @@ export type DungeonActionId =
   | 'city-plant-chaos-seed'
   | 'city-audience'
   | 'city-conquer'
-  | 'city-govern';
+  | 'city-govern'
+  | 'resume-encounter'
+  | 'world-travel'
+  | 'world-resolve-travel'
+  | 'world-open-place'
+  | 'world-investigate'
+  | 'world-guild'
+  | 'world-rest'
+  | 'open-inventory'
+  | 'open-journal';
 
 export interface NarrativeChoiceDto {
   id: string;
@@ -449,7 +462,7 @@ export interface DungeonSummaryDto {
   reputation: number;
   version: number;
   view?: GameView;
-  onboardingStage?: 'main-menu' | 'awakening' | 'identity' | 'origin' | 'first-awakening' | 'last-faithful' | 'first-night' | 'dawn' | 'destiny' | 'day-one';
+  onboardingStage?: 'main-menu' | 'awakening' | 'identity' | 'origin' | 'first-awakening' | 'first-night' | 'dawn' | 'destiny' | 'day-one';
   level?: number;
   experience?: number;
   le?: number;

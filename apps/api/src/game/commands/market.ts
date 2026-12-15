@@ -1,7 +1,7 @@
 import type { GameState } from '../state/types.js';
 import type { Slave } from '../../../../../packages/domain/src/models.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
-import { SPELL_COSTS, MANA_PHIAL_COST } from '../state/definitions.js';
+import { SPELL_COSTS, MANA_PHIAL_COST, MANA_PHIAL_ID, MANA_PHIAL_RECOVERY, PLAYER_MANA_CAP } from '../state/definitions.js';
 import { spells } from '../../../../../packages/content/src/index.js';
 import { createCharacterForSlave, registerCharacter } from '../systems/characterRegistry.js';
 import { dungeonDto } from '../dto/dungeon.js';
@@ -12,7 +12,7 @@ export function slaveSalePrice(slave: Pick<Slave, 'charm' | 'obedience' | 'corru
 }
 
 export function sellSlaveCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  if (state.activeView !== 'town-location' || state.activeTownLocationId !== 'slave-market') {
+  if (state.surface.position !== 'city' || state.surface.service !== 'slave-market') {
     throw new Error('The Slave Market is not open.');
   }
   const slaveId = payload.slaveId;
@@ -38,7 +38,7 @@ export function sellSlaveCommand(state: GameState, payload: Readonly<Record<stri
 
 export function purchaseMarketSlaveCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const offerId = payload.offerId;
-  if (state.activeView !== 'town-location' || state.activeTownLocationId !== 'slave-market') {
+  if (state.surface.position !== 'city' || state.surface.service !== 'slave-market') {
     throw new Error('The Slave Market is not open.');
   }
   if (typeof offerId !== 'string') {
@@ -94,7 +94,7 @@ export function purchaseMarketSlaveCommand(state: GameState, payload: Readonly<R
 
 export function purchaseSpellCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const spellId = payload.spellId;
-  if (state.activeView !== 'town-location' || state.activeTownLocationId !== 'arcane-emporium') {
+  if (state.surface.position !== 'city' || state.surface.service !== 'arcane-emporium') {
     throw new Error('The Arcane Emporium is not open.');
   }
   if (typeof spellId !== 'string' || state.knownSpellIds.has(spellId)) {
@@ -115,20 +115,37 @@ export function purchaseSpellCommand(state: GameState, payload: Readonly<Record<
   state.knownSpellIds.add(spellId);
 }
 
+function recoverMana(state: GameState) {
+  state.player.mana = Math.min(PLAYER_MANA_CAP, state.player.mana + MANA_PHIAL_RECOVERY);
+}
+
+export function useConsumableCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  if (state.activeRaid !== null) throw new Error('Les fioles de l’inventaire s’utilisent entre deux raids.');
+  if (payload.itemId !== MANA_PHIAL_ID) throw new Error('Consommable inconnu.');
+  const quantity = state.itemStock[MANA_PHIAL_ID] ?? 0;
+  if (quantity <= 0) throw new Error('Aucune fiole de mana en réserve.');
+  if (state.player.mana >= PLAYER_MANA_CAP) throw new Error('Votre mana est déjà plein.');
+  if (quantity === 1) delete state.itemStock[MANA_PHIAL_ID];
+  else state.itemStock[MANA_PHIAL_ID] = quantity - 1;
+  recoverMana(state);
+}
+
 export function purchaseTreasureCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const itemId = payload.itemId;
-  if (state.activeView !== 'town-location' || state.activeTownLocationId !== 'treasure-shop') {
+  if (state.surface.position !== 'city' || state.surface.service !== 'treasure-shop') {
     throw new Error('The Treasure Shop is not open.');
   }
-  if (itemId !== 'mana-phial') {
+  if (itemId !== MANA_PHIAL_ID) {
     throw new Error('Treasure offer not found.');
   }
   if (state.dungeon.gold < MANA_PHIAL_COST) {
     throw new Error('Not enough Gold.');
   }
-  if (state.player.mana >= 10) {
-    throw new Error('Mana is already full.');
-  }
+  const store = payload.store === true;
+  const quantity = state.itemStock[MANA_PHIAL_ID] ?? 0;
+  if (store && !Number.isSafeInteger(quantity + 1)) throw new Error('Le stock est plein.');
+  if (!store && state.player.mana >= PLAYER_MANA_CAP) throw new Error('Mana is already full.');
   state.services.ledger.apply(state.dungeon, -MANA_PHIAL_COST, 'purchase:mana-phial');
-  state.player.mana = Math.min(10, state.player.mana + 2);
+  if (store) state.itemStock[MANA_PHIAL_ID] = quantity + 1;
+  else recoverMana(state);
 }

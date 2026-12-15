@@ -14,6 +14,10 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
     throw new Error('Resolve the current city event before ending the day.');
   }
 
+  if (state.surface.travel !== null || state.surface.position !== 'helliyard') {
+    throw new Error('Retournez à Helliyard avant de terminer la journée.');
+  }
+
   const sequence = state.idSequence();
   const tick = state.clockTick();
   const previous = {

@@ -480,6 +480,8 @@ describe('save and load', () => {
 
   it('restores a save with an open city event identically', () => {
     const state = readyState();
+    applyGlobalAction(state, 'skip-tutorial');
+    applyGlobalAction(state, 'world-travel', { destination: 'city', requestId: 'save-city' });
     state.city.pendingEvent = {
       id: 'evt-open',
       definitionId: 'npc-street-vendor',
@@ -504,6 +506,8 @@ describe('save and load', () => {
 
 it('records a witnessed manifestation once and awards the third audience offer',()=>{
   const state=readyState();
+  applyGlobalAction(state, 'skip-tutorial');
+  applyGlobalAction(state, 'world-travel', { destination: 'city', requestId: 'audience-city' });
   const soul=state.player.soul;
   expect(soul.factionStanding).toEqual({});
   for(let day=1;day<=3;day++){

@@ -24,6 +24,9 @@ export interface CityEventDef {
   text: string;
   /** Base weight inside its category. */
   weight: number;
+  portrait?: string;
+  districts?: readonly string[];
+  undiscovered?: string;
   /** Unique events are consumed at their terminal resolution. */
   unique: boolean;
   choices: readonly CityEventChoiceDef[];
@@ -56,6 +59,34 @@ export const CITY_NOTHING_EVENT: CityEventDef = Object.freeze<CityEventDef>({
 
 export const CITY_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<CityEventDef[]>([
   {
+    id: 'npc-villageoise',
+    category: 'npc',
+    title: 'Une habitante des Marches',
+    text: 'Une habitante s’arrête devant une borne et salue les passants. Elle semble connaître les chemins qui sortent de la ville.',
+    weight: 15,
+    unique: true,
+    districts: ['city-streets', 'market'],
+    undiscovered: 'villageoise',
+    choices: [
+      {
+        id: 'introduce',
+        label: 'Faire connaissance',
+        outcome: 'Vous faites connaissance avec la Villageoise.',
+        effects: [
+          { type: 'discover', targetId: 'villageoise', kind: 'character' },
+          { type: 'relationship', characterId: 'villageoise', stat: 'trust', delta: 1 },
+          { type: 'log', message: 'La Villageoise vous reconnaîtra lors de votre prochaine visite.' },
+        ],
+      },
+      {
+        id: 'pass',
+        label: 'Poursuivre votre promenade',
+        outcome: 'Vous poursuivez votre chemin.',
+        effects: [{ type: 'log', message: 'Vous laissez l’habitante à ses occupations.' }],
+      },
+    ],
+  },
+  {
     id: 'npc-rumor-monger',
     category: 'npc',
     title: 'A whispering rumor-monger',
@@ -83,6 +114,7 @@ export const CITY_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<Cit
   },
   {
     id: 'npc-street-vendor',
+    portrait: '/images/town/anna/face_0.webp',
     category: 'npc',
     title: 'A cheerful street vendor',
     text: 'A vendor presses a skewer of spiced meat toward you, chattering about the market.',

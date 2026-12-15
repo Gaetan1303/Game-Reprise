@@ -6,6 +6,7 @@ describe('registre Character', () => {
   it('enregistre les PNJ et les responsables marchands dès la création', () => {
     const state = createGameState();
     expect(state.dungeon.characters.get('npc-neela')?.originNpcId).toBe('neela');
+    expect(['kael', 'vaelen', 'miri', 'sylas'].some((id) => state.dungeon.characters.has(`npc-${id}`))).toBe(false);
     expect(state.dungeon.characters.get('merchant-slave-market')?.identity.name)
       .toBe('Slave Market Manager');
   });

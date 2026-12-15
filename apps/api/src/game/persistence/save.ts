@@ -1,9 +1,10 @@
+import { restoreWorld } from '../world/save.js';
 import type { GameState } from '../state/types.js';
 import { BUILDING_DEFINITIONS, MAX_BUILDING_LEVEL, buildingFor, itemFor } from '../../../../../packages/content/src/index.js';
 import { readSnapshot, type SaveSnapshot } from './snapshot.js';
 import { isRecord, isInteger } from '../state/validation.js';
 import { encodeSaveValue } from './codec.js';
-import { MAX_RESEARCH_LEVEL } from '../state/definitions.js';
+import { MAX_RESEARCH_LEVEL, MANA_PHIAL_ID } from '../state/definitions.js';
 import { createGameState } from '../state/factory.js';
 import { migrateCharacterRegistry, normalizePlayer } from './migrations.js';
 import { normalizeItemStock } from './saveValidator.js';
@@ -53,6 +54,7 @@ export function exportSave(state: GameState): string {
     raidReports: state.raidReports,
     pendingDemon: state.pendingDemon,
     city: state.city,
+    world: state.surface,
     encyclopedia: state.encyclopedia,
     npcs: state.npcs,
     idSequence: state.idSequence(),
@@ -118,7 +120,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
       state.buildings.set(building.id, 0);
     }
   }
-  state.itemStock = normalizeItemStock(snapshot.itemStock, (itemId) => itemFor(itemId) !== undefined);
+  state.itemStock = normalizeItemStock(snapshot.itemStock, (itemId) => itemId === MANA_PHIAL_ID || itemFor(itemId) !== undefined);
   // Les matériaux d'une vieille sauvegarde démarrent vides, plafonnés par l'entrepôt.
   snapshot.dungeon.materials = Math.max(
     0,
@@ -129,7 +131,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   );
   state.layoutEditing = snapshot.layoutEditing;
   state.setupComplete = snapshot.setupComplete;
-  state.onboardingStage = snapshot.onboardingStage ?? (snapshot.setupComplete ? 'day-one' : 'awakening');
+  state.onboardingStage = (snapshot.onboardingStage as string | undefined) === 'last-faithful' ? 'first-night' : snapshot.onboardingStage ?? (snapshot.setupComplete ? 'day-one' : 'awakening');
   state.storyFlags =
     snapshot.storyFlags !== undefined && isRecord(snapshot.storyFlags)
       ? Object.fromEntries(
@@ -169,6 +171,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.activeView = snapshot.version === 1 ? 'hero' : 'main-menu';
   state.activeTownLocationId = null;
   state.activeAmenityId = null;
+  restoreWorld(state, snapshot.world);
   state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
   return state;
 }

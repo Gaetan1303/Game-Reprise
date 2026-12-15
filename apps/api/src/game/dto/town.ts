@@ -4,14 +4,19 @@ import type {
   TownLocationDetailDto,
   TownOfferDto,
 } from '../../../../../packages/contracts/src/rooms.js';
+import { SURFACE_BALANCE } from '../../../../../packages/content/src/worldMap.js';
+import { serviceReason, timeReason } from '../world/rules.js';
 import { cityDto } from '../city/dto.js';
 import { makeDungeonAction } from './actions.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
-import { MANA_PHIAL_COST, SPELL_COSTS, spellDescription } from '../state/definitions.js';
+import { MANA_PHIAL_COST, MANA_PHIAL_ID, MANA_PHIAL_RECOVERY, PLAYER_MANA_CAP, SPELL_COSTS, spellDescription } from '../state/definitions.js';
 import { slaveSalePrice } from '../commands/market.js';
 import { spells } from '../../../../../packages/content/src/index.js';
 
-const TOWN_LOCATIONS = [  {
+const TOWN_LOCATIONS = [
+  { id: 'church', title: 'Église de l’Aube Blanche', description: 'Prière et purification auprès de la Prêtresse.', image: '/images/town/town.webp', enabled: true },
+  { id: 'tavern', title: 'Taverne', description: 'Rencontrez les habitués ou reposez-vous.', image: '/images/town/town.webp', enabled: true },
+  {
     id: 'slave-market',
     title: 'Slave Market',
     description: 'Meet the market manager and see the slaves and classes available today.',
@@ -34,8 +39,8 @@ const TOWN_LOCATIONS = [  {
   },
   {
     id: 'adventurers-guild',
-    title: "Adventurer's Guild",
-    description: 'Visit the meeting hall and check the adventurers and quest board.',
+    title: 'Guilde des aventuriers',
+    description: 'Rencontrez Maître Harsk et consultez les contrats des Marches.',
     image: '/images/town/adventurers_guild.webp',
     enabled: true,
   },
@@ -70,17 +75,21 @@ export function townDto(state: GameState): TownDto {
     city: cityDto(state),
     locations: TOWN_LOCATIONS.map((location) => {
       const unlocked = location.id !== 'dragonscale-forge' || state.rank >= 100;
-      const enabled = location.enabled && unlocked;
+      const minutes = state.surface.service === location.id ? 0 : SURFACE_BALANCE.serviceWalkMinutes;
+      const reason = !location.enabled || !unlocked ? 'Ce service est verrouillé.' : serviceReason(state, location.id, minutes, true) ?? timeReason(state, minutes);
+      const enabled = !reason;
+      const title = location.id === 'adventurers-guild' ? state.surface.guild.status === 'member' ? 'Guilde' : 'Rejoindre la Guilde' : location.title;
       return {
         ...location,
+        title,
         characterId: `merchant-${location.id}`,
         enabled,
-        ...(!enabled ? { disabledReason: 'Currently unavailable.' } : {}),
+        ...(reason ? { disabledReason: reason } : {}),
         action: makeDungeonAction(
           'enter-town-location',
-          'Enter',
+          minutes ? `Entrer · ${minutes} min` : 'Entrer',
           enabled,
-          'Currently unavailable.',
+          reason ?? '',
           { locationId: location.id },
         ),
       };
@@ -90,7 +99,7 @@ export function townDto(state: GameState): TownDto {
 
 export function townLocationDto(state: GameState): TownLocationDetailDto {
   const location = TOWN_LOCATIONS.find((item) => item.id === state.activeTownLocationId);
-  if (location === undefined || !townDto(state).locations.find((item) => item.id === location.id)?.enabled) {
+  if (location === undefined || state.surface.position !== 'city' || state.surface.service !== location.id) {
     throw new Error('Town location not found.');
   }
   const hasAvailableSlaveRoom = getAvailableSlaveRoom(state) !== undefined;
@@ -131,19 +140,25 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
       };
     }));
   } else if (location.id === 'treasure-shop') {
-    const enabled = state.player.mana < 10 && state.dungeon.gold >= MANA_PHIAL_COST;
+    const affordable = state.dungeon.gold >= MANA_PHIAL_COST;
+    const enabled = state.player.mana < PLAYER_MANA_CAP && affordable;
     offers = [{
-      id: 'mana-phial',
+      id: MANA_PHIAL_ID,
       title: 'Mana Phial',
-      description: 'Restore 2 Mana immediately.',
+      description: `Récupérez ${MANA_PHIAL_RECOVERY} mana immédiatement.`,
       cost: MANA_PHIAL_COST.toString(),
       action: makeDungeonAction(
         'purchase-treasure',
         `Buy · ${MANA_PHIAL_COST} Gold`,
         enabled,
-        state.player.mana >= 10 ? 'Mana is already full.' : 'Not enough Gold.',
-        { itemId: 'mana-phial' },
+        state.player.mana >= PLAYER_MANA_CAP ? 'Mana is already full.' : 'Not enough Gold.',
+        { itemId: MANA_PHIAL_ID },
       ),
+    }, {
+      id: 'mana-phial-to-carry', title: 'Fiole de mana à emporter',
+      description: 'Rangez la fiole dans l’inventaire pour une utilisation ultérieure.',
+      cost: MANA_PHIAL_COST.toString(),
+      action: makeDungeonAction('purchase-treasure', 'Acheter et ranger', affordable, 'Or insuffisant.', { itemId: MANA_PHIAL_ID, store: true }),
     }];
   } else if (location.id === 'arcane-emporium') {
     offers = spells
@@ -181,13 +196,16 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
     image: location.image,
     available: true,
     message:
-      location.id === 'slave-market'
+      location.id === 'church' || location.id === 'tavern' ? location.description : location.id === 'slave-market'
         ? 'Browse the available slaves. You need an empty slave room and enough Gold to buy one.'
         : location.id === 'adventurers-guild'
-          ? 'Search for leads and follow your active adventures at the guild board.'
+          ? 'La réceptionniste accueille les voyageurs et tient le registre des contrats.'
           : location.id === 'arcane-emporium'
             ? 'Buy spells here, then prepare up to four from Loki’s Quarters.'
             : 'Purchase a Mana Phial to restore Mana before the next raid.',
-    ...(offers.length === 0 ? {} : { offers }),
+    ...(offers.length === 0 ? {} : { offers: offers.map((offer) => {
+      const reason = serviceReason(state, location.id);
+      return reason ? { ...offer, action: { ...offer.action, enabled: false, disabledReason: reason } } : offer;
+    }) }),
   };
 }

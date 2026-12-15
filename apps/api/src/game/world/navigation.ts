@@ -1,0 +1,85 @@
+import type { GameState } from '../state/types.js';
+import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
+import { CITY, HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
+import { cityAccessReason, serviceReason, timeReason } from './rules.js';
+
+const GENERAL_ACTIONS = new Set([
+  'open-world-map', 'world-open-place', 'open-hero', 'open-inventory', 'open-journal', 'quick-menu',
+  'main-menu', 'open-dungeon-manager', 'open-slave-rooms', 'open-buildings', 'open-amenities', 'edit-layout',
+  'assign-slave-job', 'toggle-slave-raid', 'recover-slave', 'train-slave-lust', 'assign-slave-task',
+  'give-slave-item', 'remove-slave-item', 'recall-slave', 'hold-scene', 'train-slave-skill',
+  'train-slave-stat', 'upgrade-research', 'build-amenity', 'enter-amenity', 'back-to-amenities',
+  'construct-building', 'upgrade-building', 'craft-item',
+  'save-load', 'resume-encounter', 'open-guidebook', 'open-encyclopedia', 'open-raid-diary', 'soul-action', 'set-hero',
+  'set-portrait', 'allocate-stat', 'unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill',
+  'equip-equipment', 'unequip-equipment', 'use-consumable', 'upgrade-spell', 'toggle-prepared-spell', 'sin-learn', 'npc-setting',
+]);
+const CITY_VIEWS = new Set(['open-town', 'back-to-town', 'open-church', 'open-merchants',
+  'open-factions', 'open-faction-war', 'open-sewer', 'open-npcs', 'enter-town-location']);
+const MARKET_SERVICES: Readonly<Record<string, string>> = {
+  'purchase-market-slave': 'slave-market',
+  'sell-slave': 'slave-market',
+  'purchase-spell': 'arcane-emporium',
+  'purchase-treasure': 'treasure-shop',
+};
+
+export function npcAccessReason(state: GameState, id: unknown, minutes = 0): string | undefined {
+  const npc = typeof id === 'string' ? npcDefinitionById(id) : undefined;
+  if (!npc) return 'Personnage inconnu.';
+  const location = state.surface.knownNpcs[npc.id] ?? (NPC_LOCATIONS[npc.id] === HOME ? HOME : undefined);
+  if (!location) return 'Découvrez ce personnage avant de le rencontrer.';
+  if (state.npcs?.deadIds.includes(npc.id)) return 'Ce personnage est décédé.';
+  if (location === HOME) return state.surface.position === HOME ? undefined : 'Ce personnage se trouve à Helliyard.';
+  const block = cityAccessReason(state);
+  if (block) return block;
+  if (location !== state.surface.service && location !== state.surface.district) return 'Rejoignez le quartier ou le service de ce personnage.';
+  return (state.surface.service ? serviceReason(state, state.surface.service, minutes) : undefined) ??
+    timeReason(state, minutes);
+}
+
+export function assertSurfaceCommand(state: GameState, id: string, payload: Readonly<Record<string, unknown>>) {
+  if (!state.setupComplete || state.activeRaid !== null) return;
+  if (id.startsWith('world-') && id !== 'world-open-place') return;
+  if (id === 'city-resolve-event' && state.city.pendingEvent) {
+    if (state.surface.position !== CITY) throw new Error('Cette rencontre a lieu en ville.');
+    return;
+  }
+  if ((state.city.pendingEvent || state.surface.travel) && id !== 'save-load' && id !== 'resume-encounter') {
+    throw new Error('Résolvez d’abord la rencontre en cours.');
+  }
+  if (id === 'open-town' || id === 'back-to-town') {
+    if (state.surface.position !== CITY) throw new Error('Rendez-vous en ville par la carte du monde.');
+    return;
+  }
+  if (id.startsWith('city-') || CITY_VIEWS.has(id)) {
+    const reason = cityAccessReason(state);
+    if (reason) throw new Error(reason);
+    return;
+  }
+  if (Object.hasOwn(MARKET_SERVICES, id)) {
+    const service = MARKET_SERVICES[id]!;
+    if (state.surface.service !== service) throw new Error('Rendez-vous dans cette boutique.');
+    const reason = serviceReason(state, service);
+    if (reason) throw new Error(reason);
+    return;
+  }
+  if (id.startsWith('npc-') && id !== 'npc-setting') {
+    const minutes = id === 'npc-service' ? payload.service === 'purify' ? 60 : 30 : 0;
+    const reason = npcAccessReason(state, payload.npcId, minutes);
+    if (reason) throw new Error(reason);
+    return;
+  }
+  if (id === 'end-day' && state.surface.position !== HOME) {
+    throw new Error('Retournez à Helliyard pour terminer la journée.');
+  }
+  if (state.surface.position !== HOME && !GENERAL_ACTIONS.has(id) && id !== 'open-villages' && id !== 'end-day') {
+    throw new Error('Cette action demande votre présence à Helliyard.');
+  }
+}
+
+export function openCurrentPlace(state: GameState) {
+  const position = state.surface.position;
+  state.activeView = position === HOME ? 'main-menu' : position === CITY ? 'town' : 'settlement';
+  state.surface.service = null;
+  state.activeTownLocationId = null;
+}

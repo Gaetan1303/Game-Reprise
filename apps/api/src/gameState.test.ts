@@ -41,6 +41,17 @@ function startReadyGame(state: ReturnType<typeof createGameState>): void {
   applyGlobalAction(state, 'start-game', {signatureId:'blood.vital-trace'});
 }
 
+function travelTo(state: ReturnType<typeof createGameState>, destination: string): void {
+  if (state.narrativeStepId !== null) applyGlobalAction(state, 'skip-tutorial');
+  applyGlobalAction(state, 'open-world-map');
+  applyGlobalAction(state, 'world-travel', { destination, requestId: `test-${destination}-${state.city.revision}` });
+}
+
+function visitTown(state: ReturnType<typeof createGameState>): void {
+  if (state.surface.position === 'city') applyGlobalAction(state, 'back-to-town');
+  else travelTo(state, 'city');
+}
+
 function startSpankRaid(state: ReturnType<typeof createGameState>): void {
   state.knownSpellIds.add('spank');
   state.preparedSpellIds.add('spank');
@@ -74,17 +85,24 @@ function requireValue<T>(value: T | undefined): T {
 }
 
 describe('game state and room actions', () => {
-  it('exposes the Brèche-Sèche survivors separately from the slave roster', () => {
+  it('keeps deferred survivors out of the starting campaign', () => {
     const state = createGameState();
     const dto = dungeonDto(state);
 
-    expect(dto.initialResidents).toEqual([
-      expect.objectContaining({ id: 'npc-kael', name: 'Kael', essential: true, status: 'free' }),
-      expect.objectContaining({ id: 'npc-vaelen', name: 'Vaelen', essential: true, status: 'free' }),
-      expect.objectContaining({ id: 'npc-miri', name: 'Miri', essential: true, status: 'free' }),
-      expect.objectContaining({ id: 'npc-sylas', name: 'Frère Sylas', essential: true, status: 'free' }),
-    ]);
+    expect(dto).not.toHaveProperty('initialResidents');
+    expect(['kael', 'vaelen', 'miri', 'sylas'].every((id) => !state.dungeon.characters.has(`npc-${id}`))).toBe(true);
+    expect(dto.npcs.npcs.map((npc) => npc.npcId)).not.toEqual(expect.arrayContaining(['kael', 'vaelen', 'miri', 'sylas']));
+    expect(dto.world.journal.find((quest) => quest.id === 'prologue')?.objectives.map((objective) => objective.text).join(' ')).not.toMatch(/Kael|Vaelen|Miri|Sylas/i);
     expect(listSlaveDtos(state).map((slave) => slave.name)).toEqual(['Mira', 'Sera']);
+
+    applyGlobalAction(state, 'begin-onboarding');
+    applyGlobalAction(state, 'continue-onboarding');
+    applyGlobalAction(state, 'commit-character', { name: 'Aster', portraitId: 'warden' });
+    applyGlobalAction(state, 'commit-origin', { originId: 'blood' });
+    applyGlobalAction(state, 'commit-awakening', { signatureId: 'blood.vital-trace' });
+    expect(dungeonDto(state).onboardingStage).toBe('first-night');
+    expect(dungeonDto(state).narrative).toBeNull();
+    expect(dungeonDto(state).npcs.npcs.map((npc) => npc.name).join(' ')).not.toMatch(/Kael|Vaelen|Miri|Sylas/i);
   });
 
   it('starts a new campaign at the main menu, then walks the awakening', () => {
@@ -358,15 +376,10 @@ describe('game state and room actions', () => {
       'Slave Rooms',
       'Buildings & Workshop',
       'Amenities',
-      'Town',
-      'Guidebook',
-      'Encyclopedia',
-      'Slave Packs',
-      'Save / Load',
       'End Day',
     ]);
-    expect(dungeonDto(state).navigation?.map((action) => action.id)).toContain('open-raid-diary');
-    applyGlobalAction(state, 'open-town');
+    expect(dungeonDto(state).navigation.map((action) => action.id)).toEqual(['main-menu', 'open-world-map', 'open-hero', 'open-inventory', 'open-journal']);
+    visitTown(state);
     expect(dungeonDto(state).view).toBe('town');
 
     const market = townDto(state).locations.find((location) => location.id === 'slave-market');
@@ -433,7 +446,7 @@ describe('game state and room actions', () => {
   it('purchases an available market slave through the server-authoritative offer', () => {
     const state = createGameState();
     startReadyGame(state);
-    applyGlobalAction(state, 'open-town');
+    visitTown(state);
     const market = townDto(state).locations.find((location) => location.id === 'slave-market');
     applyGlobalAction(state, 'enter-town-location', market!.action.payload);
 
@@ -462,7 +475,7 @@ describe('game state and room actions', () => {
   it('sells a non-essential slave through the slave market', () => {
     const state = createGameState();
     startReadyGame(state);
-    applyGlobalAction(state, 'open-town');
+    visitTown(state);
     const market = townDto(state).locations.find((location) => location.id === 'slave-market');
     applyGlobalAction(state, 'enter-town-location', market!.action.payload);
     const slave = state.dungeon.slaves.get('slave-1')!;
@@ -481,11 +494,11 @@ describe('game state and room actions', () => {
     const npcSlave = {
       ...state.dungeon.slaves.get('slave-1')!,
       id: 'essential-slave',
-      originNpcId: 'kael',
-      characterId: 'npc-kael',
+      originNpcId: 'tsunade',
+      characterId: 'npc-tsunade',
     };
     state.dungeon.slaves.set(npcSlave.id, npcSlave);
-    applyGlobalAction(state, 'open-town');
+    visitTown(state);
     const market = townDto(state).locations.find((location) => location.id === 'slave-market');
     applyGlobalAction(state, 'enter-town-location', market!.action.payload);
     const sale = townLocationDto(state).offers?.find((offer) => offer.action.payload?.slaveId === npcSlave.id);
@@ -497,7 +510,7 @@ describe('game state and room actions', () => {
   it('buys and prepares spells before the raid', () => {
     const state = createGameState();
     startReadyGame(state);
-    applyGlobalAction(state, 'open-town');
+    visitTown(state);
     const lockedEmporium = requireValue(townDto(state).locations.find(
       (location) => location.id === 'arcane-emporium',
     ));
@@ -507,9 +520,8 @@ describe('game state and room actions', () => {
     ));
     expect(lockedOffer.action.enabled).toBe(false);
     expect(lockedOffer.action.disabledReason).toBe('Requires level 2.');
-    applyGlobalAction(state, 'main-menu');
     state.player.level = 2;
-    applyGlobalAction(state, 'open-town');
+    visitTown(state);
     const arcaneEmporium = requireValue(townDto(state).locations.find(
       (location) => location.id === 'arcane-emporium',
     ));
@@ -526,7 +538,7 @@ describe('game state and room actions', () => {
     applyGlobalAction(state, spellOffer.action.id, spellOffer.action.payload);
     expect(state.knownSpellIds.has('siren-call')).toBe(true);
 
-    applyGlobalAction(state, 'main-menu');
+    travelTo(state, 'helliyard');
     applyGlobalAction(state, 'open-amenities');
     const quarters = requireValue(amenitiesDto(state).find(
       (amenity) => amenity.id === 'player-quarters',
@@ -553,7 +565,7 @@ describe('game state and room actions', () => {
   it('purchases a Mana Phial from the Treasure Shop', () => {
     const state = createGameState();
     startReadyGame(state);
-    applyGlobalAction(state, 'open-town');
+    visitTown(state);
     const treasureShop = requireValue(townDto(state).locations.find(
       (location) => location.id === 'treasure-shop',
     ));
@@ -571,7 +583,7 @@ describe('game state and room actions', () => {
     const state = createGameState();
     startReadyGame(state);
     applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
-    applyGlobalAction(state, 'open-town');
+    visitTown(state);
     const market = townDto(state).locations.find((location) => location.id === 'slave-market');
     applyGlobalAction(state, 'enter-town-location', market!.action.payload);
 
@@ -892,7 +904,7 @@ describe('character management', () => {
     const state = createGameState();
     startReadyGame(state);
     state.player.level = 2;
-    applyGlobalAction(state, 'open-town');
+    visitTown(state);
     const emporium = requireValue(townDto(state).locations.find(
       (location) => location.id === 'arcane-emporium',
     ));
@@ -902,6 +914,7 @@ describe('character management', () => {
     ));
     applyGlobalAction(state, offer.action.id, offer.action.payload);
 
+    travelTo(state, 'helliyard');
     enterPlayerQuarters(state);
     const entry = requireValue(
       amenityDetailDto(state).spellbook?.find((spell) => spell.id === 'siren-call'),
@@ -1629,12 +1642,13 @@ describe('turn-based invasion battles', () => {
     );
   });
 
-  it('opens the prologue narrative after start-game and walks the day beats', () => {
+  it('opens the Nexus prologue after start-game and walks the day beats', () => {
     const state = createGameState();
     startReadyGame(state);
 
     let narrative = requireValue(dungeonDto(state).narrative);
-    expect(narrative).toMatchObject({ stepId: 'prologue-awakening', speaker: 'Kael' });
+    expect(narrative).toMatchObject({ stepId: 'prologue-awakening', speaker: 'Nexus' });
+    expect(narrative.text).not.toMatch(/Kael|Vaelen|Miri|Sylas|survivant/i);
     expect(dungeonDto(state).storyFlags?.PROLOGUE_STARTED).toBe(true);
 
     applyGlobalAction(state, 'narrative-continue');
@@ -1657,10 +1671,11 @@ describe('turn-based invasion battles', () => {
     finishActiveRaid(state);
     narrative = requireValue(dungeonDto(state).narrative);
     expect(narrative.stepId).toBe('prologue-report');
-    expect(narrative.speaker).toBe('Sœur Sylas');
+    expect(narrative.speaker).toBe('Nexus');
+    expect(narrative.text).not.toMatch(/Kael|Vaelen|Miri|Sylas|survivant/i);
   });
 
-  it('resolves the narrative choice, plays the abduction and completes the prologue', () => {
+  it('resolves the tutorial choice and completes the prologue without unlocking survivor quests', () => {
     const state = createGameState();
     startReadyGame(state);
     for (let step = 0; step < 3; step += 1) {
@@ -1681,8 +1696,8 @@ describe('turn-based invasion battles', () => {
 
     const narrative = requireValue(dungeonDto(state).narrative);
     expect(narrative.stepId).toBe('prologue-abduction');
-    expect(dungeonDto(state).storyFlags?.FLAG_KAEL_TAKEN).toBe(true);
-    expect(dungeonDto(state).storyFlags?.FLAG_NTR_UNLOCKED).toBe(true);
+    expect(dungeonDto(state).storyFlags?.FLAG_KAEL_TAKEN).toBeUndefined();
+    expect(dungeonDto(state).storyFlags?.FLAG_NTR_UNLOCKED).toBeUndefined();
 
     applyGlobalAction(state, 'narrative-continue');
     expect(dungeonDto(state).narrative).toBeNull();

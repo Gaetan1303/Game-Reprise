@@ -1,0 +1,269 @@
+.jrpg-page {
+  display: grid;
+  gap: 1.1rem;
+  margin-block: 1rem 2rem;
+  min-width: 0;
+  color: #eee5da;
+}
+
+#screen > :is(.jrpg-page, .jrpg-town-location) {
+  width: min(100% - 2rem, 82rem);
+  margin-inline: auto;
+}
+
+.jrpg-page .screen-heading,
+.jrpg-town-location .screen-heading {
+  display: grid;
+  justify-items: start;
+  gap: .35rem;
+  padding-inline: 0;
+  background: transparent;
+}
+
+.jrpg-page .screen-heading h2 {
+  margin: 0;
+}
+
+.jrpg-panel {
+  background: linear-gradient(155deg, #24202b, #17151e);
+  border: 1px solid #554456;
+  border-radius: 12px;
+  min-width: 0;
+  padding: clamp(.85rem, 2vw, 1.4rem);
+}
+
+.jrpg-panel h3,
+.jrpg-service h4 {
+  color: #f0d7a1;
+  font-family: Georgia, serif;
+  margin: 0 0 .65rem;
+}
+
+.jrpg-map-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(14rem, 1fr);
+  gap: 1rem;
+}
+
+.jrpg-map {
+  min-height: 28rem;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid #665168;
+  border-radius: 12px;
+  background:
+    radial-gradient(ellipse at 38% 50%, #57462e80, transparent 70%),
+    radial-gradient(ellipse at 60% 83%, #2f4a3e, transparent 48%),
+    repeating-linear-gradient(45deg, #181924 0 4px, #1d1b27 4px 8px);
+}
+
+.jrpg-map svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.jrpg-map line {
+  stroke: #c59d62;
+  stroke-opacity: .8;
+  stroke-width: 2;
+  stroke-dasharray: 4 5;
+  vector-effect: non-scaling-stroke;
+}
+
+.jrpg-marker {
+  position: absolute;
+  inset: var(--pin-y) auto auto var(--pin-x);
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  transform: translate(-50%, -50%);
+  color: #f3eadc;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 3px;
+  z-index: 1;
+}
+
+.jrpg-marker:hover,
+.jrpg-marker[aria-pressed='true'] {
+  border-color: #e7bd74;
+  background: #251a2bea;
+  z-index: 2;
+}
+
+.jrpg-marker:focus-visible,
+.jrpg-page button:focus-visible,
+#primary-navigation button:focus-visible {
+  outline: 2px solid #ffe4a3;
+  outline-offset: 3px;
+  z-index: 3;
+}
+
+.jrpg-dot {
+  width: .85rem;
+  height: .85rem;
+  background: #d7bc91;
+  border: 2px solid #1d1621;
+  box-shadow: 0 0 0 2px #c59d62;
+  border-radius: 50%;
+}
+
+.jrpg-marker.is-current .jrpg-dot {
+  background: #ffe3a2;
+  box-shadow: 0 0 0 4px #866a40, 0 0 14px #ebce90;
+}
+
+.jrpg-marker:is(.is-locked, .is-unknown, .is-temporary) .jrpg-dot {
+  background: #65566b;
+  box-shadow: 0 0 0 2px #aa92b1;
+}
+
+.jrpg-pin-label {
+  position: absolute;
+  top: calc(50% + 13px);
+  padding: .12rem .35rem;
+  border-radius: 4px;
+  min-width: max-content;
+  max-width: 8rem;
+  background: #1c1825ee;
+  font-size: .73rem;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.jrpg-destination-art,
+.jrpg-service-image {
+  display: block;
+  width: 100%;
+  border-radius: 7px;
+  object-fit: cover;
+  aspect-ratio: 16 / 9;
+  margin-bottom: .75rem;
+}
+
+.jrpg-city-art {
+  display: grid;
+  align-items: end;
+  min-height: clamp(12rem, 28vw, 20rem);
+  border: 1px solid #6b526d;
+  border-radius: 14px;
+  background: linear-gradient(0deg, #19131f 5%, transparent 85%), url('/images/town/town.webp') center 53% / cover;
+  padding: clamp(1rem, 3vw, 2.5rem);
+}
+
+.jrpg-city-art h2 {
+  margin-bottom: 0;
+  font: clamp(2.2rem, 5vw, 4.4rem)/1 Georgia, serif;
+}
+
+.jrpg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.jrpg-actions .action-wrap { max-width: 20rem; }
+.jrpg-action-time, .jrpg-action-description { display: block; color: #d6bdad; }
+.jrpg-entry-grid, .jrpg-service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: .85rem;
+}
+
+.jrpg-service { background: #191621; border-radius: 10px; padding: .75rem; min-width: 0; }
+.jrpg-item { padding-block: .6rem; border-top: 1px solid #594758; }
+.jrpg-page .disabled-reason { color: #e0b0af; }
+.jrpg-log, .jrpg-objectives { margin-block: .5rem; padding-inline-start: 1.2rem; }
+.jrpg-log li + li, .jrpg-objectives li + li { margin-top: .45rem; }
+.jrpg-objectives .is-completed { color: #c1d9a8; }
+.jrpg-encounter { max-width: 54rem; margin-inline: auto; }
+.jrpg-encounter-portrait { max-width: 8rem; max-height: 10rem; object-fit: cover; border-radius: .5rem; }
+#system-control:empty { display: none; }
+
+.topbar .resources {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: .5rem;
+}
+
+#system-control .action-wrap { min-width: 0; }
+#system-control button { width: auto; }
+#primary-navigation .primary-navigation-links { justify-content: center; }
+#primary-navigation .disabled-reason {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.jrpg-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.jrpg-actions .action-wrap { max-width: none; }
+.jrpg-actions .action-wrap > button { width: 100%; }
+
+.jrpg-page .city-panel,
+.jrpg-page .city-panel > *,
+.jrpg-page .city-actions .action-wrap {
+  min-width: 0;
+}
+
+.jrpg-page .city-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+}
+
+.jrpg-page :is(.city-forecast, .city-seeds) {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+
+.jrpg-page button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 780px) {
+  .jrpg-map-layout { grid-template-columns: minmax(0, 1fr); }
+  .jrpg-map { min-height: 23rem; }
+  .jrpg-pin-label { min-width: 0; width: max-content; max-width: 4.4rem; overflow-wrap: anywhere; }
+}
+
+@media (max-width: 650px) {
+  #primary-navigation { padding-inline: .35rem; }
+  #primary-navigation .primary-navigation-links {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .15rem;
+    width: 100%;
+  }
+  #primary-navigation .action-wrap { min-width: 0; }
+  #primary-navigation button { width: 100%; padding-inline: .15rem; font-size: .73rem; }
+  .topbar .resources { justify-content: flex-start; }
+  #screen > :is(.jrpg-page, .jrpg-town-location) { width: calc(100% - 1rem); }
+}
+
+@media (max-width: 420px) {
+  .jrpg-map { min-height: 21rem; }
+  .jrpg-pin-label { font-size: .62rem; }
+  .jrpg-actions .action-wrap { max-width: 100%; }
+}
+.ntr-profile-image { display:block; width: min(100%, 20rem); max-height: 24rem; object-fit: cover; border-radius: .75rem; margin-block: .75rem; }
+.ntr-lust-scenes { margin-block: .75rem; }
+.ntr-lust-scenes summary { cursor:pointer; }
+.ntr-lust-gallery { display:grid; grid-template-columns:repeat(auto-fill,minmax(8rem,1fr)); gap:.5rem; margin-top:.5rem; }
+.ntr-lust-gallery figure { margin:0; }
+.ntr-lust-gallery img { width:100%; aspect-ratio:4/3; object-fit:cover; border-radius:.5rem; }

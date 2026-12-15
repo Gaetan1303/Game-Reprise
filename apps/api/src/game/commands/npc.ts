@@ -8,7 +8,7 @@ import { NTR_DISABLED_FLAG, buildNpcChain, commitNpcChain, ensureNpcSnapshot } f
 import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
 import type { NpcServiceId } from '../../../../../packages/content/src/index.js';
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
-import { ensureCityState, consumeCityMinutes, pushCityLog } from '../city/state.js';
+import { ensureCityState, consumeDayMinutes, pushCityLog } from '../city/state.js';
 import { fullPardon } from '../sins/engine.js';
 
 type NpcPayload = Readonly<Record<string, unknown>>;
@@ -91,7 +91,7 @@ function npcServiceCommandUnsafe(state: GameState, payload: NpcPayload) {
   if (service === 'purify') {
     fullPardon(state);
   } else {
-    consumeCityMinutes(state.city, 30);
+    consumeDayMinutes(state, 30);
   }
   const flag = `NPC_SERVICE_${npcId.toUpperCase()}_${service.toUpperCase().replaceAll('-', '_')}`;
   state.storyFlags[flag] = true;

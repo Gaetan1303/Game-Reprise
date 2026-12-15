@@ -6,7 +6,6 @@ export const ONBOARDING_STAGES = [
   'identity',
   'origin',
   'first-awakening',
-  'last-faithful',
   'first-night',
   'dawn',
   'destiny',

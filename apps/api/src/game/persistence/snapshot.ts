@@ -15,6 +15,8 @@ import { CITY_CLOCK_OPEN_MINUTE, validateCityState } from '../../../../../packag
 import { isRecord, isInteger } from '../state/validation.js';
 import { decodeSaveValue } from './codec.js';
 import { validateSoul, architectureLoad, capacity } from '../soul/architecture.js';
+import { validateWorldProgress } from '../world/save.js';
+import type { WorldProgress } from '../../../../../packages/domain/src/worldProgress.js';
 import type { OnboardingStage } from '../onboarding/state.js';
 
 export interface SaveSnapshot {
@@ -49,6 +51,7 @@ export interface SaveSnapshot {
   raidReports: Map<string, RaidReportDto>;
   pendingDemon?: DemonAlly | null;
   city?: CityState;
+  world?: WorldProgress;
   /** Instantané du vol de PNJ ; absent des très vieilles sauvegardes. */
   npcs?: unknown;
   encyclopedia?: {
@@ -175,6 +178,7 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     throw new TypeError('Save data has an unsupported format or invalid game state.');
   }
 
+  if (value.world !== undefined) value.world = validateWorldProgress(value.world);
   if (value.city !== undefined) {
     try {
       value.city = validateCityState(value.city);

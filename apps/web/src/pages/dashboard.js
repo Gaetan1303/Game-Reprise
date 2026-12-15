@@ -1,10 +1,10 @@
 import { createElement } from '../ui/dom.js';
 
 const DESTINATIONS = [
-  ['open-town', 'La Ville', 'Extérieur', 'Parcourez les rues, visitez le marché et suivez les pistes de la Guilde des aventuriers.', 'town'],
+  ['open-slave-rooms', 'Quartiers des résidents', 'Habitants', 'Consultez les résidents et gérez leurs chambres.', ''],
+  ['open-buildings', 'Bâtiments et atelier', 'Construction', 'Développez le domaine et fabriquez vos équipements.', ''],
+  ['open-amenities', 'Aménagements', 'Services', 'Accédez aux aménagements du donjon.', ''],
   ['open-dungeon-manager', 'Gérer le Donjon', 'Défense', 'Organisez vos étages, assignez vos gardiens et préparez vos pièges.', 'dungeon-card'],
-  ['open-hero', 'Personnage & Pouvoirs', 'Vous · Cicatrice', 'Consultez la Cicatrice, répartissez vos points et préparez vos compétences.', ''],
-  ['open-raid-diary', 'Journal des raids', 'Archives', 'Consultez les raiders vaincus, les captures et le bilan de chaque nuit.', ''],
 ];
 
 function findAction(actions, id) { return actions?.find((action) => action.id === id); }
@@ -62,17 +62,22 @@ export function createDashboardView({ createDungeonAction }) {
     side.append(news, reputation); grid.append(cycle, side);
 
     const label = createElement('div', 'section-label');
-    label.append(createElement('span', 'eyebrow', 'Opérations & Destinations'), createElement('small', 'muted', 'Accès direct aux quartiers du donjon et à l’extérieur'));
+    label.append(createElement('h3', undefined, 'Quartiers de Helliyard'));
     const destinations = createElement('div', 'destinations');
     for (const [id, name, tag, description, className] of DESTINATIONS) {
-      const action = findAction(dungeon.navigation, id); if (!action) continue;
+      const action = findAction(dungeon.actions, id); if (!action) continue;
       const card = createElement('div', `destination ${className}`.trim());
       card.append(createDungeonAction({ ...action, label: `${name} · ${tag}` }));
       const button = card.querySelector('button');
       button.innerHTML = `<span class="dest-top"><strong>${name}</strong><span class="dest-tag">${tag}</span></span><span class="dest-description">${description}</span><span class="dest-go">Ouvrir ›</span>`;
       destinations.append(card);
     }
-    section.append(heading, grid, label, destinations); return section;
+    section.append(heading, grid, label, destinations);
+    const research = findAction(dungeon.actions, 'upgrade-research');
+    if (research) section.append(createDungeonAction(research));
+    const skip = findAction(dungeon.actions, 'skip-tutorial');
+    if (skip) section.append(createDungeonAction(skip));
+    return section;
   }
   return { renderDashboard };
 }

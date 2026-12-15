@@ -266,43 +266,6 @@
   border-radius: 999px;
   padding: 3px 6px;
 }
-
-/* Derniers fidèles. */
-.survivor-grid {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  margin-top: 14px;
-}
-
-.survivor-card {
-  background: #211a28;
-  border: 1px solid #4a3a4c;
-  border-radius: 8px;
-  display: grid;
-  gap: 4px;
-  padding: 14px 16px;
-}
-
-.survivor-card h3 {
-  color: #d5b577;
-  font: 1.1rem Georgia, serif;
-  margin: 0;
-}
-
-.survivor-card small {
-  color: #a88bde;
-  font-size: .7rem;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-}
-
-.survivor-card p {
-  color: #cfc4b0;
-  font-size: .82rem;
-  margin: 0;
-}
-
 /* Aube des Marches : difficultés. */
 .difficulty-grid {
   display: grid;

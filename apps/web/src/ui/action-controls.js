@@ -30,9 +30,6 @@ const ACTION_LABELS_FR = {
   'save-load': 'Sauvegarder / Charger',
   'end-day': 'Terminer la journée',
   'start-game': 'Commencer la partie',
-  'main-menu': 'Menu principal',
-  'quick-menu': 'Menu rapide',
-  'open-hero': 'Personnage et pouvoirs',
   'open-raid-diary': 'Journal des raids',
   'open-villages': 'Villages',
   'open-church': 'Église',
@@ -41,7 +38,6 @@ const ACTION_LABELS_FR = {
   'open-faction-war': 'Guerre des factions',
   'open-npcs': 'Personnages',
   'open-sewer': 'Égouts',
-  'open-world-map': 'Carte du monde',
   'advance-raid': 'Faire avancer le raid',
   'continue-raid': 'Continuer le raid',
   'return-to-dungeon': 'Retour au donjon',
@@ -159,6 +155,8 @@ export function createActionControls({
   dungeonActionHandlers,
   roomActionHandlers,
 }) {
+  let actionPending = false;
+
   function actionLabel(action) {
     if (ACTION_LABELS_FR[action.id] !== undefined) return ACTION_LABELS_FR[action.id];
     return action.label
@@ -170,16 +168,21 @@ export function createActionControls({
     const wrapper = createElement('div', 'action-wrap');
     const button = createElement('button', className, actionLabel(action));
     button.disabled = !action.enabled;
+    if (!action.enabled && action.disabledReason) button.title = action.disabledReason;
     if (action.confirm !== undefined) {
       button.dataset.confirm = action.confirm;
     }
     button.addEventListener('click', async () => {
+      if (button.disabled || actionPending) return;
+      actionPending = true;
       if (button.dataset.confirm !== undefined && (await confirmAction(button.dataset.confirm)) !== true) {
+        actionPending = false;
         return;
       }
       const isSpank = action.id === 'cast-spell' && action.payload?.spellId === 'spank';
       const spankAudio = isSpank ? startSpankAudio() : null;
       button.disabled = true;
+      wrapper.setAttribute('aria-busy', 'true');
       try {
         const result = await handler(action);
         if (result?.actionScene) showActionScene(result.actionScene, createElement, result.spellResult);
@@ -247,10 +250,16 @@ export function createActionControls({
           void spankAudio.close();
         }
         showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
-        await refresh();
+        try { await refresh(); } catch { /* The previous view remains available for retry. */ }
+      } finally {
+        actionPending = false;
+        button.disabled = !action.enabled;
+        wrapper.removeAttribute('aria-busy');
       }
     });
     wrapper.append(button);
+    if (action.minutes > 0) wrapper.append(createElement('small', 'jrpg-action-time', `${action.minutes} min`));
+    if (action.description) wrapper.append(createElement('small', 'jrpg-action-description', action.description));
     if (!action.enabled) {
       wrapper.append(createElement('span', 'disabled-reason', action.disabledReason));
     }

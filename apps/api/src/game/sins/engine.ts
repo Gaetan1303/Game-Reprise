@@ -22,7 +22,7 @@ import {
   sinTierOf,
   sinTrunkOf,
 } from '../../../../../packages/content/src/index.js';
-import { consumeCityMinutes } from '../city/state.js';
+import { consumeDayMinutes } from '../city/state.js';
 
 export function ensureSinState(player: { sin?: SinState }): SinState {
   if (player.sin === undefined) {
@@ -294,7 +294,7 @@ export function pardonSin(state: GameState, sinId: SinId): void {
 /** Pardon complet : 60 min du monde, tous les Péchés à 0 ; objets et paliers conservés. */
 export function fullPardon(state: GameState): void {
   const sin = ensureSinState(state.player);
-  consumeCityMinutes(state.city, 60);
+  consumeDayMinutes(state, 60);
   for (const sinId of SIN_IDS) {
     sin.taint[sinId] = 0;
   }
@@ -305,7 +305,7 @@ export function fullPardon(state: GameState): void {
 export function sinNap(state: GameState): number {
   const restored = sinTalentEffectValue(state, 'sloth.rest.nap', 'coherenceRestored');
   if (restored <= 0) throw new Error('La Sieste exige le talent « sloth.rest.nap ».');
-  consumeCityMinutes(state.city, 60);
+  consumeDayMinutes(state, 60);
   state.player.soul.coherence = Math.min(100, state.player.soul.coherence + restored);
   return restored;
 }

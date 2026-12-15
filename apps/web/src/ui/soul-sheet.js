@@ -156,7 +156,7 @@ export function soulTabs(dungeon, submit) {
   for (const id of soul.resonance) legacy.append(createElement('p',undefined,milestoneLabels[id]));
   const sanctuary = createElement('section','hero-profile-card');
   sanctuary.append(createElement('h3',undefined,'Sanctuaire de l’Âme'));
-  if (!soul.sanctuary) sanctuary.append(createElement('p',undefined,'Terminez le prologue pour accéder à l’autel.'));
+  if (!soul.sanctuary) sanctuary.append(createElement('p',undefined,dungeon.world.position === 'helliyard' ? 'Terminez le prologue pour accéder à l’autel.' : 'Revenez à Helliyard pour accéder à l’autel.'));
   else {
     const busy = Boolean(soul.operation || soul.ritual);
     const levels = ['Autel','Sanctuaire','Chambre des Échos','Nexus','Cœur abyssal'];
