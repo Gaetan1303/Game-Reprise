@@ -2,6 +2,7 @@ import { readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { extname, join } from 'node:path';
 import type { Dirent } from 'node:fs';
+import { classImageRoot, preferredClassVariant } from '../assets/classes.js';
 
 const pnjRoot = fileURLToPath(new URL('../../../../../PNJ/', import.meta.url));
 const folders = new Map<string, string>();
@@ -54,8 +55,6 @@ const fallbackActs: Readonly<Record<string, readonly { act: string; url: string 
   villageoise: [{ act: 'oral', url: '/images/classes/hunter/0/calm/0_00001_.png' }],
   receptionist: [{ act: 'oral', url: '/images/classes/priestess/0/calm/0_00001_.png' }],
 };
-
-const classImageRoot = fileURLToPath(new URL('../../../../../images/classes/', import.meta.url));
 
 const ACT_TAGS: Readonly<Record<string, string>> = {
   deepthroat: 'oral', facefuck: 'oral', irrumatio: 'oral', blowbang: 'oral', cunnilingus: 'oral',
@@ -130,8 +129,7 @@ function folderFor(npcId: string) {
 function classFallbackActs(npcId: string): { act: string; url: string }[] {
   const fallbackClass = fallbackClassByNpcId[normalized(npcId)];
   if (fallbackClass === undefined) return [];
-  const variant = classImageVariant(fallbackClass);
-  if (variant === null) return [];
+  const variant = preferredClassVariant(fallbackClass);
   const actsRoot = join(classImageRoot, fallbackClass, variant, 'acts');
   let entries: Dirent[];
   try { entries = readdirSync(actsRoot, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name)); } catch { return []; }
@@ -150,15 +148,6 @@ function classFallbackActs(npcId: string): { act: string; url: string }[] {
     }
   }
   return result;
-}
-
-/** Variant de visuels d'une classe (ex. « 0 » pour la reproduction) ; « 0 » est préféré, sinon le premier dossier trié. */
-function classImageVariant(fallbackClass: string): string | null {
-  let entries: Dirent[];
-  try { entries = readdirSync(join(classImageRoot, fallbackClass), { withFileTypes: true }); } catch { return null; }
-  const folders = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
-  if (folders.length === 0) return null;
-  return folders.includes('0') ? '0' : folders[0];
 }
 
 export function npcPortrait(npcId: string) {

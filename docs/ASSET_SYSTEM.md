@@ -1,5 +1,14 @@
 # ASSET_SYSTEM — Résolution des assets et fallbacks
 
+## Service partagé de résolution (`apps/api/src/game/assets/classes.ts`)
+
+Primitives communes aux deux services, extraites en phase 4 pour supprimer la duplication :
+- `classProfileFolder(classId)` — dossier de profile (`sorcerer` → `sorceress`) ;
+- `classImageVariants(classId)` — variants disponibles (dossiers `0`, `1`, …), parcours protégé ;
+- `preferredClassVariant(classId, requested?)` — variant préféré (`0` prioritaire, sinon premier trié, sinon `0` par convention ; variante demandée honorée seulement si elle existe).
+
+Consommateurs : `npc/assets.ts` (repli des actes par classe) et `raid/images.ts` (portraits d'étape, scènes d'acte, variants de reproduction).
+
 ## Sources d'assets
 
 | Source | Localisation | Optionnalité |
