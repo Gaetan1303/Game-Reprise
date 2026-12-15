@@ -10,6 +10,7 @@ import {
   npcInfiltrateCommand,
   npcLustActCommand,
   npcPurifyCommand,
+  npcRecruitDetteCommand,
   npcSeduceCommand,
   npcServiceCommand,
   npcSettingCommand,
@@ -165,6 +166,29 @@ describe('pont NTR api', () => {
     expect(state.storyFlags['ntr-disabled']).toBe(true);
     expect(npcsDto(state).ntrEnabled).toBe(false);
     expect(() => npcSeduceCommand(state, { npcId: 'neela' })).toThrow(/désactivé/);
+  });
+
+  it('chaque interaction PNJ renvoie un retour perceptible (ligne de résolution)', () => {
+    const setting = npcSettingCommand(readyState(), { ntr: false });
+    expect(typeof setting.line).toBe('string');
+    expect(setting.line).toMatch(/désactivé/);
+
+    const detteState = readyState();
+    npcSettingCommand(detteState, { ntr: false });
+    const recruited = npcRecruitDetteCommand(detteState, { npcId: 'neela' });
+    expect(recruited.recruited).toBe('neela');
+    expect(typeof recruited.line).toBe('string');
+    expect(recruited.line).toMatch(/dette/);
+
+    const state = readyState();
+    unlockGaze(state);
+    stageNpc(state, 'neela', { attachment: 80, convoitise: 100 });
+    state.player.mana = 5;
+    npcGeassCommand(state, { npcId: 'neela' });
+    const purified = npcPurifyCommand(state, { npcId: 'neela' });
+    expect(purified.purified).toBe(true);
+    expect(typeof purified.line).toBe('string');
+    expect(purified.line).toMatch(/geass/);
   });
 
   it('purifie un geass et rend au PNJ son identité libre', () => {
