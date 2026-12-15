@@ -180,6 +180,23 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
       hero.statPoints > 0 ? `${hero.statPoints} points de caractéristiques disponibles` : 'Aucun point de caractéristique disponible',
     ));
     statsSection.append(renderStatGrid(hero.stats, createDungeonAction));
+    const derivedSection = createElement('section', 'hero-derived-stats');
+    derivedSection.append(createHeading(
+      'Statistiques dérivées',
+      'Valeurs calculées utilisées par les systèmes de jeu',
+    ));
+    const derivedGrid = createElement('div', 'raider-stat-grid');
+    for (const stat of hero.derivedStats ?? []) {
+      const card = createElement('article', 'raider-stat-card');
+      card.append(
+        createElement('strong', undefined, stat.label),
+        createElement('h3', undefined, String(stat.value)),
+        createElement('p', 'raider-stat-effects', stat.formula),
+        createElement('small', 'muted', `Sources : ${stat.sources.join(', ')}`),
+      );
+      derivedGrid.append(card);
+    }
+    derivedSection.append(derivedGrid);
 
     const skillsSection = createElement('section', 'hero-skills');
     skillsSection.append(createHeading(
@@ -204,6 +221,11 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
         skillCard.append(createElement('p', 'skill-meta', metaParts.join(' · ')));
       }
       skillCard.append(createElement('p', undefined, skill.description));
+      skillCard.append(createElement(
+        'p',
+        'skill-status',
+        `État : ${skill.status} · Effets : ${Object.entries(skill.currentEffects ?? {}).map(([key, value]) => `${key} ${value}`).join(', ') || 'aucun'}`,
+      ));
       skillCard.append(createElement(
         'p',
         'skill-status',
@@ -258,7 +280,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
         } catch (error) { showToast(error.message, 'error'); }
       }),
       ['Péchés', renderSinSkills(hero.sin, createDungeonAction)],
-      ['Character', card], ['Stats', statsSection], ['Skills', skillsSection],
+      ['Character', card], ['Stats', statsSection], ['Derived Stats', derivedSection], ['Skills', skillsSection],
       ['Équipement', equipmentSection], ['Portrait', portraitSection],
     ], selection));
     section.append(sheet);

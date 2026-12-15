@@ -22,6 +22,15 @@ import {
 import {
   talentFeatureReason,
   talentLockReason,
+  talentRequirementReasons,
+  heroUpkeepDiscountPercent,
+  heroCaptureExperienceBonusPercent,
+  heroManaPerNight,
+  heroEnergyPerNight,
+  heroMaterialsCapacityPercent,
+  heroPreparedSpellLimit,
+  spellMagnitudeBonusPercent,
+  shadowStrikeDamage,
 } from '../systems/hero.js';
 import { makeDungeonAction } from './actions.js';
 import {
@@ -89,6 +98,30 @@ function heroSkillDto(state: Pick<GameState, 'player'>, skill: SkillDef): HeroSk
           ),
     );
   }
+  const currentEffects = Object.fromEntries(
+    Object.entries(skill.effects)
+    .filter(([, value]) => typeof value === 'number')
+    .map(([key, value]) => [key, (value as number) * rank]),
+  );
+  const nextRank = Math.min(skill.maxRank, rank + 1);
+  const nextEffects = rank >= skill.maxRank
+    ? currentEffects
+    : Object.fromEntries(
+      Object.entries(skill.effects)
+        .filter(([, value]) => typeof value === 'number')
+        .map(([key, value]) => [key, (value as number) * nextRank]),
+    );
+  const status = !unlocked && talentFeatureReason(skill) !== null
+    ? 'feature-unavailable'
+    : rank >= skill.maxRank
+    ? 'maximum'
+    : !unlocked && lockReason !== ''
+      ? 'locked'
+      : !unlocked
+        ? 'available'
+        : equipped
+          ? 'equipped'
+          : 'learned';
   return {
     id: skill.id,
     title: skill.title,
@@ -105,6 +138,10 @@ function heroSkillDto(state: Pick<GameState, 'player'>, skill: SkillDef): HeroSk
     maxRank: skill.maxRank,
     unlocked,
     equipped,
+    status,
+    currentEffects,
+    nextEffects,
+    prerequisites: talentRequirementReasons(state, skill),
     actions,
   };
 }
@@ -150,6 +187,13 @@ export function heroDto(state: GameState) {
       id: definition.id,
       label: definition.label,
       value: state.player.stats[definition.id],
+      base: 8,
+      invested: Math.max(0, state.player.stats[definition.id] - 8),
+      permanent: 0,
+      temporary: 0,
+      effective: state.player.stats[definition.id],
+      formula: '8 base + points investis + bonus permanents/temporaire',
+      sources: ['Création/niveau'],
       description: definition.description,
       action: makeDungeonAction(
         'allocate-stat',
@@ -159,6 +203,16 @@ export function heroDto(state: GameState) {
         { stat: definition.id },
       ),
     })),
+    derivedStats: [
+      { id: 'shadow-strike-damage', label: 'Dégâts Frappe Ombre', value: shadowStrikeDamage(state), formula: '16 base + force × 2', sources: ['Force', 'talents équipés', 'équipement'] },
+      { id: 'spell-magnitude', label: 'Puissance des sorts', value: spellMagnitudeBonusPercent(state, ''), formula: '25 % par rang + 3 % par point de magie', sources: ['Rangs de sort', 'Magie', 'talents', 'équipement'] },
+      { id: 'capture-xp', label: 'Bonus XP de capture', value: heroCaptureExperienceBonusPercent(state), formula: '2 % par point d’espionnage au-delà de 8', sources: ['Espionnage', 'talents', 'équipement'] },
+      { id: 'upkeep-discount', label: 'Réduction entretien', value: heroUpkeepDiscountPercent(state), formula: 'Somme des talents équipés', sources: ['talents équipés'] },
+      { id: 'prepared-spells', label: 'Emplacements de sorts', value: heroPreparedSpellLimit(state), formula: '4 + bonus talents équipés', sources: ['talents équipés'] },
+      { id: 'mana-per-night', label: 'Mana après chaque nuit', value: heroManaPerNight(state), formula: 'Bonus des talents équipés', sources: ['talents équipés'] },
+      { id: 'energy-per-night', label: 'Énergie après chaque nuit', value: heroEnergyPerNight(state), formula: '1 + bonus talents équipés', sources: ['talents équipés'] },
+      { id: 'materials-capacity', label: 'Bonus capacité matériaux', value: heroMaterialsCapacityPercent(state), formula: 'Somme des talents équipés', sources: ['talents équipés'] },
+    ],
     affinities: AFFINITY_IDS.map((id) => ({ id, value: state.player.affinities[id] })),
     skills: skills.map((skill) => heroSkillDto(state, skill)),
     equipment: equipment.map((item) => {
