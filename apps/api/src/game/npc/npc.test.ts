@@ -78,6 +78,27 @@ describe('pont NTR api', () => {
     expect(state.storyFlags.NPC_SERVICE_KAEDE_PURIFY).toBeUndefined();
   });
 
+  it('facture or, temps et indice des renseignements, et reste répétable', () => {
+    const state = readyState();
+    state.dungeon.gold = 100n;
+    const minute = state.city.minuteOfDay;
+    npcServiceCommand(state, { npcId: 'ino', service: 'sell-information' });
+    expect(state.dungeon.gold).toBe(90n);
+    expect(state.storyClues).toBe(1);
+    expect(state.city.minuteOfDay).toBe(minute + 30);
+    npcServiceCommand(state, { npcId: 'ino', service: 'sell-information' });
+    expect(state.dungeon.gold).toBe(80n);
+    expect(state.storyClues).toBe(2);
+    expect(state.city.minuteOfDay).toBe(minute + 60);
+  });
+
+  it('la purification consomme le créneau de 60 minutes annoncé', () => {
+    const state = readyState();
+    const minute = state.city.minuteOfDay;
+    npcServiceCommand(state, { npcId: 'pretresse', service: 'purify' });
+    expect(state.city.minuteOfDay).toBe(minute + 60);
+  });
+
   it('restaure l horloge et la sequence si une depense est refusee', () => {
     const state = readyState();
     state.player.soul.coherence = 0;

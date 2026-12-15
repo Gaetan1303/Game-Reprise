@@ -174,7 +174,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
       deps,
       'npc-service',
       { npcId: npc.npcId, service },
-      `${NPC_SERVICE_LABELS[service] ?? service}${service === 'sell-information' ? '' : ` · ${service === 'purify' ? 60 : 30} min`}`,
+      `${NPC_SERVICE_LABELS[service] ?? service} · ${service === 'purify' ? 60 : 30} min`,
       action.enabled && !npc.dead,
       action.disabledReason ?? 'Interaction de ville',
     ));

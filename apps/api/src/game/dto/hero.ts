@@ -35,6 +35,8 @@ import {
 import { makeDungeonAction } from './actions.js';
 import {
   MAX_EQUIPPED_SKILLS,
+  MAX_PREPARED_SPELLS,
+  SHADOW_STRIKE_BASE_DAMAGE,
   STAT_DEFINITIONS,
 } from '../state/definitions.js';
 import { AFFINITY_IDS } from '../../../../../packages/domain/src/stats.js';
@@ -111,7 +113,7 @@ function heroSkillDto(state: Pick<GameState, 'player'>, skill: SkillDef): HeroSk
         .filter(([, value]) => typeof value === 'number')
         .map(([key, value]) => [key, (value as number) * nextRank]),
     );
-  const status = !unlocked && talentFeatureReason(skill) !== null
+  const status = talentFeatureReason(skill) !== null
     ? 'feature-unavailable'
     : rank >= skill.maxRank
     ? 'maximum'
@@ -204,14 +206,14 @@ export function heroDto(state: GameState) {
       ),
     })),
     derivedStats: [
-      { id: 'shadow-strike-damage', label: 'Dégâts Frappe Ombre', value: shadowStrikeDamage(state), formula: '16 base + force × 2', sources: ['Force', 'talents équipés', 'équipement'] },
-      { id: 'spell-magnitude', label: 'Puissance des sorts', value: spellMagnitudeBonusPercent(state, ''), formula: '25 % par rang + 3 % par point de magie', sources: ['Rangs de sort', 'Magie', 'talents', 'équipement'] },
-      { id: 'capture-xp', label: 'Bonus XP de capture', value: heroCaptureExperienceBonusPercent(state), formula: '2 % par point d’espionnage au-delà de 8', sources: ['Espionnage', 'talents', 'équipement'] },
-      { id: 'upkeep-discount', label: 'Réduction entretien', value: heroUpkeepDiscountPercent(state), formula: 'Somme des talents équipés', sources: ['talents équipés'] },
-      { id: 'prepared-spells', label: 'Emplacements de sorts', value: heroPreparedSpellLimit(state), formula: '4 + bonus talents équipés', sources: ['talents équipés'] },
-      { id: 'mana-per-night', label: 'Mana après chaque nuit', value: heroManaPerNight(state), formula: 'Bonus des talents équipés', sources: ['talents équipés'] },
-      { id: 'energy-per-night', label: 'Énergie après chaque nuit', value: heroEnergyPerNight(state), formula: '1 + bonus talents équipés', sources: ['talents équipés'] },
-      { id: 'materials-capacity', label: 'Bonus capacité matériaux', value: heroMaterialsCapacityPercent(state), formula: 'Somme des talents équipés', sources: ['talents équipés'] },
+      { id: 'shadow-strike-damage', label: 'Dégâts Frappe Ombre', value: shadowStrikeDamage(state), base: SHADOW_STRIKE_BASE_DAMAGE, formula: '16 base + force × 2', sources: ['Force', 'talents équipés', 'équipement'] },
+      { id: 'spell-magnitude', label: 'Puissance des sorts', value: spellMagnitudeBonusPercent(state, ''), base: 0, formula: '25 % par rang + 3 % par point de magie', sources: ['Rangs de sort', 'Magie', 'talents', 'équipement'] },
+      { id: 'capture-xp', label: 'Bonus XP de capture', value: heroCaptureExperienceBonusPercent(state), base: 0, formula: '2 % par point d’espionnage au-delà de 8', sources: ['Espionnage', 'talents', 'équipement'] },
+      { id: 'upkeep-discount', label: 'Réduction entretien', value: heroUpkeepDiscountPercent(state), base: 0, formula: 'Somme des talents équipés, plafonnée à 80 %', sources: ['talents équipés'] },
+      { id: 'prepared-spells', label: 'Emplacements de sorts', value: heroPreparedSpellLimit(state), base: MAX_PREPARED_SPELLS, formula: '4 + bonus talents équipés', sources: ['talents équipés'] },
+      { id: 'mana-per-night', label: 'Mana après chaque nuit', value: heroManaPerNight(state), base: 0, formula: 'Bonus des talents équipés', sources: ['talents équipés'] },
+      { id: 'energy-per-night', label: 'Énergie après chaque nuit', value: heroEnergyPerNight(state), base: 1, formula: '1 + bonus talents équipés', sources: ['talents équipés'] },
+      { id: 'materials-capacity', label: 'Bonus capacité matériaux', value: heroMaterialsCapacityPercent(state), base: 0, formula: 'Somme des talents équipés', sources: ['talents équipés'] },
     ],
     affinities: AFFINITY_IDS.map((id) => ({ id, value: state.player.affinities[id] })),
     skills: skills.map((skill) => heroSkillDto(state, skill)),

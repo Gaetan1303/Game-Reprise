@@ -2,6 +2,7 @@ import type { GameState, HeroStatId } from '../state/types.js';
 import {
   heroPreparedSpellLimit,
   spellRankFor,
+  talentFeatureReason,
   talentLockReason,
 } from '../systems/hero.js';
 import { PRIMARY_STAT_IDS, PRIMARY_STAT_CREATION_MAX } from '../../../../../packages/domain/src/stats.js';
@@ -91,6 +92,10 @@ export function equipSkillCommand(state: Pick<GameState, 'player'>, payload: Rea
   const skill = typeof skillId === 'string' ? skillById(skillId) : undefined;
   if (typeof skillId !== 'string' || skill === undefined || (state.player.skills[skillId] ?? 0) < 1) {
     throw new Error('Only unlocked skills can be equipped.');
+  }
+  const featureReason = talentFeatureReason(skill);
+  if (featureReason !== null) {
+    throw new Error(featureReason);
   }
   if (actionId === 'equip-skill') {
     if (state.player.equippedSkillIds.includes(skillId)) {

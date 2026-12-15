@@ -1,6 +1,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { extname, join } from 'node:path';
+import type { Dirent } from 'node:fs';
 
 const pnjRoot = fileURLToPath(new URL('../../../../../PNJ/', import.meta.url));
 const folders = new Map<string, string>();
@@ -9,14 +10,52 @@ const scenes = new Map<string, { tag: string; url: string }[]>();
 const acts = new Map<string, { act: string; url: string }[]>();
 
 const fallbackPortraits: Readonly<Record<string, string>> = {
-  villageoise: '/images/classes/hunter/0/calm/0_00001_.png',
+  seraphine: '/images/classes/priestess/0/calm/0_00001_.png',
+  kaede: '/images/classes/knight/0/calm/0_00001_.png',
+  olga: '/images/classes/witch/Nouveau dossier/calm/0_00001_.png',
+  ino: '/images/classes/thief/0/calm/0_00001_.png',
+  olivier: '/images/classes/knight/0/calm/0_00001_.png',
+  pretresse: '/images/classes/priestess/0/calm/0_00001_.png',
   receptionist: '/images/classes/priestess/0/calm/0_00001_.png',
+  taverniere: '/images/classes/dancer/0/calm/0_00001_.png',
+  tsunade: '/images/classes/alchemist/0/calm/0_00001_.png',
+  villageoise: '/images/classes/hunter/0/calm/0_00001_.png',
+  liane: '/images/classes/priestess/0/calm/0_00001_.png',
+  neela: '/images/classes/thief/0/calm/0_00001_.png',
+  selyne: '/images/classes/dancer/0/calm/0_00001_.png',
+  ysolt: '/images/classes/warrior/0/calm/0_00001_.png',
+  kael: '/images/classes/warrior/0/calm/0_00001_.png',
+  vaelen: '/images/classes/knight/0/calm/0_00001_.png',
+  miri: '/images/classes/alchemist/0/calm/0_00001_.png',
+};
+
+/** Classe dont les visuels servent de repli quand le dossier personnel du PNJ est absent. */
+const fallbackClassByNpcId: Readonly<Record<string, string>> = {
+  seraphine: 'priestess',
+  kaede: 'knight',
+  olga: 'witch',
+  ino: 'thief',
+  olivier: 'knight',
+  pretresse: 'priestess',
+  receptionist: 'priestess',
+  taverniere: 'dancer',
+  tsunade: 'alchemist',
+  villageoise: 'hunter',
+  liane: 'priestess',
+  neela: 'thief',
+  selyne: 'dancer',
+  ysolt: 'warrior',
+  kael: 'warrior',
+  vaelen: 'knight',
+  miri: 'alchemist',
 };
 
 const fallbackActs: Readonly<Record<string, readonly { act: string; url: string }[]>> = {
   villageoise: [{ act: 'oral', url: '/images/classes/hunter/0/calm/0_00001_.png' }],
   receptionist: [{ act: 'oral', url: '/images/classes/priestess/0/calm/0_00001_.png' }],
 };
+
+const classImageRoot = fileURLToPath(new URL('../../../../../images/classes/', import.meta.url));
 
 const ACT_TAGS: Readonly<Record<string, string>> = {
   deepthroat: 'oral', facefuck: 'oral', irrumatio: 'oral', blowbang: 'oral', cunnilingus: 'oral',
@@ -87,6 +126,41 @@ function folderFor(npcId: string) {
   return folders.get(normalized(npcId));
 }
 
+/** Scènes de repli issues des dossiers de classes quand le PNJ n'a pas d'assets personnels. */
+function classFallbackActs(npcId: string): { act: string; url: string }[] {
+  const fallbackClass = fallbackClassByNpcId[normalized(npcId)];
+  if (fallbackClass === undefined) return [];
+  const variant = classImageVariant(fallbackClass);
+  if (variant === null) return [];
+  const actsRoot = join(classImageRoot, fallbackClass, variant, 'acts');
+  let entries: Dirent[];
+  try { entries = readdirSync(actsRoot, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name)); } catch { return []; }
+  const result: { act: string; url: string }[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue;
+    let sceneFiles: string[];
+    try {
+      sceneFiles = readdirSync(join(actsRoot, entry.name))
+        .filter((name) => /^scene.*\.(png|webp)$/i.test(name))
+        .sort()
+        .slice(0, 2);
+    } catch { continue; }
+    for (const filename of sceneFiles) {
+      result.push({ act: entry.name, url: `/images/classes/${fallbackClass}/${encodeURIComponent(variant)}/acts/${encodeURIComponent(entry.name)}/${encodeURIComponent(filename)}` });
+    }
+  }
+  return result;
+}
+
+/** Variant de visuels d'une classe (ex. « 0 » pour la reproduction) ; « 0 » est préféré, sinon le premier dossier trié. */
+function classImageVariant(fallbackClass: string): string | null {
+  let entries: Dirent[];
+  try { entries = readdirSync(join(classImageRoot, fallbackClass), { withFileTypes: true }); } catch { return null; }
+  const folders = entries.filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
+  if (folders.length === 0) return null;
+  return folders.includes('0') ? '0' : folders[0];
+}
+
 export function npcPortrait(npcId: string) {
   const fallback = fallbackPortraits[normalized(npcId)];
   const folder = folderFor(npcId);
@@ -101,7 +175,7 @@ export function npcPortrait(npcId: string) {
 
 export function npcActScenes(npcId: string) {
   const id = normalized(npcId);
-  return acts.get(id) ?? fallbackActs[id] ?? [];
+  return acts.get(id) ?? classFallbackActs(id);
 }
 
 /** Returns any scene whose filename contains one of the requested tags. */

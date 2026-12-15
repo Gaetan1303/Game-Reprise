@@ -545,6 +545,7 @@ export interface HeroDerivedStatDto {
   id: string;
   label: string;
   value: number;
+  base: number;
   formula: string;
   sources: string[];
 }
