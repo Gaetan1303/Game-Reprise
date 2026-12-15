@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import {
   actionIdFrom,
@@ -23,6 +24,7 @@ import {
 } from './gameState.ts';
 import { createPortraitStorage } from './portraitStorage.mjs';
 import { syncEncyclopediaKnowledge, encyclopediaDto } from './gameState.ts';
+import { npcAssetContentType, readNpcAsset } from './game/npc/assets.ts';
 
 let state = createGameState();
 const portraitStorage = createPortraitStorage(
@@ -44,6 +46,20 @@ const server = createServer(async (request, response) => {
   try {
     if (request.method === 'GET' && url.pathname === '/health') {
       return sendJson(response, 200, { status: 'ok' });
+    }
+    if (request.method === 'GET' && segments[0] === 'pnj-assets' && segments.length === 4) {
+      const [folder, section, filename] = segments.slice(1).map(decodeURIComponent);
+      const path = readNpcAsset(folder, section, filename);
+      if (!path) return sendJson(response, 404, { error: 'PNJ asset not found' });
+      const image = await readFile(path);
+      response.writeHead(200, {
+        'Content-Type': npcAssetContentType(filename),
+        'Content-Length': image.length,
+        'Cache-Control': 'public, max-age=3600',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      response.end(image);
+      return;
     }
     if (
       request.method === 'GET' &&

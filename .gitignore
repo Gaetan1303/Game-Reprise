@@ -2,3 +2,4 @@ workflow
 node_modules/
 apps/api/data/portraits/
 /slaves
+/PNJ

@@ -1,3 +1,4 @@
+import { resolveApiAssetUrl } from '../game-api.js';
 import { createElement, createHeading } from '../ui/dom.js';
 import { FACTIONS, NPCS } from './world-codex.js';
 
@@ -103,7 +104,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
   );
   if (npc.profileImage) {
     const portrait = createElement('img', 'ntr-profile-image');
-    portrait.src = npc.profileImage;
+    portrait.src = resolveApiAssetUrl(npc.profileImage);
     portrait.alt = `Portrait de ${npc.name}`;
     portrait.loading = 'lazy';
     card.append(portrait);
@@ -115,7 +116,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
     for (const scene of npc.lustActs) {
       const figure = createElement('figure');
       const image = createElement('img');
-      image.src = scene.image;
+      image.src = resolveApiAssetUrl(scene.image);
       image.alt = `Scène ${scene.act} · ${npc.name}`;
       image.loading = 'lazy';
       figure.append(image, createElement('figcaption', undefined, scene.act));

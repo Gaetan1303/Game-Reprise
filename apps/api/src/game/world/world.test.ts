@@ -110,6 +110,9 @@ describe('JRPG de surface', () => {
     journey(state, CITY);
     applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
     expect(dungeonDto(state).world.guild.status).toBe('introduced');
+    const receptionist = dungeonDto(state).npcs.npcs.find((npc) => npc.npcId === 'receptionist');
+    expect(receptionist?.profileImage).toBe('/pnj-assets/Receptionist/calm/0_00002_.png');
+    expect(receptionist?.lustActs?.every((act) => act.image.startsWith('/pnj-assets/Receptionist/acts/'))).toBe(true);
     const contractId = 'reconnaissance-des-passeurs';
     command(state, 'world-guild', { step: 'join' });
     command(state, 'world-guild', { step: 'accept', contractId });

@@ -15,14 +15,8 @@ import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
 import { npcsDto } from '../npc/chain.js';
 import { hasStoryFlag } from '../systems/narrative.js';
 import { DEFERRED_SURVIVOR_NPC_IDS } from '../systems/characterCatalog.js';
-import { actImages, stagePortrait } from '../raid/images.js';
+import { npcActScenes, npcPortrait, npcScenesByTags } from '../npc/assets.js';
 
-const NPC_ART_CLASS: Readonly<Record<string, string>> = {
-  kaede: 'knight', olga: 'alchemist', seraphine: 'priestess', pretresse: 'priestess', liane: 'priestess',
-  receptionist: 'thief', taverniere: 'dancer', tsunade: 'witch', villageoise: 'hunter', neela: 'hunter',
-  selyne: 'sorceress', ysolt: 'dancer',
-};
-const NPC_ART_ACTS = ['oral', 'vaginal', 'anal', 'breast', 'bondage', 'cum', 'kiss', 'tease', 'hypnosis'];
 
 function visibleNpcs(state: GameState) {
   const dto = npcsDto(state);
@@ -30,16 +24,16 @@ function visibleNpcs(state: GameState) {
     ...dto,
     npcs: dto.npcs.filter((npc) => (!DEFERRED_SURVIVOR_NPC_IDS.includes(npc.npcId as typeof DEFERRED_SURVIVOR_NPC_IDS[number]) || state.storyFlags.MAIN_QUEST_SURVIVORS_UNLOCKED === true) && (Object.hasOwn(state.surface.knownNpcs, npc.npcId) || NPC_LOCATIONS[npc.npcId] === HOME))
       .map((npc) => {
-        const artClass = NPC_ART_CLASS[npc.npcId];
         const accessReason = npcAccessReason(state, npc.npcId);
+        const character = state.dungeon.characters.get(`npc-${npc.npcId}`);
+        const captured = character?.status === 'enslaved';
+        const taggedScenes = captured
+          ? npcScenesByTags(npc.npcId, ['hypno', 'geass']).map(({ tag, url }) => ({ act: tag, image: url }))
+          : npcActScenes(npc.npcId).map(({ act, url }) => ({ act, image: url }));
+        const profileImage = npcPortrait(npc.npcId);
         return ({ ...npc, actions: accessReason ? [] : npc.actions.filter((action) => action.enabled),
-        ...(artClass ? {
-          profileImage: stagePortrait(artClass, 'calm', `/images/classes/${artClass}/Profile_00001_.png`),
-          lustActs: NPC_ART_ACTS.flatMap((act) => {
-            const image = actImages(artClass, act)[0];
-            return image ? [{ act, image }] : [];
-          }),
-        } : {}),
+        ...(profileImage ? { profileImage } : {}),
+        ...(taggedScenes.length ? { lustActs: taggedScenes } : {}),
         lastLocation: state.surface.knownNpcs[npc.npcId] ?? HOME,
         serviceActions: npc.services.flatMap((service) => {
           const reason = npcAccessReason(state, npc.npcId, service === 'purify' ? 60 : 30);

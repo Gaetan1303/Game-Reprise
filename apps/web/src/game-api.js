@@ -3,7 +3,7 @@ const API_BASE = 'http://127.0.0.1:3001';
 export const DUNGEON_ID = 'demo';
 
 export function resolveApiAssetUrl(url) {
-  return url.startsWith('/uploads/portraits/') ? `${API_BASE}${url}` : url;
+  return url.startsWith('/uploads/portraits/') || url.startsWith('/pnj-assets/') ? `${API_BASE}${url}` : url;
 }
 
 export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, setSelectedDungeonRoomId }) {
