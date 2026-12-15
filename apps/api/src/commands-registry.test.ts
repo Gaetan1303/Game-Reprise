@@ -4,7 +4,7 @@ import { applyGlobalAction } from './game/commands/global.js';
 import { createGameState } from './game/state/factory.js';
 
 const repoRoot = new URL('../../../', import.meta.url);
-const contractsSource = readFileSync(new URL('packages/contracts/src/rooms.ts', repoRoot), 'utf8');
+const contractsSource = readFileSync(new URL('packages/contracts/src/actions.ts', repoRoot), 'utf8');
 
 function contractActionIds(typeName: string): string[] {
   const union = contractsSource.match(new RegExp(`export type ${typeName} =([\\s\\S]*?);`));

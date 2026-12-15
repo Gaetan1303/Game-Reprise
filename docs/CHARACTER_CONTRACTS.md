@@ -29,7 +29,10 @@
 
 ## Contrats DTO (règle de non-duplication)
 
-Les DTO exposés au frontend restent composés à partir des types existants de `packages/contracts/src/rooms.ts` (fiches Raider/Slave, `DungeonNpcDto` de ville). Cette tranche n'a pas créé de `CharacterIdentityDto` etc. en double : les noms de la mission sont indicatifs et les types existants remplissent déjà ces rôles. La scission de `rooms.ts` (905 lignes) en fichiers par domaine reste un travail de migration ultérieur avec exports publics compatibles — non engagé ici pour éviter de casser les importeurs sans nécessité.
+Les DTO exposés au frontend restent composés à partir des types existants de `packages/contracts/src/rooms.ts` (fiches Raider/Slave, `DungeonNpcDto` de ville). Cette tranche n'a pas créé de `CharacterIdentityDto` etc. en double : les noms de la mission sont indicatifs et les types existants remplissent déjà ces rôles. Première étape de scission réalisée (exports publics compatibles) :
+- `packages/contracts/src/actions.ts` : union `DungeonActionId`, `NarrativeChoiceDto`, `NarrativeStepDto`, `DungeonAction` ;
+- `packages/contracts/src/characters.ts` : `CharacterTraitDto`, `CharacterPreferenceDto`, `CharacterSkillDto`, `SlaveSceneDto`, `CharacterStatTrainingDto`, `SlaveEquipmentDto`, `LustActDto`, `CharacterSheetDto`, `SlaveDto` ;
+- `rooms.ts` re-exporte les deux (`export *`) et garde ses imports de type : tous les imports profonds `contracts/src/rooms.js` restent valides (19 fichiers consommateurs vérifiés).
 
 ## Règles respectées
 

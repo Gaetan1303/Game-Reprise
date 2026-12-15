@@ -3,10 +3,13 @@ import { describe, expect, it } from 'vitest';
 import { createGameApi } from './game-api.js';
 
 const repoRoot = new globalThis.URL('../../../', import.meta.url);
-const contractsSource = readFileSync(new globalThis.URL('packages/contracts/src/rooms.ts', repoRoot), 'utf8');
+const contractsSource = readFileSync(new globalThis.URL('packages/contracts/src/actions.ts', repoRoot), 'utf8');
+
+const roomsSource = readFileSync(new globalThis.URL('packages/contracts/src/rooms.ts', repoRoot), 'utf8');
 
 function contractActionIds(typeName) {
-  const union = contractsSource.match(new RegExp(`export type ${typeName} =([\\s\\S]*?);`));
+  const union = contractsSource.match(new RegExp(`export type ${typeName} =([\\s\\S]*?);`))
+    ?? roomsSource.match(new RegExp(`export type ${typeName} =([\\s\\S]*?);`));
   if (union === null) throw new Error(`Contrat ${typeName} introuvable.`);
   return [...union[1].matchAll(/'([a-z0-9-]+)'/g)].map((match) => match[1]);
 

@@ -4,7 +4,7 @@
 
 | Package | Rôle | Dépend de |
 | --- | --- | --- |
-| `packages/contracts` | DTO et unions d'actions partagés API↔frontend (`rooms.ts` 905 lignes, `city.ts`, `world.ts`) | — |
+| `packages/contracts` | DTO et unions d'actions partagés API↔frontend (`rooms.ts` + `actions.ts` + `characters.ts` extraits, `city.ts`, `world.ts`) | — |
 | `packages/domain` | Modèles persistés (`models.ts` : `Character`, `Slave`, `Dungeon`, `LedgerEntry`, statuts) | — |
 | `packages/content` | Contenu : étapes narratives `PROLOGUE_STEPS`, talents, sorts, recettes | domain |
 | `packages/sim` | Simulation de raid (`raidDriver`, `effects`, horloge `clock`) | domain |
@@ -29,7 +29,7 @@
 
 ## Décisions de cette tranche
 
-- Ne pas scinder `rooms.ts` en fichiers par domaine dans cette passe : les exports publics sont compatibles et la scission est programmée comme migration ultérieure.
+- Scission de `rooms.ts` amorcée : `actions.ts` (contrat d'action) et `characters.ts` (contrats de personnage) extraits, re-exportés par `rooms.ts` — exports publics inchangés.
 - Ne pas dupliquer le modèle `Character` : documenté et réutilisé (`CHARACTER_CONTRACTS.md`).
 - Tests de registre séparés par application (`apps/api/src/commands-registry.test.ts`, `apps/web/src/game-api.test.js`) : la règle ESLint boundaries interdit les imports croisés api↔web.
 
