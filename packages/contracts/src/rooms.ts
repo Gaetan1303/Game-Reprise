@@ -273,7 +273,6 @@ export type DungeonActionId =
   | 'set-difficulty'
   | 'open-raid-diary'
   | 'resolve-capture'
-  | 'raise-demon'
   | 'advance-raid'
   | 'cast-spell'
   | 'shadow-strike'
