@@ -5,8 +5,11 @@
 - Commit initial inspecté : `d8b9d2f` (chantier Player Core, base distante `origin/main` = `6c39a39`).
 - Branche de travail : `feature/global-interaction-refactor` (depuis `main`), commits :
   - `eea7ad0` — Revue corrective Player Core (marché noir, feature flags, fallbacks PNJ, coûts, docs) ;
-  - `0d3e25e` — Fiabilisation des interactions (phase 1) ;
-  - commit documentaire (celui-ci).
+  - commit documentaire ;
+  - `068dcd4` — Raccord des fallbacks PNJ à la restructuration des raiders ;
+  - `395cc4b` — Retour perceptible pour purification, recrutement par dette et réglage NTR (phase 2) ;
+  - `14ab286` — Correction de l'encodage des libellés des pages monde (phase 6) ;
+  - `4e6cafe` — Scission des contrats : `actions.ts` et `characters.ts` (phase 3).
 - Aucun merge dans `main`, aucun push sans validation.
 
 ## Bilan des interactions
@@ -15,7 +18,7 @@
 | --- | --- |
 | Interactions recensées (contrat) | 134 (115 `DungeonActionId` + 19 `RoomActionId`) + interactions UI locales documentées |
 | Interactions cassées confirmées | 8 (A1, A2 ×6 commandes comptées en 2 anomalies d'écran, A3, A4, A5, A6, A7) |
-| Interactions corrigées | 7 groupes : `sin-lust-act`, 6 × `sin-*`, retrait `raise-demon`, dispatcher commun, feedback PNJ, 2 tests de registre |
+| Interactions corrigées | 8 groupes : `sin-lust-act`, 6 × `sin-*`, retrait `raise-demon`, dispatcher commun, feedback PNJ (phase 1), retours manquants `npc-purify`/`npc-recruit-dette`/`npc-setting` (phase 2), 2 tests de registre |
 | Interactions encore verrouillées / non implémentées | 2 (`open-faction-war`, `open-sewer` — jamais émises, vues descriptives ; décision de game design requise) |
 | Actions de navigation pure | CONNECTED via contrat, aucune impasse détectée |
 
@@ -47,13 +50,12 @@ Aucune migration de données : le format de sauvegarde est inchangé, les identi
 
 - `pnpm run typecheck` : OK (2 projets tsc).
 - `pnpm run lint` : OK (ESLint, 0 erreur — boundaries compris).
-- `pnpm test` : **518 tests / 50 fichiers, tous verts** (baseline Player Core : 514/47 ; +4 tests de registre et non-régression).
+- `pnpm test` : **519 tests / 50 fichiers, tous verts** (baseline Player Core : 514/47 ; +5 tests de registre et non-régression).
 
 ## Régressions restantes
 
 Aucune connue. Limitations documentées (non-régressions assumées) :
 - A9 : coût du `refresh()` (4+ GET par action) et réinitialisation des sélections Issues d'un état serveur.
-- Encodage résiduel dans `world-pages.js` (« Ã‰gout »).
 - E2E navigateur non implémenté (voir `E2E_TESTS.md`).
 
 ## Décisions de game design nécessaires
@@ -65,6 +67,7 @@ Aucune connue. Limitations documentées (non-régressions assumées) :
 
 ## Travaux restants
 
-1. Phases 2–5 complémentaires : émission réelle des vues faction-war/sewer, dialogues PNJ, scission `rooms.ts`.
-2. Phase 6 : componentisation UI (portraits, tooltips de coût) + corrections d'encodage.
+1. Phases 4–5 complémentaires : service d'assets commun unique (fusion `npc/assets.ts` + `raid/images.ts`), émission réelle des vues faction-war/sewer.
+2. Phase 6 : componentisation UI (portraits, tooltips de coût).
 3. Phase 7 : E2E Playwright.
+4. Renommage du dossier `images/classes/witch/Nouveau dossier` (URL avec espace) — côté utilisateur.
