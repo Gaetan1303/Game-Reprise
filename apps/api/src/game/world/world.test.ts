@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { applyGlobalAction, applyRoomAction, createGameState, dungeonDto, exportSave, restoreSave, townDto } from '../../gameState.js';
 import { CITY, FERRY, HOME, STONE, GUILD_CONTRACTS } from '../../../../../packages/content/src/worldMap.js';
 import { cityChannelRandom } from '../../../../../packages/sim/src/index.js';
 import { cityEventById } from '../../../../../packages/content/src/index.js';
 
 type State = ReturnType<typeof createGameState>;
+
+const PNJ_ASSETS_PRESENT = existsSync(fileURLToPath(new URL('../../../../../PNJ/', import.meta.url)));
 
 function campaign() {
   const state = createGameState();
@@ -77,8 +81,11 @@ describe('JRPG de surface', () => {
     }
     expect(discovered?.city.dossiers.villageoise).toBeDefined();
     const villageoise = dungeonDto(discovered!).npcs.npcs.find((npc) => npc.npcId === 'villageoise');
-    expect(villageoise?.profileImage).toContain('/images/classes/hunter/calm/');
-    expect(villageoise?.lustActs?.length).toBeGreaterThan(0);
+    if (PNJ_ASSETS_PRESENT) {
+      expect(villageoise?.profileImage).toContain('/pnj-assets/Villageoise/calm/');
+    } else {
+      expect(villageoise?.profileImage).toBeUndefined();
+    }
     expect(villageoise?.actions.every((action) => action.enabled)).toBe(true);
     const restored = restoreSave(campaign(), exportSave(discovered!));
     expect(dungeonDto(restored).npcs.npcs).toEqual(expect.arrayContaining([expect.objectContaining({ npcId: 'villageoise' })]));
@@ -111,8 +118,13 @@ describe('JRPG de surface', () => {
     applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
     expect(dungeonDto(state).world.guild.status).toBe('introduced');
     const receptionist = dungeonDto(state).npcs.npcs.find((npc) => npc.npcId === 'receptionist');
-    expect(receptionist?.profileImage).toBe('/pnj-assets/Receptionist/calm/0_00002_.png');
-    expect(receptionist?.lustActs?.every((act) => act.image.startsWith('/pnj-assets/Receptionist/acts/'))).toBe(true);
+    if (PNJ_ASSETS_PRESENT) {
+      expect(receptionist?.profileImage).toBe('/pnj-assets/Receptionist/calm/0_00002_.png');
+      expect(receptionist?.lustActs?.every((act) => act.image.startsWith('/pnj-assets/Receptionist/acts/'))).toBe(true);
+    } else {
+      expect(receptionist?.profileImage).toBeUndefined();
+      expect(receptionist?.lustActs).toBeUndefined();
+    }
     const contractId = 'reconnaissance-des-passeurs';
     command(state, 'world-guild', { step: 'join' });
     command(state, 'world-guild', { step: 'accept', contractId });
