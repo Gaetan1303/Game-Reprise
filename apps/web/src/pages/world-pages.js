@@ -1,5 +1,5 @@
-import { resolveApiAssetUrl } from '../game-api.js';
 import { createElement, createHeading } from '../ui/dom.js';
+import { createPortrait } from '../ui/portrait.js';
 import { FACTIONS, NPCS } from './world-codex.js';
 
 const PAGE_META = {
@@ -106,24 +106,22 @@ function renderNtrCard(deps, npc, ntrEnabled) {
     createElement('h3', undefined, npc.name),
     createElement('small', 'muted', `${npc.role ?? 'PNJ'} · ${npc.stageLabel} · ${NPC_ALLEGIANCE_LABELS[npc.allegiance] ?? npc.allegiance}${npc.dead ? ' · morte' : ''}`),
   );
-  if (npc.profileImage) {
-    const portrait = createElement('img', 'ntr-profile-image');
-    portrait.src = resolveApiAssetUrl(npc.profileImage);
-    portrait.alt = `Portrait de ${npc.name}`;
-    portrait.loading = 'lazy';
-    card.append(portrait);
-  }
+  card.append(createPortrait({
+    src: npc.profileImage,
+    alt: `Portrait de ${npc.name}`,
+    className: 'ntr-profile-image',
+    placeholder: `Portrait de ${npc.name} indisponible`,
+  }));
   if (npc.lustActs?.length) {
     const scenes = createElement('details', 'ntr-lust-scenes');
     scenes.append(createElement('summary', undefined, 'Scènes LUST'));
     const gallery = createElement('div', 'ntr-lust-gallery');
     for (const scene of npc.lustActs) {
       const figure = createElement('figure');
-      const image = createElement('img');
-      image.src = resolveApiAssetUrl(scene.image);
-      image.alt = `Scène ${scene.act} · ${npc.name}`;
-      image.loading = 'lazy';
-      figure.append(image, createElement('figcaption', undefined, scene.act));
+      figure.append(
+        createPortrait({ src: scene.image, alt: `Scène ${scene.act} · ${npc.name}`, className: 'ntr-scene-image' }),
+        createElement('figcaption', undefined, scene.act),
+      );
       gallery.append(figure);
     }
     scenes.append(gallery);
