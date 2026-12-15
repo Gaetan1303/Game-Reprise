@@ -9,7 +9,10 @@
   - `068dcd4` — Raccord des fallbacks PNJ à la restructuration des raiders ;
   - `395cc4b` — Retour perceptible pour purification, recrutement par dette et réglage NTR (phase 2) ;
   - `14ab286` — Correction de l'encodage des libellés des pages monde (phase 6) ;
-  - `4e6cafe` — Scission des contrats : `actions.ts` et `characters.ts` (phase 3).
+  - `4e6cafe` — Scission des contrats : `actions.ts` et `characters.ts` (phase 3) ;
+  - `dd036cd` — Service partagé de résolution des visuels de classes (phase 4) ;
+  - `eddf241` — Composant portrait réutilisable avec repli générique (phase 6) ;
+  - commit E2E Playwright (phase 7).
 - Aucun merge dans `main`, aucun push sans validation.
 
 ## Bilan des interactions
@@ -50,7 +53,8 @@ Aucune migration de données : le format de sauvegarde est inchangé, les identi
 
 - `pnpm run typecheck` : OK (2 projets tsc).
 - `pnpm run lint` : OK (ESLint, 0 erreur — boundaries compris).
-- `pnpm test` : **519 tests / 50 fichiers, tous verts** (baseline Player Core : 514/47 ; +5 tests de registre et non-régression).
+- `pnpm test` : **523 tests / 51 fichiers, tous verts** (baseline Player Core : 514/47 ; +9 tests de registre, non-régression et service d'assets).
+- `pnpm run test:e2e` : **1 scénario Playwright vert** (onboarding complet avec double clic maîtrisé, Chromium headless).
 
 ## Régressions restantes
 
@@ -69,5 +73,5 @@ Aucune connue. Limitations documentées (non-régressions assumées) :
 
 1. Phases 4–5 complémentaires : service d'assets commun unique (fusion `npc/assets.ts` + `raid/images.ts`), émission réelle des vues faction-war/sewer.
 2. Phase 6 : componentisation UI (portraits, tooltips de coût).
-3. Phase 7 : E2E Playwright.
+3. Phase 7 : scénarios E2E complémentaires (Séduire réussite/échec, achat, sauvegarde/chargement, erreur API — gabarit en place).
 4. Renommage du dossier `images/classes/witch/Nouveau dossier` (URL avec espace) — côté utilisateur.
