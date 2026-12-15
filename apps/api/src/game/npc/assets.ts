@@ -1,4 +1,5 @@
 import { readdirSync, statSync } from 'node:fs';
+import type { Dirent } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { extname, join } from 'node:path';
 
@@ -57,7 +58,9 @@ function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse
   }
 }
 
-for (const entry of readdirSync(pnjRoot, { withFileTypes: true })) {
+let pnjEntries: Dirent[];
+try { pnjEntries = readdirSync(pnjRoot, { withFileTypes: true }); } catch { pnjEntries = []; }
+for (const entry of pnjEntries) {
   if (!entry.isDirectory()) continue;
   registerNpc(entry.name);
   if (entry.name.toLowerCase() === 'taimanin') {
