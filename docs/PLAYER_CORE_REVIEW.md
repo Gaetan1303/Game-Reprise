@@ -58,8 +58,8 @@ Le libellé des actions de service affiche désormais systématiquement le coût
 
 ### A4 — Fallbacks graphiques (`apps/api/src/game/npc/assets.ts`)
 
-- `fallbackPortraits` étendu aux 17 PNJ féminins du roster (séraphine → priestess, kaede/olivier/vaelen → knight, olga → witch, ino/neela → thief, taverniere/selyne → dancer, tsunade/miri → alchemist, ysolt/kael → warrior, liane/pretresse/receptionist → priestess, villageoise → hunter) en réutilisant les visuels de classes du dépôt (`images/classes/<classe>/calm/0_00001_.png`).
-- Nouveau repli `classFallbackActs` : quand un PNJ n'a pas de dossier personnel, ses scènes LUST tombent sur les dossiers `images/classes/<classe>/acts/<acte>/scene_*.png` (2 scènes par acte, parcours protégés). Les PNJ masculins (anselme, aldous, alderic, brann, harsk, joran) restent sans image de repli volontairement (pas de visuels masculins dans `images/classes/`) — l'UI masque proprement l'image absente.
+- `fallbackPortraits` étendu aux 17 PNJ féminins du roster (séraphine → priestess, kaede/olivier/vaelen → knight, olga → witch, ino/neela → thief, taverniere/selyne → dancer, tsunade/miri → alchemist, ysolt/kael → warrior, liane/pretresse/receptionist → priestess, villageoise → hunter) en réutilisant les visuels de classes du dépôt (`images/classes/<classe>/<variant>/calm/0_00001_.png` (chemins mis à jour après la restructuration des raiders)).
+- Nouveau repli `classFallbackActs` : quand un PNJ n'a pas de dossier personnel, ses scènes LUST tombent sur les dossiers `images/classes/<classe>/<variant>/acts/<acte>/scene_*.png` (variant résolu dynamiquement) (2 scènes par acte, parcours protégés). Les PNJ masculins (anselme, aldous, alderic, brann, harsk, joran) restent sans image de repli volontairement (pas de visuels masculins dans `images/classes/`) — l'UI masque proprement l'image absente.
 
 ### Vérifications sans anomalie (déjà conformes)
 

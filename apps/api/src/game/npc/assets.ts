@@ -175,7 +175,7 @@ export function npcPortrait(npcId: string) {
 
 export function npcActScenes(npcId: string) {
   const id = normalized(npcId);
-  return acts.get(id) ?? classFallbackActs(id);
+  return acts.get(id) ?? fallbackActs[id] ?? classFallbackActs(id);
 }
 
 /** Returns any scene whose filename contains one of the requested tags. */

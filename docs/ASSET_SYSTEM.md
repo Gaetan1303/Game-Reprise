@@ -5,7 +5,7 @@
 | Source | Localisation | Optionnalité |
 | --- | --- | --- |
 | Dossiers personnels PNJ | `PNJ/<nom>/…` à la racine du dépôt (répété hors git : assets personnels) | **Optionnel** — absent par défaut, jamais requis |
-| Portraits de classe | `apps/web/public/images/classes/<classe>/<état>/…` | Livrés avec le jeu |
+| Portraits de classe | `apps/web/public/images/classes/<classe>/<variant>/<état>/…` (variant `0` depuis la restructuration des raiders `d97e0cd` ; `witch` utilise temporairement le dossier `Nouveau dossier`) | Livrés avec le jeu |
 | Scènes de raid | `apps/web/public/images/…` + `apps/api/src/game/raid/images.ts` (`stagePortrait` par étape de raid) | Livrés avec le jeu |
 | Lieux de ville | `apps/web/public/images/town/*.webp`, `misc/unknown.webp` | Livrés avec le jeu |
 
@@ -13,7 +13,7 @@
 
 1. Asset spécifique au personnage et à son état — dossier personnel `PNJ/<nom>/<état>/` (calm, puis états lust).
 2. Portrait neutre du personnage — `fallbackPortraits[npcId]` (portrait de classe calme mappé par id PNJ).
-3. Acts de repli par classe — `fallbackClassByNpcId[npcId]` : les actes tentés dans `PNJ/<nom>/acts/` retombent sur `images/classes/<classe>/acts/`.
+3. Acts de repli par classe — `fallbackClassByNpcId[npcId]` : les actes tentés dans `PNJ/<nom>/acts/` retombent sur `images/classes/<classe>/<variant>/acts/` (variante résolue dynamiquement : `0` préféré, sinon premier dossier trié).
 4. `null` explicite — le DTO expose `null` et le frontend affiche le portrait générique de l'UI plutôt qu'une image cassée.
 
 Priorité conforme à la mission : spécifique personnage+état → classe+état → neutre personnage → neutre classe → fallback générique.
