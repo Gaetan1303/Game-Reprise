@@ -56,7 +56,6 @@
 }
 
 .origin-card-image,
-.rpg-class-image,
 .lust-class-card img {
   background: #13131a;
   border: 1px solid #49414e;
@@ -65,6 +64,15 @@
   object-fit: contain;
   padding: 6px;
   width: 64px;
+}
+
+.rpg-class-image {
+  display: block;
+  width: min(100%, 300px);
+  max-height: 380px;
+  object-fit: contain;
+  object-position: center;
+  margin-inline: auto;
 }
 
 .origin-card-image {
@@ -115,14 +123,6 @@
   display: grid;
   gap: 4px;
   padding-bottom: 10px;
-}
-
-.origin-detail-header .rpg-class-image {
-  float: left;
-  height: 96px;
-  margin-bottom: 6px;
-  margin-right: 12px;
-  width: 96px;
 }
 
 .origin-detail-header small {

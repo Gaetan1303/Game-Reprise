@@ -972,14 +972,7 @@ Tous les cas ci-dessous sont à exécuter. « Existant » signale une couverture
 
 ### Exécution locale des vérifications existantes
 
-```sh
-pnpm install --frozen-lockfile
-pnpm run typecheck
-pnpm run lint
-pnpm test
-```
-
-Pour le jeu actuel : terminal 1 `pnpm dlx tsx apps/api/src/server.mjs` ; terminal 2 `python -m http.server 8000` à la racine ; ouvrir `http://127.0.0.1:8000/apps/web/`. Pour la future version desktop, ces commandes ne sont plus requises par le joueur. Les tests E2E et desktop sont à créer, aucun script correspondant n'est annoncé comme existant.
+Les commandes d’installation, de lancement et de validation figurent dans le [README](../README.md#installer-et-lancer-le-jeu).
 
 ### Arbitrages de game design
 

@@ -2,69 +2,15 @@ import { soulTabs } from '../ui/soul-sheet.js';
 import { renderStatGrid } from '../ui/stat-grid.js';
 import { renderEquipmentSheet } from '../ui/equipment-card.js';
 import { renderProfileTabs } from '../ui/profile-tabs.js';
-import { createElement, createArtwork, createHeading } from '../ui/dom.js';
+import { createElement, createHeading } from '../ui/dom.js';
+import { renderHeroProgression } from '../ui/hero-progression.js';
 import { DUNGEON_ID } from '../game-api.js';
 import { playerPortraitUrl, renderPlayerResources } from '../ui/player-summary.js';
 
-const SIN_LABELS = {
-  lust: 'Luxure', gluttony: 'Gourmandise', greed: 'Avarice', pride: 'Orgueil',
-  envy: 'Envie', wrath: 'Colère', sloth: 'Paresse',
-};
-
-const SIN_BRANCH_LABELS = { trunk: 'Tronc', crown: 'Couronnement' };
-
-function sinRankCost(talent, rank) {
-  if (rank === 1) return talent.branchId === 'crown' ? 2 : 1;
-  if (rank === 2) return 0;
-  return 1;
-}
-
-function renderSinSkills(sin, createDungeonAction) {
-  const section = createElement('section', 'hero-sin-skills');
-  section.append(
-    createElement('h2', undefined, 'Talents des sept Péchés'),
-    createElement('p', 'muted', 'Achetez les rangs avec vos points de compétence. La Souillure, le niveau et les prérequis restent validés par le moteur.'),
-  );
-  const catalog = sin?.catalog ?? [];
-  const learned = sin?.learned ?? {};
-  const grid = createElement('div', 'spellbook-grid');
-  for (const sinId of Object.keys(SIN_LABELS)) {
-    const talents = catalog.filter((talent) => talent.sinId === sinId);
-    if (talents.length === 0) continue;
-    const group = createElement('section', 'info-card');
-    group.append(createElement('h3', undefined, SIN_LABELS[sinId]));
-    for (const talent of talents) {
-      const current = learned[talent.id]?.rank ?? 0;
-      const nextRank = current + 1;
-      const card = createElement('article', 'spell-card skill-card');
-      card.append(
-        createElement('h4', undefined, talent.title),
-        createElement('p', 'skill-meta', `${SIN_BRANCH_LABELS[talent.branchId] ?? talent.branchId} · Palier ${talent.sinTier} · ${talent.kind}`),
-        createElement('p', undefined, talent.description),
-        createElement('p', 'skill-status', current > 0 ? `Rang ${current}/${talent.maxRank}` : 'Non appris'),
-      );
-      if (nextRank <= talent.maxRank) {
-        const cost = sinRankCost(talent, nextRank);
-        card.append(createDungeonAction({
-          id: 'sin-learn',
-          label: `Apprendre le rang ${nextRank} · ${cost} PG`,
-          enabled: talent.blockers.length === 0,
-          disabledReason: talent.blockers[0] ?? '',
-          payload: { id: talent.id, rank: nextRank },
-        }));
-      } else {
-        card.append(createElement('small', 'muted', 'Rang maximum atteint.'));
-      }
-      group.append(card);
-    }
-    grid.append(group);
-  }
-  section.append(grid);
-  return section;
-}
-
 export function createHeroView({ createDungeonAction, post, showToast, refresh }) {
   const selection = {};
+  const skillsSelection = {};
+  const talentsSelection = {};
 
   function renderSpiritualWound(hero) {
     const wound = createElement('section', 'spiritual-wound');
@@ -169,9 +115,8 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
 
 
     const progression = createElement('p', 'hero-progression');
-    progression.textContent = hero.experienceToNextLevel > 0
-      ? `Experience: ${hero.experience} · ${hero.experienceToNextLevel} to next level · ${hero.statPoints} Stat Points · ${hero.skillPoints} Skill Points`
-      : `Experience: ${hero.experience} · Maximum level · ${hero.statPoints} Stat Points · ${hero.skillPoints} Skill Points`;
+    progression.textContent = `Niveau ${hero.level} · ${hero.experience} XP · ${hero.statPoints} points de caractéristiques · ${hero.skillPoints} PG · ` +
+      (hero.experienceToNextLevel > 0 ? `${hero.experienceToNextLevel} XP avant le prochain niveau` : 'Niveau maximal');
 
 
     const statsSection = createElement('section', 'hero-stats');
@@ -179,7 +124,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
       'Statistics',
       hero.statPoints > 0 ? `${hero.statPoints} points de caractéristiques disponibles` : 'Aucun point de caractéristique disponible',
     ));
-    statsSection.append(renderStatGrid(hero.stats, createDungeonAction));
+    statsSection.append(renderStatGrid(hero.stats, createDungeonAction, { breakdown: true }));
     const derivedSection = createElement('section', 'hero-derived-stats');
     derivedSection.append(createHeading(
       'Statistiques dérivées',
@@ -198,52 +143,28 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     }
     derivedSection.append(derivedGrid);
 
-    const skillsSection = createElement('section', 'hero-skills');
-    skillsSection.append(createHeading(
-      'Skills',
-      hero.skillPoints > 0 ? `${hero.skillPoints} points de compétence disponibles` : 'Aucun point de compétence disponible',
-    ));
-    const skillGrid = createElement('div', 'spellbook-grid');
-    for (const tree of ['Gestion','Combat','Exploration']) {
-      const branch = createElement('section','info-card');
-      branch.append(createElement('h3',undefined,tree));
-      for (const skill of hero.skills.filter(item=>item.tree === tree)) {
-      const skillCard = createElement('article', 'spell-card skill-card');
-      skillCard.append(createArtwork(
-        skill.image,
-        `${skill.title} icon`,
-        'hero-content-icon',
-        '/images/icons/spell_icon.webp',
-      ));
-      skillCard.append(createElement('h3', undefined, skill.title));
-      const metaParts = [skill.branchLabel, skill.tierLabel].filter(Boolean);
-      if (metaParts.length > 0) {
-        skillCard.append(createElement('p', 'skill-meta', metaParts.join(' · ')));
-      }
-      skillCard.append(createElement('p', undefined, skill.description));
-      skillCard.append(createElement(
-        'p',
-        'skill-status',
-        `État : ${skill.status} · Effets : ${Object.entries(skill.currentEffects ?? {}).map(([key, value]) => `${key} ${value}`).join(', ') || 'aucun'}`,
-      ));
-      skillCard.append(createElement(
-        'p',
-        'skill-status',
-        skill.unlocked
-          ? `Rank ${skill.rank}/${skill.maxRank} · ${skill.equipped ? 'Equipped' : 'Not equipped'}`
-          : `Locked · ${skill.actions[0]?.disabledReason || `Requires level ${skill.requiredLevel}`}`,
-      ));
-      const actions = createElement('div', 'skill-actions');
-      for (const action of skill.actions) {
-        actions.append(createDungeonAction(action));
-      }
-      skillCard.append(actions);
-        branch.append(skillCard);
-      }
-      skillGrid.append(branch);
-    }
-    skillsSection.append(skillGrid);
+    const affinities = createElement('section', 'hero-affinities');
+    affinities.append(createElement('h3', undefined, 'Affinités'));
+    const affinityLabels = { ESE: 'Essence', ESP: 'Esprit', TRA: 'Transfuge' };
+    const affinityGrid = createElement('div', 'raider-stat-grid');
+    affinityGrid.append(...(hero.affinities ?? []).map(({ id, value }) => {
+      const affinity = createElement('article', 'raider-stat-card');
+      affinity.append(createElement('strong', undefined, `${affinityLabels[id]} (${id})`), createElement('p', undefined, String(value)));
+      return affinity;
+    }));
+    if (affinityGrid.children.length) statsSection.append(affinities);
+    affinities.append(affinityGrid);
 
+    const progressionPage = createElement('section', 'hero-profile-card');
+    progressionPage.append(createHeading('Progression'), progression);
+    const talents = renderHeroProgression(dungeon, talentsSelection, createDungeonAction, { tree: true });
+    let tabs;
+    const skills = renderHeroProgression(dungeon, skillsSelection, createDungeonAction, {
+      openTalent: entry => {
+        tabs.querySelector('[data-section="talents"]').click();
+        talents.focusEntry?.(entry);
+      },
+    });
 
     const equipmentSection = renderEquipmentSheet({
       name: hero.name,
@@ -270,19 +191,24 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     appearance.dataset.condition = hero.soul.fragmentation ? 'fragmented' : hero.soul.mutations.length ? 'altered' : 'stable';
     appearance.append(portraitPreview);
     identity.append(createElement('p', 'eyebrow', hero.classTitle),
-      createElement('h3', 'raider-name', hero.name), appearance, renderPlayerResources(dungeon), progression,
+      createElement('h3', 'raider-name', hero.name), appearance, renderPlayerResources(dungeon),
       createElement('p', undefined, `Cohérence ${hero.soul.coherence}/100 · Charge ${hero.soul.load}/${hero.soul.capacity}`));
-    sheet.append(identity, renderProfileTabs('Character sections', [
+    tabs = renderProfileTabs('Sections du héros', [
+      ['Héros', card, 'hero'],
+      ['Skills', skills.section, 'skills'],
+      ['Talents', talents.section, 'talents'],
       ...soulTabs(dungeon, async payload => {
         try {
           await post(`/dungeons/${DUNGEON_ID}/actions/soul-action`, payload);
           await refresh();
         } catch (error) { showToast(error.message, 'error'); }
       }),
-      ['Péchés', renderSinSkills(hero.sin, createDungeonAction)],
-      ['Character', card], ['Stats', statsSection], ['Derived Stats', derivedSection], ['Skills', skillsSection],
-      ['Équipement', equipmentSection], ['Portrait', portraitSection],
-    ], selection));
+      ['Équipement', equipmentSection, 'equipment'],
+      ['Progression', progressionPage, 'progression'],
+      ['Statistiques', statsSection, 'stats'], ['Statistiques dérivées', derivedSection, 'derived'],
+      ['Portrait', portraitSection, 'portrait'],
+    ], selection);
+    sheet.append(identity, tabs);
     section.append(sheet);
     return section;
   }

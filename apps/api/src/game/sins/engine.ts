@@ -19,6 +19,7 @@ import {
   sinEffectValueAt,
   sinTalents,
   sinTalentById,
+  sinTalentPgCost,
   sinTierOf,
   sinTrunkOf,
 } from '../../../../../packages/content/src/index.js';
@@ -180,41 +181,31 @@ function sinTalentEffectValue(state: Pick<GameState, 'player'>, talentId: string
   return sinEffectValueAt(talent, axis, rank);
 }
 
-function sinPgCost(talent: SinTalentDef, rank: number): number {
-  if (rank === 1) return talent.branchId === 'crown' ? SIN_RANK_PG_COST.crown : SIN_RANK_PG_COST.first;
-  if (rank === 2) return SIN_RANK_PG_COST.second;
-  return SIN_RANK_PG_COST.third;
-}
-
-function sinPrerequisiteBlockers(state: GameState, talent: SinTalentDef): string[] {
+export function sinTalentRequirements(state: GameState, talent: SinTalentDef) {
   const sin = ensureSinState(state.player);
-  const blockers: string[] = [];
-  if (talent.branchId === 'trunk') return blockers;
+  const requires = (node: SinTalentDef, rank: number, label: string) => ({
+    talentId: node.id, label, met: (sin.learned[node.id] ?? 0) >= rank,
+  });
+  const requirements: Array<{ talentId?: string; label: string; met: boolean }> = [];
+  if (talent.branchId === 'trunk') return requirements;
   if (talent.branchId === 'crown') {
     for (const branchId of sinBranchIdsOf(talent.sinId)) {
-      const nodes = sinBranchNodesOf(talent.sinId, branchId);
-      const first = nodes[0];
-      if (first !== undefined && (sin.learned[first.id] ?? 0) < 2) {
-        blockers.push(`${first.title} doit être appris au rang 2.`);
-      }
+      const first = sinBranchNodesOf(talent.sinId, branchId)[0];
+      if (first) requirements.push(requires(first, 2, `${first.title} doit être appris au rang 2.`));
     }
-    if (!state.storyFlags[`SIN_QUEST_IV_${talent.sinId.toUpperCase()}`]) {
-      blockers.push('La quête de Péché de palier IV n’est pas résolue.');
-    }
-    return blockers;
+    requirements.push({
+      label: 'La quête de Péché de palier IV n’est pas résolue.',
+      met: !!state.storyFlags[`SIN_QUEST_IV_${talent.sinId.toUpperCase()}`],
+    });
+    return requirements;
   }
   const trunk = sinTrunkOf(talent.sinId);
-  if ((sin.learned[trunk.id] ?? 0) < 1) {
-    blockers.push(`${trunk.title} (tronc) doit être appris.`);
-  }
+  requirements.push(requires(trunk, 1, `${trunk.title} (tronc) doit être appris.`));
   if (talent.sinTier >= 3) {
-    const nodes = sinBranchNodesOf(talent.sinId, talent.branchId);
-    const previous = nodes.find((node) => node.sinTier === 2);
-    if (previous !== undefined && (sin.learned[previous.id] ?? 0) < 1) {
-      blockers.push(`${previous.title} doit être appris.`);
-    }
+    const previous = sinBranchNodesOf(talent.sinId, talent.branchId).find(node => node.sinTier === 2);
+    if (previous) requirements.push(requires(previous, 1, `${previous.title} doit être appris.`));
   }
-  return blockers;
+  return requirements;
 }
 
 export function sinTalentPurchaseBlockers(
@@ -239,10 +230,10 @@ export function sinTalentPurchaseBlockers(
   if (state.player.level < SIN_TIER_LEVEL[talent.sinTier]) {
     return [`Niveau You ${SIN_TIER_LEVEL[talent.sinTier]} requis.`];
   }
-  if (state.player.skillPoints < sinPgCost(talent, nextRank)) {
+  if (state.player.skillPoints < sinTalentPgCost(talent, nextRank)) {
     return ['PG insuffisants.'];
   }
-  return sinPrerequisiteBlockers(state, talent);
+  return sinTalentRequirements(state, talent).filter(requirement => !requirement.met).map(requirement => requirement.label);
 }
 
 /** Achat atomique d'un rang de talent de Péché : rien n'est consommé si une condition manque. */
@@ -254,7 +245,7 @@ export function learnSinTalent(state: GameState, talentId: string, rank?: number
   if (blockers.length > 0) throw new Error(blockers[0]);
   const learned = sin.learned[talentId] ?? 0;
   const nextRank = rank ?? learned + 1;
-  state.player.skillPoints -= sinPgCost(talent, nextRank);
+  state.player.skillPoints -= sinTalentPgCost(talent, nextRank);
   sin.learned[talentId] = nextRank;
 }
 

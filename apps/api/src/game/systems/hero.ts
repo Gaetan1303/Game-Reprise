@@ -35,37 +35,46 @@ export function talentFeatureReason(talent: SkillDef): string | null {
 }
 
 /** Prérequis de graphe : prérequis explicites, talent de tronc pour les branches, règle de couronnement. */
-export function talentRequirementReasons(
+export function talentRequirements(
   state: Pick<GameState, 'player'>,
   talent: SkillDef,
-): string[] {
+) {
   const rankOf = (talentId: string) => state.player.skills[talentId] ?? 0;
-  const reasons: string[] = [];
+  const requirements: Array<{ label: string; met: boolean; reason: string; talentId?: string }> = [];
   for (const requirement of talent.requires ?? []) {
-    if (rankOf(requirement.id) < requirement.rank) {
-      const needed = skillById(requirement.id);
-      reasons.push(`Requires ${needed?.title ?? requirement.id} at rank ${requirement.rank}.`);
-    }
+    const title = skillById(requirement.id)?.title ?? requirement.id;
+    requirements.push({
+      talentId: requirement.id,
+      label: `${title} · rang ${requirement.rank}`,
+      met: rankOf(requirement.id) >= requirement.rank,
+      reason: `Requires ${title} at rank ${requirement.rank}.`,
+    });
   }
   if (isBranchNode(talent)) {
-    const tree = GENERAL_TREES.find((entry) => entry.id === talent.tree)!;
-    if (!tree.trunk.some((id) => rankOf(id) >= 1)) {
-      reasons.push('Requires a trunk talent of this tree.');
-    }
+    const tree = GENERAL_TREES.find(entry => entry.id === talent.tree)!;
+    requirements.push({
+      label: 'Un talent du tronc', met: tree.trunk.some(id => rankOf(id) >= 1),
+      reason: 'Requires a trunk talent of this tree.',
+    });
   }
   if (talent.tier === 'crown') {
-    const tree = GENERAL_TREES.find((entry) => entry.id === talent.tree)!;
-    const tierVTalents = skills.filter(
-      (entry) => entry.tree === talent.tree && entry.tier === 'V',
+    const tree = GENERAL_TREES.find(entry => entry.id === talent.tree)!;
+    requirements.push(
+      {
+        label: 'Un talent de palier V', reason: 'Requires a tier V talent of this tree.',
+        met: skills.some(entry => entry.tree === talent.tree && entry.tier === 'V' && rankOf(entry.id) >= 1),
+      },
+      {
+        label: 'Deux ponts de cet arbre', reason: 'Requires two bridges of this tree.',
+        met: tree.bridges.filter(id => rankOf(id) >= 1).length >= 2,
+      },
     );
-    if (!tierVTalents.some((entry) => rankOf(entry.id) >= 1)) {
-      reasons.push('Requires a tier V talent of this tree.');
-    }
-    if (tree.bridges.filter((id) => rankOf(id) >= 1).length < 2) {
-      reasons.push('Requires two bridges of this tree.');
-    }
   }
-  return reasons;
+  return requirements;
+}
+
+export function talentRequirementReasons(state: Pick<GameState, 'player'>, talent: SkillDef): string[] {
+  return talentRequirements(state, talent).filter(requirement => !requirement.met).map(requirement => requirement.reason);
 }
 
 /** Raison d'indisponibilité complète : niveau, prérequis puis feature flag. */
@@ -159,8 +168,12 @@ export function spellRankFor(state: Pick<GameState, 'player'>, spellId: string):
   return Math.max(1, Math.min(MAX_SPELL_RANK, state.player.spellRanks[spellId] ?? 1));
 }
 
+export function spellRankBonusPercent(rank: number): number {
+  return (rank - 1) * SPELL_RANK_MAGNITUDE_BONUS_PERCENT;
+}
+
 export function spellMagnitudeBonusPercent(state: GameState, spellId: string): number {
-  const rankBonus = (spellRankFor(state, spellId) - 1) * SPELL_RANK_MAGNITUDE_BONUS_PERCENT;
+  const rankBonus = spellRankBonusPercent(spellRankFor(state, spellId));
   const arcaneBonus =
     Math.max(0, state.player.stats.magic - BASE_STAT_VALUE) *
     ARCANE_SPELL_MAGNITUDE_BONUS_PERCENT;

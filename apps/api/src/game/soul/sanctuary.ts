@@ -1,11 +1,10 @@
 import { acquireMutation, removeMutation, expireMutations } from './mutations.js';
-import { powerContext, slotLimits, fitsTrap } from '../../../../../packages/content/src/soulContexts.js';
 import type { GameState } from '../state/types.js';
-import { soulSignatures, soulPowers } from '../../../../../packages/content/src/soul.js';
+import { soulSignatures } from '../../../../../packages/content/src/soul.js';
 import { consumeDayMinutes } from '../city/state.js';
 import type { SoulState } from './architecture.js';
 import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city.js';
-import { rankCosts, trainablePowers } from './progression.js';
+import { soulLearning, soulPreparation } from './powerRules.js';
 import { capacity, architectureLoad, awaken, availablePowers, gainMastery, pathOf, activeHybrids, mutations, prepared } from './architecture.js';
 
 export const soulMinute = (state: GameState) => (state.day - 1) * 1440 + state.city.minuteOfDay;
@@ -150,30 +149,18 @@ export function soulCommand(state: GameState, payload: Readonly<Record<string, u
       soul.title = typeof id === 'string' ? id : null;
       return;
     case 'prepare': {
-      if (!availablePowers(soul).some(p => p.id === id) || typeof id !== 'string') throw new Error('Pouvoir indisponible.');
-      const trap = payload.context === 'trap' && powerContext(id)!=='trap';
-      if (trap && !fitsTrap(id)) throw new Error('Pouvoir incompatible avec les pièges.');
-      const list = trap ? soul.trapPrepared : soul.prepared;
-      const context = trap ? 'trap' : powerContext(id);
-      const index = list.indexOf(id);
-      if (index >= 0) list.splice(index,1);
-      else {
-        const used = trap ? list.length : list.filter(other=>powerContext(other)===context).length;
-        if (used>=slotLimits[context]) throw new Error('Les emplacements de ce contexte sont pleins.');
-        list.push(id);
-      }
+      if (typeof id !== 'string') throw new Error('Pouvoir indisponible.');
+      const { list, index, reason } = soulPreparation(state, id, payload.context);
+      if (reason) throw new Error(reason);
+      if (index >= 0) list.splice(index, 1);
+      else list.push(id);
       return;
     }
     case 'learn': {
-      const power = soulPowers.find(p => p.id === id && !p.id.startsWith('hybrid.'));
-      if (!power || power.rank==='I' || !trainablePowers.has(power.id)) throw new Error('Talent inconnu.');
-      const path = pathOf(power.id);
-      const cost = rankCosts[power.rank];
-      if (power.rank==='III' && (!soul.analyzed.some(id=>pathOf(id)===path) || !soul.learned.some(id=>pathOf(id)===path))) throw new Error('Analysez un fragment de cette voie et apprenez un talent intermédiaire.');
-      if (soul.learned.includes(power.id) || !soul.active.some(s => pathOf(s) === path) ||
-          (soul.mastery[path] ?? 0) < cost.mastery || (soul.specialization[path] ?? 0) < cost.ps || state.player.skillPoints < cost.pg) {
-        throw new Error('Voie active, maîtrise, PG ou PS insuffisants.');
-      }
+      const learning = soulLearning(state, id);
+      if (!learning) throw new Error('Talent inconnu.');
+      const { power, path, cost, reason, rankThreeBlocked } = learning;
+      if (reason) throw new Error(rankThreeBlocked ? reason : 'Voie active, maîtrise, PG ou PS insuffisants.');
       state.player.skillPoints-=cost.pg;
       soul.specialization[path]!-=cost.ps;
       soul.learned.push(power.id);

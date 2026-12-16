@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { resolveImage, resolveMedia } from './imageResolver.js';
 
 describe('room media resolver', () => {
-  it('preserves the PNG file served by an occupied room', () => {
-    const dancer = '/images/classes/dancer/calm/0_00001_.png';
-    expect(resolveMedia(dancer)).toEqual({ kind: 'image', url: dancer });
+  it('resolves old class portrait references to their WebP counterpart', () => {
+    const portrait = '/images/classes/dancer/0/calm/0_00001_';
+    expect(resolveMedia(`${portrait}.png`)).toEqual({ kind: 'image', url: `${portrait}.webp` });
   });
 
   it('resolves converted room and icon images', () => {

@@ -340,8 +340,9 @@ describe('game state and room actions', () => {
     state.activeRaid!.raid.raider.resistances.lust = 0;
 
     state.activeRaid!.raiderProfileId = 'knight';
+    state.activeRaid!.raid.raider.image = '/images/classes/knight/0/calm/0_00001_.webp';
     expect(applyGlobalAction(state, 'cast-spell', { spellId: 'spank' })).toMatchObject({
-      actionScene: { image: '/images/classes/knight/0/acts/spank/scene_00001_.png' },
+      actionScene: { image: '/images/classes/knight/0/acts/spank/scene_00001_.webp' },
       spellResult: { manaStolen: 1, lustGained: 18 },
     });
 
@@ -404,14 +405,14 @@ describe('game state and room actions', () => {
     for (const [ratio, stage] of [[0, 'calm'], [0.5, 'horny'], [0.75, 'edging'], [1, 'broken']] as const) {
       active.raid.raider.lust = ratio * active.raid.raider.maxLust;
       expect(dungeonDto(state).raid?.currentRaider).toMatchObject({
-        lustStage: stage, image: '/images/classes/sorceress/0/' + stage + '/0_00001_.png',
+        lustStage: stage, image: '/images/classes/sorceress/0/' + stage + '/0_00001_.webp',
       });
     }
     active.raid.raider.lust = 0;
     active.raid.raider.hp = 0;
     applyGlobalAction(state, 'advance-raid');
     expect(applyGlobalAction(state, 'resolve-capture', { choice: 'kiss' })).toMatchObject({
-      actionScene: { image: '/images/classes/sorceress/0/acts/kiss/scene_00001_.png' },
+      actionScene: { image: '/images/classes/sorceress/0/acts/kiss/scene_00001_.webp' },
     });
   });
 
@@ -534,7 +535,7 @@ describe('game state and room actions', () => {
       action: { enabled: true },
     });
     expect(townLocationDto(state).offers?.find((offer) => offer.id === 'jolt'))
-      .toMatchObject({ image: '/images/spells/jolt/pic.webp' });
+      .toMatchObject({ image: '/images/spells/jolt.webp' });
     applyGlobalAction(state, spellOffer.action.id, spellOffer.action.payload);
     expect(state.knownSpellIds.has('siren-call')).toBe(true);
 
@@ -552,7 +553,7 @@ describe('game state and room actions', () => {
       action: { enabled: true },
     });
     expect(amenityDetailDto(state).spellbook?.find((entry) => entry.id === 'hypnosis'))
-      .toMatchObject({ image: '/images/spells/hypnosis/pic.webp', known: false });
+      .toMatchObject({ image: '/images/spells/hypnosis.webp', known: false });
     applyGlobalAction(state, spell.action.id, spell.action.payload);
 
     expect(amenityDetailDto(state).spellbook?.find((entry) => entry.id === 'siren-call'))
@@ -694,7 +695,7 @@ describe('character management', () => {
       experienceToNextLevel: 100,
       statPoints: 10,
       skillPoints: 0,
-      portrait: { id: null, url: null },
+      portrait: { id: null, url: '/images/descendant/heritage/blood.webp' },
     });
     expect(hero.stats.map((stat) => stat.id)).toEqual([
       'strength', 'magic', 'espionage', 'craft', 'diplomacy', 'command',

@@ -28,17 +28,6 @@ const ORIGIN_PROFILES = {
   void: { focus: 'Le vide qui annule : dissipation, pactes et concepts fondamentaux — la voie la plus lourde.' },
 };
 
-const PATH_IMAGES = {
-  blood: '/images/icons/mark_of_lust_icon.webp',
-  beasts: '/images/icons/creature_icon.webp',
-  souls: '/images/icons/witch_icon.webp',
-  mind: '/images/icons/trance_icon.webp',
-  laws: '/images/icons/spell_icon.webp',
-  shadows: '/images/icons/thief_icon.webp',
-  surface: '/images/icons/alchemist_icon.webp',
-  void: '/images/misc/unknown.webp',
-};
-
 const SIN_IMAGES = {
   lust: '/images/icons/lust_icon.webp',
   gluttony: '/images/icons/grow_icon.webp',
@@ -229,12 +218,12 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       section.append(createElement(
         'p',
         'setup-instructions',
-        'Choisissez votre nom, votre portrait et votre apparence. La classe et le Premier Éveil sont deux slides distinctes avant la préparation du donjon.',
+        'Choisissez votre nom et votre apparence. Votre classe déterminera le portrait du héros.',
       ));
       const identity = createElement('section', 'hero-setup-card');
       identity.append(
         createElement('h3', undefined, 'Votre identité'),
-        createElement('p', 'field-help', 'Vous êtes l’héritier de la Maison des Marches et un Architecte d’Âme. Le nom et le portrait n’accordent aucun bonus : ils définissent la personne que le monde rencontrera.'),
+        createElement('p', 'field-help', 'Vous êtes l’héritier de la Maison des Marches et un Architecte d’Âme.'),
       );
       const nameLabel = createElement('label', 'field-label', 'Nom');
       const nameInput = createElement('input', 'text-input');
@@ -265,29 +254,6 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       scarInput.checked = true;
       scar.append(scarInput, createElement('span', undefined, ' Montrer la Cicatrice de Sang'));
       identity.append(scar);
-      const portraitLabel = createElement('label', 'field-label', 'Portrait');
-      const portraitSelect = createElement('select', 'text-input');
-      portraitSelect.id = 'hero-portrait';
-      const portraitGrid = createElement('div', 'portrait-grid');
-      for (const portrait of hero.portraits ?? []) {
-        const option = new globalThis.Option(portrait.title, portrait.id);
-        option.selected = portrait.selected;
-        portraitSelect.append(option);
-        const card = createElement('button', `portrait-option${portrait.selected ? ' is-selected' : ''}`);
-        card.type = 'button';
-        const image = createElement('img');
-        image.src = portrait.url;
-        image.alt = portrait.title;
-        card.append(image, createElement('span', undefined, portrait.title));
-        card.addEventListener('click', () => {
-          portraitSelect.value = portrait.id;
-          for (const sibling of portraitGrid.children) sibling.classList.remove('is-selected');
-          card.classList.add('is-selected');
-        });
-        portraitGrid.append(card);
-      }
-      portraitLabel.append(portraitSelect);
-      identity.append(portraitLabel, portraitGrid);
       const next = createElement('button', 'primary-button', 'Suivant : choisir votre origine');
       next.type = 'button';
       next.addEventListener('click', () => onOnboardingAction?.('commit-character'));
@@ -315,7 +281,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         detail.replaceChildren();
         const header = createElement('header', 'origin-detail-header');
         const classImage = createElement('img', 'rpg-class-image');
-        classImage.src = PATH_IMAGES[path.id] ?? '/images/misc/unknown.webp';
+        classImage.src = path.artwork ?? '/images/misc/unknown.webp';
         classImage.alt = path.title;
         classImage.loading = 'lazy';
         header.append(classImage);
@@ -381,8 +347,8 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         card.dataset.originId = path.id;
         const axis = ORIGIN_AXIS_LABELS[axisByPathId[path.id]] ?? 'Voie fondamentale';
         const classImage = createElement('img', 'origin-card-image');
-        classImage.src = PATH_IMAGES[path.id] ?? '/images/misc/unknown.webp';
-        classImage.alt = path.title;
+        classImage.src = path.icon ?? '/images/misc/unknown.webp';
+        classImage.alt = '';
         classImage.loading = 'lazy';
         card.append(
           classImage,

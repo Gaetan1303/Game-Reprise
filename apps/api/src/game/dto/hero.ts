@@ -14,6 +14,7 @@ import {
   TREE_LABELS,
   branchLabelOf,
   rankCostOf,
+  heroClassArtwork,
   portraitById,
   skills,
   equipment,
@@ -33,6 +34,7 @@ import {
   shadowStrikeDamage,
 } from '../systems/hero.js';
 import { makeDungeonAction } from './actions.js';
+import { heroProgressionDto } from './heroProgression.js';
 import {
   MAX_EQUIPPED_SKILLS,
   MAX_PREPARED_SPELLS,
@@ -56,7 +58,7 @@ function heroSkillDto(state: Pick<GameState, 'player'>, skill: SkillDef): HeroSk
     actions.push(
       makeDungeonAction(
         'unlock-skill',
-        `Unlock · ${nextCost} Skill Point${nextCost > 1 ? 's' : ''}`,
+        `Apprendre · ${nextCost} PG`,
         lockReason === '' && canAfford,
         lockReason !== ''
           ? lockReason
@@ -69,7 +71,7 @@ function heroSkillDto(state: Pick<GameState, 'player'>, skill: SkillDef): HeroSk
     actions.push(
       makeDungeonAction(
         'upgrade-skill',
-        `Improve to Rank ${rank + 1} · ${nextCost} Skill Point${nextCost > 1 ? 's' : ''}`,
+        `Améliorer au rang ${rank + 1} · ${nextCost} PG`,
         upgradeReason === null && canAfford,
         upgradeReason ??
           `Requires ${nextCost} Skill Point${nextCost > 1 ? 's' : ''}.`,
@@ -152,13 +154,16 @@ export function heroDto(state: GameState) {
   const soul = state.player.soul;
   const detailed = state.activeRaid === null;
   const primary = soulPaths.find(path => soul.active.some(id => pathOf(id) === path.id));
+  const hybrid = soul.title ? activeHybrids(soul).find(entry => entry.id === soul.title) : undefined;
+  const portraitClass = hybrid?.id ?? primary?.id ?? state.player.originId;
   const selectedPortrait =
     state.player.portraitId !== null ? portraitById(state.player.portraitId) : undefined;
+  const general = skills.map(skill => heroSkillDto(state, skill));
   return {
     name: state.player.name,
     originId: state.player.originId,
     classId: primary?.id ?? 'architect',
-    classTitle: (soul.title ? activeHybrids(soul).find(h=>h.id === soul.title)?.title : primary?.title) ?? "Architecte d’Âme",
+    classTitle: (hybrid?.title ?? primary?.title) ?? "Architecte d’Âme",
     passiveTitle: 'Cicatrice de Sang',
     passiveDescription: primary?.branches ?? 'Premier Éveil en attente.',
     soul: { origin: soul.origin, active: [...soul.active], assimilated: [...soul.assimilated], mastery: {...soul.mastery},
@@ -173,7 +178,7 @@ export function heroDto(state: GameState) {
       irreversible: soul.mutations.map(id=>soul.knownMutations.includes(id) && mutations.some(m=>m.id===id && m.permanent)),
       mutations: soul.mutations.map(id=>soul.knownMutations.includes(id)?mutations.find(m=>m.id===id)?.title:'Altération inconnue'),
       hybrids: activeHybrids(soul), hybridsSeen: [...soul.hybridsSeen], title:soul.title, operation: soul.operation && {kind:soul.operation.kind,signature: soul.operation.signature, due: soul.operation.due}, capacity: capacity(state.player.level), load: architectureLoad(soul.active, soul.instanceMastery),
-      rankCosts, trainable: detailed ? [...trainablePowers] : [], paths: detailed ? soulPaths : [], signatures: detailed ? soulSignatures : [], powers: detailed ? soulPowers.filter(p=>(p.rank==='I' || trainablePowers.has(p.id) || p.id.startsWith('hybrid.')) && (!p.id.startsWith('hybrid.') || activeHybrids(soul).some(h=>h.power===p.id))) : [], available: availablePowers(soul).map(p => p.id),
+      rankCosts, trainable: detailed ? [...trainablePowers] : [], paths: detailed ? soulPaths.map(path => ({ ...path, icon: `/images/icons/paths/${path.id}.webp`, artwork: heroClassArtwork(path.id) })) : [], signatures: detailed ? soulSignatures : [], powers: detailed ? soulPowers.filter(p=>(p.rank==='I' || trainablePowers.has(p.id) || p.id.startsWith('hybrid.')) && (!p.id.startsWith('hybrid.') || activeHybrids(soul).some(h=>h.power===p.id))) : [], available: availablePowers(soul).map(p => p.id),
       sanctuary: !!state.storyFlags.PROLOGUE_DONE && state.surface.position === 'helliyard', minute: state.city.minuteOfDay },
     sin: sinDto(state),
     classes: soulPaths.map(p => ({id: p.id, title: p.title, passiveTitle: p.branches, passiveDescription: p.origin})),
@@ -216,7 +221,8 @@ export function heroDto(state: GameState) {
       { id: 'materials-capacity', label: 'Bonus capacité matériaux', value: heroMaterialsCapacityPercent(state), base: 0, formula: 'Somme des talents équipés', sources: ['talents équipés'] },
     ],
     affinities: AFFINITY_IDS.map((id) => ({ id, value: state.player.affinities[id] })),
-    skills: skills.map((skill) => heroSkillDto(state, skill)),
+    skills: general,
+    ...(detailed && state.activeView === 'hero' ? { progression: heroProgressionDto(state, general) } : {}),
     equipment: equipment.map((item) => {
       const equipped = item.id === state.player.equippedEquipmentId;
       return {
@@ -237,7 +243,7 @@ export function heroDto(state: GameState) {
     }),
     portrait: {
       id: state.player.portraitId,
-      url: state.player.customPortraitUrl ?? selectedPortrait?.url ?? null,
+      url: state.player.customPortraitUrl ?? selectedPortrait?.url ?? (portraitClass ? heroClassArtwork(portraitClass) : null),
     },
     portraits: portraits.map((portrait) => ({
       id: portrait.id,

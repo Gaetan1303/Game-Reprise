@@ -64,7 +64,7 @@ export const CITY_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<Cit
     title: 'Une patrouille Taimanin de passage',
     text: 'Quelques combattantes Taimanin traversent le Bas Quartier. Leurs visages et leurs noms changent selon les patrouilles ; elles ne forment pas un dossier de personnage unique.',
     weight: 8,
-    portrait: '/pnj-assets/Taimanin/Random0/calm/0_00001_.png',
+    portrait: '/pnj-assets/Taimanin/Random0/calm/0_00001_.webp',
     districts: ['city-streets', 'market'],
     unique: false,
     choices: [

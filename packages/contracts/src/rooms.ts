@@ -1,6 +1,7 @@
 export type CombatStyle = 'physical' | 'lust' | 'arcane' | 'control';
 
 import type { DungeonAction, NarrativeStepDto } from './actions.js';
+import type { HeroProgressionDto } from './hero-progression.js';
 import type { CharacterSheetDto, SlaveDto } from './characters.js';
 
 export * from './actions.js';
@@ -245,6 +246,7 @@ export interface DungeonSummaryDto {
     derivedStats: HeroDerivedStatDto[];
     affinities: Array<{ id: 'ESP' | 'ESE' | 'TRA'; value: number }>;
     skills: HeroSkillDto[];
+    progression?: HeroProgressionDto;
     equipment: HeroEquipmentDto[];
     portrait: {
       id: string | null;

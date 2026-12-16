@@ -11,23 +11,23 @@ const scenes = new Map<string, { tag: string; url: string }[]>();
 const acts = new Map<string, { act: string; url: string }[]>();
 
 const fallbackPortraits: Readonly<Record<string, string>> = {
-  seraphine: '/images/classes/priestess/0/calm/0_00001_.png',
-  kaede: '/images/classes/knight/0/calm/0_00001_.png',
-  olga: '/images/classes/witch/Nouveau dossier/calm/0_00001_.png',
-  ino: '/images/classes/thief/0/calm/0_00001_.png',
-  olivier: '/images/classes/knight/0/calm/0_00001_.png',
-  pretresse: '/images/classes/priestess/0/calm/0_00001_.png',
-  receptionist: '/images/classes/priestess/0/calm/0_00001_.png',
-  taverniere: '/images/classes/dancer/0/calm/0_00001_.png',
-  tsunade: '/images/classes/alchemist/0/calm/0_00001_.png',
-  villageoise: '/images/classes/hunter/0/calm/0_00001_.png',
-  liane: '/images/classes/priestess/0/calm/0_00001_.png',
-  neela: '/images/classes/thief/0/calm/0_00001_.png',
-  selyne: '/images/classes/dancer/0/calm/0_00001_.png',
-  ysolt: '/images/classes/warrior/0/calm/0_00001_.png',
-  kael: '/images/classes/warrior/0/calm/0_00001_.png',
-  vaelen: '/images/classes/knight/0/calm/0_00001_.png',
-  miri: '/images/classes/alchemist/0/calm/0_00001_.png',
+  seraphine: '/images/classes/priestess/0/calm/0_00001_.webp',
+  kaede: '/images/classes/knight/0/calm/0_00001_.webp',
+  olga: '/images/classes/witch/Nouveau dossier/calm/0_00001_.webp',
+  ino: '/images/classes/thief/0/calm/0_00001_.webp',
+  olivier: '/images/classes/knight/0/calm/0_00001_.webp',
+  pretresse: '/images/classes/priestess/0/calm/0_00001_.webp',
+  receptionist: '/images/classes/priestess/0/calm/0_00001_.webp',
+  taverniere: '/images/classes/dancer/0/calm/0_00001_.webp',
+  tsunade: '/images/classes/alchemist/0/calm/0_00001_.webp',
+  villageoise: '/images/classes/hunter/0/calm/0_00001_.webp',
+  liane: '/images/classes/priestess/0/calm/0_00001_.webp',
+  neela: '/images/classes/thief/0/calm/0_00001_.webp',
+  selyne: '/images/classes/dancer/0/calm/0_00001_.webp',
+  ysolt: '/images/classes/warrior/0/calm/0_00001_.webp',
+  kael: '/images/classes/warrior/0/calm/0_00001_.webp',
+  vaelen: '/images/classes/knight/0/calm/0_00001_.webp',
+  miri: '/images/classes/alchemist/0/calm/0_00001_.webp',
 };
 
 /** Classe dont les visuels servent de repli quand le dossier personnel du PNJ est absent. */
@@ -52,8 +52,8 @@ const fallbackClassByNpcId: Readonly<Record<string, string>> = {
 };
 
 const fallbackActs: Readonly<Record<string, readonly { act: string; url: string }[]>> = {
-  villageoise: [{ act: 'oral', url: '/images/classes/hunter/0/calm/0_00001_.png' }],
-  receptionist: [{ act: 'oral', url: '/images/classes/priestess/0/calm/0_00001_.png' }],
+  villageoise: [{ act: 'oral', url: '/images/classes/hunter/0/calm/0_00001_.webp' }],
+  receptionist: [{ act: 'oral', url: '/images/classes/priestess/0/calm/0_00001_.webp' }],
 };
 
 const ACT_TAGS: Readonly<Record<string, string>> = {
@@ -180,7 +180,8 @@ export function npcScenesByTags(npcId: string, tags: readonly string[]) {
 
 export function readNpcAsset(folder: string, section: string, filename: string) {
   if (!['calm', 'horny', 'edging', 'broken', 'acts'].includes(section)) return null;
-  return files.get(`${folder}/${section}/${filename}`) ?? null;
+  const key = `${folder}/${section}/${filename}`;
+  return files.get(key) ?? files.get(key.replace(/\.png$/i, '.webp')) ?? null;
 }
 
 export function npcAssetContentType(filename: string) {

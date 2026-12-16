@@ -1,0 +1,283 @@
+.hero-page .profile-sections,
+.hero-page .raider-tab-panel,
+.hero-progression-view,
+.progression-results {
+  min-width: 0;
+}
+
+.hero-progression-view {
+  --grimoire-gold: #e2c28b;
+  --grimoire-text: #f0e5d6;
+  --grimoire-muted: #c1b2c2;
+  --grimoire-border: #6f574a;
+  color: var(--grimoire-text);
+  display: grid;
+  gap: 14px;
+}
+
+.progression-heading {
+  background: linear-gradient(110deg, #32242f, #1d1824);
+  border: 1px solid var(--grimoire-border);
+  border-left: 3px solid var(--grimoire-gold);
+  padding: 14px 18px;
+}
+
+.progression-heading h2,
+.progression-detail h3 {
+  color: var(--grimoire-gold);
+  font: 1.65rem Georgia, serif;
+  margin: 0;
+}
+
+.progression-heading p,
+.progression-path-summary {
+  color: var(--grimoire-muted);
+  font-size: .86rem;
+  margin: 4px 0 0;
+}
+
+.progression-families,
+.progression-toolbar,
+.progression-group-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.progression-family,
+.progression-card {
+  background: #251d2b;
+  border: 1px solid var(--grimoire-border);
+  color: var(--grimoire-text);
+  cursor: pointer;
+}
+
+.progression-family {
+  align-items: center;
+  display: inline-flex;
+  flex: 1 1 auto;
+  gap: 8px;
+  justify-content: center;
+  min-height: 42px;
+  padding: 7px 10px;
+}
+
+.progression-family > :first-child {
+  color: var(--grimoire-gold);
+  font-size: 1.2rem;
+}
+
+.progression-family-icon {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+
+.progression-family:hover,
+.progression-family[aria-pressed="true"],
+.progression-card:hover,
+.progression-card[aria-pressed="true"] {
+  background: #37293b;
+  border-color: var(--grimoire-gold);
+}
+
+.progression-family[aria-pressed="true"],
+.progression-card[aria-pressed="true"] {
+  box-shadow: inset 0 -2px var(--grimoire-gold);
+}
+
+.hero-progression-view :focus-visible {
+  outline: 2px solid #fff0c8;
+  outline-offset: 3px;
+  z-index: 1;
+}
+
+.progression-field {
+  color: var(--grimoire-muted);
+  display: grid;
+  flex: 1 1 125px;
+  font-size: .8rem;
+  gap: 4px;
+  min-width: 0;
+}
+
+.progression-group-filters {
+  flex: 1 1 210px;
+}
+
+.progression-input {
+  background: #18131e;
+  border: 1px solid var(--grimoire-border);
+  color: var(--grimoire-text);
+  font: inherit;
+  min-height: 38px;
+  min-width: 0;
+  padding: 6px 8px;
+}
+
+.progression-layout {
+  align-items: start;
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1.65fr) minmax(215px, 1fr);
+}
+
+.progression-cards {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
+}
+
+.progression-card {
+  align-items: start;
+  border-radius: 4px;
+  display: grid;
+  gap: 7px;
+  grid-template-columns: 28px minmax(0, 1fr);
+  min-height: 83px;
+  min-width: 0;
+  padding: 8px;
+  text-align: left;
+}
+
+.progression-card[data-state="owned"] {
+  border-inline-start: 3px solid #aeb687;
+}
+
+.progression-card[data-state="available"] {
+  border-inline-start: 3px solid var(--grimoire-gold);
+}
+
+.progression-card-copy {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+}
+
+.progression-card-copy strong {
+  font: 1rem Georgia, serif;
+}
+
+.progression-icon {
+  color: var(--grimoire-gold);
+  font-size: 1.2rem;
+  height: 28px;
+  object-fit: cover;
+  text-align: center;
+  width: 28px;
+}
+
+.progression-meta {
+  color: var(--grimoire-muted);
+  font-size: .75rem;
+}
+
+.progression-state,
+.progression-cost {
+  color: var(--grimoire-gold);
+  font-size: .83rem;
+}
+
+.progression-detail {
+  background: #1c1722;
+  border: 1px solid var(--grimoire-border);
+  border-top: 2px solid var(--grimoire-gold);
+  font-size: .88rem;
+  line-height: 1.45;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 14px;
+}
+
+.progression-detail h4 {
+  color: var(--grimoire-gold);
+  margin: 12px 0 5px;
+}
+
+.progression-detail ul {
+  margin: 0;
+  padding-inline-start: 19px;
+}
+
+.progression-detail li + li {
+  margin-top: 5px;
+}
+
+.progression-notice {
+  background: #392330;
+  border-inline-start: 2px solid #d5a394;
+  color: #ffe0d0;
+  padding: 6px 9px;
+}
+
+.progression-link {
+  background: transparent;
+  border: 0;
+  color: var(--grimoire-gold);
+  cursor: pointer;
+  display: block;
+  padding: 0;
+  text-decoration: underline;
+}
+
+.progression-actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.progression-actions .action-button {
+  white-space: normal;
+  width: 100%;
+}
+
+.talent-viewport {
+  background: radial-gradient(ellipse at 30% 15%, #302435, #1b1621 68%);
+  border: 1px solid var(--grimoire-border);
+  max-height: 66vh;
+  overflow: auto;
+}
+
+.talent-graph {
+  position: relative;
+}
+
+.talent-graph svg {
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  width: 100%;
+}
+
+.talent-graph path {
+  fill: none;
+  stroke: #b7a3bc;
+  stroke-dasharray: 4 3;
+  stroke-width: 2;
+}
+
+.talent-graph path.is-met {
+  stroke: var(--grimoire-gold);
+  stroke-dasharray: none;
+}
+
+.talent-node {
+  position: absolute;
+}
+
+@media (max-width: 1100px) {
+  .progression-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .progression-cards,
+  .talent-viewport {
+    max-height: 45vh;
+    overflow: auto;
+  }
+
+  .progression-cards {
+    padding: 5px;
+  }
+}

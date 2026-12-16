@@ -31,6 +31,7 @@ export type DungeonActionId =
   | 'battle-command'
   | 'sin-lust-act'
   | 'sin-learn'
+  | 'soul-action'
   | 'sin-pardon'
   | 'sin-full-pardon'
   | 'sin-nap'

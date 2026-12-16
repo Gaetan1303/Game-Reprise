@@ -1,4 +1,4 @@
-const API_BASE = 'http://127.0.0.1:3001';
+const API_BASE = globalThis.location?.port === '3001' ? '' : 'http://127.0.0.1:3001';
 
 export const DUNGEON_ID = 'demo';
 
@@ -178,6 +178,9 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'city-conquer': (action) => postDungeonAction(action),
     'city-govern': (action) => postDungeonAction(action),
     'sin-learn': (action) => postDungeonAction(action),
+    'soul-action': (action) => postDungeonAction({
+      ...action, payload: { ...action.payload, commandId: globalThis.crypto.randomUUID() },
+    }),
     'sin-pardon': (action) => postDungeonAction(action),
     'sin-full-pardon': (action) => postDungeonAction(action),
     'sin-nap': (action) => postDungeonAction(action),

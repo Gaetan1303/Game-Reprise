@@ -1,4 +1,40 @@
-# Game-Reprise
+# Game-Reprise · Royaume Déchu
+
+## Installer et lancer le jeu
+
+Prérequis de la version locale
+
+- Node.js 24
+- pnpm 12.25.1 pour installer les dépendances
+- Un navigateur récent
+
+### Depuis le dépôt
+
+Ouvrez un terminal à la racine du dépôt.
+
+```sh
+pnpm install --frozen-lockfile
+node apps/api/src/server.mjs --play
+```
+
+La commande compile le jeu et démarre le serveur. Ouvrez <http://127.0.0.1:3001/> et laissez le terminal ouvert pendant la partie. Sous Windows, ajoutez `--open` à la commande pour ouvrir le navigateur automatiquement.
+
+### Depuis un artefact
+
+Extrayez l’intégralité de l’artefact `game-reprise`. Sous Windows, lancez `Jouer.cmd` à la racine du dossier extrait. Le lanceur installe les dépendances de production si nécessaire et ouvre le jeu dans le navigateur.
+
+Pour un lancement manuel depuis le dossier extrait ou depuis `build/`, utilisez ces commandes.
+
+```sh
+pnpm install --prod --frozen-lockfile
+node apps/api/src/server.mjs --play
+```
+
+Ouvrez ensuite <http://127.0.0.1:3001/>. Si vous avez ouvert `apps/web/index.html` depuis l’Explorateur, revenez à ces étapes pour démarrer le serveur.
+
+### Première partie
+
+Cliquez sur **Commencer l’aventure**, choisissez votre nom, votre classe et votre signature du Premier Éveil, puis installez un piège et une créature dans deux salles distinctes. À l’issue du prologue, la fiche **Héros** donne accès aux onglets **Skills** et **Talents**. Sauvegardez entre deux raids depuis **Sauvegarder / Charger**.
 
 ## Fonctionnalités actuelles
 
@@ -12,58 +48,40 @@
 - Sorts de combat, captures, rapports et journal des raids.
 - Sorts de LUST qui volent le mana des raiders, avec animation visuelle et effet sonore pour Spank.
 - Progression du héros : huit voies d’Éveil, signatures combinables, grimoire et équipement.
-- Portraits prédéfinis ou import d'une image PNG, JPEG ou WebP de 750 Ko maximum.
+- Portrait automatique de classe ou import d’une image PNG, JPEG ou WebP de 750 Ko maximum.
 - Sauvegarde et restauration locales entre deux raids.
 
-## Prérequis
+## Sauvegardes et accès sur l’ancien port
 
-- Node.js 24
-- pnpm 12.25.1
-- Python 3 pour servir l'interface web statique en développement
+L’API conserve la partie en mémoire pendant son exécution. Le menu **Sauvegarder / Charger** permet de la retrouver après un redémarrage. Le navigateur conserve les sauvegardes par adresse.
 
-## Installation
-
-Depuis la racine du dépôt :
-
-```sh
-pnpm install --frozen-lockfile
-```
-
-## Lancer le jeu
-
-Dans un premier terminal, démarrez l'API avec `tsx` pour résoudre les imports TypeScript du projet :
+Pour retrouver une sauvegarde créée sur `127.0.0.1:8000`, démarrez la configuration de développement dans deux terminaux ouverts à la racine du dépôt.
 
 ```sh
 pnpm dlx tsx apps/api/src/server.mjs
 ```
 
-L'API écoute sur `http://127.0.0.1:3001`. L'état de santé est disponible via `GET /health`.
-
-Dans un second terminal, servez l'interface depuis la racine du dépôt :
-
 ```sh
-python -m http.server 8000
+node apps/web/serve.mjs
 ```
 
-Ouvrez ensuite <http://127.0.0.1:8000/apps/web/>.
+Ouvrez alors <http://127.0.0.1:8000/> dans le navigateur utilisé pour enregistrer cette partie. Le premier terminal sert l’API du jeu sur le port 3001. Arrêtez une instance déjà lancée sur ce port avant de démarrer cette configuration.
 
-L'interface charge ses données depuis `http://127.0.0.1:3001` : les deux serveurs doivent rester actifs pendant le jeu.
-
-## Sauvegarde
-
-La page **Save / Load** permet d'enregistrer la partie dans le `localStorage` du navigateur ou de la restaurer depuis celui-ci. Les sauvegardes sont disponibles uniquement entre deux raids.
-
-Redémarrer l'API réinitialise son état interne, mais une sauvegarde enregistrée dans le navigateur peut être restaurée après un nouveau démarrage.
-
-## Vérifications
-
-Les mêmes vérifications que la CI peuvent être exécutées localement :
+## Vérifications et build
 
 ```sh
 pnpm run typecheck
 pnpm run lint
 pnpm test
+pnpm run build
+pnpm --dir build install --prod --frozen-lockfile
+pnpm exec playwright install chromium
+pnpm test:e2e
 ```
+
+Le build regroupe dans `build/` le serveur compilé, l’interface, les médias du jeu et le lanceur Windows. Les images de jeu et les visuels des PNJ sont livrés en WebP. Les sauvegardes contenant un ancien chemin PNG continuent de charger le WebP correspondant. Les portraits téléversés restent dans les données locales. Playwright démarre un serveur isolé sur le port 3001. Libérez le port avant la recette. Les captures sont écrites dans `test-results/`.
+
+Le [workflow CI](.github/workflows/ci.yml) installe le lockfile, vérifie le code, construit et teste la distribution, puis téléverse le dossier jouable.
 
 ## Structure du dépôt
 

@@ -57,7 +57,6 @@ const ACTION_LABELS_FR = {
   'train-slave-stat': 'Entraîner',
   'train-slave-skill': 'Entraîner la compétence',
   'purchase-spell': 'Acheter le sort',
-  'upgrade-spell': 'Améliorer le sort',
   'equip-skill': 'Équiper',
   'unequip-skill': 'Déséquiper',
   'equip-equipment': 'Équiper',
@@ -179,6 +178,12 @@ export function createActionControls({
         actionPending = false;
         return;
       }
+      const progressionControl = wrapper.closest('.progression-detail') !== null;
+      const restoreProgressionFocus = () => {
+        if (progressionControl && !wrapper.isConnected) {
+          globalThis.document.querySelector('.raider-tab-panel:not([hidden]) .progression-detail h3')?.focus({ preventScroll: true });
+        }
+      };
       const isSpank = action.id === 'cast-spell' && action.payload?.spellId === 'spank';
       const spankAudio = isSpank ? startSpankAudio() : null;
       button.disabled = true;
@@ -230,6 +235,9 @@ export function createActionControls({
           showToast('Ouverture de la chambre…');
         } else if (action.id === 'build-amenity') {
           showToast('Aménagement construit.');
+        } else if (['unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill', 'sin-learn', 'upgrade-spell'].includes(action.id) ||
+          action.id === 'soul-action' && ['learn', 'prepare'].includes(action.payload?.mode)) {
+          showToast('Progression enregistrée.');
         }
         if (
           action.id === 'open-room' &&
@@ -245,12 +253,16 @@ export function createActionControls({
           showRoomDialog(result.room);
         }
         await refresh();
+        restoreProgressionFocus();
       } catch (error) {
         if (spankAudio !== null) {
           void spankAudio.close();
         }
         showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
-        try { await refresh(); } catch { /* The previous view remains available for retry. */ }
+        try {
+          await refresh();
+          restoreProgressionFocus();
+        } catch { /* The previous view remains available for retry. */ }
       } finally {
         actionPending = false;
         button.disabled = !action.enabled;

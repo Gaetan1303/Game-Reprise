@@ -39,7 +39,7 @@ function visibleNpcs(state: GameState) {
               ? npcScenesByTags(npc.npcId, ['hypno']).map(({ tag, url }) => ({ act: tag, image: url }))
               : npcActScenes(npc.npcId).map(({ act, url }) => ({ act, image: url }));
         const profileImage = npcPortrait(npc.npcId) ?? (npc.npcId === 'pretresse'
-          ? stagePortrait('priestess', 'calm', '/images/classes/priestess/0/calm/0_00001_.png')
+          ? stagePortrait('priestess', 'calm', '/images/classes/priestess/0/calm/0_00001_.webp')
           : null);
         return ({ ...npc, actions: accessReason ? [] : npc.actions.filter((action) => action.enabled),
         ...(profileImage ? { profileImage } : {}),

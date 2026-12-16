@@ -10,6 +10,10 @@ export const portraits: readonly PortraitDef[] = [
   { id: 'tactician', title: 'Tactician', url: '/images/icons/warrior_icon.webp' },
 ];
 
+export function heroClassArtwork(id: string): string {
+  return `/images/descendant/heritage/${id}.webp`;
+}
+
 export function portraitById(id: string): PortraitDef | undefined {
   return portraits.find((portrait) => portrait.id === id);
 }

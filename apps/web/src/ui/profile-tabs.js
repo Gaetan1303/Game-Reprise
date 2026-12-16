@@ -11,15 +11,17 @@ export function renderProfileTabs(label, sections, selection) {
   const prefix = `sheet-${++nextTabList}`;
   function select(index) {
     selection.index = index;
+    selection.section = sections[index]?.[2];
     [...nav.children].forEach((tab, i) => {
       tab.setAttribute('aria-selected', String(i === index));
       tab.tabIndex = i === index ? 0 : -1;
       panels.children[i].hidden = i !== index;
     });
   }
-  sections.forEach(([title, content], index) => {
+  sections.forEach(([title, content, key], index) => {
     const tab = createElement('button', 'raider-tab', title);
     tab.type = 'button';
+    if (key) tab.dataset.section = key;
     tab.id = `${prefix}-tab-${index}`;
     const panel = createElement('section', 'raider-tab-panel');
     panel.id = `${prefix}-panel-${index}`;
@@ -41,7 +43,9 @@ export function renderProfileTabs(label, sections, selection) {
     nav.append(tab);
     panels.append(panel);
   });
-  select(selection.index ?? 0);
+  const current = selection.section === undefined ? selection.index ?? 0 :
+    sections.findIndex(section => section[2] === selection.section);
+  select(current >= 0 && current < sections.length ? current : 0);
   container.append(nav, panels);
   return container;
 }

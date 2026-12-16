@@ -32,6 +32,17 @@
       <div id="room-detail"></div>
       <button id="close-room-dialog" class="action-button" type="button">Fermer</button>
     </dialog>
-    <script type="module" src="./src/main.js?v=jrpg-2"></script>
+    <script type="module">
+      if (location.protocol === 'file:') {
+        document.querySelector('.topbar').hidden = true;
+        const screen = document.querySelector('#screen');
+        const message = document.createElement('section');
+        message.className = 'jrpg-panel';
+        message.innerHTML = '<h1>Lancer Royaume Déchu</h1><p>Consultez le <a href="../../README.md">README du jeu</a> pour le démarrage. Si le serveur tourne déjà, <a href="http://127.0.0.1:3001/">ouvrez le jeu</a>.</p>';
+        screen.replaceChildren(message);
+      } else {
+        void import('./src/main.js?v=jrpg-3');
+      }
+    </script>
   </body>
 </html>

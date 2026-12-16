@@ -42,7 +42,6 @@ const {
   }),
   getCharacterCommitPayload: () => ({
     name: globalThis.document.querySelector('#hero-name')?.value || undefined,
-    portraitId: globalThis.document.querySelector('#hero-portrait')?.value || undefined,
     appearance: {
       hair: globalThis.document.querySelector('#hero-hair')?.value,
       eyes: globalThis.document.querySelector('#hero-eyes')?.value,

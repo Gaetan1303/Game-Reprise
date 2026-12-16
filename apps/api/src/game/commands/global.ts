@@ -122,12 +122,19 @@ const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
   },
 });
 
+const VERSIONED_PROGRESSION_ACTIONS = new Set([
+  'unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill', 'purchase-spell', 'upgrade-spell', 'sin-learn',
+]);
+
 export function applyGlobalAction(
   state: GameState,
   actionId: string,
   payload: Readonly<Record<string, unknown>> = {},
 ) {
   assertSurfaceCommand(state, actionId, payload);
+  if (VERSIONED_PROGRESSION_ACTIONS.has(actionId) && Object.hasOwn(payload, 'version') && payload.version !== state.dungeon.version) {
+    throw new Error('Actualisez la fiche avant de confirmer.');
+  }
   if (actionId === 'begin-onboarding') {
     if (state.setupComplete || state.onboardingStage !== 'main-menu') {
       throw new Error('Cette étape du parcours n’est plus disponible.');

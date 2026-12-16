@@ -6,7 +6,7 @@ function spell(id: string, effect: SpellDef['effect'], magnitude: number, manaCo
   const title = soulPowers.find(power => power.id === id)?.title;
   if (!title) throw new Error('Unknown soul power: ' + id);
   return {id, title, effect, magnitude, manaCost, cooldownTicks, durationTicks, soulEffect,
-    tags: ['soul'], requiredLevel: 1, image: '/images/icons/spell_icon.webp'};
+    tags: ['soul'], requiredLevel: 1, image: `/images/icons/spells/${id.split('.')[1]}.webp`};
 }
 export const soulSpells: readonly SpellDef[] = [
   spell('blood.crimson-mark','debuff',0.15,1,3,2,'marked'),

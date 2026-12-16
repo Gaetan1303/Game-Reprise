@@ -2,7 +2,7 @@ workflow
 node_modules/
 apps/api/data/portraits/
 /slaves
-/PNJ
+/build/
 # Playwright
 test-results/
 playwright-report/

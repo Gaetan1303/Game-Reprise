@@ -6,7 +6,7 @@
 
 Après le prologue, ouvrez **Héros → Sanctuaire**. Les fragments se trouvent notamment en ville et en raid. L’analyse améliore les chances d’assimilation. Une assimilation prudente dure huit heures, une accélérée quatre. La méthode par pacte requiert le deuxième niveau du Sanctuaire et un pacte actif. Elle dure trois heures et coûte un Mana et dix points de cohérence. Un échec conserve le fragment. Le résultat engagé persiste dans la sauvegarde.
 
-Dans **Voies**, la maîtrise débloque des rangs et attribue des points de spécialisation propres à chaque voie. Dans **Grimoire**, préparez les pouvoirs selon leur contexte, y compris les interventions de piège. Les pouvoirs de combat de voie se rechargent aux tours du héros. La préparation est revue après un changement de signatures.
+Dans **Héros → Talents**, la maîtrise et les points de spécialisation apparaissent avec les conditions d’apprentissage. Dans **Héros → Skills**, préparez les pouvoirs de voie selon leur contexte, y compris les interventions en piège. Les sorts classiques se préparent dans les quartiers du héros. Les pouvoirs de combat de voie se rechargent aux tours du héros. La préparation est revue après un changement de signatures.
 
 ## Configurer le Sanctuaire
 

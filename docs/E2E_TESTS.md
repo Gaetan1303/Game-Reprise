@@ -17,15 +17,12 @@ La suite vitest de `apps/api` (518 tests, 50 fichiers) couvre les parcours méti
 
 ## Niveau 3 — E2E navigateur (Playwright, en place)
 
-Configuration minimale ajoutée au monorepo :
+La fixture `e2e/fixtures.mjs` démarre un serveur compilé par test avec l’API et l’interface sur le même port. Chaque processus utilise un état isolé. Les commandes et prérequis sont dans le [README](../README.md#vérifications-et-build).
 
-- `playwright.config.mjs` : deux `webServer` — API (`tsx apps/api/src/server.mjs`, santé via `/health`) et serveur statique sans dépendance (`e2e/static-server.mjs` sur `apps/web`, port 8000) ; `reuseExistingServer: false` garantit un état déterministe (le `GameState` est en mémoire, recréé à chaque run).
-- Script : `pnpm run test:e2e`.
-- Navigateur : Chromium headless (installer `npx playwright install chromium` et `npx playwright install-deps chromium` sur une machine vierge).
+Scénarios couverts
 
-Scénario couvert (`e2e/onboarding.spec.mjs`) :
-
-- parcours menu principal → réveil des cendres → identité, avec **double clic maîtrisé** sur chaque action (une seule résolution, écran stable, mutations réelles vérifiées via le contenu rendu : titre de l'écran, champ Nom) ;
+- `e2e/onboarding.spec.mjs` vérifie le menu, la maîtrise du double clic, la saisie du nom, le choix de classe et l’arrivée au Premier Éveil.
+- `e2e/hero-progression.spec.mjs` vérifie la préparation, l’achat et l’équipement d’un talent, le refus d’une action obsolète, la persistance et l’affichage mobile.
 
 Scénarios prioritaires restants (même gabarit) :
 
@@ -39,7 +36,3 @@ Scénarios prioritaires restants (même gabarit) :
 - assets absents (composant portrait : placeholder `portrait-missing` visible).
 
 Règles : vérifier les mutations affichées (valeur du DTO rendue), pas seulement la présence d'un bouton dans le DOM.
-
-## Environnement de smoke test local
-
-`curl` bloqué dans le bac à sable : utiliser `node` (fetch natif) contre `pnpm dlx tsx apps/api/src/server.mjs` + serve statique `apps/web` (port 8000).
