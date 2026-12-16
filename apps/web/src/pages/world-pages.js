@@ -137,6 +137,18 @@ function renderNtrCard(deps, npc, ntrEnabled) {
   );
   card.append(gauges);
   const actions = createElement('div', 'ntr-actions');
+  if (typeof deps.openDialogue === 'function' && !npc.dead) {
+    const talk = createElement('button', 'action-button ntr-action dialogue-open', 'Parler');
+    talk.type = 'button';
+    talk.title = 'Ouvrir une conversation';
+    talk.addEventListener('click', async () => {
+      if (talk.disabled) return;
+      talk.disabled = true;
+      try { await deps.openDialogue(npc.npcId); }
+      finally { talk.disabled = false; }
+    });
+    actions.append(talk);
+  }
   for (const action of npc.actions.filter((item) => item.enabled)) {
     if (action.id === 'seduce') {
       actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId }, `Séduire (${action.chance === null ? '?' : `${action.chance} %`})`, action.enabled, action.why));

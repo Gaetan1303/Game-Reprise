@@ -92,6 +92,7 @@ import {
   npcSettingCommand,
   npcServiceCommand,
 } from './npc.js';
+import { startDialogueCommand, dialogueActionCommand, dialogueChoiceCommand, endDialogueCommand } from './dialogue.js';
 
 type RaidCommand = (
   state: GameState,
@@ -405,6 +406,10 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['sin-craft-mold', sinCraftMoldCommand],
   ['sin-craft-onahole', sinCraftOnaholeCommand],
   ['sin-use-onahole', sinUseOnaholeCommand],
+  ['start-dialogue', startDialogueCommand],
+  ['dialogue-action', dialogueActionCommand],
+  ['dialogue-choice', dialogueChoiceCommand],
+  ['end-dialogue', endDialogueCommand],
   ['npc-seduce', npcSeduceCommand],
   ['npc-hypnotize', npcHypnotizeCommand],
   ['npc-lust-act', npcLustActCommand],

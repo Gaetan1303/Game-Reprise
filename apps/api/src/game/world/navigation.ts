@@ -13,6 +13,7 @@ const GENERAL_ACTIONS = new Set([
   'save-load', 'resume-encounter', 'open-guidebook', 'open-encyclopedia', 'open-raid-diary', 'soul-action', 'set-hero',
   'set-portrait', 'allocate-stat', 'unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill',
   'equip-equipment', 'unequip-equipment', 'use-consumable', 'upgrade-spell', 'toggle-prepared-spell', 'sin-learn', 'npc-setting',
+  'start-dialogue', 'dialogue-action', 'dialogue-choice', 'end-dialogue',
 ]);
 const CITY_VIEWS = new Set(['open-town', 'back-to-town', 'open-church', 'open-merchants',
   'open-factions', 'open-faction-war', 'open-sewer', 'open-npcs', 'enter-town-location']);

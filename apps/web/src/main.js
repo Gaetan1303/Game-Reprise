@@ -27,6 +27,7 @@ import { createAmenitiesView } from './pages/amenities.js';
 import { createResidentsView } from './pages/residents.js';
 import { renderSimplePage } from './pages/reference.js';
 import { renderNtrPanel, renderWorldPage } from './pages/world-pages.js';
+import { createDialogueController } from './pages/dialogue.js';
 import { createEncyclopediaView } from './pages/encyclopedia.js';
 
 const roomSelection = { id: null };
@@ -68,6 +69,7 @@ function showToast(message, kind = 'success') {
 }
 
 const runCommand = createCommandRunner({ showToast, refresh });
+const dialogueController = createDialogueController({ post, dungeonId: DUNGEON_ID, showToast, refresh });
 
 const {
   createActionButton,
@@ -121,7 +123,7 @@ const { renderCityPanel, renderCityEventOverlay } = createCityView({
   DUNGEON_ACTION_HANDLERS,
 });
 const { cityButton } = createCityActions({ createActionButton, DUNGEON_ACTION_HANDLERS });
-const jrpg = createJrpgPages({ createDungeonAction, cityButton, runNpcAction });
+const jrpg = createJrpgPages({ createDungeonAction, cityButton, runNpcAction, openDialogue: dialogueController.openDialogue });
 const { renderTownLocation } = createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const { renderBuildings } = createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const { renderAmenities, renderAmenityDetail } = createAmenitiesView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
@@ -216,7 +218,7 @@ function renderScreen(dungeon, data) {
     screen.append(renderRoomGrid(data.rooms, 'Chambres des esclaves', 'Hébergement et gestion des résidents'));
     screen.append(renderSlaves(data.slaves));
     const residents = dungeon.npcs.npcs.filter((npc) => npc.lastLocation === 'helliyard');
-    if (residents.length) screen.append(renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: residents } }, { runNpcAction }));
+    if (residents.length) screen.append(renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: residents } }, { runNpcAction, openDialogue: dialogueController.openDialogue }));
   } else if (dungeon.view === 'town') {
     screen.append(jrpg.renderCity(data.town, dungeon, renderCityPanel));
   } else if (dungeon.view === 'town-location') {
@@ -230,7 +232,7 @@ function renderScreen(dungeon, data) {
   } else if (dungeon.view === 'inventory') {
     screen.append(jrpg.renderInventory(dungeon));
   } else if (['church', 'merchants', 'factions', 'faction-war', 'npcs', 'sewer'].includes(dungeon.view)) {
-    screen.append(renderWorldPage(dungeon.view, data.town, dungeon, { runNpcAction }));
+    screen.append(renderWorldPage(dungeon.view, data.town, dungeon, { runNpcAction, openDialogue: dialogueController.openDialogue }));
   } else if (dungeon.view === 'amenities') {
     screen.append(renderAmenities(data.amenities));
   } else if (dungeon.view === 'buildings') {

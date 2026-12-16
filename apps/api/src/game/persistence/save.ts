@@ -11,6 +11,8 @@ import { normalizeItemStock } from './saveValidator.js';
 import { materialsCap } from '../systems/materials.js';
 import { ensureCityState } from '../city/state.js';
 import { normalizeSinState } from '../sins/engine.js';
+import { normalizeRelationsSnapshot } from '../relations/normalize.js';
+import { normalizeDialogueSession } from '../dialogue/normalize.js';
 import { normalizeNpcChainSnapshot } from '../../../../../packages/lust/src/index.js';
 import {
   syncEncyclopediaKnowledge,
@@ -57,6 +59,8 @@ export function exportSave(state: GameState): string {
     world: state.surface,
     encyclopedia: state.encyclopedia,
     npcs: state.npcs,
+    relations: state.relations ?? {},
+    dialogue: state.dialogue ?? null,
     idSequence: state.idSequence(),
     clockTick: state.clockTick(),
   };
@@ -80,6 +84,10 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.player.sin = normalizeSinState(snapshot.player.sin, snapshot.day);
   // La chaîne NTR démarre vide sur les vieilles sauvegardes et se normalise sinon.
   state.npcs = normalizeNpcChainSnapshot(snapshot.npcs, snapshot.day);
+  // Les relations sociales démarrent vides sur les vieilles sauvegardes et se normalisent sinon.
+  state.relations = normalizeRelationsSnapshot(snapshot.relations);
+  // Session de dialogue : fermée ou suspendue conservée telle quelle, jamais réactivée au chargement.
+  state.dialogue = normalizeDialogueSession(snapshot.dialogue);
   state.day = snapshot.day;
   state.reputationGoal = snapshot.reputationGoal;
   state.threat = snapshot.threat;

@@ -1,0 +1,195 @@
+import { describe, expect, it } from 'vitest';
+import { createGameState } from '../state/factory.js';
+import { ensureCityState, consumeCityMinutes } from '../city/state.js';
+import { exportSave, restoreSave } from '../persistence/save.js';
+import { startDialogueCommand, dialogueActionCommand, endDialogueCommand } from '../commands/dialogue.js';
+import { executeDialogueAction } from './engine.js';
+import { currentDialogue } from './state.js';
+import { getRelation, applyRelationDelta } from '../relations/engine.js';
+import { grantTaint, learnSinTalent } from '../sins/engine.js';
+import type { GameState } from '../state/types.js';
+
+function readyState() {
+  const state = createGameState();
+  state.setupComplete = true;
+  state.player.name = 'You';
+  ensureCityState(state);
+  // Villageoise découverte dans les rues basses (district par défaut déjà visité).
+  state.surface.position = 'city';
+  state.surface.knownNpcs['villageoise'] = 'city-streets';
+  state.surface.district = 'city-streets';
+  if (!state.surface.visited.includes('city')) state.surface.visited.push('city');
+  return state;
+}
+
+function openOnVillageoise(state: ReturnType<typeof readyState>) {
+  const result = startDialogueCommand(state, { npcId: 'villageoise' });
+  return result.dialogue;
+}
+
+describe('sessions de dialogue', () => {
+  it('ouvre une session en ville avec portraits, actions et jauges', () => {
+    const state = readyState();
+    const dto = openOnVillageoise(state);
+    expect(dto.status).toBe('ACTIVE');
+    expect(dto.target.name).toBe('La Villageoise');
+    // La Villageoise possède un asset personnel : pnj-assets ou images/classes selon la résolution.
+    expect(dto.target.portrait).toMatch(/\/(pnj-assets|images\/classes)\//);
+    expect(dto.you.portrait).toContain('/images/');
+    expect(dto.context.type).toBe('PUBLIC');
+    expect(dto.relation.encounterCount).toBe(1);
+    const ids = dto.actions.map((action) => action.id);
+    expect(ids).toEqual(expect.arrayContaining(['greet', 'discuss', 'seduce', 'gift', 'hypnotize', 'ask-quest', 'rumor', 'end']));
+    expect(dto.actions.find((action) => action.id === 'greet')?.cost).toBe('5 min');
+  });
+
+  it('refuse un personnage inconnu, non découvert ou mort sans mutation', () => {
+    const state = readyState();
+    expect(() => startDialogueCommand(state, { npcId: 'inconnu' })).toThrow(/inconnu/i);
+    expect(() => startDialogueCommand(state, { npcId: 'seraphine' })).toThrow(/Découvrez/);
+    state.npcs = { deadIds: ['villageoise'] } as unknown as GameState['npcs'];
+    expect(() => startDialogueCommand(state, { npcId: 'villageoise' })).toThrow(/décédé/i);
+    expect(currentDialogue(state)).toBeNull();
+  });
+
+  it('saluer consomme le temps annoncé et fait évoluer la familiarité', () => {
+    const state = readyState();
+    const dto = openOnVillageoise(state);
+    const minute = state.city.minuteOfDay;
+    const result = dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'greet' });
+    expect(state.city.minuteOfDay).toBe(minute + 5);
+    const relation = getRelation(state, 'you', 'npc-villageoise');
+    expect(relation?.familiarity).toBeGreaterThan(0);
+    expect(result.dialogue.revision).toBe(dto.revision + 1);
+    expect(result.dialogue.text).toMatch(/Villageoise/);
+  });
+
+  it('une révision obsolète est refusée sans mutation', () => {
+    const state = readyState();
+    const dto = openOnVillageoise(state);
+    const minute = state.city.minuteOfDay;
+    expect(() => dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision - 1, actionId: 'greet' }))
+      .toThrow(/obsolète/);
+    expect(state.city.minuteOfDay).toBe(minute);
+  });
+
+  it('une action inconnue est refusée sans mutation', () => {
+    const state = readyState();
+    const dto = openOnVillageoise(state);
+    const minute = state.city.minuteOfDay;
+    expect(() => dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'teleport' }))
+      .toThrow(/inconnue/);
+    expect(state.city.minuteOfDay).toBe(minute);
+  });
+
+  it('le cadeau délègue au métier : or consommé une seule fois, relation notée', () => {
+    const state = readyState();
+    state.dungeon.gold = 100n;
+    const dto = openOnVillageoise(state);
+    const before = state.dungeon.gold;
+    const result = dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'gift' });
+    expect(state.dungeon.gold).toBe(before - 10n);
+    expect(result.line.length).toBeGreaterThan(0);
+    const relation = getRelation(state, 'you', 'npc-villageoise');
+    expect(relation?.gifts.length).toBe(1);
+    expect(relation?.trust).toBeGreaterThan(0);
+  });
+
+  it('l’hypnose sans talent passe par le moteur psychique et consomme son coût en COH', () => {
+    const state = readyState();
+    const dto = openOnVillageoise(state);
+    const coherence = state.player.soul.coherence;
+    const result = dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'hypnotize' });
+    expect(state.player.soul.coherence).toBeLessThan(coherence);
+    expect(result.line.length).toBeGreaterThan(0);
+    expect(result.dialogue.status).toBe('ACTIVE');
+  });
+
+  it('l’hypnose réussie consomme le COH du catalogue et applique l’état', () => {
+    const state = readyState();
+    state.player.level = 6;
+    state.day += 1;
+    // Souillure d'Envie au-dessus du palier I puis talent (motif npc.test.ts).
+    grantTaint(state, 'envy', 12, 'test:gaze-1');
+    state.day += 1;
+    grantTaint(state, 'envy', 12, 'test:gaze-2');
+    learnSinTalent(state, 'envy.trunk.gaze');
+    state.player.mana = 5;
+    const coherence = state.player.soul.coherence;
+    const dto = openOnVillageoise(state);
+    const result = dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'hypnotize' });
+    expect(state.player.soul.coherence).toBeLessThan(coherence);
+    expect(result.line.length).toBeGreaterThan(0);
+  });
+
+  it('tête-à-tête : la réponse du métier décide du changement de contexte', () => {
+    const state = readyState();
+    const dto = openOnVillageoise(state);
+    let refused = false;
+    try {
+      dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'private-meeting' });
+    } catch {
+      refused = true;
+    }
+    const session = currentDialogue(state);
+    expect(session).not.toBeNull();
+    if (refused) {
+      expect(session?.contextType).toBe('PUBLIC');
+    } else {
+      expect(session?.contextType).toBe('PRIVATE');
+    }
+  });
+
+  it('suspicion publique : franchissement de palier déclenche un incident unique', () => {
+    const state = readyState();
+    state.dungeon.gold = 100n;
+    const dto = openOnVillageoise(state);
+    applyRelationDelta(state, 'you', 'npc-villageoise', { dimension: 'suspicion', delta: 100, reason: 'test' });
+    // Le cadeau génère une suspicion publique (2 × multiplicateur du contexte) : le
+    // franchissement du palier Incident est alors détecté par le moteur.
+    const first = executeDialogueAction(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'gift' });
+    expect(first.incidentTriggered).toBe(true);
+    const session = currentDialogue(state);
+    expect(session?.pendingIncident).not.toBeNull();
+    const incidentCount = state.city.history.filter((entry) => entry.type === 'dialogue-incident').length;
+    expect(incidentCount).toBe(1);
+    if (session?.status === 'ACTIVE') {
+      const second = executeDialogueAction(state, { dialogueId: dto.dialogueId, revision: session.revision, actionId: 'greet' });
+      const stillCount = state.city.history.filter((entry) => entry.type === 'dialogue-incident').length;
+      expect(stillCount).toBe(1);
+      expect(second.incidentTriggered).toBe(false);
+    }
+  });
+
+  it('fermer puis rouvrir ne réinitialise pas les jauges', () => {
+    const state = readyState();
+    const dto = openOnVillageoise(state);
+    dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'greet' });
+    const trustBefore = getRelation(state, 'you', 'npc-villageoise')?.trust ?? 0;
+    endDialogueCommand(state, {});
+    expect(currentDialogue(state)?.status).toBe('CLOSED');
+    const dto2 = startDialogueCommand(state, { npcId: 'villageoise' }).dialogue;
+    expect(dto2.relation.encounterCount).toBe(2);
+    expect(getRelation(state, 'you', 'npc-villageoise')?.trust).toBeGreaterThanOrEqual(trustBefore);
+  });
+
+  it('round-trip de sauvegarde : relations et session survivent', () => {
+    const state = readyState();
+    const dto = openOnVillageoise(state);
+    dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'greet' });
+    const serialized = exportSave(state);
+    const restored = restoreSave(state, serialized);
+    expect(getRelation(restored, 'you', 'npc-villageoise')?.familiarity).toBeGreaterThan(0);
+    expect(restored.dialogue?.status).toBe('SUSPENDED');
+    expect(restored.dialogue?.targetNpcId).toBe('villageoise');
+    expect(restored.dialogue?.revision).toBeGreaterThan(1);
+  });
+
+  it('le temps épuisé bloque les actions avec durée (message métier)', () => {
+    const state = readyState();
+    const dto = openOnVillageoise(state);
+    consumeCityMinutes(state.city, 1200 - state.city.minuteOfDay, 0);
+    expect(() => dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'discuss' }))
+      .toThrow(/nuit|temps/i);
+  });
+});

@@ -1,0 +1,157 @@
+import type { GameState } from '../state/types.js';
+import { ensureRelations, getRelation, ensureRelation } from '../relations/engine.js';
+import { contextForLocation, SOCIAL_CONTEXTS, type SocialContextType } from '../relations/context.js';
+import { recordEncounter } from '../relations/engine.js';
+
+/** Session de dialogue Visual Novel ; indépendante de la page affichée. */
+
+export type DialogueStatus = 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+
+export interface DialogueHistoryEntry {
+  id: string;
+  speaker: string;
+  text: string;
+  day: number;
+  minute: number;
+}
+
+export interface DialogueEffect {
+  id: string;
+  type: 'hypnosis' | 'mood' | 'context';
+  description: string;
+  expiresDay: number | null;
+  expiresTick: number | null;
+}
+
+export interface DialogueSession {
+  dialogueId: string;
+  playerCharacterId: string;
+  targetCharacterId: string;
+  targetNpcId: string;
+  locationId: string;
+  contextType: SocialContextType;
+  currentNodeId: string;
+  revision: number;
+  startedDay: number;
+  startedMinute: number;
+  lastActionDay: number;
+  lastActionMinute: number;
+  history: DialogueHistoryEntry[];
+  effects: DialogueEffect[];
+  /** Tentatives d'actions aujourd'hui (anti-farming, pénalité de répétition). */
+  attemptsToday: Record<string, number>;
+  attemptsDay: number;
+  pendingIncident: { line: string; closesDialogue: boolean } | null;
+  status: DialogueStatus;
+}
+
+/** Session courante ; une seule conversation à la fois (You ne peut être qu'à un endroit). */
+export function currentDialogue(state: GameState): DialogueSession | null {
+  return state.dialogue ?? null;
+}
+
+export function openDialogue(
+  state: GameState,
+  targetNpcId: string,
+  locationId: string,
+  openingText: string,
+): DialogueSession {
+  if (state.dialogue !== undefined && state.dialogue !== null && state.dialogue.status === 'ACTIVE') {
+    throw new Error('Une conversation est déjà en cours. Terminez-la avant d’en ouvrir une autre.');
+  }
+  const context = contextForLocation(locationId);
+  const session: DialogueSession = {
+    dialogueId: state.nextId(),
+    playerCharacterId: 'you',
+    targetCharacterId: `npc-${targetNpcId}`,
+    targetNpcId,
+    locationId,
+    contextType: context.type,
+    currentNodeId: 'opening',
+    revision: 1,
+    startedDay: state.day,
+    startedMinute: state.city?.minuteOfDay ?? 0,
+    lastActionDay: state.day,
+    lastActionMinute: state.city?.minuteOfDay ?? 0,
+    history: [],
+    effects: [],
+    attemptsToday: {},
+    attemptsDay: state.day,
+    pendingIncident: null,
+    status: 'ACTIVE',
+  };
+  session.history.push({
+    id: state.nextId(),
+    speaker: 'narration',
+    text: openingText,
+    day: state.day,
+    minute: state.city?.minuteOfDay ?? 0,
+  });
+  state.dialogue = session;
+  ensureRelation(state, 'you', session.targetCharacterId);
+  recordEncounter(state, 'you', session.targetCharacterId, `Rencontre dans ${locationId}.`, () => state.nextId());
+  return session;
+}
+
+export function touchDialogue(state: GameState, session: DialogueSession): void {
+  session.revision += 1;
+  session.lastActionDay = state.day;
+  session.lastActionMinute = state.city?.minuteOfDay ?? 0;
+  if (session.attemptsDay !== state.day) {
+    session.attemptsDay = state.day;
+    session.attemptsToday = {};
+  }
+}
+
+export function attemptsOf(session: DialogueSession, actionId: string): number {
+  return session.attemptsToday[actionId] ?? 0;
+}
+
+export function countAttempt(session: DialogueSession, actionId: string): void {
+  session.attemptsToday[actionId] = (session.attemptsToday[actionId] ?? 0) + 1;
+}
+
+export function appendLine(state: GameState, session: DialogueSession, speaker: string, text: string): void {
+  session.history.push({
+    id: state.nextId(),
+    speaker,
+    text,
+    day: state.day,
+    minute: state.city?.minuteOfDay ?? 0,
+  });
+  if (session.history.length > 80) {
+    session.history.splice(0, session.history.length - 80);
+  }
+}
+
+export function closeDialogue(session: DialogueSession): void {
+  session.status = 'CLOSED';
+}
+
+export function suspendDialogue(session: DialogueSession): void {
+  session.status = 'SUSPENDED';
+}
+
+export function contextOf(session: DialogueSession) {
+  return SOCIAL_CONTEXTS[session.contextType];
+}
+
+/** Relation You→cible de la session (jamais l'inverse). */
+export function sessionRelation(state: GameState, session: DialogueSession) {
+  const relation = getRelation(state, session.playerCharacterId, session.targetCharacterId);
+  return relation ?? ensureRelation(state, session.playerCharacterId, session.targetCharacterId);
+}
+
+/** Suspension quand le personnage devient indisponible (mort, raid, absence). */
+export function ensureSessionAvailability(state: GameState, session: DialogueSession): void {
+  if (state.npcs?.deadIds.includes(session.targetNpcId)) {
+    suspendDialogue(session);
+  }
+  if (state.activeRaid !== null) {
+    suspendDialogue(session);
+  }
+}
+
+export function relationsSnapshotOf(state: GameState) {
+  return ensureRelations(state);
+}
