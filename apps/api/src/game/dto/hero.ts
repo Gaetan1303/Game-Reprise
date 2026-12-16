@@ -3,6 +3,7 @@ import { rankCosts, trainablePowers } from '../soul/progression.js';
 import { soulPaths, soulSignatures, soulPowers } from '../../../../../packages/content/src/soul.js';
 import { activeHybrids, hybrids, mutations, levelCap, availablePowers, pathOf, architectureLoad } from '../soul/architecture.js';
 import { sinDto } from '../sins/engine.js';
+import { heritageBonuses, recommendedAllocation } from '../onboarding/heritage.js';
 import type { GameState } from '../state/types.js';
 import type {
   HeroSkillDto,
@@ -186,7 +187,7 @@ export function heroDto(state: GameState) {
       hybridRegistry: detailed ? hybrids.filter(entry => soul.hybridsSeen.includes(entry.id) || activeHybrids(soul).some(active => active.id === entry.id))
         .map(entry => ({ id: entry.id, title: entry.title, active: activeHybrids(soul).some(active => active.id === entry.id), selected: hybrid?.id === entry.id })) : [],
       hybrids: activeHybrids(soul), hybridsSeen: [...soul.hybridsSeen], title:soul.title, operation: soul.operation && {kind:soul.operation.kind,signature: soul.operation.signature, due: soul.operation.due}, capacity: architecture.baseCapacity, load: architecture.used, architecture,
-      rankCosts, trainable: detailed ? [...trainablePowers] : [], paths: detailed ? soulPaths.map(path => ({ ...path, icon: `/images/icons/paths/${path.id}.webp`, artwork: heroClassArtwork(path.id) })) : [], signatures: detailed ? soulSignatures : [], powers: detailed ? soulPowers.filter(p=>(p.rank==='I' || trainablePowers.has(p.id) || p.id.startsWith('hybrid.')) && (!p.id.startsWith('hybrid.') || activeHybrids(soul).some(h=>h.power===p.id))) : [], available: availablePowers(soul).map(p => p.id),
+      rankCosts, trainable: detailed ? [...trainablePowers] : [], paths: detailed ? soulPaths.map(path => ({ ...path, icon: `/images/icons/paths/${path.id}.webp`, artwork: heroClassArtwork(path.id), bonus: heritageBonuses[path.id], recommendedAllocation: recommendedAllocation[path.id] })) : [], signatures: detailed ? soulSignatures : [], powers: detailed ? soulPowers.filter(p=>(p.rank==='I' || trainablePowers.has(p.id) || p.id.startsWith('hybrid.')) && (!p.id.startsWith('hybrid.') || activeHybrids(soul).some(h=>h.power===p.id))) : [], available: availablePowers(soul).map(p => p.id),
       sanctuary: sanctuary === undefined, sanctuaryReason: sanctuary, minute: state.city.minuteOfDay },
     sin: sinDto(state),
     combatSummary: {
@@ -208,8 +209,8 @@ export function heroDto(state: GameState) {
       label: definition.label,
       value: state.player.stats[definition.id],
       base: 8,
-      invested: Math.max(0, state.player.stats[definition.id] - 8),
-      permanent: 0,
+      invested: Math.max(0, state.player.stats[definition.id] - 8 - (state.player.heritageBonusOrigin ? heritageBonuses[state.player.heritageBonusOrigin]?.stats[definition.id] ?? 0 : 0)),
+      permanent: state.player.heritageBonusOrigin ? heritageBonuses[state.player.heritageBonusOrigin]?.stats[definition.id] ?? 0 : 0,
       temporary: 0,
       effective: state.player.stats[definition.id],
       formula: '8 base + points investis + bonus permanents/temporaire',
@@ -243,6 +244,8 @@ export function heroDto(state: GameState) {
         title: item.title,
         description: item.description,
         image: item.image,
+        rarity: item.rarity,
+        slot: item.slot,
         classId: 'any' as const,
         equipped,
         action: makeDungeonAction(

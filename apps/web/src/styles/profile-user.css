@@ -133,6 +133,12 @@
   gap: 10px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
 }
+.sin-tree-roulette { display:flex; gap:.7rem; overflow-x:auto; padding:.5rem 0 1rem; }
+.sin-tree-choice { flex:0 0 5.5rem; min-height:5.5rem; display:grid; justify-items:center; align-content:center; gap:.2rem; border:1px solid #6c5240; border-radius:50%; background:#261b2d; color:#e8d9b0; cursor:pointer; }
+.sin-tree-choice[aria-pressed="true"] { border-color:#d5b577; box-shadow:0 0 0 2px #d5b57766; }
+.sin-tree-choice img { width:2rem; height:2rem; object-fit:contain; }
+.sin-tree-choice span { font-size:.66rem; text-align:center; }
+.raid-status-icon { width:1.2rem; height:1.2rem; object-fit:contain; vertical-align:middle; margin-right:.25rem; }
 
 .hero-ultimate-list {
   padding-inline-start: 1.2rem;

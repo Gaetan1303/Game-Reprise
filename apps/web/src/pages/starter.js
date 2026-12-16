@@ -57,20 +57,6 @@ const SIN_FALLBACK_LABELS = {
   envy: 'Envie', wrath: 'Colère', sloth: 'Paresse',
 };
 
-function renderStatSummary(hero) {
-  const stats = createElement('div', 'rpg-stat-grid');
-  for (const stat of hero.stats ?? []) {
-    const card = createElement('div', 'rpg-stat');
-    card.append(
-      createElement('span', undefined, STAT_LABELS_FR[stat.id] ?? stat.label ?? stat.id),
-      createElement('strong', undefined, String(stat.value ?? 0)),
-      createElement('small', undefined, STAT_DESCRIPTIONS_FR[stat.id] ?? stat.description ?? ''),
-    );
-    stats.append(card);
-  }
-  return stats;
-}
-
 function renderSinClasses(hero) {
   const section = createElement('section', 'lust-class-section');
   section.append(
@@ -175,7 +161,7 @@ export function renderDestinySlide(dungeon, onChooseDifficulty) {
 }
 
 export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, onOnboardingAction }) {
-  const draft = {name:null, signature:null};
+  const draft = {name:null, signature:null, allocations:{}};
   function renderStarterSetup(floors, hero, onboardingStage = 'identity') {
     const section = createElement('section', 'game-section starter-setup');
     if (onboardingStage === 'main-menu') {
@@ -205,62 +191,18 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       next.type = 'button';
       next.addEventListener('click', () => onOnboardingAction?.('continue-onboarding'));
       section.append(next);
+      const previous = createElement('button', 'action-button', 'Précédent');
+      previous.type = 'button';
+      previous.addEventListener('click', () => onOnboardingAction?.('back-onboarding'));
+      section.append(previous);
       return section;
     }
     const onboardingHeadings = {
-      identity: ['Reconstruire son identité', 'Royaume Déchu'],
       origin: ['Les fragments d’une existence', 'Royaume Déchu · Classes et origines'],
       'first-awakening': ['Le Premier Éveil', 'Royaume Déchu · Signature de la Cicatrice'],      'first-night': ['La première nuit', 'Défenses et raid'],
     };
-    const [onboardingTitle, onboardingSubtitle] = onboardingHeadings[onboardingStage] ?? onboardingHeadings.identity;
+    const [onboardingTitle, onboardingSubtitle] = onboardingHeadings[onboardingStage] ?? onboardingHeadings.origin;
     section.append(createHeading(onboardingTitle, onboardingSubtitle));
-    if (onboardingStage === 'identity') {
-      section.append(createElement(
-        'p',
-        'setup-instructions',
-        'Choisissez votre nom et votre apparence. Votre classe déterminera le portrait du héros.',
-      ));
-      const identity = createElement('section', 'hero-setup-card');
-      identity.append(
-        createElement('h3', undefined, 'Votre identité'),
-        createElement('p', 'field-help', 'Vous êtes l’héritier de la Maison des Marches et un Architecte d’Âme.'),
-      );
-      const nameLabel = createElement('label', 'field-label', 'Nom');
-      const nameInput = createElement('input', 'text-input');
-      nameInput.id = 'hero-name';
-      nameInput.maxLength = 24;
-      nameInput.value = draft.name ?? hero.name;
-      nameInput.required = true;
-      nameInput.oninput = () => { draft.name = nameInput.value; };
-      nameLabel.append(nameInput);
-      identity.append(nameLabel);
-      for (const [id, label, values] of [
-        ['hair', 'Coiffure', ['white', 'black', 'silver', 'auburn']],
-        ['eyes', 'Yeux', ['violet', 'gold', 'gray', 'crimson']],
-        ['complexion', 'Teint', ['pale', 'warm', 'ashen', 'deep']],
-        ['style', 'Apparence vestimentaire', ['marches', 'ritual', 'traveler', 'noble']],
-      ]) {
-        const labelNode = createElement('label', 'field-label', label);
-        const select = createElement('select', 'text-input');
-        select.id = `hero-${id}`;
-        for (const value of values) select.append(new globalThis.Option(value, value));
-        labelNode.append(select);
-        identity.append(labelNode);
-      }
-      const scar = createElement('label', 'field-label', 'Cicatrice visible');
-      const scarInput = createElement('input');
-      scarInput.type = 'checkbox';
-      scarInput.id = 'hero-scar';
-      scarInput.checked = true;
-      scar.append(scarInput, createElement('span', undefined, ' Montrer la Cicatrice de Sang'));
-      identity.append(scar);
-      const next = createElement('button', 'primary-button', 'Suivant : choisir votre origine');
-      next.type = 'button';
-      next.addEventListener('click', () => onOnboardingAction?.('commit-character'));
-      identity.append(next);
-      section.append(identity);
-      return section;
-    }
     if (onboardingStage === 'origin') {
       section.append(createElement('p', 'setup-instructions', 'Les origines sont les classes de personnages. Chaque classe appartient à une voie fondamentale : Essence, Esprit ou Transfuge. Explorez-les toutes : la Cicatrice permettra plus tard d’en assimiler d’autres.'));
       const origin = createElement('select', 'text-input');
@@ -314,7 +256,38 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
 
         const statsBlock = createElement('section', 'origin-detail-section');
         statsBlock.append(createElement('h4', undefined, 'Statistiques de votre personnage'));
-        statsBlock.append(renderStatSummary(hero));
+        const allocation = draft.allocations[path.id] ?? { ...path.recommendedAllocation };
+        draft.allocations[path.id] = allocation;
+        const remaining = createElement('p', 'field-help');
+        const statGrid = createElement('div', 'creation-stat-grid');
+        const inputs = [];
+        function refreshStats() {
+          const spent = Object.values(allocation).reduce((sum, value) => sum + value, 0);
+          remaining.textContent = `${10 - spent} / 10 points disponibles · bonus de voie +5`;
+          for (const [id, value] of inputs) value.textContent = String(8 + allocation[id] + (path.bonus?.stats?.[id] ?? 0));
+        }
+        for (const stat of hero.stats ?? []) {
+          const row = createElement('label', 'creation-stat-row');
+          const input = createElement('input');
+          input.type = 'number'; input.min = '0'; input.max = '10'; input.step = '1';
+          input.dataset.creationStat = stat.id;
+          input.value = String(allocation[stat.id] ?? 0);
+          const value = createElement('strong');
+          input.addEventListener('change', () => {
+            const next = Number(input.value);
+            const spent = Object.values(allocation).reduce((sum, amount) => sum + amount, 0) - allocation[stat.id] + next;
+            if (!Number.isInteger(next) || next < 0 || next > 10 || spent > 10) input.value = String(allocation[stat.id]);
+            else allocation[stat.id] = next;
+            refreshStats();
+          });
+          const label = createElement('span', undefined, STAT_LABELS_FR[stat.id] ?? stat.label);
+          label.title = STAT_DESCRIPTIONS_FR[stat.id] ?? stat.description ?? '';
+          row.append(label, input, value);
+          statGrid.append(row);
+          inputs.push([stat.id, value]);
+        }
+        statsBlock.append(remaining, statGrid);
+        refreshStats();
         const affinities = hero.affinities ?? [];
         if (affinities.length > 0) {
           statsBlock.append(createElement('p', 'field-help', `Affinités · ${affinities.map((item) => `${ORIGIN_AXIS_LABELS[item.id] ?? item.id} ${item.value}`).join(' · ')}`));
@@ -338,6 +311,10 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         choose.type = 'button';
         choose.addEventListener('click', () => onOnboardingAction?.('commit-origin'));
         detail.append(choose);
+        const previous = createElement('button', 'action-button', 'Précédent');
+        previous.type = 'button';
+        previous.addEventListener('click', () => onOnboardingAction?.('back-onboarding'));
+        detail.append(previous);
       }
 
       for (const path of hero.soul.paths) {
@@ -369,11 +346,20 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       const awakening = awakeningFields(hero, draft.signature, hero.originId ?? null);
       awakening.panel.addEventListener('change', () => { draft.signature = awakening.signature.value; });
       awakening.panel.id = 'first-awakening-panel';
-      section.append(awakening.panel);
+      const layout = createElement('div', 'first-awakening-layout');
+      const artwork = createElement('img', 'first-awakening-artwork');
+      artwork.src = hero.soul.paths.find(path => path.id === hero.originId)?.artwork ?? '/images/misc/unknown.webp';
+      artwork.alt = `${hero.soul.paths.find(path => path.id === hero.originId)?.title ?? 'Héros'} lançant un sort`;
+      layout.append(awakening.panel, artwork);
+      section.append(layout);
       const next = createElement('button', 'primary-button', 'Préparer la première nuit');
       next.type = 'button';
       next.onclick = () => onOnboardingAction?.('commit-awakening');
       section.append(next);
+      const previous = createElement('button', 'action-button', 'Précédent');
+      previous.type = 'button';
+      previous.addEventListener('click', () => onOnboardingAction?.('back-onboarding'));
+      section.append(previous);
       return section;
     }
 

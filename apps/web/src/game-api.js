@@ -80,12 +80,16 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'end-day': (action) => postDungeonAction(action),
     'begin-onboarding': (action) => postDungeonAction(action),
     'continue-onboarding': (action) => postDungeonAction(action),
+    'back-onboarding': (action) => postDungeonAction(action),
     'start-game': (action) =>
       postDungeonAction({ ...action, payload: getStartGamePayload() }),
     'commit-character': (action) =>
       postDungeonAction({ ...action, payload: getCharacterCommitPayload() }),
     'commit-origin': (action) =>
-      postDungeonAction({ ...action, payload: { originId: globalThis.document.querySelector('#hero-origin')?.value } }),
+      postDungeonAction({ ...action, payload: {
+        originId: globalThis.document.querySelector('#hero-origin')?.value,
+        allocation: Object.fromEntries([...globalThis.document.querySelectorAll('[data-creation-stat]')].map(input => [input.dataset.creationStat, Number(input.value)])),
+      } }),
     'commit-awakening': (action) =>
       postDungeonAction({ ...action, payload: { signatureId: globalThis.document.querySelector('#hero-signature')?.value } }),
     'set-difficulty': (action) => postDungeonAction(action),

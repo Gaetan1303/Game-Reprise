@@ -91,7 +91,7 @@ export function dungeonDto(state: GameState) {
           ? [makeDungeonAction('begin-onboarding', 'Commencer l’aventure', true, '')]
           : []),
         ...(state.onboardingStage === 'awakening'
-          ? [makeDungeonAction('continue-onboarding', 'Commencer la création de votre identité', true, '')]
+          ? [makeDungeonAction('continue-onboarding', 'Choisir votre voie', true, '')]
           : []),
         ...(state.onboardingStage === 'identity'
           ? [makeDungeonAction('commit-character', 'Valider cette identité', true, '')]

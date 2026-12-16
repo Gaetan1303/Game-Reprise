@@ -88,3 +88,4 @@ main.app-shell { width: 100%; max-width: none; margin: 0; padding: 0 0 2rem; }
 .soul-portrait img { display: block; }
 .soul-portrait[data-condition="altered"] { outline: 3px double #b897d3; }
 .soul-portrait[data-condition="fragmented"] { outline: 3px dashed #ea8893; }
+.hero-dashboard-portrait { width: 100%; max-height: 34rem; min-height: 22rem; object-fit: cover; object-position: center 20%; border: 1px solid var(--accent-gold); border-radius: .4rem; }

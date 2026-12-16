@@ -39,8 +39,29 @@ export function renderSinSummary(sin, progression) {
   panel.append(createHeading('LUST et les sept Péchés'));
   const grid = createElement('div', 'hero-sin-summary');
   const byId = new Map((progression?.entries ?? []).map(entry => [entry.id, entry]));
-  for (const [id, label] of Object.entries(sin.labels)) {
+  const chooser = createElement('nav', 'sin-tree-roulette');
+  chooser.setAttribute('aria-label', 'Choisir un arbre des Péchés');
+  const cards = new Map();
+  for (const [index, [id, label]] of Object.entries(sin.labels).entries()) {
     const card = createElement('article', 'info-card');
+    card.hidden = index !== 0;
+    cards.set(id, card);
+    const choice = createElement('button', 'sin-tree-choice');
+    choice.type = 'button';
+    choice.setAttribute('aria-label', `Arbre ${label}`);
+    choice.setAttribute('aria-pressed', String(index === 0));
+    const icon = createElement('img');
+    icon.src = `/images/icons/${id.toLowerCase()}_icon.webp`;
+    icon.alt = '';
+    icon.addEventListener('error', () => { icon.hidden = true; });
+    choice.append(icon, createElement('span', undefined, label));
+    choice.addEventListener('click', () => {
+      for (const [sinId, sinCard] of cards) sinCard.hidden = sinId !== id;
+      for (const button of chooser.querySelectorAll('button')) {
+        button.setAttribute('aria-pressed', String(button === choice));
+      }
+    });
+    chooser.append(choice);
     card.append(createElement('h3', undefined, label),
       createElement('p', undefined, `Souillure ${sin.taint[id]} · Palier atteint ${sin.palierReached[id]}`));
     const talents = sin.catalog.filter(talent => talent.sinId === id && sin.learned[talent.id]);
@@ -57,6 +78,6 @@ export function renderSinSummary(sin, progression) {
     } else card.append(createElement('p', 'muted', 'Aucun talent appris.'));
     grid.append(card);
   }
-  panel.append(grid, createElement('p', 'muted', 'Les degrés de pacte et la sélection des teintes restent indisponibles.'));
+  panel.append(chooser, grid, createElement('p', 'muted', 'Les degrés de pacte et la sélection des teintes restent indisponibles.'));
   return panel;
 }

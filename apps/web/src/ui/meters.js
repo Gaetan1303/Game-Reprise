@@ -17,11 +17,24 @@ export function renderRaidMeter({ label, value, max, kind }) {
 
 export function renderRaidStatuses(statuses) {
   const row = createElement('div', 'raid-statuses');
+  const icons = {
+    horny: '/images/icons/Icons_40/lust/arousal_00001_.webp',
+    'edge-deferred': '/images/icons/Icons_40/lust/arousal_00002_.webp',
+    broken: '/images/icons/Icons_40/status/broken_00001_.webp',
+  };
   for (const status of statuses) {
     const remaining = status.remainingLordTurns === undefined
       ? `${status.remainingTicks} ticks`
       : `${status.remainingLordTurns} tours du héros`;
-    row.append(createElement('span', 'raid-status', `${status.id} · ${remaining}`));
+    const badge = createElement('span', 'raid-status');
+    if (icons[status.id]) {
+      const icon = createElement('img', 'raid-status-icon');
+      icon.src = icons[status.id];
+      icon.alt = '';
+      badge.append(icon);
+    }
+    badge.append(createElement('span', undefined, `${status.id} · ${remaining}`));
+    row.append(badge);
   }
   return row;
 }

@@ -1,4 +1,5 @@
 import { createElement } from '../ui/dom.js';
+import { createPortrait } from '../ui/portrait.js';
 
 /**
  * Interface Visual Novel d'une session de dialogue (rendu pur).
@@ -24,7 +25,12 @@ function speakerLabel(speaker, fallback) {
 
 function sidePanel(portrait, gauges) {
   const aside = createElement('aside', 'dialogue-side');
-  aside.append(portrait);
+  aside.append(createPortrait({
+    src: portrait.portrait,
+    alt: `${portrait.name} portrait`,
+    className: 'portrait',
+    placeholder: 'Portrait indisponible',
+  }));
   aside.append(createElement('h4', undefined, portrait.name));
   aside.append(createElement('small', 'muted', portrait.title || '—'));
   const gaugeList = createElement('div', 'dialogue-gauges');

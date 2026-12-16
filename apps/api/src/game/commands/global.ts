@@ -4,6 +4,8 @@ import { awaken } from '../soul/architecture.js';
 import { soulCommand, resolveSoulOperation, discoverFragment } from '../soul/sanctuary.js';
 import { soulSignatures } from '../../../../../packages/content/src/soul.js';
 import { APPEARANCE_PRESETS, CHARACTER_ORIGIN_IDS } from '../onboarding/state.js';
+import { heritageBonuses } from '../onboarding/heritage.js';
+import { PRIMARY_STAT_IDS } from '../../../../../packages/domain/src/stats.js';
 import type { PlayerAppearance } from '../onboarding/state.js';
 import { portraitById } from '../../../../../packages/content/src/portraits.js';
 import type { GameState } from '../state/types.js';
@@ -150,7 +152,21 @@ export function applyGlobalAction(
     if (state.setupComplete || state.onboardingStage !== 'awakening') {
       throw new Error('Cette étape du parcours n’est plus disponible.');
     }
-    state.onboardingStage = 'identity';
+    state.onboardingStage = 'origin';
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  }
+  if (actionId === 'back-onboarding') {
+    if (state.setupComplete) throw new Error('La création du personnage est déjà terminée.');
+    const previous = {
+      awakening: 'main-menu',
+      origin: 'awakening',
+      'first-awakening': 'origin',
+      'first-night': 'first-awakening',
+    } as const;
+    const stage = previous[state.onboardingStage as keyof typeof previous];
+    if (!stage) throw new Error('Aucune étape précédente dans le parcours actuel.');
+    state.onboardingStage = stage;
     state.dungeon.version += 1;
     return { dungeon: dungeonDto(state) };
   }
@@ -204,7 +220,35 @@ export function applyGlobalAction(
     if (state.onboardingStage !== 'origin' || typeof payload.originId !== 'string' || !CHARACTER_ORIGIN_IDS.includes(payload.originId as never)) {
       throw new Error('Choisissez une origine de personnage valide.');
     }
-    state.player.originId = payload.originId as typeof state.player.originId;
+    const raw = payload.allocation;
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Choisissez une répartition de statistiques.');
+    const allocation = raw as Record<string, unknown>;
+    if (Object.keys(allocation).some(id => !PRIMARY_STAT_IDS.includes(id as never)) ||
+      !PRIMARY_STAT_IDS.every(id => Number.isInteger(allocation[id]) && (allocation[id] as number) >= 0 && (allocation[id] as number) <= 10) ||
+      PRIMARY_STAT_IDS.reduce((sum, id) => sum + (allocation[id] as number), 0) > 10) throw new Error('La répartition dépasse le budget de 10 points.');
+    const previousAllocation = state.player.creationAllocation ?? {};
+    const refundable = Object.values(previousAllocation).reduce((sum, value) => sum + (value ?? 0), 0);
+    const spent = PRIMARY_STAT_IDS.reduce((sum, id) => sum + (allocation[id] as number), 0);
+    if (spent > state.player.statPoints + refundable) throw new Error('Points de statistiques insuffisants.');
+    if (PRIMARY_STAT_IDS.some(id => state.player.stats[id] - (previousAllocation[id] ?? 0) -
+      (state.player.heritageBonusOrigin ? heritageBonuses[state.player.heritageBonusOrigin].stats[id] ?? 0 : 0) +
+      (allocation[id] as number) > 18)) throw new Error('Une statistique de création dépasse 18 avant bonus.');
+    const previous = state.player.heritageBonusOrigin;
+    if (previous) {
+      const bonus = heritageBonuses[previous];
+      for (const [stat, amount] of Object.entries(bonus.stats)) state.player.stats[stat as keyof typeof state.player.stats] -= amount;
+      state.player.affinities[bonus.affinity] -= 1;
+    }
+    for (const id of PRIMARY_STAT_IDS) state.player.stats[id] -= previousAllocation[id] ?? 0;
+    state.player.statPoints += refundable - spent;
+    for (const id of PRIMARY_STAT_IDS) state.player.stats[id] += allocation[id] as number;
+    state.player.creationAllocation = Object.fromEntries(PRIMARY_STAT_IDS.map(id => [id, allocation[id] as number]));
+    const selected = payload.originId as NonNullable<typeof state.player.originId>;
+    const bonus = heritageBonuses[selected];
+    for (const [stat, amount] of Object.entries(bonus.stats)) state.player.stats[stat as keyof typeof state.player.stats] += amount;
+    state.player.affinities[bonus.affinity] += 1;
+    state.player.heritageBonusOrigin = selected;
+    state.player.originId = selected;
     state.onboardingStage = 'first-awakening';
     state.dungeon.version += 1;
     return { dungeon: dungeonDto(state) };

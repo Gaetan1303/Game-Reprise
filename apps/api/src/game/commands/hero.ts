@@ -7,6 +7,7 @@ import {
 import { PRIMARY_STAT_IDS, PRIMARY_STAT_CREATION_MAX } from '../../../../../packages/domain/src/stats.js';
 import { rankCostOf, skillById, equipmentById, portraitById, spells } from '../../../../../packages/content/src/index.js';
 import { classicSpellPreparation } from '../soul/powerRules.js';
+import { heritageBonuses } from '../onboarding/heritage.js';
 import { MAX_EQUIPPED_SKILLS, MAX_SPELL_RANK, SPELL_UPGRADE_COST } from '../state/definitions.js';
 
 export function togglePreparedSpellCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
@@ -27,7 +28,8 @@ export function allocateStatCommand(state: Pick<GameState, 'player'>, payload: R
     throw new Error('No Stat Points are available. Level up to gain more.');
   }
   const statId = stat as HeroStatId;
-  if (state.player.stats[statId] >= PRIMARY_STAT_CREATION_MAX && state.player.level === 1) {
+  const permanent = state.player.heritageBonusOrigin ? heritageBonuses[state.player.heritageBonusOrigin]?.stats[statId] ?? 0 : 0;
+  if (state.player.stats[statId] - permanent >= PRIMARY_STAT_CREATION_MAX && state.player.level === 1) {
     throw new Error(`Creation values cannot exceed ${PRIMARY_STAT_CREATION_MAX}.`);
   }
   state.player.stats[statId] += 1;

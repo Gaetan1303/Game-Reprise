@@ -61,6 +61,8 @@ export interface HeroBonus {
 export interface PlayerResources {
   name: string;
   originId: CharacterOriginId | null;
+  heritageBonusOrigin?: CharacterOriginId | null;
+  creationAllocation?: Partial<PrimaryStats>;
   appearance: PlayerAppearance;
   soul: SoulState;
   /** Registre des Péchés : Souillure, talents, moules, onaholes et baux. */
