@@ -1,7 +1,7 @@
 /**
  * Smoke test HTTP de la distribution : démarre le serveur compilé sur un port
- * libre, vérifie /health, la garde anti DNS-rebinding (Host étranger → 403) et
- * l'arrêt propre. Sortie 0 = distribution jouable.
+ * libre, vérifie /health et la garde anti DNS-rebinding (Host étranger → 403).
+ * Sortie 0 = distribution jouable. Tout échec affiche la sortie du serveur.
  *
  * Usage : node scripts/smoke-http.mjs [racine-distribution] (défaut : build/)
  */
@@ -28,9 +28,11 @@ const server = spawn(process.execPath, ['apps/api/src/server.mjs'], {
 let output = '';
 server.stdout.on('data', (chunk) => { output += chunk; });
 server.stderr.on('data', (chunk) => { output += chunk; });
+// Rattaché immédiatement : si le serveur meurt avant le test, on le saura.
+const exited = once(server, 'exit').catch(() => [null, null]);
 
 function fail(message) {
-  console.error(`SMOKE KO : ${message}\n--- sortie du serveur ---\n${output}`);
+  console.error(`SMOKE KO : ${message}\n--- sortie du serveur ---\n${output || '(vide)'}`);
   server.kill();
   process.exit(1);
 }
@@ -47,21 +49,22 @@ function request(path, headers = {}) {
   });
 }
 
-try {
-  const deadline = Date.now() + 10_000;
-  let health;
-  while (true) {
-    try { health = await request('/health'); break; }
-    catch (error) {
-      if (Date.now() > deadline) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
-  }
-  if (health !== 200) fail(`/health a répondu ${health}.`);
-  const rebinding = await request('/health', { Host: 'evil.example' });
-  if (rebinding !== 403) fail(`Host étranger accepté (statut ${rebinding}) : garde DNS rebinding inactive.`);
-  console.log(`SMOKE OK : /health 200, Host étranger rejeté, port ${port}.`);
-} finally {
-  server.kill();
-  await once(server, 'exit').catch(() => {});
+const deadline = Date.now() + 10_000;
+let health;
+while (true) {
+  const settled = await Promise.race([
+    request('/health').then((status) => ({ status }), (error) => ({ error })),
+    exited.then(() => ({ dead: true })),
+  ]);
+  if (settled.dead) fail('le serveur s\'est arrêté avant de répondre à /health.');
+  if (settled.status !== undefined) { health = settled.status; break; }
+  if (Date.now() > deadline) fail('le serveur n\'a pas répondu à /health en 10 s.');
+  await new Promise((resolve) => setTimeout(resolve, 200));
 }
+if (health !== 200) fail(`/health a répondu ${health}.`);
+const rebinding = await request('/health', { Host: 'evil.example' });
+if (rebinding !== 403) fail(`Host étranger accepté (statut ${rebinding}) : garde DNS rebinding inactive.`);
+console.log(`SMOKE OK : /health 200, Host étranger rejeté, port ${port}.`);
+server.kill();
+await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 3000))]);
+process.exit(0);

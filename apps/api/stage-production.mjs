@@ -90,10 +90,11 @@ if (missing.length) {
 }
 
 // Rend la distribution exécutable telle quelle : dépendances de production
-// installées une seule fois, au plus près du dossier staging.
-const sharpMarker = join(build, 'apps/api/node_modules/sharp/package.json');
+// installées une seule fois, au plus près du dossier staging, en layout plat
+// (hoisted) pour survivre à la déréférenciation des symlinks par zip.
+const sharpMarker = join(build, 'node_modules/sharp/package.json');
 if (!existsSync(sharpMarker)) {
-  execFileSync('pnpm', ['--dir', build, 'install', '--prod', '--frozen-lockfile'], { stdio: 'inherit', cwd: root });
+  execFileSync('pnpm', ['--dir', build, 'install', '--prod', '--frozen-lockfile', '--config.node-linker=hoisted'], { stdio: 'inherit', cwd: root });
 }
 
 // Manifeste des assets autorisés : liste exhaustive de la distribution avec
