@@ -1,13 +1,16 @@
 import { acquireMutation, removeMutation, expireMutations } from './mutations.js';
 import type { GameState } from '../state/types.js';
-import { soulSignatures } from '../../../../../packages/content/src/soul.js';
+import { soulPowers, soulSignatures } from '../../../../../packages/content/src/soul.js';
 import { consumeDayMinutes } from '../city/state.js';
 import type { SoulState } from './architecture.js';
 import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city.js';
-import { soulLearning, soulPreparation } from './powerRules.js';
+import { soulLearning, soulPreparation, soulTalentReset } from './powerRules.js';
 import { capacity, architectureLoad, awaken, availablePowers, gainMastery, pathOf, activeHybrids, mutations, prepared } from './architecture.js';
 
-export const soulMinute = (state: GameState) => (state.day - 1) * 1440 + state.city.minuteOfDay;
+import { architectureQuote, configurationIds, spiritualCapacity, soulMinute } from './charge.js';
+import { sanctuaryReason } from './access.js';
+
+export { soulMinute } from './charge.js';
 
 export function pendingAtInvasion(state: GameState) {
   const operation = state.player.soul.operation ?? state.player.soul.ritual;
@@ -27,7 +30,7 @@ function finishRitual(state: GameState, ritual: Ritual) {
   const soul=state.player.soul;
   switch (ritual.mode) {
     case 'configure': {
-      const limit=capacity(state.player.level)+(soul.pactUntil && soul.pactUntil>ritual.due?20:0);
+      const limit = spiritualCapacity(state.player.level, soul.pactUntil, ritual.due);
       if (architectureLoad(ritual.ids, soul.instanceMastery)>limit) {
         soul.report='Reconfiguration interrompue : le pacte a expiré.';
         return;
@@ -35,10 +38,13 @@ function finishRitual(state: GameState, ritual: Ritual) {
       soul.active=ritual.ids;
       if (soul.active.includes('laws.dimensional-shard')) soul.coherence=Math.min(100,soul.coherence+1);
       const available=new Set(availablePowers(soul).map(p=>String(p.id)));
+      const removed = new Set([...soul.prepared, ...soul.trapPrepared].filter(id => !available.has(id)));
       soul.prepared=soul.prepared.filter(p=>available.has(p));
       soul.trapPrepared=soul.trapPrepared.filter(p=>available.has(p));
       for(const h of activeHybrids(soul)) if(!soul.hybridsSeen.includes(h.id)) soul.hybridsSeen.push(h.id);
-      break;
+      const titles = soulPowers.filter(power => removed.has(power.id)).map(power => power.title);
+      soul.report = titles.length ? `Reconfiguration accomplie · Retirés du grimoire · ${titles.join(', ')}.` : 'Reconfiguration accomplie.';
+      return;
     }
     case 'stabilize':
       soul.debt=null;
@@ -80,7 +86,7 @@ export function settleSoulClock(state: GameState, minute = soulMinute(state)) {
   }
   if (soul.debt && minute >= soul.debt.nextLoss) {
     const steps = 1 + Math.floor((minute-soul.debt.nextLoss)/60);
-    const deficit = Math.max(0, architectureLoad(soul.active, soul.instanceMastery) - capacity(state.player.level) - (soul.pactUntil ? 20 : 0));
+    const deficit = Math.max(0, architectureLoad(soul.active, soul.instanceMastery) - spiritualCapacity(state.player.level, soul.pactUntil, minute));
     soul.coherence = Math.max(0,soul.coherence - steps * Math.ceil(deficit * 0.2));
     soul.debt.nextLoss += steps * 60;
   }
@@ -156,6 +162,19 @@ export function soulCommand(state: GameState, payload: Readonly<Record<string, u
       else list.push(id);
       return;
     }
+    case 'reset-talent': {
+      const reset = soulTalentReset(state, id);
+      if (!reset) throw new Error('Choisissez un talent de voie acquis.');
+      if (reset.reason) throw new Error(reset.reason);
+      const removed = new Set<string>(reset.removed.map(power => power.id));
+      soul.learned = soul.learned.filter(id => !removed.has(id));
+      soul.prepared = soul.prepared.filter(id => !removed.has(id));
+      soul.trapPrepared = soul.trapPrepared.filter(id => !removed.has(id));
+      state.player.skillPoints += reset.refund.pg;
+      soul.specialization[reset.path] = (soul.specialization[reset.path] ?? 0) + reset.refund.ps;
+      soul.report = `Talents réinitialisés · ${reset.removed.map(power => power.title).join(', ')}.`;
+      return;
+    }
     case 'learn': {
       const learning = soulLearning(state, id);
       if (!learning) throw new Error('Talent inconnu.');
@@ -167,7 +186,9 @@ export function soulCommand(state: GameState, payload: Readonly<Record<string, u
       return;
     }
   }
-  if (!soul.origin || !state.storyFlags.PROLOGUE_DONE || state.activeView !== 'hero' || state.surface.position !== 'helliyard') throw new Error('Rendez-vous au Sanctuaire après le prologue.');
+  const reason = sanctuaryReason(state);
+  if (reason) throw new Error(reason);
+  if (state.activeView !== 'hero' && state.activeView !== 'sanctuary') throw new Error('Ouvrez la fiche du Sanctuaire.');
   if (payload.mode === 'remove-preset' || payload.mode === 'rename-preset') {
     if (typeof id!=='string' || !Object.hasOwn(soul.presets,id)) throw new Error('Configuration inconnue.');
     if (payload.mode === 'rename-preset') {
@@ -237,20 +258,18 @@ export function soulCommand(state: GameState, payload: Readonly<Record<string, u
     if (soul.coherence >= 100 && !soul.debt) throw new Error('La cohérence est complète.');
     commitRitual(state,'stabilize',120);
   } else if (payload.mode === 'configure' || payload.mode === 'preset') {
-    const ids = payload.signatures;
-    if (!Array.isArray(ids) || !ids.every((key): key is string => typeof key === 'string' && soul.assimilated.includes(key)) ||
-        new Set(ids).size !== ids.length || architectureLoad(ids, soul.instanceMastery) > capacity(state.player.level) + (soul.pactUntil !== null && soul.pactUntil > soulMinute(state) ? 20 : 0)) throw new Error('Architecture incompatible avec la capacité.');
+    const ids = configurationIds(state, payload.signatures);
+    if (!ids) throw new Error('Architecture incompatible avec la capacité.');
     if (payload.mode === 'preset') {
+      if (architectureLoad(ids, soul.instanceMastery) > spiritualCapacity(state.player.level, soul.pactUntil, soulMinute(state))) {
+        throw new Error('Architecture incompatible avec la capacité.');
+      }
       if (typeof id !== 'string' || !/^[\p{L}\p{N} _-]{1,32}$/u.test(id) || id in Object.prototype) throw new Error('Nom de configuration invalide.');
       soul.presets[id] = [...ids];
       return;
     }
-    const changes = ids.filter(k => !soul.active.includes(k)).length + soul.active.filter(k => !ids.includes(k)).length;
-    if (!changes) throw new Error('Architecture déjà active.');
-    const minutes = changes === 1 ? 60 : (changes + 1) * 60;
-    if (soul.pactUntil !== null && soulMinute(state) + minutes >= soul.pactUntil && architectureLoad(ids, soul.instanceMastery)>capacity(state.player.level)) {
-      throw new Error('Le pacte expire avant la fin de la reconfiguration.');
-    }
-    commitRitual(state,'configure',minutes,ids);
+    const quote = architectureQuote(state, ids);
+    if (quote.reason) throw new Error(quote.reason);
+    commitRitual(state, 'configure', quote.minutes, ids);
   } else throw new Error('Opération inconnue.');
 }

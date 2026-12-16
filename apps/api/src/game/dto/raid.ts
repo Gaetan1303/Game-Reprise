@@ -1,5 +1,6 @@
 import { spellClock } from '../../../../../packages/content/src/spells.js';
 import { Lust } from '../../../../../packages/lust/src/stages.js';
+import { SHADOW_STRIKE_ENERGY_COST } from '../state/definitions.js';
 import type { GameState } from '../state/types.js';
 import type { RaidViewDto, DungeonAction } from '../../../../../packages/contracts/src/rooms.js';
 import { raiderStatusImage } from '../raid/images.js';
@@ -171,7 +172,7 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
       'Resolve the current encounter before advancing.',
     ),
   ];
-  const shadowEnabled = hasRoom && canTakeBonusAction && state.player.energy >= 1;
+  const shadowEnabled = hasRoom && canTakeBonusAction && state.player.energy >= SHADOW_STRIKE_ENERGY_COST;
   actions.push(
     makeDungeonAction(
       'shadow-strike',

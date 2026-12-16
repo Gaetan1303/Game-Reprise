@@ -1,4 +1,5 @@
 import { spellClock } from '../../../../../packages/content/src/spells.js';
+import { SHADOW_STRIKE_ENERGY_COST } from '../state/definitions.js';
 import type { GameState } from '../state/types.js';
 import type {
   BattleDto,
@@ -56,7 +57,7 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
   if (battle.outcome === null && active.pendingCapture === null && !active.complete) {
     const lordActive = battle.activeActorId === battle.lord.id;
     const canAct = lordActive && !battle.playerActionUsed;
-    const shadowEnabled = canAct && state.player.energy >= 1;
+    const shadowEnabled = canAct && state.player.energy >= SHADOW_STRIKE_ENERGY_COST;
     actions.push(
       makeDungeonAction(
         'shadow-strike',

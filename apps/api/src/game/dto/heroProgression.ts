@@ -9,10 +9,12 @@ import type { GameState } from '../state/types.js';
 import { BLACK_MARKET_SPELL_IDS, MAX_SPELL_RANK, SPELL_COSTS, SPELL_UPGRADE_COST } from '../state/definitions.js';
 import { spellRankBonusPercent, spellRankFor, talentRequirements } from '../systems/hero.js';
 import { availablePowers, hybrids, pathOf } from '../soul/architecture.js';
-import { soulLearning, soulPreparation } from '../soul/powerRules.js';
+import { classicSpellPreparation, soulLearning, soulPreparation, soulTalentReset } from '../soul/powerRules.js';
 import { ensureSinState, sinCrossoverBlockers, sinTalentActiveRank, sinTalentPurchaseBlockers, sinTalentRequirements } from '../sins/engine.js';
 import { makeDungeonAction } from './actions.js';
 import { serviceReason } from '../world/rules.js';
+
+const contextLabels = { C: 'Combat de raid', P: 'Pièges', V: 'Ville', A: 'Exploration', D: 'Domaine', S: 'Rituel', X: 'Réaction' } as const;
 
 const talentKinds: Record<string, string> = {
   passive: 'Passif', active: 'Actif', reaction: 'Réaction', knowledge: 'Connaissance', ritual: 'Rituel',
@@ -73,6 +75,7 @@ function generalEntries(state: GameState, general: HeroSkillDto[]): HeroProgress
       availability: available ? 'functional' : 'declared', active,
       prepared: entry.equipped,
       preparation: entry.equipped ? 'Équipé' : entry.unlocked ? 'Non équipé' : undefined,
+      contexts: skill.contexts.map(context => contextLabels[context]),
       requirements, restrictions: available ? ['Le bonus s’applique quand le talent est équipé.'] : undefined,
       currentEffects: entry.unlocked && available ? readableEffects(entry.currentEffects) : undefined,
       nextEffects: next && available ? readableEffects(entry.nextEffects) : undefined,
@@ -187,6 +190,11 @@ function soulEntries(state: GameState): HeroProgressionEntry[] {
           !trapReason, trapReason ?? '', { mode: 'prepare', id: power.id, context: 'trap', version: state.dungeon.version }));
       }
     }
+    const reset = owned ? soulTalentReset(state, power.id) : null;
+    if (reset) {
+      const action = progressionAction(state, 'soul-action', 'Réinitialiser le talent', reset.reason, { mode: 'reset-talent', id: power.id });
+      actions.push({ ...action, confirm: `Retirer ${reset.removed.map(entry => entry.title).join(', ')} et récupérer ${reset.refund.pg} PG et ${reset.refund.ps} PS de la voie ? Ces pouvoirs seront retirés du grimoire.` });
+    }
     const requirements = hybrid ? hybrid.paths.flatMap(id => {
       const title = soulPaths.find(entry => entry.id === id)!.title;
       return [
@@ -195,12 +203,14 @@ function soulEntries(state: GameState): HeroProgressionEntry[] {
       ];
     }) : learning?.requirements ?? (implemented ? [{ label: 'Une signature active de cette voie', met: ready }] : undefined);
     const restrictions = [contexts[context]!, ...(effects?.restrictions ?? [])];
+    if (implemented) restrictions.push('Préparation au Sanctuaire.');
     if (implemented && ready && soul.coherence <= 0) restrictions.push('Cohérence insuffisante.');
     return {
       id: power.id, title: power.title, description: power.effect, image: spell?.image ?? `/images/icons/${hybrid ? 'hybrids' : 'paths'}/${hybrid?.id ?? path.id}.webp`,
       family: soulFamily[path.axis], group: hybrid ? 'Hybridations' : path.title,
       branch: hybrid?.title, kind: spell ? 'Sort d’âme' : 'Pouvoir de voie', tier: `Palier ${power.rank}`,
-      owned, availability, requirements, restrictions,
+      owned, availability, requirements, restrictions, magic: spell !== undefined,
+      contexts: [contexts[context]!, ...(fitsTrap(power.id) ? [contexts.trap!] : [])],
       active: implemented && ready && soul.coherence > 0 && (prepared || trap),
       prepared: implemented && (prepared || trap),
       preparation: ready && implemented ? [prepared && 'Préparé', trap && 'Préparé pour les pièges'].filter(Boolean).join(' · ') || 'Non préparé' : undefined,
@@ -231,10 +241,9 @@ function classicSpellEntries(state: GameState): HeroProgressionEntry[] {
       }
     }
     if (owned) {
-      restrictions.push('Préparation dans les quartiers du héros.');
-      if (state.builtAmenities.has('player-quarters')) {
-        actions.push(makeDungeonAction('enter-amenity', 'Ouvrir les quartiers', !encounter, encounter ?? '', { amenityId: 'player-quarters' }));
-      }
+      restrictions.push('Préparation au Sanctuaire.');
+      const { reason } = classicSpellPreparation(state, spell.id);
+      actions.push(progressionAction(state, 'toggle-prepared-spell', prepared ? 'Retirer de la préparation' : 'Préparer', reason, { spellId: spell.id }));
     }
     if (next) {
       const reason = encounter ?? (!levelOk ? `Niveau ${spell.requiredLevel} requis.` : state.dungeon.gold < SPELL_UPGRADE_COST ? 'Or insuffisant.' : undefined);
@@ -244,6 +253,7 @@ function classicSpellEntries(state: GameState): HeroProgressionEntry[] {
       id: spell.id, title: spell.title, image: spell.image, group: 'Grimoire classique',
       family: spell.effect === 'lust' ? 'lust' : 'essence', kind: spellKinds[spell.effect],
       owned, rank, maxRank: MAX_SPELL_RANK, availability: 'functional', active: owned && prepared,
+      magic: true, contexts: ['Combat de raid'],
       prepared, preparation: owned ? prepared ? 'Préparé' : 'Non préparé' : undefined,
       restrictions, requirements: [{ label: `Niveau ${spell.requiredLevel}`, met: levelOk }],
       currentEffects: owned ? [...effects, `Puissance liée au rang · +${spellRankBonusPercent(rank)} %`] : effects,
@@ -285,6 +295,7 @@ function sinEntries(state: GameState): HeroProgressionEntry[] {
       id: talent.id, title: talent.title, description: talent.description,
       family: 'lust', group: SIN_LABELS[talent.sinId], branch, kind: talentKinds[talent.kind], tier: `Palier ${talent.sinTier}`,
       rank, maxRank: talent.maxRank, owned: rank > 0, active,
+      contexts: talent.contexts.map(context => contextLabels[context]),
       availability: talent.featureFlag ? 'declared' : gaze ? 'partial' : effects(1).length ? 'functional' : 'declared',
       requirements: [
         { label: `Souillure · ${sin.taint[talent.sinId]}/${talent.taintRequired}`, met: sin.taint[talent.sinId] >= talent.taintRequired },
@@ -320,6 +331,7 @@ export function heroProgressionDto(state: GameState, general: HeroSkillDto[]): H
   return {
     entries: [...generalEntries(state, general), ...classicSpellEntries(state), ...soulEntries(state), ...sinEntries(state)],
     paths: Object.fromEntries(soulPaths.map(path => [path.title, {
+      description: path.origin,
       mastery: soul.mastery[path.id] ?? 0,
       specialization: soul.specialization[path.id] ?? 0,
       active: soul.active.some(signature => pathOf(signature) === path.id),

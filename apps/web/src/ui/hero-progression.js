@@ -2,11 +2,11 @@ import { createElement, createArtwork } from './dom.js';
 import { renderTalentGraph } from './talent-graph.js';
 
 const FAMILIES = [
-  ['general', 'Général', '✦'],
   ['essence', 'Magie / Essence', '◇', '/images/icons/families/essence.webp'],
-  ['spirit', 'Esprit', '✧', '/images/icons/families/esprit.webp'],
   ['transfuge', 'Transfuge', '⌘', '/images/icons/families/transfuge.webp'],
+  ['spirit', 'Esprit', '✧', '/images/icons/families/esprit.webp'],
   ['lust', 'LUST', '◈'],
+  ['general', 'Général', '✦'],
 ];
 
 const FILTERS = [
@@ -54,21 +54,28 @@ function appendList(container, title, values) {
   container.append(createElement('h4', undefined, title), list);
 }
 
-export function renderHeroProgression(dungeon, selection, createAction, { tree = false, openTalent } = {}) {
+export function renderHeroProgression(dungeon, selection, createAction, { tree = false, openTalent, magic = false, prepare = false } = {}) {
   const hero = dungeon.hero;
-  const heading = tree ? 'Arbres de talents' : 'Skills';
+  const heading = tree ? 'Arbres de talents' : prepare ? 'Grimoire et équipement spirituel' : magic ? 'Magie et grimoire' : 'Skills';
   const section = createElement('section', 'hero-progression-view');
   const header = createElement('header', 'progression-heading');
   header.append(createElement('h2', undefined, heading),
     createElement('p', undefined, `${hero.name} · Niveau ${hero.level} · ${hero.skillPoints} PG · ${dungeon.mana} mana`));
+  if (!tree) header.append(createElement('p', 'muted', prepare ? 'Préparez vos pouvoirs, équipez un talent ou réinitialisez un talent de voie acquis.' : magic ?
+    'Consultez les sorts connus et leurs restrictions. La préparation se fait au Sanctuaire.' :
+    'Parcourez les capacités du héros, leurs effets et les conditions pour les utiliser.'));
   section.append(header);
   if (!hero.progression) {
     section.append(createElement('p', 'info-card', 'La progression du héros est indisponible. Actualisez la partie pour réessayer.'));
     return { section };
   }
 
-  const entries = hero.progression.entries.filter(entry => !tree || entry.talent);
-  selection.family ??= 'general';
+  const prepares = action => ['toggle-prepared-spell', 'equip-skill', 'unequip-skill'].includes(action.id) ||
+    ['prepare', 'reset-talent'].includes(action.payload?.mode);
+  const entries = hero.progression.entries.filter(entry => (!tree || entry.talent) && (!magic || entry.magic) &&
+    (!prepare || entry.actions.some(prepares)));
+  const families = (magic || prepare) ? FAMILIES.filter(([id]) => entries.some(entry => entry.family === id)) : FAMILIES;
+  selection.family ??= tree ? 'general' : families[0]?.[0] ?? 'general';
   selection.query ??= '';
   selection.filter ??= 'all';
   const familyBar = createElement('div', 'progression-families');
@@ -82,17 +89,19 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
   search.value = selection.query;
   searchLabel.append(search);
   const stateField = selectField('État', FILTERS, selection.filter, value => { selection.filter = value; renderResults(); });
-  toolbar.append(groupFilters, searchLabel, stateField);
+  const contextField = createElement('div', 'progression-group-filters');
+  toolbar.append(groupFilters, searchLabel, stateField, contextField);
   if (tree) toolbar.append(selectField('Présentation', [['graph', 'Graphe'], ['list', 'Liste']], selection.mode ?? 'graph',
     value => { selection.mode = value; renderResults(); }));
   const summary = createElement('p', 'progression-path-summary');
   summary.setAttribute('role', 'status');
+  const pathDescription = createElement('p', 'progression-path-summary');
   const layout = createElement('div', 'progression-layout');
   const catalog = createElement('div', 'progression-results');
   const details = createElement('aside', 'progression-detail');
   details.setAttribute('aria-label', 'Détails de la sélection');
   layout.append(catalog, details);
-  section.append(familyBar, toolbar, summary, layout);
+  section.append(familyBar, toolbar, summary, pathDescription, layout);
 
   function renderDetails(entry) {
     details.replaceChildren();
@@ -135,7 +144,7 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
     }
     appendList(details, 'Conditions d’utilisation', entry.restrictions);
     const actions = createElement('div', 'progression-actions');
-    actions.append(...entry.actions.map(createAction));
+    actions.append(...entry.actions.filter(action => !prepare || prepares(action)).map(createAction));
     if (openTalent && entry.talent) {
       const jump = createElement('button', 'action-button', 'Voir dans les arbres de talents');
       jump.type = 'button';
@@ -145,9 +154,10 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
     details.append(actions);
   }
 
-  function renderNode(entry, node = false) {
-    const button = createElement('button', `progression-card${node ? ' talent-node' : ''}`);
-    button.type = 'button';
+  function renderNode(entry, node = false, expandable = false) {
+    const button = createElement(expandable ? 'summary' : 'button', `progression-card${node ? ' talent-node' : ''}`);
+    if (expandable) button.setAttribute('role', 'button');
+    else button.type = 'button';
     button.dataset.entry = entry.id;
     button.dataset.state = entry.owned ? 'owned' : obtainable(entry) ? 'available' : 'locked';
     const selected = selection.id === entry.id;
@@ -180,6 +190,7 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
     const matching = entries.filter(entry => entry.family === selection.family &&
       (!selection.group || entry.group === selection.group) &&
       (!selection.branch || entry.branch === selection.branch) &&
+      (!selection.context || entry.contexts?.includes(selection.context)) &&
       (!query || normalized([entry.title, entry.description, entry.group, entry.branch].filter(Boolean).join(' ')).includes(query)) &&
       ({
         owned: entry.owned,
@@ -191,6 +202,8 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
     const entry = matching.find(item => item.id === selection.id) ?? matching[0];
     selection.id = entry?.id;
     const path = hero.progression.paths[selection.group];
+    pathDescription.textContent = path?.description ?? '';
+    pathDescription.hidden = !path?.description;
     const count = `${matching.length} ${tree ? 'talents' : 'compétences'}`;
     summary.textContent = path ? `${path.active ? 'Voie active' : 'Voie inactive'} · ${path.mastery} maîtrise · ${path.specialization} PS · ${count}` : count;
     const visibleIds = new Set(matching.map(item => item.id));
@@ -200,7 +213,12 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
       catalog.replaceChildren(renderTalentGraph(matching, renderNode));
     } else {
       const cards = createElement('div', 'progression-cards');
-      cards.append(...matching.map(item => renderNode(item)));
+      cards.append(...matching.map(item => {
+        if (tree || !item.description) return renderNode(item);
+        const card = createElement('details', 'progression-fold');
+        card.append(renderNode(item, false, true), createElement('p', 'progression-excerpt', item.description));
+        return card;
+      }));
       catalog.replaceChildren(cards);
     }
     renderDetails(entry);
@@ -222,20 +240,26 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
       refreshFilters();
       groupFilters.querySelector('select')?.focus();
     }));
+    const availableContexts = [...new Set(matching.flatMap(entry => entry.contexts ?? []))];
+    if (!availableContexts.includes(selection.context)) selection.context = '';
+    contextField.replaceChildren();
+    contextField.hidden = availableContexts.length === 0;
+    if (availableContexts.length) contextField.append(selectField('Contexte', [['', 'Tous'], ...availableContexts.map(context => [context, context])],
+      selection.context, value => { selection.context = value; renderResults(); }));
     if (branches.length) groupFilters.append(selectField('Branche ou spécialisation', [['', 'Toutes'], ...branches.map(branch => [branch, branch])],
       selection.branch, value => { selection.branch = value; renderResults(); }));
     renderResults();
   }
 
   function focusEntry(entry) {
-    Object.assign(selection, { family: entry.family, group: entry.group, branch: '', query: '', filter: 'all', id: entry.id });
+    Object.assign(selection, { family: entry.family, group: entry.group, branch: '', context: '', query: '', filter: 'all', id: entry.id });
     search.value = '';
     stateField.querySelector('select').value = 'all';
     refreshFilters();
     [...catalog.querySelectorAll('[data-entry]')].find(card => card.dataset.entry === entry.id)?.focus();
   }
 
-  for (const [id, label, icon, image] of FAMILIES) {
+  for (const [id, label, icon, image] of families) {
     const button = createElement('button', 'progression-family');
     button.type = 'button';
     button.dataset.family = id;
@@ -244,7 +268,7 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
     button.append(symbol, createElement('span', undefined, label));
     button.addEventListener('click', () => {
       if (id === selection.family) return;
-      Object.assign(selection, { family: id, group: undefined, branch: '', id: undefined });
+      Object.assign(selection, { family: id, group: undefined, branch: '', context: '', id: undefined });
       refreshFilters();
     });
     familyBar.append(button);

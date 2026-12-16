@@ -80,6 +80,7 @@ export type GameView =
   | 'starter-setup'
   | 'main-menu'
   | 'hero'
+  | 'sanctuary'
   | 'raid'
   | 'raid-result'
   | 'capture-resolution'
@@ -190,6 +191,7 @@ export interface AmenityDetailDto {
   title: string;
   description: string;
   image: string;
+  sanctuaryAction?: DungeonAction;
   spellbook?: Array<{
     id: string;
     title: string;

@@ -66,6 +66,7 @@ import {
 } from './characterTraining.js';
 import { upgradeResearchCommand, buildAmenityCommand, backToAmenitiesCommand } from './dungeon.js';
 import { constructBuildingCommand, craftItemCommand } from './workshop.js';
+import { openSanctuaryCommand } from '../soul/access.js';
 import { assertSurfaceCommand, openCurrentPlace } from '../world/navigation.js';
 import { applyCityCommand } from '../city/commands.js';
 import {
@@ -123,7 +124,7 @@ const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
 });
 
 const VERSIONED_PROGRESSION_ACTIONS = new Set([
-  'unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill', 'purchase-spell', 'upgrade-spell', 'sin-learn',
+  'unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill', 'purchase-spell', 'upgrade-spell', 'toggle-prepared-spell', 'sin-learn',
 ]);
 
 export function applyGlobalAction(
@@ -336,6 +337,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['edit-layout', editLayoutCommand],
   ['set-hero', setHeroCommand],
   ['open-hero', openHeroCommand],
+  ['open-sanctuary', openSanctuaryCommand],
   ['open-dungeon-manager', openDungeonManagerCommand],
   ['open-slave-rooms', openDungeonManagerCommand],
   ['open-amenities', openDungeonManagerCommand],

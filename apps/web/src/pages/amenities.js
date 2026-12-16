@@ -41,7 +41,8 @@ export function createAmenitiesView({ createActionButton, createDungeonAction, D
     section.append(card);
     if (amenity.spellbook !== undefined) {
       const spellbook = createElement('section', 'spellbook');
-      spellbook.append(createHeading('Grimoire', 'Préparez les sorts du prochain raid'));
+      spellbook.append(createHeading('Grimoire', 'Consultez et améliorez les sorts. La préparation se fait au Sanctuaire.'));
+      if (amenity.sanctuaryAction) spellbook.append(createDungeonAction(amenity.sanctuaryAction));
       const grid = createElement('div', 'spellbook-grid');
       for (const spell of amenity.spellbook) {
         const spellCard = createElement('article', 'spell-card');

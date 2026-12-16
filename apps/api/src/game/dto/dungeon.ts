@@ -131,7 +131,7 @@ export function dungeonDto(state: GameState) {
               makeDungeonAction('open-raid-diary', 'Journal des raids', true, ''),
               makeDungeonAction('open-slave-packs', 'Packs des résidents', state.surface.position === 'helliyard', 'Disponible à Helliyard.'),
             ]
-          : state.activeView === 'hero'
+          : (state.activeView === 'hero' || state.activeView === 'sanctuary')
             ? [
                 makeDungeonAction('main-menu', 'Main Menu', true, ''),
                 makeDungeonAction('quick-menu', 'Quick Menu', true, ''),

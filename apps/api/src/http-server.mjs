@@ -24,6 +24,7 @@ import {
   townDto,
   townLocationDto,
 } from './gameState.ts';
+import { architectureQuote } from './game/soul/charge.ts';
 import { createPortraitStorage } from './portraitStorage.mjs';
 import { syncEncyclopediaKnowledge, encyclopediaDto } from './gameState.ts';
 import { npcAssetContentType, readNpcAsset } from './game/npc/assets.ts';
@@ -127,6 +128,9 @@ const server = createServer(async (request, response) => {
       if (segments.length === 2) {
         syncEncyclopediaKnowledge(state);
         return sendJson(response, 200, dungeonDto(state));
+      }
+      if (segments.length === 4 && segments[2] === 'hero' && segments[3] === 'architecture') {
+        return sendJson(response, 200, architectureQuote(state, url.searchParams.getAll('signature')));
       }
       if (segments[2] === 'encyclopedia' && segments.length === 3) {
         syncEncyclopediaKnowledge(state);

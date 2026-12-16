@@ -98,7 +98,7 @@ const { renderRaiderProfileSheet } = createRaiderProfileRenderer({
 
 const { createRoomCard, showRoomDialog, renderRoomGrid } = createRoomsView({ createRoomAction, roomDialog, roomDetail });
 const { renderDashboard } = createDashboardView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
-const { renderHeroPage } = createHeroView({ createDungeonAction, post, showToast, refresh });
+const { renderHeroPage, disposeHeroPage } = createHeroView({ createDungeonAction, post, request, showToast, refresh });
 const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, refresh });
 const { renderStarterSetup } = createStarterView({
   createActionButton,
@@ -140,6 +140,7 @@ function renderNavigation(actions, view) {
     'quick-menu': 'quick-menu',
     'dungeon-manager': 'main-menu',
     hero: 'open-hero',
+    sanctuary: 'open-hero',
     'slave-room-manager': 'open-slave-rooms',
     amenities: 'open-amenities',
     'amenity-room': 'open-amenities',
@@ -172,6 +173,7 @@ function renderNavigation(actions, view) {
 }
 
 function renderScreen(dungeon, data) {
+  disposeHeroPage();
   screen.replaceChildren();
   if (dungeon.view !== 'dungeon-manager') {
     roomSelection.id = null;
@@ -206,7 +208,7 @@ function renderScreen(dungeon, data) {
     }));
     menu.append(actions);
     screen.append(menu);
-  } else if (dungeon.view === 'hero') {
+  } else if (dungeon.view === 'hero' || dungeon.view === 'sanctuary') {
     screen.append(renderHeroPage(dungeon));
   } else if (dungeon.view === 'dungeon-manager') {
     screen.append(renderDungeonManager(data.floors, dungeon));

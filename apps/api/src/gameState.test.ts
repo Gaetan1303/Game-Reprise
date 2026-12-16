@@ -550,14 +550,14 @@ describe('game state and room actions', () => {
     ));
     expect(spell).toMatchObject({
       image: '/images/icons/lust_icon.webp',
-      action: { enabled: true },
+      action: { enabled: false, disabledReason: expect.stringContaining('Sanctuaire') },
     });
     expect(amenityDetailDto(state).spellbook?.find((entry) => entry.id === 'hypnosis'))
       .toMatchObject({ image: '/images/spells/hypnosis.webp', known: false });
+    expect(() => applyGlobalAction(state, spell.action.id, spell.action.payload)).toThrow(/Sanctuaire/);
+    applyGlobalAction(state, 'open-sanctuary');
     applyGlobalAction(state, spell.action.id, spell.action.payload);
-
-    expect(amenityDetailDto(state).spellbook?.find((entry) => entry.id === 'siren-call'))
-      .toMatchObject({ known: true, prepared: true });
+    expect(state.preparedSpellIds.has('siren-call')).toBe(true);
     applyGlobalAction(state, 'main-menu');
     resolveEndDay(state);
     expect(state.activeRaid?.raid.spells.map((prepared) => prepared.id)).toContain('siren-call');
@@ -984,20 +984,21 @@ describe('character management', () => {
       'war-chant',
       'frailty',
     ]);
-    enterPlayerQuarters(state);
+    applyGlobalAction(state, 'skip-tutorial');
+    applyGlobalAction(state, 'open-sanctuary');
 
     for (const spellId of ['siren-call', 'binding-word']) {
-      const entry = requireValue(
-        amenityDetailDto(state).spellbook?.find((spell) => spell.id === spellId),
-      );
-      applyGlobalAction(state, entry.action.id, entry.action.payload);
+      const current = dungeonDto(state).hero.progression!.entries.find(entry => entry.id === spellId)!;
+      const prepare = requireValue(current.actions.find(action => action.id === 'toggle-prepared-spell'));
+      expect(prepare.enabled).toBe(true);
+      applyGlobalAction(state, prepare.id, prepare.payload);
     }
     expect(state.preparedSpellIds.size).toBe(4);
-    const warChant = requireValue(
-      amenityDetailDto(state).spellbook?.find((spell) => spell.id === 'war-chant'),
-    );
-    expect(warChant.action.enabled).toBe(false);
-    expect(warChant.action.disabledReason).toBe('Prepare no more than 4 spells.');
+    const warChant = dungeonDto(state).hero.progression!.entries.find(entry => entry.id === 'war-chant')!;
+    const prepare = requireValue(warChant.actions.find(action => action.id === 'toggle-prepared-spell'));
+    expect(prepare).toMatchObject({ enabled: false, disabledReason: 'Grimoire complet · 4 emplacements.' });
+    expect(() => applyGlobalAction(state, prepare.id, prepare.payload)).toThrow(/complet/);
+    expect(state.preparedSpellIds.size).toBe(4);
   });
 
   it('grants storage capacity through the inventory-audit talent', () => {

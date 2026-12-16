@@ -236,7 +236,7 @@ export function createActionControls({
         } else if (action.id === 'build-amenity') {
           showToast('Aménagement construit.');
         } else if (['unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill', 'sin-learn', 'upgrade-spell'].includes(action.id) ||
-          action.id === 'soul-action' && ['learn', 'prepare'].includes(action.payload?.mode)) {
+          action.id === 'soul-action' && ['learn', 'prepare', 'reset-talent'].includes(action.payload?.mode)) {
           showToast('Progression enregistrée.');
         }
         if (

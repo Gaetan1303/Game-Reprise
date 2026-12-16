@@ -16,6 +16,8 @@ export interface HeroProgressionEntry {
   branch?: string;
   kind?: string;
   tier?: string;
+  magic?: boolean;
+  contexts?: string[];
   rank?: number;
   maxRank?: number;
   owned: boolean;
@@ -34,5 +36,5 @@ export interface HeroProgressionEntry {
 
 export interface HeroProgressionDto {
   entries: HeroProgressionEntry[];
-  paths: Record<string, { mastery: number; specialization: number; active: boolean }>;
+  paths: Record<string, { mastery: number; specialization: number; active: boolean; description?: string }>;
 }

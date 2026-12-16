@@ -2,37 +2,33 @@ import { soulTabs } from '../ui/soul-sheet.js';
 import { renderStatGrid } from '../ui/stat-grid.js';
 import { renderEquipmentSheet } from '../ui/equipment-card.js';
 import { renderProfileTabs } from '../ui/profile-tabs.js';
+import { createSpiritualWound } from '../ui/spiritual-wound.js';
+import { renderAttackSummary, renderHeritages, renderSinSummary } from '../ui/hero-ultimate.js';
 import { createElement, createHeading } from '../ui/dom.js';
 import { renderHeroProgression } from '../ui/hero-progression.js';
 import { DUNGEON_ID } from '../game-api.js';
 import { playerPortraitUrl, renderPlayerResources } from '../ui/player-summary.js';
 
-export function createHeroView({ createDungeonAction, post, showToast, refresh }) {
+export function createHeroView({ createDungeonAction, post, request, showToast, refresh }) {
   const selection = {};
   const skillsSelection = {};
   const talentsSelection = {};
 
-  function renderSpiritualWound(hero) {
-    const wound = createElement('section', 'spiritual-wound');
-    const load = hero.soul.load ?? 0;
-    const capacity = hero.soul.capacity ?? 0;
-    const coherence = hero.soul.coherence ?? 0;
-    const loadPercent = Math.min(100, capacity > 0 ? (load / capacity) * 100 : 0);
-    wound.innerHTML = `<div class="wound-label"><span class="eyebrow">Blessure spirituelle</span><strong>${load} / ${capacity}</strong></div>
-      <svg class="wound-svg" viewBox="0 0 520 150" role="img" aria-label="Blessure spirituelle fragmentée">
-        <defs><filter id="spiritual-wound-glow"><feGaussianBlur stdDeviation="4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter><linearGradient id="spiritual-wound-gradient" x1="0" x2="1"><stop stop-color="#d47a65"/><stop offset=".45" stop-color="#a88bde"/><stop offset="1" stop-color="#71b9c9"/></linearGradient></defs>
-        <path class="wound-trace wound-trace-base" d="M18 88 78 54 125 82 182 34 232 74 280 43 327 94 382 52 438 72 502 48"/>
-        <path class="wound-trace wound-trace-glow" pathLength="1" d="M18 88 78 54 125 82 182 34 232 74 280 43 327 94 382 52 438 72 502 48"/>
-        <g class="wound-fragments"><path d="M78 54 66 25 91 45Z"/><path d="M182 34 172 8 198 30Z"/><path d="M327 94 318 127 342 101Z"/><path d="M438 72 449 105 462 78Z"/></g>
-        <circle class="wound-core" cx="280" cy="43" r="7"/><circle class="wound-core wound-core-secondary" cx="125" cy="82" r="4"/>
-      </svg>
-      <div class="wound-meter" role="progressbar" aria-label="Charge spirituelle" aria-valuenow="${load}" aria-valuemin="0" aria-valuemax="${capacity}"><span style="width:${loadPercent}%"></span></div>
-      <div class="wound-meta"><span>Charge utilisée</span><span>${Math.max(0, capacity - load)} libres · Cohérence ${coherence}/100</span></div>`;
-    return wound;
+  const magicSelection = { family: 'essence' };
+  const grimoireSelection = { family: 'essence', filter: 'owned' };
+  let dispose = () => {};
+
+  function disposeHeroPage() {
+    dispose();
+    dispose = () => {};
   }
 
   function renderHeroPage(dungeon) {
     const hero = dungeon.hero;
+    const wound = createSpiritualWound(hero.soul.architecture);
+    const controller = new globalThis.AbortController();
+    dispose = () => { controller.abort(); wound.destroy(); };
+    const sanctuaryView = dungeon.view === 'sanctuary';
     const section = createElement('section', 'game-section hero-page');
     const profileHeader = createElement('header', 'profile-header');
     const profilePortrait = createElement('img', 'profile-header-portrait');
@@ -41,8 +37,8 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     if (profilePortraitUrl) profilePortrait.src = profilePortraitUrl;
     const profileIdentity = createElement('div', 'profile-header-identity');
     profileIdentity.append(createElement('span', 'eyebrow', `Personnage / ${hero.name}`), createElement('h1', undefined, hero.name), createElement('p', undefined, `${hero.classTitle} · Niveau ${dungeon.level}`), createElement('small', 'muted', 'La blessure est le réceptacle des fragments de ton âme.'));
-    profileHeader.append(profilePortrait, profileIdentity, renderSpiritualWound(hero));
-    section.append(profileHeader, createElement('div', 'profile-notice', `Cohérence ${hero.soul.coherence}/100 · Charge spirituelle ${hero.soul.load}/${hero.soul.capacity}`));
+    profileHeader.append(profilePortrait, profileIdentity, wound.panel);
+    section.append(profileHeader);
     const card = createElement('article', 'hero-profile-card');
     const portraitPreview = createElement('img', 'hero-portrait-preview');
     portraitPreview.alt = `${hero.name} portrait`;
@@ -53,7 +49,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
       portraitPreview.hidden = true;
     }
 
-    const nameLabel = createElement('label', 'field-label', 'Hero name');
+    const nameLabel = createElement('label', 'field-label', 'Nom du héros');
     const nameInput = createElement('input', 'text-input');
     nameInput.maxLength = 24;
     nameInput.value = hero.name;
@@ -61,7 +57,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     nameLabel.append(nameInput);
     card.append(nameLabel);
     let uploadedPortraitDataUrl;
-    const portraitLabel = createElement('label', 'field-label', 'Upload portrait');
+    const portraitLabel = createElement('label', 'field-label', 'Importer un portrait');
     const portraitInput = createElement('input', 'text-input');
     portraitInput.type = 'file';
     portraitInput.accept = 'image/png,image/jpeg,image/webp';
@@ -92,7 +88,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     card.append(portraitLabel);
     const passiveTitle = createElement('h3', undefined, hero.passiveTitle);
     const passiveDescription = createElement('p', 'hero-passive-description', hero.passiveDescription);
-    const saveButton = createElement('button', 'primary-button', 'Save Character');
+    const saveButton = createElement('button', 'primary-button', 'Enregistrer le personnage');
     saveButton.type = 'button';
     saveButton.addEventListener('click', async () => {
       saveButton.disabled = true;
@@ -104,7 +100,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
             : { portraitDataUrl: uploadedPortraitDataUrl }),
         });
         await refresh();
-        showToast('Character updated.');
+        showToast('Personnage actualisé.');
       } catch (error) {
         showToast(error instanceof Error ? error.message : 'Impossible de mettre à jour le personnage.', 'error');
       } finally {
@@ -121,7 +117,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
 
     const statsSection = createElement('section', 'hero-stats');
     statsSection.append(createHeading(
-      'Statistics',
+      'Statistiques',
       hero.statPoints > 0 ? `${hero.statPoints} points de caractéristiques disponibles` : 'Aucun point de caractéristique disponible',
     ));
     statsSection.append(renderStatGrid(hero.stats, createDungeonAction, { breakdown: true }));
@@ -156,7 +152,39 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     affinities.append(affinityGrid);
 
     const progressionPage = createElement('section', 'hero-profile-card');
-    progressionPage.append(createHeading('Progression'), progression);
+    progressionPage.append(createHeading('Progression'), progression,
+      createElement('p', undefined, `Chapitre ${hero.soul.chapter}`));
+    const masteryList = createElement('ul', 'hero-ultimate-list');
+    for (const [title, path] of Object.entries(hero.progression?.paths ?? {})) {
+      if (!path.active && !path.mastery) continue;
+      masteryList.append(createElement('li', undefined, `${title} · ${path.mastery} maîtrise · ${path.specialization} PS`));
+    }
+    progressionPage.append(createElement('h3', undefined, 'Maîtrise des voies'),
+      masteryList.children.length ? masteryList : createElement('p', 'muted', 'Aucune maîtrise acquise.'));
+    const archive = soulTabs(dungeon, async payload => {
+      try {
+        await post(`/dungeons/${DUNGEON_ID}/actions/soul-action`, payload);
+        await refresh();
+      } catch (error) {
+        showToast(error.message, 'error');
+      }
+    }, {
+      quoteArchitecture: (ids, signal) => {
+        const query = new globalThis.URLSearchParams();
+        ids.forEach(id => query.append('signature', id));
+        return request(`/dungeons/${DUNGEON_ID}/hero/architecture?${query}`, { signal });
+      },
+      wound,
+      signal: controller.signal,
+    });
+    if (sanctuaryView) {
+      section.append(createDungeonAction({ id: 'open-hero', label: 'Retour à la fiche Héros', enabled: true }));
+      for (const [, panel] of archive) section.append(panel);
+      section.append(renderHeroProgression(dungeon, grimoireSelection, createDungeonAction, { prepare: true }).section);
+      return section;
+    }
+    if (archive[0]?.[2] === 'heritage') progressionPage.append(archive[0][1]);
+    else if (archive[0]?.[2] === 'awakening') card.append(archive[0][1]);
     const talents = renderHeroProgression(dungeon, talentsSelection, createDungeonAction, { tree: true });
     let tabs;
     const skills = renderHeroProgression(dungeon, skillsSelection, createDungeonAction, {
@@ -166,6 +194,7 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
       },
     });
 
+    const magic = renderHeroProgression(dungeon, magicSelection, createDungeonAction, { magic: true });
     const equipmentSection = renderEquipmentSheet({
       name: hero.name,
       portrait: portraitUrl,
@@ -193,20 +222,33 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     identity.append(createElement('p', 'eyebrow', hero.classTitle),
       createElement('h3', 'raider-name', hero.name), appearance, renderPlayerResources(dungeon),
       createElement('p', undefined, `Cohérence ${hero.soul.coherence}/100 · Charge ${hero.soul.load}/${hero.soul.capacity}`));
+    const tools = createElement('div', 'progression-toolbar');
+    const browse = createElement('button', 'action-button', 'Catalogue des Skills');
+    browse.type = 'button';
+    browse.addEventListener('click', () => tabs.querySelector('[data-section="skills"]').click());
+    const sanctuaryAction = {
+      id: 'open-sanctuary',
+      label: 'Ouvrir le Sanctuaire',
+      enabled: hero.soul.sanctuary,
+      disabledReason: hero.soul.sanctuaryReason,
+    };
+    tools.append(browse, createDungeonAction(sanctuaryAction));
+    magic.section.append(createDungeonAction(sanctuaryAction));
+    card.prepend(tools);
+    card.append(statsSection);
+    const characterDetails = createElement('details', 'info-card');
+    characterDetails.append(createElement('summary', undefined, 'Portraits et valeurs dérivées'), portraitSection, derivedSection);
+    card.append(characterDetails);
     tabs = renderProfileTabs('Sections du héros', [
       ['Héros', card, 'hero'],
-      ['Skills', skills.section, 'skills'],
+      ['Attaques et Signal', renderAttackSummary(hero.combatSummary), 'signal'],
+      ['Magie', magic.section, 'magic'],
+      ['Héritages', renderHeritages(hero.soul), 'heritage'],
+      ['LUST', renderSinSummary(hero.sin, hero.progression), 'lust'],
       ['Talents', talents.section, 'talents'],
-      ...soulTabs(dungeon, async payload => {
-        try {
-          await post(`/dungeons/${DUNGEON_ID}/actions/soul-action`, payload);
-          await refresh();
-        } catch (error) { showToast(error.message, 'error'); }
-      }),
       ['Équipement', equipmentSection, 'equipment'],
       ['Progression', progressionPage, 'progression'],
-      ['Statistiques', statsSection, 'stats'], ['Statistiques dérivées', derivedSection, 'derived'],
-      ['Portrait', portraitSection, 'portrait'],
+      ['Skills', skills.section, 'skills'],
     ], selection);
     sheet.append(identity, tabs);
     section.append(sheet);
@@ -230,5 +272,5 @@ export function createHeroView({ createDungeonAction, post, showToast, refresh }
     });
   }
 
-  return { renderHeroPage };
+  return { renderHeroPage, disposeHeroPage };
 }

@@ -2,6 +2,7 @@ import { gainMastery, pathOf } from '../soul/architecture.js';
 import { raiderActImage } from '../raid/images.js';
 import { requireString } from './validation.js';
 import type { GameState } from '../state/types.js';
+import { SHADOW_STRIKE_ENERGY_COST } from '../state/definitions.js';
 import {
   MONSTER_COMMAND_FAMILIES,
   MONSTER_MAGIC_MANA_COST,
@@ -145,11 +146,11 @@ export function shadowStrike(state: GameState) {
   if (active.raid.playerActionUsed) {
     throw new Error('You have already taken a bonus action this round.');
   }
-  if (state.player.energy < 1) {
+  if (state.player.energy < SHADOW_STRIKE_ENERGY_COST) {
     throw new Error('Not enough Energy for a shadow strike.');
   }
   active.sim.shadowStrike(state.dungeon, active.raid, shadowStrikeDamage(state));
-  state.player.energy -= 1;
+  state.player.energy -= SHADOW_STRIKE_ENERGY_COST;
   active.demonAlly = active.raid.demonAlly;
   state.pendingDemon = active.demonAlly;
   state.raidEvents.set(active.id, [...active.world.events]);

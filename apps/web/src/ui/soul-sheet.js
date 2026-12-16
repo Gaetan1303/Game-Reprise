@@ -32,7 +32,7 @@ export function awakeningFields(hero, previous = null, originId = null) {
   return { panel, signature };
 }
 
-export function soulTabs(dungeon, submit) {
+export function soulTabs(dungeon, submit, { quoteArchitecture, wound, signal } = {}) {
   const soul = dungeon.hero.soul;
   const name = id => soul.signatures.find(s => s.id === id)?.title ?? id;
   function button(label, operation, disabled = false) {
@@ -56,9 +56,10 @@ export function soulTabs(dungeon, submit) {
   const milestoneLabels = {prologue:'Souvenir de la Brèche-Sèche',conquest:'Reconnaissance de la cité'};
   if (!soul.resonance.length) legacy.append(createElement('p',undefined,'Aucun jalon narratif découvert.'));
   for (const id of soul.resonance) legacy.append(createElement('p',undefined,milestoneLabels[id]));
+  if (dungeon.view !== 'sanctuary') return [['Résonance souveraine', legacy, 'heritage']];
   const sanctuary = createElement('section','hero-profile-card');
   sanctuary.append(createElement('h3',undefined,'Sanctuaire de l’Âme'));
-  if (!soul.sanctuary) sanctuary.append(createElement('p',undefined,dungeon.world.position === 'helliyard' ? 'Terminez le prologue pour accéder à l’autel.' : 'Revenez à Helliyard pour accéder à l’autel.'));
+  if (!soul.sanctuary) sanctuary.append(createElement('p', undefined, soul.sanctuaryReason));
   else {
     const busy = Boolean(soul.operation || soul.ritual);
     const levels = ['Autel','Sanctuaire','Chambre des Échos','Nexus','Cœur abyssal'];
@@ -89,24 +90,75 @@ export function soulTabs(dungeon, submit) {
     for (const id of soul.assimilated) {
       const input = createElement('input');
       input.type = 'checkbox'; input.checked = soul.active.includes(id);
-      inputs.set(id,input); sanctuary.append(field(name(id)+' · qualité '+(soul.quality[id] ?? 1),input));
+      inputs.set(id, input);
+      const label = field(`${name(id)} · qualité ${soul.quality[id] ?? 1} · ${soul.effectiveLoads[id]} charge`, input);
+      sanctuary.append(label);
+      label.addEventListener('pointerenter', () => inspect(id));
+      label.addEventListener('pointerleave', () => { if (!input.matches(':focus')) inspect(); });
+      input.addEventListener('focus', () => inspect(id));
+      input.addEventListener('blur', () => inspect());
       if ((soul.instanceMastery[id] ?? 0)>=100 && (soul.quality[id] ?? 1)<=soul.sanctuaryLevel) sanctuary.append(button('Évoluer · 12 h, 2 Mana'+(id.startsWith('surface.') && soul.quality[id]===3?' · mutation irréversible au rang IV':''),()=>({mode:'evolve',id}),busy));
     }
     const selected = () => [...inputs].filter(([,i]) => i.checked).map(([id]) => id);
-    const preview = createElement('p');
-    const confirm=button('Confirmer la reconfiguration', () => ({mode:'configure',signatures:selected()}), busy);
-    function previewLoad() {
-      const ids = selected();
-      const changes = ids.filter(k=>!soul.active.includes(k)).length + soul.active.filter(k=>!ids.includes(k)).length;
-      const load = ids.reduce((n,id)=>n+soul.effectiveLoads[id],0);
-      const limit=soul.capacity+(soul.pactUntil ? 20 : 0);
-      confirm.disabled=busy || changes===0 || load>limit;
-      const activePaths=new Set(ids.map(id=>id.split('.')[0]));
-      const lost=soul.powers.filter(p=>soul.available.includes(p.id) && !p.id.startsWith('hybrid.') && !activePaths.has(p.id.split('.')[0]));
-      const gained=soul.powers.filter(p=>!soul.available.includes(p.id) && activePaths.has(p.id.split('.')[0]) && (p.rank==='I'||soul.learned.includes(p.id)));
-      preview.textContent = 'Charge ' + load + '/' + (soul.capacity + (soul.pactUntil ? 20 : 0)) + ' · durée ' + (changes <= 1 ? changes : changes+1) + ' h' + (gained.length?' · débloqués : '+gained.map(p=>p.title).join(', '):'') + (lost.length?' · en sommeil : '+lost.map(p=>p.title).join(', '):'');
+    const preview = createElement('p', 'sanctuary-quote');
+    preview.setAttribute('role', 'status');
+    let draftQuote;
+    let quoteVersion = 0;
+    let hoverVersion = 0;
+    const confirm = button('Confirmer la reconfiguration', () => ({ mode: 'configure', signatures: selected() }), true);
+    function showQuote(quote) {
+      draftQuote = quote;
+      confirm.disabled = Boolean(quote.reason);
+      const minutes = quote.minutes;
+      const duration = minutes % 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes / 60} h`;
+      preview.textContent = [
+        quote.proposed && `Charge ${quote.current.used} → ${quote.proposed.used} / ${quote.proposed.capacity}`,
+        minutes > 0 && `Durée · ${duration}`,
+        quote.gained.length && `Disponibles · ${quote.gained.join(', ')}`,
+        quote.lost.length && `Indisponibles · ${quote.lost.join(', ')}`,
+        quote.reason,
+        ...quote.risks,
+      ].filter(Boolean).join(' · ');
+      const proposed = minutes > 0 ? quote.proposed : null;
+      wound.setPreview(proposed, null, proposed ? quote.reason : undefined);
     }
-    sanctuary.addEventListener('change',previewLoad); previewLoad();
+    async function previewLoad() {
+      const current = ++quoteVersion;
+      hoverVersion++;
+      draftQuote = null;
+      confirm.disabled = true;
+      preview.textContent = 'Calcul du devis…';
+      try {
+        const quote = await quoteArchitecture(selected(), signal);
+        if (!signal.aborted && current === quoteVersion) showQuote(quote);
+      } catch {
+        if (!signal.aborted && current === quoteVersion) preview.textContent = 'Le devis du Sanctuaire est indisponible.';
+      }
+    }
+    async function inspect(id) {
+      if (!draftQuote || signal.aborted) return;
+      const current = ++hoverVersion;
+      if (!id) {
+        showQuote(draftQuote);
+        return;
+      }
+      const ids = selected();
+      const entry = { id, title: name(id), cost: soul.effectiveLoads[id], category: 'signature' };
+      if (ids.includes(id)) {
+        wound.setPreview(draftQuote.minutes > 0 ? draftQuote.proposed : null, entry);
+        return;
+      }
+      try {
+        const quote = await quoteArchitecture([...ids, id], signal);
+        if (!signal.aborted && current === hoverVersion) wound.setPreview(quote.proposed, entry, quote.reason);
+      } catch {
+        if (!signal.aborted && current === hoverVersion) wound.setPreview(null, entry, 'Aperçu indisponible.');
+      }
+    }
+    sanctuary.addEventListener('change', event => {
+      if ([...inputs.values()].includes(event.target)) void previewLoad();
+    });
+    void previewLoad();
     const preset = createElement('input','text-input'); preset.maxLength=32;
     sanctuary.append(preview, confirm,
       field('Nom de configuration',preset),button('Mémoriser',()=>({mode:'preset',id:preset.value,signatures:selected()})));

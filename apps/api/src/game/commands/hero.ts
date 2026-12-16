@@ -1,33 +1,21 @@
 import type { GameState, HeroStatId } from '../state/types.js';
 import {
-  heroPreparedSpellLimit,
   spellRankFor,
   talentFeatureReason,
   talentLockReason,
 } from '../systems/hero.js';
 import { PRIMARY_STAT_IDS, PRIMARY_STAT_CREATION_MAX } from '../../../../../packages/domain/src/stats.js';
 import { rankCostOf, skillById, equipmentById, portraitById, spells } from '../../../../../packages/content/src/index.js';
+import { classicSpellPreparation } from '../soul/powerRules.js';
 import { MAX_EQUIPPED_SKILLS, MAX_SPELL_RANK, SPELL_UPGRADE_COST } from '../state/definitions.js';
 
 export function togglePreparedSpellCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const spellId = payload.spellId;
-  if (state.activeView !== 'amenity-room' || state.activeAmenityId !== 'player-quarters') {
-    throw new Error('Open Loki’s Quarters to prepare spells.');
-  }
-  if (typeof spellId !== 'string' || !state.knownSpellIds.has(spellId)) {
-    throw new Error('Only learned spells can be prepared.');
-  }
-  if (state.preparedSpellIds.has(spellId)) {
-    if (state.preparedSpellIds.size <= 1) {
-      throw new Error('Keep at least one spell prepared.');
-    }
-    state.preparedSpellIds.delete(spellId);
-  } else {
-    if (state.preparedSpellIds.size >= heroPreparedSpellLimit(state)) {
-      throw new Error(`Prepare no more than ${heroPreparedSpellLimit(state)} spells.`);
-    }
-    state.preparedSpellIds.add(spellId);
-  }
+  if (typeof spellId !== 'string' || !spells.some(spell => spell.id === spellId)) throw new Error('Sort inconnu.');
+  const { prepared, reason } = classicSpellPreparation(state, spellId);
+  if (reason) throw new Error(reason);
+  if (prepared) state.preparedSpellIds.delete(spellId);
+  else state.preparedSpellIds.add(spellId);
 }
 
 export function allocateStatCommand(state: Pick<GameState, 'player'>, payload: Readonly<Record<string, unknown>>) {

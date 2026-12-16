@@ -140,6 +140,33 @@
   text-align: left;
 }
 
+.progression-fold {
+  min-width: 0;
+}
+
+.progression-fold > summary {
+  list-style: none;
+}
+
+.progression-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.progression-fold > summary::after {
+  content: '▸';
+  grid-column: 2;
+}
+
+.progression-fold[open] > summary::after {
+  content: '▾';
+}
+
+.progression-excerpt {
+  color: var(--grimoire-text);
+  font-size: .82rem;
+  margin: 5px 8px 10px;
+}
+
 .progression-card[data-state="owned"] {
   border-inline-start: 3px solid #aeb687;
 }

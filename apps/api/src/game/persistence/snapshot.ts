@@ -14,7 +14,8 @@ import type { CityState } from '../../../../../packages/domain/src/city.js';
 import { CITY_CLOCK_OPEN_MINUTE, validateCityState } from '../../../../../packages/domain/src/city.js';
 import { isRecord, isInteger } from '../state/validation.js';
 import { decodeSaveValue } from './codec.js';
-import { validateSoul, architectureLoad, capacity } from '../soul/architecture.js';
+import { validateSoul, architectureLoad } from '../soul/architecture.js';
+import { spiritualCapacity } from '../soul/charge.js';
 import { validateWorldProgress } from '../world/save.js';
 import type { WorldProgress } from '../../../../../packages/domain/src/worldProgress.js';
 import type { OnboardingStage } from '../onboarding/state.js';
@@ -139,7 +140,7 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     isRecord(player) &&
     typeof player.name === 'string' &&
     (value.version === 1 ? player.soul === undefined && ['warden', 'arcanist', 'tactician'].includes(String(player.classId)) :
-      validateSoul(player.soul) && (architectureLoad(player.soul.active, player.soul.instanceMastery) <= capacity(Number(player.level)) + (player.soul.pactUntil !== null && player.soul.pactUntil>minute ? 20 : 0) || player.soul.debt !== null)) &&
+      validateSoul(player.soul) && (architectureLoad(player.soul.active, player.soul.instanceMastery) <= spiritualCapacity(Number(player.level), player.soul.pactUntil, minute) || player.soul.debt !== null)) &&
     isInteger(player.level) && player.level > 0 &&
     isInteger(player.experience) && player.experience >= 0 &&
     isInteger(player.le) &&

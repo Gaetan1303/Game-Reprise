@@ -60,6 +60,7 @@ export type DungeonActionId =
   | 'return-to-dungeon'
   | 'open-dungeon-manager'
   | 'open-hero'
+  | 'open-sanctuary'
   | 'set-hero'
   | 'open-slave-rooms'
   | 'open-amenities'
@@ -137,5 +138,6 @@ export interface DungeonAction {
   label: string;
   enabled: boolean;
   disabledReason?: string;
+  confirm?: string;
   payload?: Readonly<Record<string, string | number | boolean>>;
 }

@@ -34,6 +34,7 @@ export const NPC_INFORMATION_COST = 10n;
 export const SPELL_RANK_MAGNITUDE_BONUS_PERCENT = 25;
 
 export const SHADOW_STRIKE_BASE_DAMAGE = 16;
+export const SHADOW_STRIKE_ENERGY_COST = 1;
 
 export const MIGHT_SHADOW_STRIKE_BONUS = 2;
 

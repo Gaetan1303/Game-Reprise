@@ -3,6 +3,7 @@ import { applyGlobalAction, applyRoomAction, createGameState, dungeonDto, export
 import { soulSignatures, soulPaths, soulPowers } from '../../../../../packages/content/src/soul.js';
 import { architectureLoad, gainMastery, activeHybrids } from './architecture.js';
 import { resolveSoulOperation, settleSoulClock } from './sanctuary.js';
+import { architectureQuote, soulMinute, spiritualLoad } from './charge.js';
 import { raidSpellbook } from './spellbook.js';
 
 function setup() {
@@ -23,6 +24,67 @@ function command(state: ReturnType<typeof setup>,payload:Record<string,unknown>)
   return applyGlobalAction(state,'soul-action',{commandId:'command-'+version,version,...payload});
 }
 describe('Soul architecture',()=>{
+  it('calcule la charge sans doublon et prévisualise un refus sans modifier la partie', () => {
+    const state = start('beasts.frost-trace');
+    const soul = state.player.soul;
+    soul.assimilated.push('shadows.umbral-trace', 'laws.runic-matrix');
+    applyGlobalAction(state, 'open-sanctuary');
+
+    const atCapacity = ['beasts.frost-trace', 'shadows.umbral-trace'];
+    const before = exportSave(state);
+    const quote = architectureQuote(state, atCapacity);
+    expect(quote).toMatchObject({ current: { used: 26, capacity: 40 }, proposed: { used: 40, available: 0 }, minutes: 60, reason: null });
+    expect(quote.proposed?.entries.map(entry => entry.cost)).toEqual([26, 14]);
+    expect(architectureQuote(state, [...atCapacity, atCapacity[0]]).proposed).toBeNull();
+    expect(spiritualLoad(state, [...atCapacity, atCapacity[0]!]).used).toBe(40);
+    expect(exportSave(state)).toBe(before);
+    command(state, { mode: 'configure', signatures: atCapacity });
+    expect(spiritualLoad(state)).toMatchObject({ used: 40, capacity: 40, warning: true });
+
+    const overload = [...atCapacity, 'laws.runic-matrix'];
+    const full = exportSave(state);
+    expect(architectureQuote(state, overload).proposed?.excess).toBe(16);
+    expect(() => command(state, { mode: 'configure', signatures: overload })).toThrow(/capacité/);
+    expect(exportSave(state)).toBe(full);
+
+    soul.pactUntil = soulMinute(state) + 60;
+    expect(architectureQuote(state, overload).reason).toMatch(/expire/);
+    soul.pactUntil = soulMinute(state) + 120;
+    expect(architectureQuote(state, overload)).toMatchObject({ proposed: { used: 56, capacity: 60, bonusCapacity: 20 }, reason: null });
+    command(state, { mode: 'configure', signatures: overload });
+    soul.coherence = 21;
+    expect(spiritualLoad(state)).toMatchObject({ coherence: 21, capacity: 60, used: 56 });
+    const copy = restoreSave(createGameState(), exportSave(state));
+    expect(spiritualLoad(copy)).toEqual(spiritualLoad(state));
+  });
+
+  it('réinitialise une acquisition et ses dépendances en rendant exactement les PG et les PS', () => {
+    const state = start();
+    const soul = state.player.soul;
+    gainMastery(soul, 'blood', 300);
+    soul.analyzed.push('blood.vital-trace');
+    state.player.skillPoints = 3;
+    command(state, { mode: 'learn', id: 'blood.blood-fracture' });
+    command(state, { mode: 'learn', id: 'blood.crimson-pact' });
+    expect(state.player.skillPoints).toBe(0);
+    expect(() => command(state, { mode: 'reset-talent', id: 'blood.blood-fracture' })).toThrow(/Sanctuaire/);
+    applyGlobalAction(state, 'open-sanctuary');
+    command(state, { mode: 'prepare', id: 'blood.blood-fracture' });
+    command(state, { mode: 'prepare', id: 'blood.crimson-pact' });
+    const before = soulMinute(state);
+    const reset = dungeonDto(state).hero.progression!.entries.find(entry => entry.id === 'blood.blood-fracture')!
+      .actions.find(action => action.payload?.mode === 'reset-talent')!;
+    expect(reset.confirm).toMatch(/Pacte écarlate.*3 PG et 3 PS/);
+    command(state, { mode: 'reset-talent', id: 'blood.blood-fracture' });
+    expect(soul.learned).toEqual([]);
+    expect(soul.prepared).toEqual(['blood.crimson-mark', 'blood.vital-transfer']);
+    expect(soul.mastery.blood).toBe(300);
+    expect(soul.specialization.blood).toBe(6);
+    expect(soulMinute(state)).toBe(before);
+    expect(() => command(state, { mode: 'reset-talent', id: 'blood.blood-fracture' })).toThrow(/acquis/);
+    expect(state.player.skillPoints).toBe(3);
+  });
+
   it('has eight paths, fourteen essences and forty-eight path powers',()=>{
     expect(soulPaths).toHaveLength(8);
     expect(new Set(soulSignatures.map(s=>s.essence)).size).toBe(14);
@@ -50,7 +112,9 @@ describe('Soul architecture',()=>{
     expect(restoreSave(restored,exportSave(restored)).player).toEqual(restored.player);
   });
   it('replays a command once and rejects collisions',()=>{
-    const s=start();const p={commandId:'a',version:s.dungeon.version,mode:'prepare',id:'blood.vital-transfer'};
+    const s=start();
+    applyGlobalAction(s, 'open-sanctuary');
+    const p={commandId:'a',version:s.dungeon.version,mode:'prepare',id:'blood.vital-transfer'};
     applyGlobalAction(s,'soul-action',p);const after=exportSave(s);
     applyGlobalAction(s,'soul-action',p);expect(exportSave(s)).toBe(after);
     expect(()=>applyGlobalAction(s,'soul-action',{...p,id:'blood.crimson-mark'})).toThrow();
@@ -73,10 +137,14 @@ describe('Soul architecture',()=>{
     gainMastery(soul,'laws',100);gainMastery(soul,'blood',100);
     command(s,{mode:'configure',signatures:[...soul.assimilated]});
     expect(activeHybrids(soul).map(h=>h.id)).toContain('scarlet-architect');
+    expect(() => command(s, { mode: 'prepare', id: 'hybrid.vital-seal' })).toThrow(/Sanctuaire/);
+    applyGlobalAction(s, 'open-sanctuary');
     command(s,{mode:'prepare',id:'hybrid.vital-seal'});
     expect(raidSpellbook(s).some(p=>p.id==='hybrid.vital-seal')).toBe(true);
     command(s,{mode:'configure',signatures:['blood.vital-trace']});
     expect(soul.prepared).not.toContain('hybrid.vital-seal');
+    expect(soul.report).toContain('Sceau vital');
+    expect(() => command(s, { mode: 'prepare', id: 'hybrid.vital-seal' })).toThrow(/indisponible/);
     expect(soul.assimilated).toHaveLength(2);
   });
   it('keeps signatures and fragmentation debt on expiry, and regularizes only at sanctuary',()=>{

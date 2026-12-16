@@ -1,7 +1,7 @@
 import { powerContext, slotLimits, fitsTrap } from '../../../../../packages/content/src/soulContexts.js';
 import { rankCosts, trainablePowers } from '../soul/progression.js';
 import { soulPaths, soulSignatures, soulPowers } from '../../../../../packages/content/src/soul.js';
-import { activeHybrids, mutations, levelCap, availablePowers, pathOf, capacity, architectureLoad } from '../soul/architecture.js';
+import { activeHybrids, hybrids, mutations, levelCap, availablePowers, pathOf, architectureLoad } from '../soul/architecture.js';
 import { sinDto } from '../sins/engine.js';
 import type { GameState } from '../state/types.js';
 import type {
@@ -33,14 +33,18 @@ import {
   spellMagnitudeBonusPercent,
   shadowStrikeDamage,
 } from '../systems/hero.js';
+import { spiritualLoad } from '../soul/charge.js';
+import { sanctuaryReason } from '../soul/access.js';
 import { makeDungeonAction } from './actions.js';
 import { heroProgressionDto } from './heroProgression.js';
 import {
   MAX_EQUIPPED_SKILLS,
+  SHADOW_STRIKE_ENERGY_COST,
   MAX_PREPARED_SPELLS,
   SHADOW_STRIKE_BASE_DAMAGE,
   STAT_DEFINITIONS,
 } from '../state/definitions.js';
+import { MONSTER_LIMIT_BREAK_MAX, MONSTER_MAGIC_MANA_COST } from '../../../../../packages/content/src/monsters.js';
 import { AFFINITY_IDS } from '../../../../../packages/domain/src/stats.js';
 
 function heroSkillDto(state: Pick<GameState, 'player'>, skill: SkillDef): HeroSkillDto {
@@ -153,6 +157,8 @@ function heroSkillDto(state: Pick<GameState, 'player'>, skill: SkillDef): HeroSk
 export function heroDto(state: GameState) {
   const soul = state.player.soul;
   const detailed = state.activeRaid === null;
+  const architecture = spiritualLoad(state);
+  const sanctuary = sanctuaryReason(state);
   const primary = soulPaths.find(path => soul.active.some(id => pathOf(id) === path.id));
   const hybrid = soul.title ? activeHybrids(soul).find(entry => entry.id === soul.title) : undefined;
   const portraitClass = hybrid?.id ?? primary?.id ?? state.player.originId;
@@ -177,10 +183,17 @@ export function heroDto(state: GameState) {
       mutationRecords:soul.mutations.map(id=>soul.knownMutations.includes(id)?soul.mutationHistory.find(entry=>entry.id===id && entry.removed===null) ?? null:null),
       irreversible: soul.mutations.map(id=>soul.knownMutations.includes(id) && mutations.some(m=>m.id===id && m.permanent)),
       mutations: soul.mutations.map(id=>soul.knownMutations.includes(id)?mutations.find(m=>m.id===id)?.title:'Altération inconnue'),
-      hybrids: activeHybrids(soul), hybridsSeen: [...soul.hybridsSeen], title:soul.title, operation: soul.operation && {kind:soul.operation.kind,signature: soul.operation.signature, due: soul.operation.due}, capacity: capacity(state.player.level), load: architectureLoad(soul.active, soul.instanceMastery),
+      hybridRegistry: detailed ? hybrids.filter(entry => soul.hybridsSeen.includes(entry.id) || activeHybrids(soul).some(active => active.id === entry.id))
+        .map(entry => ({ id: entry.id, title: entry.title, active: activeHybrids(soul).some(active => active.id === entry.id), selected: hybrid?.id === entry.id })) : [],
+      hybrids: activeHybrids(soul), hybridsSeen: [...soul.hybridsSeen], title:soul.title, operation: soul.operation && {kind:soul.operation.kind,signature: soul.operation.signature, due: soul.operation.due}, capacity: architecture.baseCapacity, load: architecture.used, architecture,
       rankCosts, trainable: detailed ? [...trainablePowers] : [], paths: detailed ? soulPaths.map(path => ({ ...path, icon: `/images/icons/paths/${path.id}.webp`, artwork: heroClassArtwork(path.id) })) : [], signatures: detailed ? soulSignatures : [], powers: detailed ? soulPowers.filter(p=>(p.rank==='I' || trainablePowers.has(p.id) || p.id.startsWith('hybrid.')) && (!p.id.startsWith('hybrid.') || activeHybrids(soul).some(h=>h.power===p.id))) : [], available: availablePowers(soul).map(p => p.id),
-      sanctuary: !!state.storyFlags.PROLOGUE_DONE && state.surface.position === 'helliyard', minute: state.city.minuteOfDay },
+      sanctuary: sanctuary === undefined, sanctuaryReason: sanctuary, minute: state.city.minuteOfDay },
     sin: sinDto(state),
+    combatSummary: {
+      shadowStrike: { damage: shadowStrikeDamage(state), energy: SHADOW_STRIKE_ENERGY_COST },
+      monsterMagicMana: MONSTER_MAGIC_MANA_COST,
+      limitBreakMax: MONSTER_LIMIT_BREAK_MAX,
+    },
     classes: soulPaths.map(p => ({id: p.id, title: p.title, passiveTitle: p.branches, passiveDescription: p.origin})),
     level: state.player.level,
     experience: state.player.experience,
@@ -222,7 +235,7 @@ export function heroDto(state: GameState) {
     ],
     affinities: AFFINITY_IDS.map((id) => ({ id, value: state.player.affinities[id] })),
     skills: general,
-    ...(detailed && state.activeView === 'hero' ? { progression: heroProgressionDto(state, general) } : {}),
+    ...(detailed && (state.activeView === 'hero' || state.activeView === 'sanctuary') ? { progression: heroProgressionDto(state, general) } : {}),
     equipment: equipment.map((item) => {
       const equipped = item.id === state.player.equippedEquipmentId;
       return {

@@ -4,7 +4,7 @@ import { CITY, HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/w
 import { cityAccessReason, serviceReason, timeReason } from './rules.js';
 
 const GENERAL_ACTIONS = new Set([
-  'open-world-map', 'world-open-place', 'open-hero', 'open-inventory', 'open-journal', 'quick-menu',
+  'open-world-map', 'world-open-place', 'open-hero', 'open-sanctuary', 'open-inventory', 'open-journal', 'quick-menu',
   'main-menu', 'open-dungeon-manager', 'open-slave-rooms', 'open-buildings', 'open-amenities', 'edit-layout',
   'assign-slave-job', 'toggle-slave-raid', 'recover-slave', 'train-slave-lust', 'assign-slave-task',
   'give-slave-item', 'remove-slave-item', 'recall-slave', 'hold-scene', 'train-slave-skill',

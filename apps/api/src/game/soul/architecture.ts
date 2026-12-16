@@ -63,12 +63,13 @@ export function availablePowers(soul: SoulState) {
 }
 export function prepared(soul: SoulState, id: string) { return soul.coherence > 0 && soul.prepared.includes(id); }
 export function capacity(level: number) { return 40 + 2 * (level - 1); }
+export function signatureLoad(id: string, mastery: Record<string, number>) {
+  const base = soulPaths.find(path => path.id === pathOf(id))!.load;
+  const discount = Math.min(30, Math.floor((mastery[id] ?? 0) / 10));
+  return Math.ceil(base * (100 - discount) / 100);
+}
 export function architectureLoad(ids: string[], mastery: Record<string, number>) {
-  return ids.reduce((total, id) => {
-    const base = soulPaths.find(path => path.id === pathOf(id))!.load;
-    const discount = Math.min(30, Math.floor((mastery[id] ?? 0) / 10));
-    return total + Math.ceil(base * (100 - discount) / 100);
-  }, 0);
+  return [...new Set(ids)].reduce((total, id) => total + signatureLoad(id, mastery), 0);
 }
 export function awaken(soul: SoulState, id: unknown) {
   if (soul.origin !== null) throw new Error('Premier Éveil déjà accompli.');

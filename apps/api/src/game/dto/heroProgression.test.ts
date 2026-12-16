@@ -92,6 +92,11 @@ describe('Progression du héros', () => {
     expect(state.player.skillPoints).toBe(2);
     expect(soul.specialization.blood).toBe(1);
     expect(soul.learned.filter(id => id === fracture)).toHaveLength(1);
+    const away = action(state, fracture, 'soul-action', 'prepare');
+    expect(away.enabled).toBe(false);
+    expect(() => applyGlobalAction(state, away.id, { ...away.payload, commandId: 'refused' })).toThrow(/Sanctuaire/);
+    expect(soul.prepared).not.toContain(fracture);
+    applyGlobalAction(state, 'open-sanctuary');
     for (const context of [undefined, 'trap']) {
       const prepare = entry(state, fracture).actions.find(candidate =>
         candidate.payload?.mode === 'prepare' && candidate.payload.context === context)!;

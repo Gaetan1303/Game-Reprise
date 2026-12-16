@@ -5,10 +5,23 @@ const dungeon = `${api}/dungeons/demo`;
 
 test('Skills et Talents avec l’API de production et une sauvegarde isolée', async ({ request, page }, testInfo) => {
   expect((await request.get(`${api}/health`)).ok()).toBe(true);
+  await page.addInitScript(() => {
+    const active = new Set();
+    const animationFrame = window.requestAnimationFrame.bind(window);
+    const cancelFrame = window.cancelAnimationFrame.bind(window);
+    window.requestAnimationFrame = callback => {
+      if (callback.name !== 'draw') return animationFrame(callback);
+      const id = animationFrame(timestamp => { active.delete(id); callback(timestamp); });
+      active.add(id);
+      return id;
+    };
+    window.cancelAnimationFrame = id => { active.delete(id); cancelFrame(id); };
+    window.woundFrames = () => active.size;
+  });
   const post = async (path, data) => {
-  const response = await request.post(`${api}${path}`, { data });
-  expect(response.ok(), await response.text()).toBe(true);
-  return response.json();
+    const response = await request.post(`${api}${path}`, { data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
   };
   const action = (id, data = {}) => post(`/dungeons/demo/actions/${id}`, data);
   const errors = [];
@@ -25,6 +38,7 @@ test('Skills et Talents avec l’API de production et une sauvegarde isolée', a
   const fixture = JSON.parse(saved.save);
   fixture.player.level = 2;
   fixture.player.skillPoints = 2;
+  fixture.player.soul.assimilated.push('laws.runic-matrix', 'void.primordial-trace');
   await post('/dungeons/demo/save', { save: JSON.stringify(fixture) });
   await action('open-hero');
 
@@ -33,6 +47,14 @@ test('Skills et Talents avec l’API de production et une sauvegarde isolée', a
   const portraitResponse = await request.get(`${api}/images/descendant/heritage/blood.webp`);
   expect(portraitResponse.ok()).toBe(true);
   expect(portraitResponse.headers()['content-type']).toBe('image/webp');
+  for (const name of ['Héros', 'Attaques et Signal', 'Magie', 'Héritages', 'LUST', 'Talents', 'Équipement', 'Progression']) {
+    await page.getByRole('tab', { name, exact: true }).click();
+    await expect(page.getByRole('tabpanel', { name, exact: true })).toBeVisible();
+  }
+  await page.getByRole('tab', { name: 'Héros', exact: true }).click();
+  await expect(page.locator('.wound-label strong')).toHaveText('18 / 42');
+  const canvas = page.locator('canvas.wound-canvas');
+  await expect.poll(() => canvas.evaluate(element => element.width)).toBeGreaterThan(300);
   const skillsTab = page.getByRole('tab', { name: 'Skills' });
   const talentsTab = page.getByRole('tab', { name: 'Talents', exact: true });
   await skillsTab.focus();
@@ -46,17 +68,45 @@ test('Skills et Talents avec l’API de production et une sauvegarde isolée', a
   const skill = skills.getByRole('complementary', { name: 'Détails de la sélection' });
   await expect(skill.getByText('Coût de base · 1 mana')).toBeVisible();
   await expect(skill.getByText(/Recharge · 4 tours du héros/)).toBeVisible();
-  await skill.getByRole('button', { name: 'Retirer de la préparation' }).click();
-  await expect(skill.getByRole('button', { name: 'Préparer', exact: true })).toBeVisible();
+  await expect(skill.getByRole('button', { name: 'Retirer de la préparation' })).toBeDisabled();
+  await expect(skill.getByText('Rendez-vous au Sanctuaire pour modifier la préparation.')).toBeVisible();
   await expect(skills.getByRole('searchbox')).toHaveValue('transfert vital');
-  await skill.getByRole('button', { name: 'Préparer', exact: true }).click();
-  await expect(skill.getByRole('button', { name: 'Retirer de la préparation' })).toBeVisible();
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await expect(page.getByText('Progression enregistrée.').last()).toBeHidden();
   await page.screenshot({ path: testInfo.outputPath('skills.png'), fullPage: true });
 
-  await skillsTab.focus();
-  await skillsTab.press('ArrowRight');
+  await page.getByRole('tab', { name: 'Héros', exact: true }).click();
+  await page.getByRole('button', { name: 'Ouvrir le Sanctuaire' }).click();
+  await expect(page.getByRole('heading', { name: 'Sanctuaire de l’Âme' })).toBeVisible();
+  await expect(page.getByText('Architecture déjà active.')).toBeVisible();
+  const confirm = page.getByRole('button', { name: 'Confirmer la reconfiguration' });
+  const voidSignature = page.getByRole('checkbox', { name: /Dissipation mineure/ });
+  await voidSignature.hover();
+  await expect(page.locator('.wound-label strong')).toHaveText('48 / 42');
+  await page.getByRole('heading', { name: 'Sanctuaire de l’Âme' }).hover();
+  await expect(page.locator('.wound-label strong')).toHaveText('18 / 42');
+  await voidSignature.focus();
+  await expect(page.locator('.wound-label strong')).toHaveText('48 / 42');
+  await expect(page.locator('.wound-canvas-meta')).toContainText('Excédent de 6');
+  await voidSignature.check();
+  await expect(page.locator('.sanctuary-quote')).toContainText('Architecture incompatible avec la capacité.');
+  await expect(confirm).toBeDisabled();
+  await voidSignature.uncheck();
+  await page.getByRole('checkbox', { name: /Pièges/ }).check();
+  await expect(page.locator('.sanctuary-quote')).toContainText('Durée · 1 h');
+  await expect(confirm).toBeEnabled();
+  await confirm.click();
+  await expect(page.locator('.wound-label strong')).toHaveText('34 / 42');
+  await expect(page.getByText('Reconfiguration accomplie.', { exact: true })).toBeVisible();
+
+  await page.getByRole('searchbox').fill('transfert vital');
+  const grimoire = page.getByRole('complementary', { name: 'Détails de la sélection' });
+  await grimoire.getByRole('button', { name: 'Retirer de la préparation' }).click();
+  await expect(grimoire.getByRole('button', { name: 'Préparer', exact: true })).toBeVisible();
+  await grimoire.getByRole('button', { name: 'Préparer', exact: true }).click();
+  await expect(grimoire.getByRole('button', { name: 'Retirer de la préparation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Retour à la fiche Héros' }).click();
+  const lustTab = page.getByRole('tab', { name: 'LUST', exact: true });
+  await lustTab.focus();
+  await lustTab.press('ArrowRight');
   await expect(talentsTab).toBeFocused();
   const talents = page.getByRole('tabpanel', { name: 'Talents', exact: true });
   await expect(talents.getByRole('region', { name: 'Graphe des talents défilable' })).toBeVisible();
@@ -102,6 +152,17 @@ test('Skills et Talents avec l’API de production et une sauvegarde isolée', a
   expect(reloaded.dungeon.hero.progression.entries.find(item => item.id === 'general.management.iron-logistics'))
     .toMatchObject({ rank: 1, active: true });
   expect(reloaded.dungeon.hero.soul.prepared).toContain('blood.vital-transfer');
+  expect(reloaded.dungeon.hero.soul.architecture.used).toBe(34);
+  await page.reload();
+  await expect(page.locator('.wound-label strong')).toHaveText('34 / 42');
+  await expect.poll(() => page.evaluate(() => window.woundFrames())).toBe(1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => page.evaluate(() => window.woundFrames())).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(() => page.evaluate(() => window.woundFrames())).toBe(1);
+  await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('button', { name: 'Donjon' }).click();
+  await expect(canvas).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.woundFrames())).toBe(0);
   expect(errors).toEqual([]);
   expect(failedApi).toEqual([`400 ${dungeon}/actions/upgrade-skill`]);
 });

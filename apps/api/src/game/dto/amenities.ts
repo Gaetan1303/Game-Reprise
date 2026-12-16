@@ -3,7 +3,9 @@ import type { AmenityDto, AmenityDetailDto } from '../../../../../packages/contr
 import { AMENITY_DEFINITIONS, MAX_SPELL_RANK, SPELL_UPGRADE_COST } from '../state/definitions.js';
 import { makeDungeonAction } from './actions.js';
 import { spells } from '../../../../../packages/content/src/index.js';
-import { spellRankFor, heroPreparedSpellLimit } from '../systems/hero.js';
+import { sanctuaryReason } from '../soul/access.js';
+import { classicSpellPreparation } from '../soul/powerRules.js';
+import { spellRankFor } from '../systems/hero.js';
 
 export function amenitiesDto(state: Pick<GameState, 'builtAmenities' | 'dungeon'>): AmenityDto[] {
   return AMENITY_DEFINITIONS.map((amenity) => {
@@ -42,6 +44,7 @@ export function amenityDetailDto(state: GameState): AmenityDetailDto {
   }
   // Covers games already resident in memory while this starter spell was added.
   state.knownSpellIds.add('spank');
+  const sanctuary = sanctuaryReason(state);
   return {
     id: amenity.id,
     title: amenity.title,
@@ -50,14 +53,12 @@ export function amenityDetailDto(state: GameState): AmenityDetailDto {
     ...(amenity.id !== 'player-quarters'
       ? {}
       : {
+          sanctuaryAction: makeDungeonAction('open-sanctuary', 'Ouvrir le Sanctuaire', !sanctuary, sanctuary ?? ''),
           spellbook: spells.map((spell) => {
             const known = state.knownSpellIds.has(spell.id);
             const prepared = state.preparedSpellIds.has(spell.id);
             const rank = spellRankFor(state, spell.id);
-            const enabled = known &&
-              (prepared
-                ? state.preparedSpellIds.size > 1
-                : state.preparedSpellIds.size < heroPreparedSpellLimit(state));
+            const { reason } = classicSpellPreparation(state, spell.id);
             const upgradeEnabled =
               known &&
               rank < MAX_SPELL_RANK &&
@@ -75,12 +76,8 @@ export function amenityDetailDto(state: GameState): AmenityDetailDto {
               action: makeDungeonAction(
                 'toggle-prepared-spell',
                 !known ? 'Not Learned' : prepared ? 'Unprepare' : 'Prepare',
-                enabled,
-                !known
-                  ? 'Learn this spell at the Arcane Emporium.'
-                  : prepared
-                    ? 'Keep at least one spell prepared.'
-                    : `Prepare no more than ${heroPreparedSpellLimit(state)} spells.`,
+                !reason,
+                reason ?? '',
                 { spellId: spell.id },
               ),
               upgradeAction: makeDungeonAction(
