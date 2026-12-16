@@ -1,4 +1,3 @@
-import type { DungeonAction } from './actions.js';
 
 /** DTO de session de dialogue Visual Novel (léger : pas de donjon entier). */
 

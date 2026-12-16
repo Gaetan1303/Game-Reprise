@@ -33,7 +33,7 @@ export function normalizeDialogueSession(raw: unknown): DialogueSession | null {
     effects: Array.isArray(candidate.effects) ? candidate.effects.filter((entry): entry is DialogueSession['effects'][number] =>
       entry !== null && typeof entry === 'object' && typeof (entry as Record<string, unknown>).id === 'string') : [],
     attemptsToday: candidate.attemptsToday !== undefined && typeof candidate.attemptsToday === 'object' && candidate.attemptsToday !== null
-      ? Object.fromEntries(Object.entries(candidate.attemptsToday as Record<string, unknown>).filter(([, value]) => typeof value === 'number'))
+      ? Object.fromEntries(Object.entries(candidate.attemptsToday as Record<string, unknown>).filter(([, value]) => typeof value === 'number')) as DialogueSession['attemptsToday']
       : {},
     attemptsDay: typeof candidate.attemptsDay === 'number' ? candidate.attemptsDay : 1,
     pendingIncident: candidate.pendingIncident !== null && typeof candidate.pendingIncident === 'object' && candidate.pendingIncident !== null

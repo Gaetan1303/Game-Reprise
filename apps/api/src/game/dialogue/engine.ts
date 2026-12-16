@@ -7,7 +7,7 @@ import { applyRelationDelta, recordGift, recordInteraction } from '../relations/
 import { detectSuspicionTierCrossing } from '../relations/suspicion.js';
 import { resolveIncident } from '../relations/incidents.js';
 import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
-import { pushRelationEvent } from '../relations/engine.js';
+
 import type { GameState } from '../state/types.js';
 import {
   appendLine,

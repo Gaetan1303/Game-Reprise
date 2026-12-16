@@ -27,6 +27,7 @@ import { createAmenitiesView } from './pages/amenities.js';
 import { createResidentsView } from './pages/residents.js';
 import { renderSimplePage } from './pages/reference.js';
 import { renderNtrPanel, renderWorldPage } from './pages/world-pages.js';
+import { createDialogueController } from './pages/dialogue.js';
 import { createEncyclopediaView } from './pages/encyclopedia.js';
 
 const roomSelection = { id: null };
@@ -216,7 +217,7 @@ function renderScreen(dungeon, data) {
     screen.append(renderRoomGrid(data.rooms, 'Chambres des esclaves', 'Hébergement et gestion des résidents'));
     screen.append(renderSlaves(data.slaves));
     const residents = dungeon.npcs.npcs.filter((npc) => npc.lastLocation === 'helliyard');
-    if (residents.length) screen.append(renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: residents } }, { runNpcAction }));
+    if (residents.length) screen.append(renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: residents } }, { runNpcAction, openDialogue: dialogueController.openDialogue }));
   } else if (dungeon.view === 'town') {
     screen.append(jrpg.renderCity(data.town, dungeon, renderCityPanel));
   } else if (dungeon.view === 'town-location') {
@@ -230,7 +231,7 @@ function renderScreen(dungeon, data) {
   } else if (dungeon.view === 'inventory') {
     screen.append(jrpg.renderInventory(dungeon));
   } else if (['church', 'merchants', 'factions', 'faction-war', 'npcs', 'sewer'].includes(dungeon.view)) {
-    screen.append(renderWorldPage(dungeon.view, data.town, dungeon, { runNpcAction }));
+    screen.append(renderWorldPage(dungeon.view, data.town, dungeon, { runNpcAction, openDialogue: dialogueController.openDialogue }));
   } else if (dungeon.view === 'amenities') {
     screen.append(renderAmenities(data.amenities));
   } else if (dungeon.view === 'buildings') {
@@ -291,6 +292,8 @@ function setText(selector, value) {
   const element = globalThis.document.querySelector(selector);
   if (element) element.textContent = String(value ?? '—');
 }
+
+const dialogueController = createDialogueController({ post, dungeonId: DUNGEON_ID, showToast, refresh });
 
 async function runNpcAction(id, payload = {}) {
   const handler = DUNGEON_ACTION_HANDLERS[id];

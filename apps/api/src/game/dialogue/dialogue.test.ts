@@ -4,7 +4,6 @@ import { ensureCityState, consumeCityMinutes } from '../city/state.js';
 import { exportSave, restoreSave } from '../persistence/save.js';
 import { startDialogueCommand, dialogueActionCommand, endDialogueCommand } from '../commands/dialogue.js';
 import { executeDialogueAction } from './engine.js';
-import { dialogueDto } from './dto.js';
 import { currentDialogue } from './state.js';
 import { getRelation, applyRelationDelta } from '../relations/engine.js';
 import { grantTaint, learnSinTalent } from '../sins/engine.js';
