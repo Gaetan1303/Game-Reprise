@@ -55,6 +55,8 @@ export interface SaveSnapshot {
   world?: WorldProgress;
   /** Instantané du vol de PNJ ; absent des très vieilles sauvegardes. */
   npcs?: unknown;
+  /** Relations sociales directionnelles ; absent des très vieilles sauvegardes. */
+  relations?: unknown;
   encyclopedia?: {
     levels?: Record<string, unknown>;
     firstSeenDay?: Record<string, unknown>;

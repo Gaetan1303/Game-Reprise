@@ -115,6 +115,8 @@ export interface GameState {
   researchLevel: number;
   /** Persistent external attention; distinct from immediate threat and reputation. */
   searchHeat: number;
+  /** Relations sociales directionnelles ; absent des très vieilles sauvegardes. */
+  relations?: import('../relations/types.js').RelationsSnapshot;
 
   rank: number;
   difficulty: 'casual' | 'normal' | 'brutal';
