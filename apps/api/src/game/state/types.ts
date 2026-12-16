@@ -117,6 +117,8 @@ export interface GameState {
   searchHeat: number;
   /** Relations sociales directionnelles ; absent des très vieilles sauvegardes. */
   relations?: import('../relations/types.js').RelationsSnapshot;
+  /** Session de dialogue Visual Novel courante ; une seule à la fois. */
+  dialogue?: import('../dialogue/state.js').DialogueSession | null;
 
   rank: number;
   difficulty: 'casual' | 'normal' | 'brutal';

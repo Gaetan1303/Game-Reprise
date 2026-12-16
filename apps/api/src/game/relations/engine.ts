@@ -125,6 +125,14 @@ export function recordInteraction(state: GameState, relation: SocialRelation, ty
   pushRelationEvent(state, relation, { day: state.day, minute: state.city?.minuteOfDay ?? 0, type, description }, nextId);
 }
 
+/** Note un cadeau offert (journal borné) pour l'historique relationnel. */
+export function recordGift(state: GameState, relation: SocialRelation, item: string, reaction: string, nextId: () => string): void {
+  relation.gifts.push({ id: nextId(), day: state.day, item, reaction });
+  if (relation.gifts.length > MAX_EVENTS) {
+    relation.gifts.splice(0, relation.gifts.length - MAX_EVENTS);
+  }
+}
+
 /** Compatibilité export : `state.relations` entre dans le snapshot de sauvegarde. */
 export function relationsForSave(state: GameState): RelationsSnapshot {
   return ensureRelations(state);

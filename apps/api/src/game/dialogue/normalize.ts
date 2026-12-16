@@ -1,0 +1,48 @@
+import type { DialogueSession } from './state.js';
+
+const STATUSES = new Set(['ACTIVE', 'SUSPENDED', 'CLOSED']);
+
+/**
+ * Normalise la session de dialogue d'une sauvegarde : une session ACTIVE est
+ * rechargée en SUSPENDED (le contexte du monde a pu changer) ; les sessions
+ * absentes ou corrompues disparaissent sans lever.
+ */
+export function normalizeDialogueSession(raw: unknown): DialogueSession | null {
+  if (raw === undefined || raw === null || typeof raw !== 'object') return null;
+  const candidate = raw as Record<string, unknown>;
+  const dialogueId = typeof candidate.dialogueId === 'string' ? candidate.dialogueId : '';
+  const targetNpcId = typeof candidate.targetNpcId === 'string' ? candidate.targetNpcId : '';
+  const targetCharacterId = typeof candidate.targetCharacterId === 'string' ? candidate.targetCharacterId : `npc-${targetNpcId}`;
+  if (!dialogueId || !targetNpcId) return null;
+  const status = STATUSES.has(String(candidate.status)) ? String(candidate.status) : 'SUSPENDED';
+  const session: DialogueSession = {
+    dialogueId,
+    playerCharacterId: typeof candidate.playerCharacterId === 'string' ? candidate.playerCharacterId : 'you',
+    targetCharacterId,
+    targetNpcId,
+    locationId: typeof candidate.locationId === 'string' ? candidate.locationId : 'helliyard',
+    contextType: candidate.contextType === 'SEMI_PRIVATE' || candidate.contextType === 'PRIVATE' ? candidate.contextType : 'PUBLIC',
+    currentNodeId: typeof candidate.currentNodeId === 'string' ? candidate.currentNodeId : 'opening',
+    revision: typeof candidate.revision === 'number' && candidate.revision > 0 ? Math.floor(candidate.revision) : 1,
+    startedDay: typeof candidate.startedDay === 'number' ? candidate.startedDay : 1,
+    startedMinute: typeof candidate.startedMinute === 'number' ? candidate.startedMinute : 0,
+    lastActionDay: typeof candidate.lastActionDay === 'number' ? candidate.lastActionDay : 1,
+    lastActionMinute: typeof candidate.lastActionMinute === 'number' ? candidate.lastActionMinute : 0,
+    history: Array.isArray(candidate.history) ? candidate.history.filter((entry): entry is DialogueSession['history'][number] =>
+      entry !== null && typeof entry === 'object' && typeof (entry as Record<string, unknown>).id === 'string') : [],
+    effects: Array.isArray(candidate.effects) ? candidate.effects.filter((entry): entry is DialogueSession['effects'][number] =>
+      entry !== null && typeof entry === 'object' && typeof (entry as Record<string, unknown>).id === 'string') : [],
+    attemptsToday: candidate.attemptsToday !== undefined && typeof candidate.attemptsToday === 'object' && candidate.attemptsToday !== null
+      ? Object.fromEntries(Object.entries(candidate.attemptsToday as Record<string, unknown>).filter(([, value]) => typeof value === 'number'))
+      : {},
+    attemptsDay: typeof candidate.attemptsDay === 'number' ? candidate.attemptsDay : 1,
+    pendingIncident: candidate.pendingIncident !== null && typeof candidate.pendingIncident === 'object' && candidate.pendingIncident !== null
+      ? {
+          line: String((candidate.pendingIncident as Record<string, unknown>).line ?? ''),
+          closesDialogue: Boolean((candidate.pendingIncident as Record<string, unknown>).closesDialogue),
+        }
+      : null,
+    status: status === 'ACTIVE' ? 'SUSPENDED' : (status as DialogueSession['status']),
+  };
+  return session;
+}

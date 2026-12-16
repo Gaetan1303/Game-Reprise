@@ -1,0 +1,66 @@
+import type { DungeonAction } from './actions.js';
+
+/** DTO de session de dialogue Visual Novel (léger : pas de donjon entier). */
+
+export type DialogueStatus = 'ACTIVE' | 'SUSPENDED' | 'CLOSED';
+
+export type SocialContextTypeDto = 'PUBLIC' | 'SEMI_PRIVATE' | 'PRIVATE';
+
+export interface DialoguePortraitDto {
+  characterId: string;
+  name: string;
+  title: string;
+  portrait: string | null;
+}
+
+export interface DialogueRelationViewDto {
+  familiarity: number;
+  trust: number;
+  affinity: number;
+  suspicion: number;
+  suspicionLabel: string;
+  encounterCount: number;
+  topics: string[];
+}
+
+export interface DialogueActionDto {
+  id: string;
+  label: string;
+  category: string;
+  cost: string;
+  minutes: number;
+  chance: number | null;
+  enabled: boolean;
+  disabledReason: string;
+  requiresConfirmation: boolean;
+}
+
+export interface DialogueHistoryEntryDto {
+  id: string;
+  speaker: string;
+  text: string;
+  day: number;
+  minute: number;
+}
+
+export interface DialogueDto {
+  dialogueId: string;
+  revision: number;
+  status: DialogueStatus;
+  locationId: string;
+  locationName: string;
+  context: { type: SocialContextTypeDto; label: string; witnesses: number };
+  you: DialoguePortraitDto;
+  target: DialoguePortraitDto;
+  relation: DialogueRelationViewDto;
+  speaker: string;
+  text: string;
+  history: DialogueHistoryEntryDto[];
+  actions: DialogueActionDto[];
+  line: string;
+}
+
+export interface DialogueActionResultDto {
+  dialogue: DialogueDto;
+  line: string;
+}

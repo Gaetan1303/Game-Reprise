@@ -1,0 +1,211 @@
+import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
+import { socialActionById } from '../../../../../packages/content/src/dialogue/actions.js';
+import { npcAccessReason } from '../world/navigation.js';
+import { consumeCityMinutes } from '../city/state.js';
+import { npcHypnotizeCommand, npcRoll, npcSeduceCommand, npcServiceCommand } from '../commands/npc.js';
+import { applyRelationDelta, recordGift, recordInteraction } from '../relations/engine.js';
+import { detectSuspicionTierCrossing } from '../relations/suspicion.js';
+import { resolveIncident } from '../relations/incidents.js';
+import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
+import { pushRelationEvent } from '../relations/engine.js';
+import type { GameState } from '../state/types.js';
+import {
+  appendLine,
+  closeDialogue,
+  contextOf,
+  countAttempt,
+  currentDialogue,
+  attemptsOf,
+  openDialogue,
+  sessionRelation,
+  touchDialogue,
+  type DialogueSession,
+} from './state.js';
+
+/**
+ * Exécution d'une action sociale : validations, coûts consommés une seule fois,
+ * tirage déterministe, impacts relationnels, suspicion et incidents.
+ * Les mécaniques NTR (séduction, hypnose, tête-à-tête, services) délèguent aux
+ * commandes métier existantes — aucune règle dupliquée.
+ */
+
+export interface DialogueActionOutcome {
+  line: string;
+  incidentTriggered: boolean;
+}
+
+function requireActiveSession(state: GameState, dialogueId: unknown, revision: unknown): DialogueSession {
+  const session = currentDialogue(state);
+  if (session === null || session.status !== 'ACTIVE') {
+    throw new Error('Aucune conversation active.');
+  }
+  if (typeof dialogueId !== 'string' || dialogueId !== session.dialogueId) {
+    throw new Error('Session de dialogue inconnue.');
+  }
+  if (typeof revision !== 'number' || revision !== session.revision) {
+    throw new Error('Écran de dialogue obsolète : actualisez la conversation.');
+  }
+  return session;
+}
+
+function npcNameOf(npcId: string): string {
+  return npcDefinitionById(npcId)?.name ?? npcId;
+}
+
+function gainPublicSuspicion(state: GameState, session: DialogueSession, publicSuspicion: number): void {
+  if (publicSuspicion <= 0) return;
+  const context = contextOf(session);
+  const gain = Math.round(publicSuspicion * context.publicSuspicionMultiplier);
+  if (gain <= 0) return;
+  const relation = sessionRelation(state, session);
+  applyRelationDelta(state, 'you', session.targetCharacterId, {
+    dimension: 'suspicion',
+    delta: gain,
+    reason: 'action visible',
+  });
+  const crossing = detectSuspicionTierCrossing(relation);
+  if (crossing !== null && crossing.escalated) {
+    const character = state.dungeon.characters.get(session.targetCharacterId);
+    const resolution = resolveIncident(
+      state,
+      relation,
+      context,
+      npcNameOf(session.targetNpcId),
+      character?.personality.temperament ?? 'unknown',
+    );
+    appendLine(state, session, npcNameOf(session.targetNpcId), resolution.line);
+    recordInteraction(state, relation, 'incident', `Incident : ${resolution.reaction}.`, () => state.nextId());
+    session.pendingIncident = { line: resolution.line, closesDialogue: resolution.closesDialogue };
+    if (resolution.closesDialogue) closeDialogue(session);
+  }
+}
+
+function applyImpact(state: GameState, session: DialogueSession, actionId: string, success: boolean): void {
+  const impact = relationImpactFor(actionId, success);
+  for (const [dimension, delta] of Object.entries(impact)) {
+    applyRelationDelta(state, 'you', session.targetCharacterId, {
+      dimension: dimension as import('../relations/types.js').RelationDimension,
+      delta,
+      reason: `${actionId}:${success ? 'success' : 'failure'}`,
+    });
+  }
+}
+
+export function executeDialogueAction(
+  state: GameState,
+  payload: Readonly<Record<string, unknown>>,
+): DialogueActionOutcome {
+  const session = requireActiveSession(state, payload.dialogueId, payload.revision);
+  const actionId = typeof payload.actionId === 'string' ? payload.actionId : '';
+  const action = socialActionById(actionId);
+  if (action === undefined) {
+    throw new Error(`Action sociale inconnue : « ${actionId} ».`);
+  }
+  const npcName = npcNameOf(session.targetNpcId);
+  const relation = sessionRelation(state, session);
+  let line = '';
+
+  if (action.id === 'end') {
+    appendLine(state, session, 'narration', `Vous mettez fin à la conversation avec « ${npcName} ».`);
+    closeDialogue(session);
+    touchDialogue(state, session);
+    return { line: 'Conversation terminée.', incidentTriggered: false };
+  }
+
+  if (action.id === 'apologize') {
+    if (relation.hostility <= 0 && relation.suspicion <= 0) {
+      throw new Error('Rien à excuser pour le moment.');
+    }
+    if (attemptsOf(session, action.id) >= 1) {
+      throw new Error('Une excuse par jour suffit ; insister neconvainc personne.');
+    }
+    consumeCityMinutes(state.city, action.minutes, 0);
+    countAttempt(session, action.id);
+    const odds = socialOdds({ actionId: action.id, relation, context: contextOf(session), attemptsToday: attemptsOf(session, action.id) - 1 });
+    const success = npcRoll(state) < odds.chance;
+    applyImpact(state, session, action.id, success);
+    line = success
+      ? `« ${npcName} » accepte vos excuses, l’atmosphère se détend.`
+      : `« ${npcName} » reste sur ses gardes malgré vos excuses.`;
+    recordInteraction(state, relation, 'conversation', `Excuses : ${success ? 'acceptées' : 'refusées'}.`, () => state.nextId());
+    appendLine(state, session, npcName, line);
+    gainPublicSuspicion(state, session, action.publicSuspicion);
+    touchDialogue(state, session);
+    return { line, incidentTriggered: session.pendingIncident !== null };
+  }
+
+  if (action.id === 'greet' || action.id === 'discuss') {
+    const reason = npcAccessReason(state, session.targetNpcId, action.minutes);
+    if (reason) throw new Error(reason);
+    consumeCityMinutes(state.city, action.minutes, 0);
+    countAttempt(session, action.id);
+    const odds = socialOdds({ actionId: action.id, relation, context: contextOf(session), attemptsToday: attemptsOf(session, action.id) - 1 });
+    const success = npcRoll(state) < odds.chance;
+    applyImpact(state, session, action.id, success);
+    line = action.id === 'greet'
+      ? success
+        ? `« ${npcName} » vous reconnaît et vous salue.`
+        : `« ${npcName} » vous adresse un signe de tête distrait.`
+      : success
+        ? `« ${npcName} » engage volontiers la conversation.`
+        : `« ${npcName} » répond par monosyllabes, l’occupation presse.`;
+    recordInteraction(state, relation, 'conversation', `${action.label} : ${success ? 'réussi' : 'bancal'}.`, () => state.nextId());
+    appendLine(state, session, npcName, line);
+    gainPublicSuspicion(state, session, action.publicSuspicion);
+    touchDialogue(state, session);
+    return { line, incidentTriggered: session.pendingIncident !== null };
+  }
+
+  // Actions déléguées aux commandes métier existantes.
+  const npcPayload = { npcId: session.targetNpcId } as Record<string, unknown>;
+  let success = true;
+  if (action.delegate === 'npc-seduce') {
+    const result = npcSeduceCommand(state, npcPayload);
+    success = result.success === true;
+    line = result.line ?? '';
+  } else if (action.delegate === 'npc-seduce-gift') {
+    const result = npcSeduceCommand(state, { ...npcPayload, gift: true });
+    success = result.success === true;
+    line = result.line ?? '';
+    recordGift(state, relation, 'cadeau', success ? 'apprécié' : 'regardé avec circonspection', () => state.nextId());
+    recordInteraction(state, relation, 'gift', 'Cadeau offert.', () => state.nextId());
+  } else if (action.delegate === 'npc-seduce-tete') {
+    const result = npcSeduceCommand(state, { ...npcPayload, teteATete: true });
+    success = result.success === true;
+    line = result.line ?? '';
+    if (success && session.contextType !== 'PRIVATE') {
+      session.contextType = 'PRIVATE';
+      appendLine(state, session, 'narration', 'Vous vous écartez du regard des passants : la conversation devient privée.');
+    }
+  } else if (action.delegate === 'npc-hypnotize') {
+    const result = npcHypnotizeCommand(state, npcPayload);
+    success = true;
+    line = result.line ?? '';
+    recordInteraction(state, relation, 'power', `Hypnose tentée : ${result.line ?? ''}`, () => state.nextId());
+  } else if (action.delegate === 'npc-service-quest' || action.delegate === 'npc-service-rumor' || action.delegate === 'npc-service-info') {
+    const service = action.delegate === 'npc-service-quest' ? 'quest'
+      : action.delegate === 'npc-service-rumor' ? 'rumor' : 'sell-information';
+    const result = npcServiceCommand(state, { ...npcPayload, service });
+    line = result.line ?? '';
+  }
+
+  applyImpact(state, session, action.id, success);
+  appendLine(state, session, npcName, line);
+  gainPublicSuspicion(state, session, action.publicSuspicion);
+  touchDialogue(state, session);
+  return { line, incidentTriggered: session.pendingIncident !== null };
+}
+
+export function openDialogueSession(state: GameState, targetNpcId: unknown): DialogueSession {
+  if (typeof targetNpcId !== 'string' || targetNpcId.length === 0) {
+    throw new Error('Choisissez un personnage à rencontrer.');
+  }
+  const def = npcDefinitionById(targetNpcId);
+  if (def === undefined) throw new Error('Personnage inconnu.');
+  const location = state.surface.knownNpcs[targetNpcId] ?? null;
+  const locationId = location ?? 'helliyard';
+  const reason = npcAccessReason(state, targetNpcId, 0);
+  if (reason) throw new Error(reason);
+  const opening = `Vous approchez « ${def.name} » — ${def.role}.`;
+  return openDialogue(state, targetNpcId, locationId, opening);
+}

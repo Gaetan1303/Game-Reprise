@@ -57,6 +57,8 @@ export interface SaveSnapshot {
   npcs?: unknown;
   /** Relations sociales directionnelles ; absent des très vieilles sauvegardes. */
   relations?: unknown;
+  /** Session de dialogue courante ; absent des vieilles sauvegardes. */
+  dialogue?: unknown;
   encyclopedia?: {
     levels?: Record<string, unknown>;
     firstSeenDay?: Record<string, unknown>;
