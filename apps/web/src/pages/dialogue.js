@@ -48,7 +48,7 @@ function render(dto, handlers) {
   header.append(place);
   const close = createElement('button', 'dialogue-close', '✕');
   close.type = 'button';
-  close.setAttribute('aria-label', 'Terminer la conversation');
+  close.setAttribute('aria-label', 'Fermer la conversation');
   close.addEventListener('click', () => handlers.onClose());
   header.append(close);
   card.append(header);
