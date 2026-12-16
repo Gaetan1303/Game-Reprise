@@ -42,8 +42,6 @@ export function amenityDetailDto(state: GameState): AmenityDetailDto {
   if (amenity === undefined || !state.builtAmenities.has(amenity.id)) {
     throw new Error('Amenity not found.');
   }
-  // Covers games already resident in memory while this starter spell was added.
-  state.knownSpellIds.add('spank');
   const sanctuary = sanctuaryReason(state);
   return {
     id: amenity.id,

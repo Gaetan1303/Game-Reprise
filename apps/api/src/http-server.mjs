@@ -202,14 +202,12 @@ export function createHttpServer({
       }
       if (request.method === 'GET' && segments[0] === 'dungeons' && segments[1] === 'demo') {
         if (segments.length === 2) {
-          syncEncyclopediaKnowledge(state);
           return sendJson(response, 200, dungeonDto(state));
         }
         if (segments.length === 4 && segments[2] === 'hero' && segments[3] === 'architecture') {
           return sendJson(response, 200, architectureQuote(state, url.searchParams.getAll('signature')));
         }
         if (segments[2] === 'encyclopedia' && segments.length === 3) {
-          syncEncyclopediaKnowledge(state);
           return sendJson(response, 200, { encyclopedia: encyclopediaDto(state) });
         }
         if (segments[2] === 'rooms' && segments.length === 3) {
