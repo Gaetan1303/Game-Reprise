@@ -51,7 +51,7 @@ function drawRoutes(world) {
   return svg;
 }
 
-export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction }) {
+export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction, openDialogue }) {
   function surfaceControl(world, action) {
     return action.id === 'world-open-place' ? createDungeonAction(action) : cityButton(world, action);
   }
@@ -130,7 +130,7 @@ export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction 
     }
     section.append(group('Services', [services]));
     const contacts = dungeon.npcs.npcs.filter((npc) => npc.lastLocation !== 'helliyard');
-    if (contacts.length) section.append(group('Rencontres de la ville', [renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: contacts } }, { runNpcAction })]));
+    if (contacts.length) section.append(group('Rencontres de la ville', [renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: contacts } }, { runNpcAction, openDialogue })]));
     const localObjectives = world.journal.filter((quest) => !quest.done && ['Contrat', 'Enquête', 'Secondaire'].includes(quest.type));
     if (localObjectives.length) {
       const objectives = createElement('ul', 'jrpg-objectives');
@@ -162,7 +162,7 @@ export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction 
     if (rest.length) block.append(actionGroup('Repos', rest, (action) => surfaceControl(world, action)));
     const present = dungeon.npcs.npcs.filter((npc) => npc.lastLocation === location.id);
     if (present.length) block.append(group('Interlocuteurs', [
-      renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: present } }, { runNpcAction }),
+      renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: present } }, { runNpcAction, openDialogue }),
     ]));
     return block;
   }

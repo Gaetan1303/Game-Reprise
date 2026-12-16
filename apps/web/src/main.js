@@ -69,6 +69,7 @@ function showToast(message, kind = 'success') {
 }
 
 const runCommand = createCommandRunner({ showToast, refresh });
+const dialogueController = createDialogueController({ post, dungeonId: DUNGEON_ID, showToast, refresh });
 
 const {
   createActionButton,
@@ -122,7 +123,7 @@ const { renderCityPanel, renderCityEventOverlay } = createCityView({
   DUNGEON_ACTION_HANDLERS,
 });
 const { cityButton } = createCityActions({ createActionButton, DUNGEON_ACTION_HANDLERS });
-const jrpg = createJrpgPages({ createDungeonAction, cityButton, runNpcAction });
+const jrpg = createJrpgPages({ createDungeonAction, cityButton, runNpcAction, openDialogue: dialogueController.openDialogue });
 const { renderTownLocation } = createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const { renderBuildings } = createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const { renderAmenities, renderAmenityDetail } = createAmenitiesView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
@@ -292,8 +293,6 @@ function setText(selector, value) {
   const element = globalThis.document.querySelector(selector);
   if (element) element.textContent = String(value ?? '—');
 }
-
-const dialogueController = createDialogueController({ post, dungeonId: DUNGEON_ID, showToast, refresh });
 
 async function runNpcAction(id, payload = {}) {
   const handler = DUNGEON_ACTION_HANDLERS[id];
