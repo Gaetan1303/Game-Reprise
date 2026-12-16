@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { copyFile, cp, mkdir, readdir, unlink } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import { createConnection } from 'node:net';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
@@ -82,4 +83,11 @@ if (stale.length && !(await gamePortInUse())) {
 if (missing.length) {
   globalThis.console.warn(`${missing.length} ressources suivies absentes du dossier de travail.`);
   if (process.env.CI) process.exitCode = 1;
+}
+
+// Rend la distribution exécutable telle quelle : dépendances de production
+// installées une seule fois, au plus près du dossier staging.
+const sharpMarker = join(build, 'apps/api/node_modules/sharp/package.json');
+if (!existsSync(sharpMarker)) {
+  execFileSync('pnpm', ['--dir', build, 'install', '--prod', '--frozen-lockfile'], { stdio: 'inherit', cwd: root });
 }
