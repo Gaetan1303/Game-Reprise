@@ -131,6 +131,19 @@ describe('sécurité HTTP', () => {
     expect(result.body.error).toMatch(/Room room-inconnu was not built/);
   });
 
+  it('sérialise les mutations concurrentes (aucune perte, aucune corruption)', async () => {
+    const save = (await json('/dungeons/demo/save')).body.save;
+    const results = await Promise.all(
+      Array.from({ length: 4 }, () => post('/dungeons/demo/save', { save })),
+    );
+    for (const result of results) {
+      expect(result.status).toBe(200);
+      expect(result.body.dungeon).toBeDefined();
+    }
+    const final = await json('/dungeons/demo');
+    expect(final.body.day).toBe(JSON.parse(save).day);
+  });
+
   it('effectue un aller-retour de sauvegarde', async () => {
     const saved = await json('/dungeons/demo/save');
     expect(saved.status).toBe(200);

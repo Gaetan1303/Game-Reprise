@@ -91,6 +91,17 @@ function assertTrustedRequest(request, server, port) {
   }
 }
 
+/** Serializes mutations: command handlers are synchronous, but body parsing
+ *  and portrait storage await, so interleaved requests must be queued. */
+function createMutationLock() {
+  let tail = Promise.resolve();
+  return function runExclusive(task) {
+    const result = tail.then(task);
+    tail = result.then(() => {}, () => {});
+    return result;
+  };
+}
+
 export function createHttpServer({
   initialState = createGameState(),
   portraitDir = fileURLToPath(new globalThis.URL('../data/portraits/', import.meta.url)),
@@ -98,6 +109,7 @@ export function createHttpServer({
 } = {}) {
   let state = initialState;
   const portraitStorage = createPortraitStorage(portraitDir);
+  const withMutationLock = createMutationLock();
 
   const handle = async (request, response) => {
     try {
@@ -165,6 +177,7 @@ export function createHttpServer({
         segments[2] === 'save' &&
         segments.length === 3
       ) {
+        return await withMutationLock(async () => {
         const payload = await readJson(request);
         const previousPortraitUrl = state.player.customPortraitUrl;
         const normalizedSave = await normalizePortraitInSave(payload.save, portraitStorage);
@@ -185,6 +198,7 @@ export function createHttpServer({
           await portraitStorage.remove(previousPortraitUrl);
         }
         return sendJson(response, 200, { dungeon: dungeonDto(state) });
+        });
       }
       if (request.method === 'GET' && segments[0] === 'dungeons' && segments[1] === 'demo') {
         if (segments.length === 2) {
@@ -258,12 +272,14 @@ export function createHttpServer({
         segments[2] === 'actions' &&
         segments.length === 4
       ) {
-        const payload = await readJson(request);
-        return sendJson(
-          response,
-          200,
-          applyRoomAction(state, segments[1], actionIdFrom(segments[3]), payload),
-        );
+        return await withMutationLock(async () => {
+          const payload = await readJson(request);
+          return sendJson(
+            response,
+            200,
+            applyRoomAction(state, segments[1], actionIdFrom(segments[3]), payload),
+          );
+        });
       }
       if (
         request.method === 'POST' &&
@@ -272,6 +288,7 @@ export function createHttpServer({
         segments[2] === 'actions' &&
         segments.length === 4
       ) {
+        return await withMutationLock(async () => {
         const actionId = segments[3];
         const payload = await readJson(request, actionId === 'set-hero' ? 1_050_000 : 5_000_000);
         const previousPortraitUrl = state.player.customPortraitUrl;
@@ -308,6 +325,7 @@ export function createHttpServer({
           await portraitStorage.remove(previousPortraitUrl);
         }
         return sendJson(response, 200, result);
+        });
       }
       if (
         request.method === 'POST' &&
@@ -316,6 +334,7 @@ export function createHttpServer({
         segments[2] === 'day' &&
         segments.length === 3
       ) {
+        return await withMutationLock(async () => {
         await readJson(request);
         const result = resolveEndDay(state);
         syncEncyclopediaKnowledge(state);
@@ -323,6 +342,7 @@ export function createHttpServer({
           result.dungeon = dungeonDto(state);
         }
         return sendJson(response, 200, result);
+        });
       }
       if (
         request.method === 'POST' &&
@@ -332,6 +352,7 @@ export function createHttpServer({
         segments[3] === 'actions' &&
         segments.length === 4
       ) {
+        return await withMutationLock(async () => {
         const payload = await readJson(request);
         const allowedBattleActions = new Set([
           'cast-spell',
@@ -345,6 +366,7 @@ export function createHttpServer({
           return sendJson(response, 400, { error: `Unknown battle action "${actionId}".` });
         }
         return sendJson(response, 200, applyGlobalAction(state, actionId, payload));
+        });
       }
       return sendJson(response, 404, { error: 'Route not found' });
     } catch (error) {
