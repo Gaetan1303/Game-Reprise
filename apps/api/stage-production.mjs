@@ -14,8 +14,11 @@ if (subfolder !== undefined && !/^[\w-]+$/.test(subfolder)) throw new Error('Dos
 const build = join(root, 'build', subfolder ?? '');
 const tracked = execFileSync('git', ['ls-files', '-z', '--', 'images', 'gifs', 'data',
   ':(glob)**/package.json'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
-// Ressources personnelles (PNJ, slaves) volontairement hors distribution :
-// elles sont ignorées par Git et ne doivent jamais être copiées depuis le disque.
+// Les assets PNJ font partie du jeu et sont ignorés par Git. Ils doivent être
+// copiés depuis le dépôt de travail pour composer la distribution complète.
+const pnjFiles = await readdir(join(root, 'PNJ'), { recursive: true, withFileTypes: true });
+const pnjPaths = pnjFiles.filter(entry => entry.isFile())
+  .map(entry => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
 const imageRoots = ['images'];
 async function listImages(directory, extension) {
   try {
@@ -37,7 +40,7 @@ const files = [...new Set([
     const webp = file.replace(/\.png$/i, '.webp');
     return !optimized.has(webp) && !optimized.has(webp.replace(/_00001_\.webp$/i, '.webp'));
   }),
-  ...optimized, 'README.md', 'package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', 'apps/web/index.html', 'apps/web/serve.mjs',
+  ...optimized, ...pnjPaths, 'README.md', 'package.json', 'pnpm-workspace.yaml', 'pnpm-lock.yaml', 'apps/web/index.html', 'apps/web/serve.mjs',
 ])];
 const directories = new Map();
 
@@ -94,13 +97,14 @@ if (missing.length) {
 // (hoisted) pour survivre à la déréférenciation des symlinks par zip.
 const sharpMarker = join(build, 'node_modules/sharp/package.json');
 if (!existsSync(sharpMarker)) {
-  execFileSync('pnpm', ['--dir', build, 'install', '--prod', '--frozen-lockfile', '--config.node-linker=hoisted'], { stdio: 'inherit', cwd: root });
+  execFileSync('pnpm', ['--dir', build, 'install', '--prod', '--frozen-lockfile', '--config.node-linker=hoisted'], {
+    stdio: 'inherit', cwd: root, shell: process.platform === 'win32',
+  });
 }
 
 // Manifeste des assets autorisés : liste exhaustive de la distribution avec
 // empreinte SHA-256, après installation des dépendances (node_modules exclu).
 const FORBIDDEN = [
-  [/^PNJ\//, 'ressources personnelles PNJ'],
   [/^slaves\//, 'ressources personnelles slaves'],
   [/^apps\/api\/data\/portraits\//, 'portraits téléversés du joueur'],
   [/(^|\/)\.env($|\.)/, 'secrets'],
