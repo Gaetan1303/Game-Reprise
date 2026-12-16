@@ -4,6 +4,7 @@ import { awaken } from '../soul/architecture.js';
 import { soulCommand, resolveSoulOperation, discoverFragment } from '../soul/sanctuary.js';
 import { soulSignatures } from '../../../../../packages/content/src/soul.js';
 import { APPEARANCE_PRESETS, CHARACTER_ORIGIN_IDS } from '../onboarding/state.js';
+import type { PlayerAppearance } from '../onboarding/state.js';
 import { portraitById } from '../../../../../packages/content/src/portraits.js';
 import type { GameState } from '../state/types.js';
 import {
@@ -157,8 +158,9 @@ export function applyGlobalAction(
     if (state.setupComplete || state.onboardingStage !== 'identity') {
       throw new Error('La création d’identité n’est pas disponible à cette étape.');
     }
-    updateHero(state, payload);
+    // Toutes les validations précèdent toute mutation (atomicité de la commande).
     const appearance = payload.appearance;
+    let normalizedAppearance: PlayerAppearance | undefined;
     if (typeof appearance === 'object' && appearance !== null) {
       const value = appearance as Record<string, unknown>;
       const valid = (key: keyof typeof APPEARANCE_PRESETS) =>
@@ -166,7 +168,7 @@ export function applyGlobalAction(
       if (!valid('hair') || !valid('eyes') || !valid('complexion') || !valid('style') || typeof value.scarVisible !== 'boolean') {
         throw new TypeError('Choisissez une apparence valide.');
       }
-      state.player.appearance = {
+      normalizedAppearance = {
         hair: value.hair as string,
         eyes: value.eyes as string,
         complexion: value.complexion as string,
@@ -174,8 +176,14 @@ export function applyGlobalAction(
         scarVisible: value.scarVisible as boolean,
       };
     }
+    if (typeof payload.portraitId === 'string' && portraitById(payload.portraitId) === undefined) {
+      throw new TypeError('Choisissez un portrait valide.');
+    }
+    updateHero(state, payload);
+    if (normalizedAppearance !== undefined) {
+      state.player.appearance = normalizedAppearance;
+    }
     if (typeof payload.portraitId === 'string') {
-      if (portraitById(payload.portraitId) === undefined) throw new TypeError('Choisissez un portrait valide.');
       state.player.portraitId = payload.portraitId;
       state.player.customPortraitUrl = null;
     }

@@ -17,7 +17,9 @@ if (fromSource && process.argv.includes('--play')) {
   if (!existsSync(new URL('build/apps/api/node_modules/sharp/package.json', root))) {
     run('pnpm --dir build install --prod --frozen-lockfile');
   }
+  // The built entry starts the server itself (playMode is read from argv).
   await import(new URL('build/apps/api/src/server.mjs', root).href);
 } else {
-  await import('./http-server.mjs');
+  const { startHttpServer } = await import('./http-server.mjs');
+  startHttpServer({ playMode: process.argv.includes('--play') });
 }

@@ -4,8 +4,15 @@ import { test as base, expect } from '@playwright/test';
 
 export { expect };
 
+// Port attendu par playwright.config.mjs : on neutralise tout PORT hérité de
+// l'environnement pour que le serveur de jeu écoute toujours sur 3001.
+const E2E_PORT = '3001';
+
 async function withBuiltServer(entry, args, use) {
-  const child = fork(entry, args, { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+  const child = fork(entry, args, {
+    stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
+    env: { ...process.env, PORT: E2E_PORT },
+  });
   const exited = once(child, 'exit');
   let timer;
   try {

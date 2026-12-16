@@ -1,5 +1,8 @@
 import { execFileSync } from 'node:child_process';
-import { copyFile, cp, mkdir, readdir, unlink } from 'node:fs/promises';
+import { copyFile, cp, mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
 import { createConnection } from 'node:net';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
@@ -9,9 +12,11 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const subfolder = process.argv[2];
 if (subfolder !== undefined && !/^[\w-]+$/.test(subfolder)) throw new Error('Dossier de build invalide.');
 const build = join(root, 'build', subfolder ?? '');
-const tracked = execFileSync('git', ['ls-files', '-z', '--', 'images', 'gifs', 'data', 'PNJ', 'slaves',
+const tracked = execFileSync('git', ['ls-files', '-z', '--', 'images', 'gifs', 'data',
   ':(glob)**/package.json'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
-const imageRoots = ['images', 'PNJ'];
+// Ressources personnelles (PNJ, slaves) volontairement hors distribution :
+// elles sont ignorées par Git et ne doivent jamais être copiées depuis le disque.
+const imageRoots = ['images'];
 async function listImages(directory, extension) {
   try {
     const files = await readdir(directory, { recursive: true, withFileTypes: true });
@@ -55,7 +60,7 @@ for (let offset = 0; offset < files.length; offset += 24) {
     try {
       await stage(file);
     } catch (error) {
-      if (error.code !== 'ENOENT' || !/^(?:images|gifs|data|PNJ|slaves)\//.test(file)) throw error;
+      if (error.code !== 'ENOENT' || !/^(?:images|gifs|data)\//.test(file)) throw error;
       missing.push(file);
     }
   }));
@@ -83,3 +88,41 @@ if (missing.length) {
   globalThis.console.warn(`${missing.length} ressources suivies absentes du dossier de travail.`);
   if (process.env.CI) process.exitCode = 1;
 }
+
+// Rend la distribution exécutable telle quelle : dépendances de production
+// installées une seule fois, au plus près du dossier staging.
+const sharpMarker = join(build, 'apps/api/node_modules/sharp/package.json');
+if (!existsSync(sharpMarker)) {
+  execFileSync('pnpm', ['--dir', build, 'install', '--prod', '--frozen-lockfile'], { stdio: 'inherit', cwd: root });
+}
+
+// Manifeste des assets autorisés : liste exhaustive de la distribution avec
+// empreinte SHA-256, après installation des dépendances (node_modules exclu).
+const FORBIDDEN = [
+  [/^PNJ\//, 'ressources personnelles PNJ'],
+  [/^slaves\//, 'ressources personnelles slaves'],
+  [/^apps\/api\/data\/portraits\//, 'portraits téléversés du joueur'],
+  [/(^|\/)\.env($|\.)/, 'secrets'],
+  [/\.(?:save|bak|sqlite3?|db)$/i, 'sauvegardes ou bases locales'],
+];
+function sha256(file) {
+  return new Promise((resolve, reject) => {
+    const hash = createHash('sha256');
+    createReadStream(file).on('data', (chunk) => hash.update(chunk)).on('end', () => resolve(hash.digest('hex'))).on('error', reject);
+  });
+}
+const manifest = {};
+for (const dir of [build, join(build, 'apps'), join(build, 'packages'), join(build, 'src')]) {
+  if (!existsSync(dir)) continue;
+  for (const entry of await readdir(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile() || entry.name === 'manifest.json') continue;
+    if (entry.parentPath.split(/[\\/]/).includes('node_modules')) continue;
+    const path = relative(build, join(entry.parentPath, entry.name)).replaceAll('\\', '/');
+    manifest[path] = await sha256(join(build, path));
+  }
+}
+const leaked = Object.keys(manifest).flatMap((path) => FORBIDDEN
+  .filter(([pattern]) => pattern.test(path)).map(([, label]) => `${path} (${label})`));
+if (leaked.length) throw new Error(`La distribution contient des fichiers interdits :\n${leaked.join('\n')}`);
+await writeFile(join(build, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+globalThis.console.log(`Manifeste : ${Object.keys(manifest).length} fichiers empreints (SHA-256).`);

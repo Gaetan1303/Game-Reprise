@@ -1,11 +1,15 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-where node >nul 2>nul
-if errorlevel 1 (
-  echo Installez Node.js 24 pour lancer Royaume Dechu.
-  pause
-  exit /b 1
+if exist "runtime\node.exe" (
+  set "PATH=%~dp0runtime;%PATH%"
+) else (
+  where node >nul 2>nul
+  if errorlevel 1 (
+    echo Installez Node.js 24 pour lancer Royaume Dechu.
+    pause
+    exit /b 1
+  )
 )
 if not exist "apps\api\node_modules\sharp\package.json" (
   where pnpm >nul 2>nul
