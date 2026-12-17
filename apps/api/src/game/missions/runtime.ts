@@ -20,13 +20,19 @@ function residentAvailable(state: AvailabilityState, id: string): boolean {
 
 export function syncMissions(state: AvailabilityState & Pick<GameState, 'day' | 'city' | 'services'>) {
   if (!state.missions) return [];
-  const completed = resolveDueMissions(state.missions, missionMinute(state.day, state.city.minuteOfDay), id => residentAvailable(state, id));
+  // Resolve on copies: publish each result only after its reward is credited.
+  const registry = state.missions;
+  const staged: MissionRegistry = { missions: registry.missions.map(m => ({ ...m })) };
+  const completed = resolveDueMissions(staged, missionMinute(state.day, state.city.minuteOfDay), id => residentAvailable(state, id));
+  const byId = new Map(registry.missions.map(m => [m.id, m]));
   for (const result of completed) {
-    const mission = state.missions.missions.find(m => m.id === result.missionId);
-    const reward = mission?.goldReward ?? 0;
+    const mission = byId.get(result.missionId);
+    if (!mission) throw new Error('Missing mission during settlement.');
+    const reward = mission.goldReward ?? 0;
     if (result.outcome === 'success' && reward > 0) {
       state.services.ledger.apply(state.dungeon, BigInt(reward), `mission-reward:${result.missionId}`);
     }
+    mission.result = result;
   }
   return completed;
 }
