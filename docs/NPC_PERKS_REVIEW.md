@@ -39,7 +39,9 @@ Branche : `vibe/city-npc-hardening-b4b3fb` (jamais fusionnée automatiquement da
 - `npx vitest run` : **697/697 tests verts** (687 à l'ouverture de la tranche + 10 nouveaux : rollback 3, registre 3, gameloop 2, accès PNJ capturée 2).
 - `pnpm run typecheck` (tsc ×2) : OK.
 - `npx eslint --no-error-on-unmatched-pattern apps packages` : OK.
-- Build, smoke HTTP, Playwright : exécutés en fin de tranche (résultats dans le body de la PR) ; 2 échecs E2E onboarding **préexistants sur `main`** (preuve : run `main` 50019818858 échoue identiquement — prologue, bouton « Continuer », steps I25+), hors périmètre et non corrigés ici.
+- `pnpm build` : OK (tsc + staging, manifeste 4 025 fichiers SHA-256).
+- Smoke HTTP de la distribution (`scripts/smoke-http.mjs build`) : OK (/**health** 200, Host étranger rejeté).
+- Playwright (4 tests) : **4/4 verts** — dialogue Visual Novel, progression héros, 2 tests de prologue V0.4. Les échecs E2E onboarding observés précédemment en CI (run `main` 50019818858) ne se reproduisent plus après les correctifs intégrés sur `main`.
 
 ## Lots non traités dans cette tranche
 
