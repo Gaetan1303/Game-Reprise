@@ -23,8 +23,8 @@ function speakerLabel(speaker, fallback) {
   return speaker;
 }
 
-function sidePanel(portrait, gauges) {
-  const aside = createElement('aside', 'dialogue-side');
+function sidePanel(portrait, gauges, role) {
+  const aside = createElement('aside', `dialogue-side dialogue-side-${role}`);
   aside.append(createPortrait({
     src: portrait.portrait,
     alt: `${portrait.name} portrait`,
@@ -33,13 +33,17 @@ function sidePanel(portrait, gauges) {
   }));
   aside.append(createElement('h4', undefined, portrait.name));
   aside.append(createElement('small', 'muted', portrait.title || '—'));
+  if (portrait.status) {
+    const stateLabel = portrait.status.hypnoActive ? 'Sous hypnose · break' : portrait.status.stage.replace('_', ' ');
+    aside.append(createElement('small', 'dialogue-status', stateLabel));
+  }
   const gaugeList = createElement('div', 'dialogue-gauges');
   for (const [label, value] of gauges) gaugeList.append(meter(label, value));
   aside.append(gaugeList);
   return aside;
 }
 
-function render(dto, handlers) {
+function render(dto, handlers, actionScene = null) {
   const overlay = createElement('div', 'dialogue-overlay');
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-label', `Conversation — ${dto.target.name}`);
@@ -64,13 +68,21 @@ function render(dto, handlers) {
     ['Familiarité', dto.relation.familiarity],
     ['Confiance', dto.relation.trust],
     ['Affinité', (dto.relation.affinity + 100) / 2],
-  ]));
+  ], 'hero'));
 
   const main = createElement('div', 'dialogue-main');
   const speaker = createElement('p', 'dialogue-speaker', speakerLabel(dto.speaker, dto.you.name));
   main.append(speaker);
   main.append(createElement('p', 'dialogue-text', dto.text));
   if (dto.line) main.append(createElement('p', 'dialogue-resolution', dto.line));
+  if (actionScene?.animation === 'geass' || actionScene?.animation === 'lust') {
+    const scene = createElement('figure', `dialogue-action-scene dialogue-action-scene-${actionScene.animation}`);
+    const image = createElement('img');
+    image.src = actionScene.image;
+    image.alt = actionScene.label;
+    scene.append(image, createElement('figcaption', undefined, actionScene.label));
+    main.append(scene);
+  }
 
   const history = createElement('details', 'dialogue-history');
   history.append(createElement('summary', undefined, `Historique (${dto.history.length})`));
@@ -92,7 +104,7 @@ function render(dto, handlers) {
 
   stage.append(sidePanel(dto.target, [
     ['Méfiance', dto.relation.suspicion],
-  ]));
+  ], 'npc'));
   card.append(stage);
 
   const actions = createElement('footer', 'dialogue-actions');
@@ -128,13 +140,13 @@ export function renderDialogueOverlay(dto, handlers) {
 export function createDialogueController({ post, dungeonId, showToast, refresh }) {
   let current = null;
 
-  function mount(dto) {
+  function mount(dto, actionScene = null) {
     current = dto;
     const existing = globalThis.document.querySelector('.dialogue-overlay');
     const overlay = render(dto, {
       onAction: (actionId) => void runAction(actionId),
       onClose: () => void close(),
-    });
+    }, actionScene);
     if (existing !== null) existing.replaceWith(overlay);
     else globalThis.document.body.append(overlay);
     overlay.querySelector('.dialogue-action:not(:disabled)')?.focus();
@@ -167,9 +179,8 @@ export function createDialogueController({ post, dungeonId, showToast, refresh }
         await refresh();
         return;
       }
-      mount(result.dialogue);
+      mount(result.dialogue, result.actionScene ?? null);
     }
-    if (typeof result?.line === 'string' && result.line) showToast(result.line);
   }
 
   async function open(npcId) {

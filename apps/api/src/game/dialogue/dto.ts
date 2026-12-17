@@ -6,6 +6,7 @@ import { npcAccessReason } from '../world/navigation.js';
 import { SOCIAL_CONTEXTS } from '../relations/context.js';
 import { suspicionTierLabel } from '../relations/suspicion.js';
 import { socialOdds } from '../relations/modifiers.js';
+import { buildNpcChain } from '../npc/chain.js';
 import { YOU_CHARACTER_ID } from '../relations/types.js';
 import { attemptsOf, contextOf, sessionRelation, type DialogueSession } from './state.js';
 import type { GameState } from '../state/types.js';
@@ -28,6 +29,7 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
   const context = contextOf(session);
   const heroPortrait = state.player.customPortraitUrl ?? heroClassArtwork(state.player.originId ?? 'dimensional-architect');
   const targetPortrait = npcPortrait(session.targetNpcId);
+  const npcState = buildNpcChain(state).dto(session.targetNpcId);
 
   const actions: DialogueActionDto[] = SOCIAL_ACTIONS.map((action) => {
     if (action.id === 'end') {
@@ -43,6 +45,18 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
     if (timeReason) {
       return { id: action.id, label: action.label, category: action.category, cost: action.costLabel, minutes: action.minutes, chance: null, enabled: false, disabledReason: timeReason, requiresConfirmation: action.requiresConfirmation };
     }
+    const lustAction = action.delegate === 'npc-lust-act';
+    if (lustAction) {
+      const contextAllowed = context.type !== 'PUBLIC';
+      // L’emprise ouvre le mode « break » même avant le palier amoureux.
+      // Sans hypnose, seuls les liens attiré/amoureux/yandere donnent accès au LUST.
+      const enabled = contextAllowed && (npcState.hypnoActive || ['attracted', 'in_love', 'yandere'].includes(npcState.stage));
+      return {
+        id: action.id, label: action.label, category: action.category, cost: action.costLabel, minutes: action.minutes,
+        chance: null, enabled, disabledReason: '',
+        requiresConfirmation: action.requiresConfirmation,
+      };
+    }
     const odds = socialOdds({ actionId: action.id, relation, context, attemptsToday: attemptsOf(session, action.id) });
     const deterministic = action.delegate === 'none' || action.category === 'social';
     return {
@@ -56,7 +70,7 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
       disabledReason: '',
       requiresConfirmation: action.requiresConfirmation,
     };
-  });
+  }).filter((action) => !action.id.startsWith('lust-') || action.enabled);
 
   return {
     dialogueId: session.dialogueId,
@@ -76,6 +90,7 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
       name: npcName,
       title: npcDef?.role ?? '',
       portrait: targetPortrait,
+      status: { stage: npcState.stage, hypnoActive: npcState.hypnoActive, geassed: npcState.geassed, attachment: npcState.attachment, convoitise: npcState.convoitise },
     },
     relation: {
       familiarity: relation.familiarity,

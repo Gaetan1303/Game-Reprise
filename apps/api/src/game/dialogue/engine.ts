@@ -2,7 +2,7 @@ import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
 import { socialActionById } from '../../../../../packages/content/src/dialogue/actions.js';
 import { npcAccessReason } from '../world/navigation.js';
 import { consumeCityMinutes } from '../city/state.js';
-import { npcHypnotizeCommand, npcRoll, npcSeduceCommand, npcServiceCommand } from '../commands/npc.js';
+import { npcHypnotizeCommand, npcLustActCommand, npcRoll, npcSeduceCommand, npcServiceCommand } from '../commands/npc.js';
 import { applyRelationDelta, recordGift, recordInteraction } from '../relations/engine.js';
 import { detectSuspicionTierCrossing } from '../relations/suspicion.js';
 import { resolveIncident } from '../relations/incidents.js';
@@ -32,6 +32,7 @@ import {
 export interface DialogueActionOutcome {
   line: string;
   incidentTriggered: boolean;
+  actionScene?: { image: string; label: string; animation: 'geass' | 'lust' };
 }
 
 function requireActiveSession(state: GameState, dialogueId: unknown, revision: unknown): DialogueSession {
@@ -129,7 +130,7 @@ export function executeDialogueAction(
       : `« ${npcName} » reste sur ses gardes malgré vos excuses.`;
     recordInteraction(state, relation, 'conversation', `Excuses : ${success ? 'acceptées' : 'refusées'}.`, () => state.nextId());
     appendLine(state, session, npcName, line);
-    gainPublicSuspicion(state, session, action.publicSuspicion);
+    if (!success) gainPublicSuspicion(state, session, action.publicSuspicion);
     touchDialogue(state, session);
     return { line, incidentTriggered: session.pendingIncident !== null };
   }
@@ -151,7 +152,7 @@ export function executeDialogueAction(
         : `« ${npcName} » répond par monosyllabes, l’occupation presse.`;
     recordInteraction(state, relation, 'conversation', `${action.label} : ${success ? 'réussi' : 'bancal'}.`, () => state.nextId());
     appendLine(state, session, npcName, line);
-    gainPublicSuspicion(state, session, action.publicSuspicion);
+    if (!success) gainPublicSuspicion(state, session, action.publicSuspicion);
     touchDialogue(state, session);
     return { line, incidentTriggered: session.pendingIncident !== null };
   }
@@ -159,6 +160,7 @@ export function executeDialogueAction(
   // Actions déléguées aux commandes métier existantes.
   const npcPayload = { npcId: session.targetNpcId } as Record<string, unknown>;
   let success = true;
+  let actionScene: DialogueActionOutcome['actionScene'];
   if (action.delegate === 'npc-seduce') {
     const result = npcSeduceCommand(state, npcPayload);
     success = result.success === true;
@@ -179,9 +181,16 @@ export function executeDialogueAction(
     }
   } else if (action.delegate === 'npc-hypnotize') {
     const result = npcHypnotizeCommand(state, npcPayload);
-    success = true;
+    success = result.success === true;
     line = result.line ?? '';
     recordInteraction(state, relation, 'power', `Hypnose tentée : ${result.line ?? ''}`, () => state.nextId());
+  } else if (action.delegate === 'npc-lust-act') {
+    consumeCityMinutes(state.city, action.minutes, 0);
+    countAttempt(session, action.id);
+    const result = npcLustActCommand(state, { ...npcPayload, act: action.act });
+    line = result.line ?? '';
+    actionScene = result.actionScene;
+    recordInteraction(state, relation, 'power', `Acte LUST : ${action.act ?? 'inconnu'}.`, () => state.nextId());
   } else if (action.delegate === 'npc-service-quest' || action.delegate === 'npc-service-rumor' || action.delegate === 'npc-service-info') {
     const service = action.delegate === 'npc-service-quest' ? 'quest'
       : action.delegate === 'npc-service-rumor' ? 'rumor' : 'sell-information';
@@ -191,9 +200,15 @@ export function executeDialogueAction(
 
   applyImpact(state, session, action.id, success);
   appendLine(state, session, npcName, line);
-  gainPublicSuspicion(state, session, action.publicSuspicion);
+  if (!success) gainPublicSuspicion(state, session, action.publicSuspicion);
   touchDialogue(state, session);
-  return { line, incidentTriggered: session.pendingIncident !== null };
+  return {
+    line,
+    incidentTriggered: session.pendingIncident !== null,
+    ...(action.delegate === 'npc-hypnotize' && success
+      ? { actionScene: { image: '/images/spells/geass.webp', label: 'Geass — emprise mentale', animation: 'geass' as const } }
+      : actionScene ? { actionScene } : {}),
+  };
 }
 
 export function openDialogueSession(state: GameState, targetNpcId: unknown): DialogueSession {

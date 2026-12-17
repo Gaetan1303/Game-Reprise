@@ -16,7 +16,9 @@ export interface SocialActionDef {
   /** L'action est-elle proposée dès l'ouverture ? */
   alwaysOffered: boolean;
   /** L'action délègue à une commande métier existante (aucune règle dupliquée). */
-  delegate: 'none' | 'npc-seduce' | 'npc-seduce-gift' | 'npc-seduce-tete' | 'npc-hypnotize' | 'npc-service-quest' | 'npc-service-rumor' | 'npc-service-info';
+  delegate: 'none' | 'npc-seduce' | 'npc-seduce-gift' | 'npc-seduce-tete' | 'npc-hypnotize' | 'npc-lust-act' | 'npc-service-quest' | 'npc-service-rumor' | 'npc-service-info';
+  /** Acte LUST transmis au moteur PNJ, uniquement pour les actions dédiées. */
+  act?: string;
   requiresConfirmation: boolean;
 }
 
@@ -27,6 +29,9 @@ export const SOCIAL_ACTIONS: readonly SocialActionDef[] = [
   { id: 'gift', label: 'Offrir un cadeau (10 or)', category: 'exchange', minutes: 0, costLabel: '10 or', publicSuspicion: 2, alwaysOffered: true, delegate: 'npc-seduce-gift', requiresConfirmation: false },
   { id: 'private-meeting', label: 'Proposer un tête-à-tête', category: 'context', minutes: 15, costLabel: '15 min', publicSuspicion: 4, alwaysOffered: true, delegate: 'npc-seduce-tete', requiresConfirmation: true },
   { id: 'hypnotize', label: 'Hypnotiser', category: 'psychic', minutes: 0, costLabel: '3 COH', publicSuspicion: 10, alwaysOffered: true, delegate: 'npc-hypnotize', requiresConfirmation: true },
+  { id: 'lust-oral', label: 'LUST · Oral', category: 'romantic', minutes: 10, costLabel: '10 min', publicSuspicion: 0, alwaysOffered: false, delegate: 'npc-lust-act', act: 'oral', requiresConfirmation: true },
+  { id: 'lust-breast', label: 'LUST · Poitrine', category: 'romantic', minutes: 10, costLabel: '10 min', publicSuspicion: 0, alwaysOffered: false, delegate: 'npc-lust-act', act: 'breast', requiresConfirmation: true },
+  { id: 'lust-vaginal', label: 'LUST · Pénétration', category: 'romantic', minutes: 15, costLabel: '15 min', publicSuspicion: 0, alwaysOffered: false, delegate: 'npc-lust-act', act: 'vaginal', requiresConfirmation: true },
   { id: 'ask-quest', label: 'Demander une quête', category: 'information', minutes: 30, costLabel: '30 min', publicSuspicion: 0, alwaysOffered: true, delegate: 'npc-service-quest', requiresConfirmation: false },
   { id: 'rumor', label: 'Écouter les rumeurs', category: 'information', minutes: 30, costLabel: '30 min', publicSuspicion: 0, alwaysOffered: true, delegate: 'npc-service-rumor', requiresConfirmation: false },
   { id: 'information', label: 'Acheter un renseignement', category: 'information', minutes: 30, costLabel: '30 min + or', publicSuspicion: 0, alwaysOffered: false, delegate: 'npc-service-info', requiresConfirmation: false },

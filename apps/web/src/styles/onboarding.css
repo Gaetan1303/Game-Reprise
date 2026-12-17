@@ -39,12 +39,20 @@
 }
 .starter-setup:has(.origin-explorer) { min-height:0; }
 .starter-setup:has(.origin-explorer) .origin-explorer { grid-template-columns:minmax(15rem, 24%) minmax(0,1fr); align-items:stretch; }
+.starter-setup:has(.origin-explorer) .origin-explorer { grid-template-columns:minmax(14rem, 1fr) minmax(24rem, 1.7fr) minmax(15rem, 1fr); gap:12px; }
+.origin-column { min-width:0; background:#211a28; border:1px solid #6c5240; border-radius:8px; padding:10px; }
+.origin-column > h3, .origin-column-title { color:#d5b577; font:1rem Georgia,serif; margin:0 0 .6rem; padding-bottom:.5rem; border-bottom:1px solid #6c5240; }
+.origin-heritage-column .origin-list { grid-template-columns:1fr; }
+.origin-stat-column .origin-detail-section { grid-column:auto; }
 .starter-setup:has(.origin-explorer) .origin-list { grid-template-columns:repeat(2,minmax(0,1fr)); align-content:start; }
 .starter-setup:has(.origin-explorer) .origin-card { padding:.35rem; }
 .starter-setup:has(.origin-explorer) .origin-card p { display:none; }
 .starter-setup:has(.origin-explorer) .origin-detail { grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap:.5rem 1rem; padding:.75rem; align-content:start; }
 .origin-detail-header { grid-column:1; }
 .origin-detail-header .rpg-class-image { max-height:15rem; }
+.origin-art-actions { grid-column:2; grid-row:1 / span 6; display:flex; flex-direction:column; gap:.65rem; align-items:stretch; }
+.origin-art-actions .rpg-class-image { width:100%; max-height:22rem; object-fit:contain; margin:0; }
+.origin-art-actions > button { width:100%; min-height:2.8rem; }
 .origin-focus,.origin-axis-intro,.origin-signature-list { grid-column:1; }
 .origin-detail-section { grid-column:2; }
 .creation-stat-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.3rem; }
@@ -52,6 +60,7 @@
 .creation-stat-row input { width:3.5rem; }
 .first-awakening-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:1rem; align-items:start; }
 .first-awakening-artwork { display:block; width:100%; max-height:70vh; object-fit:contain; object-position:top center; }
+.lust-class-section { border-top:1px solid #6c5240; margin-top:1rem; padding-top:1rem; }
 
 .origin-list {
   display: grid;
@@ -136,9 +145,13 @@
 .origin-detail-header {
   border-bottom: 1px solid #6c5240;
   display: grid;
-  gap: 4px;
+  grid-template-columns: minmax(0, 1fr) minmax(9rem, 38%);
+  gap: 4px 12px;
   padding-bottom: 10px;
 }
+.origin-detail-header .rpg-class-image { grid-column: 2; grid-row: 1 / span 4; width:100%; max-height:18rem; margin:0; }
+.origin-detail > .primary-button,
+.origin-detail > .action-button { width:100%; min-height:2.8rem; }
 
 .origin-detail-header small {
   color: #a88bde;

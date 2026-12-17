@@ -211,7 +211,12 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       const layout = createElement('div', 'origin-explorer');
       const cards = createElement('nav', 'origin-list');
       cards.setAttribute('aria-label', 'Classes de personnage');
+      const heritageColumn = createElement('section', 'origin-column origin-heritage-column');
+      heritageColumn.append(createElement('h3', undefined, 'Héritage'));
+      const statColumn = createElement('section', 'origin-column origin-stat-column');
+      statColumn.append(createElement('h3', undefined, 'Statistiques'));
       const detail = createElement('div', 'origin-detail');
+      detail.prepend(createElement('h3', 'origin-column-title', 'Fiche de personnage'));
       const axisByPathId = { ...ORIGIN_AXIS_BY_PATH };
 
       function showOrigin(pathId) {
@@ -220,13 +225,12 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         origin.value = path.id;
         for (const card of cards.children) card.classList.toggle('is-selected', card.dataset.originId === path.id);
         const axis = axisByPathId[path.id] ?? 'ESE';
-        detail.replaceChildren();
+        detail.replaceChildren(createElement('h3', 'origin-column-title', 'Fiche de personnage'));
         const header = createElement('header', 'origin-detail-header');
         const classImage = createElement('img', 'rpg-class-image');
         classImage.src = path.artwork ?? '/images/misc/unknown.webp';
         classImage.alt = path.title;
         classImage.loading = 'lazy';
-        header.append(classImage);
         header.append(
           createElement('small', undefined, `${ORIGIN_AXIS_LABELS[axis] ?? 'Voie fondamentale'} · Voie fondamentale`),
           createElement('h3', undefined, path.title),
@@ -252,7 +256,6 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
           );
           signatureBlock.append(row);
         }
-        detail.append(signatureBlock);
 
         const statsBlock = createElement('section', 'origin-detail-section');
         statsBlock.append(createElement('h4', undefined, 'Statistiques de votre personnage'));
@@ -273,13 +276,16 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
           input.dataset.creationStat = stat.id;
           input.value = String(allocation[stat.id] ?? 0);
           const value = createElement('strong');
-          input.addEventListener('change', () => {
+          const updateAllocation = () => {
             const next = Number(input.value);
             const spent = Object.values(allocation).reduce((sum, amount) => sum + amount, 0) - allocation[stat.id] + next;
             if (!Number.isInteger(next) || next < 0 || next > 10 || spent > 10) input.value = String(allocation[stat.id]);
             else allocation[stat.id] = next;
+            input.value = String(allocation[stat.id]);
             refreshStats();
-          });
+          };
+          input.addEventListener('input', updateAllocation);
+          input.addEventListener('change', updateAllocation);
           const label = createElement('span', undefined, STAT_LABELS_FR[stat.id] ?? stat.label);
           label.title = STAT_DESCRIPTIONS_FR[stat.id] ?? stat.description ?? '';
           row.append(label, input, value);
@@ -292,7 +298,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         if (affinities.length > 0) {
           statsBlock.append(createElement('p', 'field-help', `Affinités · ${affinities.map((item) => `${ORIGIN_AXIS_LABELS[item.id] ?? item.id} ${item.value}`).join(' · ')}`));
         }
-        detail.append(statsBlock);
+        statColumn.replaceChildren(createElement('h3', undefined, 'Statistiques'), statsBlock);
 
         const powerBlock = createElement('section', 'origin-detail-section');
         powerBlock.append(createElement('h4', undefined, 'Bonus et pouvoirs de départ'));
@@ -305,16 +311,17 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
           row.append(createElement('strong', undefined, power.title), createElement('p', undefined, power.effect));
           powerBlock.append(row);
         }
-        detail.append(powerBlock);
+        statColumn.append(signatureBlock, powerBlock);
 
         const choose = createElement('button', 'primary-button', 'Choisir cette origine');
         choose.type = 'button';
         choose.addEventListener('click', () => onOnboardingAction?.('commit-origin'));
-        detail.append(choose);
         const previous = createElement('button', 'action-button', 'Précédent');
         previous.type = 'button';
         previous.addEventListener('click', () => onOnboardingAction?.('back-onboarding'));
-        detail.append(previous);
+        const artActions = createElement('aside', 'origin-art-actions');
+        artActions.append(classImage, choose, previous);
+        detail.append(artActions);
       }
 
       for (const path of hero.soul.paths) {
@@ -336,7 +343,8 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         card.addEventListener('click', () => showOrigin(path.id));
         cards.append(card);
       }
-      layout.append(cards, detail);
+      heritageColumn.append(cards);
+      layout.append(heritageColumn, detail, statColumn);
       section.append(origin, layout, renderSinClasses(hero));
       showOrigin(hero.originId ?? hero.soul.paths[0]?.id ?? '');
       return section;

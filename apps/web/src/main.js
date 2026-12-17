@@ -1,6 +1,6 @@
 import { renderRaidResult } from './pages/raid-result.js';
 import { createElement, createArtwork, createHeading } from './ui/dom.js';
-import { createActionControls } from './ui/action-controls.js';
+import { createActionControls, showActionScene } from './ui/action-controls.js';
 import { createToastHost } from './ui/feedback.js';
 import { createCommandRunner } from './ui/command-runner.js';
 import { createGameApi, DUNGEON_ID } from './game-api.js';
@@ -302,7 +302,10 @@ async function runNpcAction(id, payload = {}) {
   }
   return runCommand(
     { send: () => handler({ id, payload }) },
-    { feedback: (result) => (result && typeof result.line === 'string' ? result.line : '') },
+    { feedback: (result) => {
+      if (result?.actionScene) showActionScene(result.actionScene, createElement);
+      return '';
+    } },
   );
 }
 

@@ -433,10 +433,10 @@ export class NpcBondChain {
     views.push(this.#actionView('lust-act', 'Acte LUST', base, {
       chance: null,
       cost: 'sous emprise',
-      enabled: !dead && this.#settings.ntrEnabled && stageFor(state.attachment).allowsLust &&
+      enabled: !dead && this.#settings.ntrEnabled && (stageFor(state.attachment).allowsLust || state.hypnoUntilTick > this.#tick) &&
         state.hypnoUntilTick > this.#tick,
       why: dead ? 'Elle est morte.'
-        : !stageFor(state.attachment).allowsLust ? 'Palier trop bas, même sous hypnose.'
+        : !stageFor(state.attachment).allowsLust && state.hypnoUntilTick <= this.#tick ? 'Palier trop bas et aucune hypnose active.'
         : state.hypnoUntilTick <= this.#tick ? 'Emprise expirée.' : '',
     }));
     views.push(this.#actionView('infiltrate', 'Infiltration', base, {

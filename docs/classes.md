@@ -20,7 +20,6 @@ La ville propose une audience lorsqu’une faction reconnaît une Essence que vo
 
 | Donnée V1 | À la reprise en V2 |
 |---|---|
-| Warden, Arcanist ou Tactician | La fiche du héros propose le Premier Éveil. Les huit voies sont accessibles. |
 | Niveau, expérience, ressources, équipement et portrait | Conservés. Le plafond de chapitre respecte le niveau déjà atteint. |
 | Rangs de talents historiques | Les rangs compatibles sont conservés. Chaque rang inconnu ou excédentaire rend un point général à la conversion. |
 | Progression du prologue | Les jalons déjà validés ouvrent le Sanctuaire. La partie reprend avec la ville et le donjon existants. |

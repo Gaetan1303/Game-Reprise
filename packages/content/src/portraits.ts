@@ -4,11 +4,7 @@ export interface PortraitDef {
   url: string;
 }
 
-export const portraits: readonly PortraitDef[] = [
-  { id: 'warden', title: 'Warden', url: '/images/icons/knight_icon.webp' },
-  { id: 'arcanist', title: 'Arcanist', url: '/images/icons/sorcerer_icon.webp' },
-  { id: 'tactician', title: 'Tactician', url: '/images/icons/warrior_icon.webp' },
-];
+export const portraits: readonly PortraitDef[] = [];
 
 export function heroClassArtwork(id: string): string {
   return `/images/descendant/heritage/${id}.webp`;

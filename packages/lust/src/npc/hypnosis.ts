@@ -120,7 +120,8 @@ export function npcLustAct(
     throw new Error(`« ${npc.name} » est morte : aucune action NTR.`);
   }
   const stage = stageFor(state.attachment);
-  if (!stage.allowsLust) {
+  const hypnoActive = state.hypnoUntilTick > options.tick;
+  if (!stage.allowsLust && !hypnoActive) {
     throw new Error(
       `Le palier « ${stage.id} » n'autorise pas les actes LUST, même sous hypnose réussie.`,
     );

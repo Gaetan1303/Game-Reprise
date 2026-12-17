@@ -10,6 +10,7 @@ export interface DialoguePortraitDto {
   name: string;
   title: string;
   portrait: string | null;
+  status?: { stage: string; hypnoActive: boolean; geassed: boolean; attachment: number; convoitise: number };
 }
 
 export interface DialogueRelationViewDto {
@@ -62,4 +63,5 @@ export interface DialogueDto {
 export interface DialogueActionResultDto {
   dialogue: DialogueDto;
   line: string;
+  actionScene?: { image: string; label: string; animation: 'geass' | 'lust' };
 }

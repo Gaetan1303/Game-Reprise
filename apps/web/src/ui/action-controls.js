@@ -122,9 +122,10 @@ function playSpankAudio(context) {
   });
 }
 
-function showActionScene(scene, createElement, spellResult) {
+export function showActionScene(scene, createElement, spellResult) {
   const dialog = createElement('dialog', 'action-scene');
   dialog.setAttribute('aria-label', scene.label);
+  if (scene.animation) dialog.classList.add(`action-scene--${scene.animation}`);
   const image = createElement('img');
   image.src = scene.image;
   image.alt = scene.label;
@@ -188,8 +189,25 @@ export function createActionControls({
       const spankAudio = isSpank ? startSpankAudio() : null;
       button.disabled = true;
       wrapper.setAttribute('aria-busy', 'true');
+      let result;
       try {
-        const result = await handler(action);
+        result = await handler(action);
+      } catch (error) {
+        if (spankAudio !== null) {
+          void spankAudio.close();
+        }
+        showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
+        try {
+          await refresh();
+          restoreProgressionFocus();
+        } catch { /* La vue courante reste disponible pour réessayer. */ }
+        actionPending = false;
+        button.disabled = !action.enabled;
+        wrapper.removeAttribute('aria-busy');
+        return;
+      }
+
+      try {
         if (result?.actionScene) showActionScene(result.actionScene, createElement, result.spellResult);
         const roomToast = ROOM_ACTION_TOASTS[action.id];
         if (roomToast !== undefined) {
@@ -252,8 +270,14 @@ export function createActionControls({
         ) {
           showRoomDialog(result.room);
         }
-        await refresh();
-        restoreProgressionFocus();
+        try {
+          await refresh();
+          restoreProgressionFocus();
+        } catch (error) {
+          // La commande a déjà été validée côté serveur : ne pas la signaler
+          // comme échouée si seule la resynchronisation de l'écran échoue.
+          showToast(error instanceof Error ? `Action réussie, affichage à actualiser : ${error.message}` : 'Action réussie, affichage à actualiser.', 'warning');
+        }
       } catch (error) {
         if (spankAudio !== null) {
           void spankAudio.close();

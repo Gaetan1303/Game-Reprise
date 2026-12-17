@@ -16,14 +16,14 @@ export function startDialogueCommand(state: GameState, payload: Readonly<Record<
 
 export function dialogueActionCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const outcome = executeDialogueAction(state, payload);
-  return { dialogue: dialogueDtoOrThrow(state), line: outcome.line };
+  return { dialogue: dialogueDtoOrThrow(state), line: outcome.line, ...(outcome.actionScene ? { actionScene: outcome.actionScene } : {}) };
 }
 
 export function dialogueChoiceCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   // Les choix conversationnels sont des actions sociales à coût nul ; l'id
   // de choix est traité comme un actionId du catalogue.
   const outcome = executeDialogueAction(state, payload);
-  return { dialogue: dialogueDtoOrThrow(state), line: outcome.line };
+  return { dialogue: dialogueDtoOrThrow(state), line: outcome.line, ...(outcome.actionScene ? { actionScene: outcome.actionScene } : {}) };
 }
 
 export function endDialogueCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {

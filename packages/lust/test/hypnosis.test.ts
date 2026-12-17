@@ -33,13 +33,12 @@ describe('hypnose', () => {
     expect(chain.journal.at(-1)?.type).toBe('NPC_HYPNOISED');
   });
 
-  it('refuse les actes LUST en neutral et curious même sous hypnose réussie', () => {
+  it('ouvre les actes LUST en neutral et curious sous hypnose réussie', () => {
     for (const attachment of [0, 30]) {
       const chain = makeChain();
       chain.hypnotize('lys', { heroMent: 10, tick: 0, roll: 0 });
       chain.state('lys').attachment = attachment;
-      expect(() => chain.lustAct('lys', { act: 'oral', tick: 1, roll: 0 }))
-        .toThrow(/n'autorise pas les actes LUST/);
+      expect(chain.lustAct('lys', { act: 'oral', tick: 1, roll: 0 }).gain).toBe(2);
     }
   });
 

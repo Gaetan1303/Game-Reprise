@@ -140,23 +140,23 @@ describe('sessions de dialogue', () => {
     }
   });
 
-  it('suspicion publique : franchissement de palier déclenche un incident unique', () => {
+  it('suspicion publique : une action réussie ne déclenche pas d’incident', () => {
     const state = readyState();
     state.dungeon.gold = 100n;
     const dto = openOnVillageoise(state);
     applyRelationDelta(state, 'you', 'npc-villageoise', { dimension: 'suspicion', delta: 100, reason: 'test' });
-    // Le cadeau génère une suspicion publique (2 × multiplicateur du contexte) : le
-    // franchissement du palier Incident est alors détecté par le moteur.
+    // Le cadeau est résolu par le métier ; s’il réussit, aucune suspicion publique
+    // ne doit être ajoutée et aucun incident ne doit être déclenché.
     const first = executeDialogueAction(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'gift' });
-    expect(first.incidentTriggered).toBe(true);
+    expect(first.incidentTriggered).toBe(false);
     const session = currentDialogue(state);
-    expect(session?.pendingIncident).not.toBeNull();
+    expect(session?.pendingIncident).toBeNull();
     const incidentCount = state.city.history.filter((entry) => entry.type === 'dialogue-incident').length;
-    expect(incidentCount).toBe(1);
+    expect(incidentCount).toBe(0);
     if (session?.status === 'ACTIVE') {
       const second = executeDialogueAction(state, { dialogueId: dto.dialogueId, revision: session.revision, actionId: 'greet' });
       const stillCount = state.city.history.filter((entry) => entry.type === 'dialogue-incident').length;
-      expect(stillCount).toBe(1);
+      expect(stillCount).toBe(0);
       expect(second.incidentTriggered).toBe(false);
     }
   });
