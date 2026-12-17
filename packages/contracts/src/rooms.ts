@@ -250,6 +250,9 @@ export interface DungeonSummaryDto {
     skills: HeroSkillDto[];
     progression?: HeroProgressionDto;
     equipment: HeroEquipmentDto[];
+    equipmentLoadouts: HeroEquipmentLoadoutDto[];
+    activeEquipmentLoadoutId: string | null;
+    createEquipmentLoadoutAction: DungeonAction;
     portrait: {
       id: string | null;
       url: string | null;
@@ -282,6 +285,7 @@ export interface HeroStatDto {
   id: HeroStatId;
   label: string;
   value: number;
+  effects: Record<string, number>;
   base?: number;
   invested?: number;
   permanent?: number;
@@ -331,12 +335,30 @@ export interface HeroSkillDto {
 
 export interface HeroEquipmentDto {
   id: string;
+  instanceId: string;
+  definitionId: string;
   title: string;
   description: string;
   image: string;
   classId: 'any';
+  rarity: string;
+  rarityTier: 'N' | 'R' | 'SR' | 'SSR' | 'UR' | 'EX';
+  slot: string;
+  itemLevel: number;
+  requiredLevel: number;
+  value: number;
   equipped: boolean;
   action: DungeonAction;
+}
+
+export interface HeroEquipmentLoadoutDto {
+  id: string;
+  name: string;
+  active: boolean;
+  slots: Partial<Record<string, string>>;
+  activateAction: DungeonAction;
+  renameAction: DungeonAction;
+  deleteAction: DungeonAction;
 }
 
 export interface HeroPortraitDto {

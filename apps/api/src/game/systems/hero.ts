@@ -21,6 +21,10 @@ import {
   skillById,
   equipmentById,
 } from '../../../../../packages/content/src/index.js';
+import {
+  activeEquipmentLoadout,
+  instanceById,
+} from '../../../../../packages/domain/src/equipment.js';
 import { validateManagedPortraitUrl } from '../state/portraits.js';
 
 function isBranchNode(talent: SkillDef): boolean {
@@ -125,15 +129,22 @@ function heroBonus(state: Pick<GameState, 'player'>): HeroBonus {
 }
 
 function heroEquipmentBonus(state: Pick<GameState, 'player'>) {
-  const item = state.player.equippedEquipmentId === null
-    ? undefined
-    : equipmentById(state.player.equippedEquipmentId);
-  return {
-    shadowStrikeDamage: (item?.effects.shadowStrikeDamage ?? 0),
-    spellMagnitudePercent: (item?.effects.spellMagnitudePercent ?? 0),
-    captureExperienceBonusPercent:
-      (item?.effects.captureExperienceBonusPercent ?? 0),
+  const bonus = {
+    shadowStrikeDamage: 0,
+    spellMagnitudePercent: 0,
+    captureExperienceBonusPercent: 0,
   };
+  const loadout = activeEquipmentLoadout(state.player.equipmentState);
+  if (loadout === null) return bonus;
+  for (const instanceId of Object.values(loadout.slots)) {
+    const instance = instanceById(state.player.equipmentState, instanceId);
+    const item = instance ? equipmentById(instance.definitionId) : undefined;
+    if (item === undefined) continue;
+    bonus.shadowStrikeDamage += item.effects.shadowStrikeDamage ?? 0;
+    bonus.spellMagnitudePercent += item.effects.spellMagnitudePercent ?? 0;
+    bonus.captureExperienceBonusPercent += item.effects.captureExperienceBonusPercent ?? 0;
+  }
+  return bonus;
 }
 
 export function heroUpkeepDiscountPercent(state: GameState): number {

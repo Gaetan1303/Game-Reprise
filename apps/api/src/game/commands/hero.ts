@@ -9,6 +9,12 @@ import { rankCostOf, skillById, equipmentById, portraitById, spells } from '../.
 import { classicSpellPreparation } from '../soul/powerRules.js';
 import { heritageBonuses } from '../onboarding/heritage.js';
 import { MAX_EQUIPPED_SKILLS, MAX_SPELL_RANK, SPELL_UPGRADE_COST } from '../state/definitions.js';
+import {
+  activeEquipmentLoadout,
+  equipmentInstanceForDefinition,
+  instanceById,
+  type EquipmentLoadout,
+} from '../../../../../packages/domain/src/equipment.js';
 
 export function togglePreparedSpellCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const spellId = payload.spellId;
@@ -100,19 +106,76 @@ export function equipSkillCommand(state: Pick<GameState, 'player'>, payload: Rea
   }
 }
 
-export function equipEquipmentCommand(state: Pick<GameState, 'player'>, payload: Readonly<Record<string, unknown>>, actionId: string) {
-  const equipmentId = payload.equipmentId;
-  const item = typeof equipmentId === 'string' ? equipmentById(equipmentId) : undefined;
-  if (item === undefined) {
-    throw new TypeError('Choose valid equipment.');
+export function equipEquipmentCommand(state: GameState, payload: Readonly<Record<string, unknown>>, actionId: string) {
+  if (state.activeRaid !== null) throw new Error('Equipment cannot change during an invasion.');
+  const equipmentId = typeof payload.equipmentId === 'string' ? payload.equipmentId : undefined;
+  const instanceId = typeof payload.instanceId === 'string' ? payload.instanceId : undefined;
+  const item = equipmentId ? equipmentById(equipmentId) : undefined;
+  const instance = instanceId
+    ? instanceById(state.player.equipmentState, instanceId)
+    : item ? equipmentInstanceForDefinition(state.player.equipmentState, item.id) : undefined;
+  if (instance === undefined) throw new TypeError('Choose equipment owned by the hero.');
+  const resolved = equipmentById(instance.definitionId);
+  if (resolved === undefined) throw new Error('This equipment definition is no longer available.');
+  if (instanceId !== undefined && state.player.level < resolved.requiredLevel) {
+    throw new Error(`Requires level ${resolved.requiredLevel}.`);
   }
+  const loadout = activeEquipmentLoadout(state.player.equipmentState);
+  if (loadout === null) throw new Error('No active equipment loadout.');
   if (actionId === 'equip-equipment') {
-    state.player.equippedEquipmentId = item.id;
+    loadout.slots[resolved.slot] = instance.id;
+    state.player.equippedEquipmentId = resolved.id;
   } else {
-    if (state.player.equippedEquipmentId !== item.id) {
+    const current = loadout.slots[resolved.slot];
+    if (current !== instance.id) {
       throw new Error('This equipment is not currently equipped.');
     }
-    state.player.equippedEquipmentId = null;
+    delete loadout.slots[resolved.slot];
+    if (state.player.equippedEquipmentId === resolved.id) state.player.equippedEquipmentId = null;
+  }
+}
+
+export function equipmentLoadoutCommand(
+  state: GameState,
+  payload: Readonly<Record<string, unknown>>,
+  actionId: string,
+) {
+  if (state.activeRaid !== null) throw new Error('Equipment loadouts cannot change during an invasion.');
+  const equipmentState = state.player.equipmentState;
+  const loadoutId = typeof payload.loadoutId === 'string' ? payload.loadoutId : undefined;
+  if (actionId === 'create-equipment-loadout') {
+    const name = typeof payload.name === 'string' ? payload.name.trim() : '';
+    if (name.length === 0 || name.length > 24) throw new Error('Choose a loadout name between 1 and 24 characters.');
+    const loadout: EquipmentLoadout = { id: `loadout-${state.nextId()}`, name, slots: {} };
+    equipmentState.loadouts.push(loadout);
+    return;
+  }
+  const loadout = loadoutId ? equipmentState.loadouts.find((entry) => entry.id === loadoutId) : undefined;
+  if (loadout === undefined) throw new Error('Loadout not found.');
+  if (actionId === 'rename-equipment-loadout') {
+    const name = typeof payload.name === 'string' ? payload.name.trim() : '';
+    if (name.length === 0 || name.length > 24) throw new Error('Choose a loadout name between 1 and 24 characters.');
+    loadout.name = name;
+    return;
+  }
+  if (actionId === 'activate-equipment-loadout') {
+    for (const instanceId of Object.values(loadout.slots)) {
+      const instance = instanceById(equipmentState, instanceId);
+      const item = instance ? equipmentById(instance.definitionId) : undefined;
+      if (item === undefined || state.player.level < item.requiredLevel) {
+        throw new Error('This loadout contains unavailable equipment.');
+      }
+    }
+    equipmentState.activeLoadoutId = loadout.id;
+    state.player.equippedEquipmentId = Object.values(loadout.slots)
+      .map((id) => equipmentById(instanceById(equipmentState, id)?.definitionId ?? '')?.id)
+      .find((id) => id !== undefined) ?? null;
+    return;
+  }
+  if (actionId === 'delete-equipment-loadout') {
+    if (equipmentState.loadouts.length <= 1) throw new Error('Keep at least one equipment loadout.');
+    if (equipmentState.activeLoadoutId === loadout.id) throw new Error('Activate another loadout before deleting this one.');
+    equipmentState.loadouts = equipmentState.loadouts.filter((entry) => entry.id !== loadout.id);
   }
 }
 

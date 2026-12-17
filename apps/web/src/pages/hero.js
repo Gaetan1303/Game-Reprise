@@ -199,6 +199,8 @@ export function createHeroView({ createDungeonAction, post, request, showToast, 
       name: hero.name,
       portrait: portraitUrl,
       items: hero.equipment.map(item => ({ ...item, detail: 'Équipement du domaine' })),
+      loadouts: hero.equipmentLoadouts,
+      createLoadoutAction: hero.createEquipmentLoadoutAction,
     }, createDungeonAction);
 
 
