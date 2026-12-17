@@ -35,6 +35,7 @@ import {
   planAdventureChoice,
 } from '../../../../../packages/sim/src/index.js';
 import { clampIndicator, corruptionPhaseOf } from '../../../../../packages/domain/src/city.js';
+import { applyChaosDelta } from './lifecycle.js';
 import { captureRollback, restoreRollback } from '../state/rollback.js';
 import type { CityEventOrigin } from '../../../../../packages/domain/src/city.js';
 import {
@@ -593,6 +594,7 @@ function cityGovernCommand(
     lastDirectiveDay: state.day,
   };
   city.stability = clampIndicator(city.stability + directive.stabilityDelta);
-  city.chaosBp = Math.max(0, Math.min(CITY_CHAOS_MAX_BP, city.chaosBp + directive.chaosBpDelta));
+  // Passer par le helper unique : bornes, stages franchis et mode restent cohérents.
+  applyChaosDelta(state, city, directive.chaosBpDelta);
   pushCityLog(city, state.day, 'governance', `Directive applied: ${directive.label}.`, state.nextId);
 }

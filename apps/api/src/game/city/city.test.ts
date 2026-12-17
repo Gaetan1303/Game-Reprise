@@ -340,6 +340,19 @@ describe('conquest and governance', () => {
     expect(state.city.stability).toBe(58);
   });
 
+  it('records stages crossed by a directive through applyChaosDelta', () => {
+    const state = readyState();
+    state.player.mana = 10;
+    state.city.mode = 'governed';
+    state.city.governance = { legitimacy: 40, resistance: 50, lastDirectiveDay: null };
+    state.city.chaosBp = 1_900;
+    applyCityCommand(state, 'city-govern', request({ requestId: 'd1', directiveId: 'tighten-magic-control' }));
+    // 1 900 + 500 = 2 400 BP : le palier « whispers » est franchi et journalisé.
+    expect(state.city.chaosBp).toBe(2_400);
+    expect(state.city.reachedStages).toContain('whispers');
+    expect(state.city.history.some((entry) => entry.type === 'stage' && /whispers/.test(entry.message))).toBe(true);
+  });
+
   it('keeps the ledger clean when a city command fails mid-transaction', () => {
     const state = readyState();
     state.player.mana = 10;
