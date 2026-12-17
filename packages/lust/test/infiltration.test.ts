@@ -86,3 +86,17 @@ describe('infiltration', () => {
     expect(chainNoNode.infiltrate('lys', { action: 'open-gate', roll: 0 }).discretionCost).toBe(25);
   });
 });
+
+describe('franchissement de la suspicion', () => {
+  it('un franchissement de blownAt en un coup clampe à 100 et publie un seul NPC_BLOWN', () => {
+    const chain = makeChain();
+    chain.register(MIRI_HOLDERS_TOWN);
+    prepare(chain, 'mira');
+    chain.state('mira').suspicion = 90;
+    chain.journal.length = 0;
+    const result = chain.infiltrate('mira', { action: 'trap', roll: 0 });
+    expect(result.blown).toBe(true);
+    expect(chain.state('mira').suspicion).toBe(NTR_TUNING.infiltration.blownAt);
+    expect(chain.journal.filter((event) => event.type === 'NPC_BLOWN')).toHaveLength(1);
+  });
+});

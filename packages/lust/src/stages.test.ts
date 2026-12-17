@@ -5,7 +5,8 @@ describe('sélection de palier', () => {
   const cases: Array<[number, Lust]> = [
     [0, CALM], [49, CALM],
     [50, HORNY], [74, HORNY],
-    [75, EDGING], [99, EDGING],
+    [75, EDGING], [89, EDGING],
+    [90, BROKEN], [99, BROKEN],
     [100, BROKEN], [140, BROKEN],
   ];
 
@@ -18,9 +19,9 @@ describe('sélection de palier', () => {
     expect(Lust.of(50, 50)).toBe(BROKEN);
   });
 
-  it('seul l’état brisé capture', () => {
-    expect([CALM, HORNY, EDGING].every((state) => !state.captured)).toBe(true);
-    expect(BROKEN.captured).toBe(true);
+  it('le stade brisé précède la capture : 90-99 affichés, capture à 100', () => {
+    expect(Lust.of(95)).toBe(BROKEN);
+    expect(Lust.of(89)).toBe(EDGING);
   });
 
   it('les instances sont gelées', () => {

@@ -38,6 +38,12 @@ export interface NpcBondChainOptions {
   readonly settings?: Partial<NtrSettings>;
   /** Stats de You : alimente les chances affichées de la fiche PNJ. */
   readonly hero?: { readonly cha: number; readonly ment: number };
+  /**
+   * Débit des ressources de You (geass, purification) : les callbacks jettent
+   * eux-mêmes en cas d'insuffisance, avant toute mutation de la chaîne.
+   */
+  readonly spendCoherence?: (amount: number) => void;
+  readonly spendMana?: (amount: number) => void;
 }
 
 export interface NpcActionView {
@@ -134,6 +140,7 @@ export function normalizeNpcChainSnapshot(raw: unknown, day: number): NpcChainSn
       discretion: clampHundred(entry.discretion ?? 100),
       suspicion: clampHundred(entry.suspicion),
       geassed: entry.geassed === true,
+      geassEverApplied: entry.geassEverApplied === true || entry.geassed === true,
       brokenAtDay: optionalDay(entry.brokenAtDay),
       betrayalOutcome: normalizeBetrayal(entry),
       holderKilledAtDay: optionalDay(entry.brokenAtDay) !== null && entry.betrayalOutcome === 'kill'
@@ -219,6 +226,8 @@ export class NpcBondChain {
   #dailyConvoitise = new Map<string, number>();
   #visitedToday = new Set<string>();
   #hero: { readonly cha: number; readonly ment: number } | null = null;
+  #spendCoherence: ((amount: number) => void) | undefined;
+  #spendMana: ((amount: number) => void) | undefined;
 
   constructor(options: NpcBondChainOptions = {}) {
     this.#day = options.day ?? 1;
@@ -228,6 +237,8 @@ export class NpcBondChain {
       envyInfiltrationRank: options.settings?.envyInfiltrationRank ?? 0,
     };
     if (options.hero !== undefined) this.#hero = options.hero;
+    this.#spendCoherence = options.spendCoherence;
+    this.#spendMana = options.spendMana;
   }
 
   get day(): number {
@@ -561,6 +572,8 @@ export class NpcBondChain {
       dailyAttachment: this.#dailyAttachment,
       dailyConvoitise: this.#dailyConvoitise,
       visitedToday: this.#visitedToday,
+      ...(this.#spendCoherence === undefined ? {} : { spendCoherence: this.#spendCoherence }),
+      ...(this.#spendMana === undefined ? {} : { spendMana: this.#spendMana }),
     };
   }
 }

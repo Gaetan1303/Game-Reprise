@@ -36,7 +36,7 @@ export class LustMachine {
   }
 
   get captured(): boolean {
-    return this.state.captured;
+    return this.#value >= this.#max;
   }
 
   get wounds(): readonly Wound[] {
@@ -47,9 +47,21 @@ export class LustMachine {
     return totalBleed(this.#wounds);
   }
 
-  add(magnitude: number, resistancePercent = 0, roll = 0): LustChange {
+  /**
+   * Réaligne la valeur sur l'état du combat (resync) : les blessures et les
+   * beats ne sont pas touchés — contrairement à add(), qui les incrémente.
+   */
+  resync(value: number): void {
+    this.#value = Number.isFinite(value) ? Math.max(0, Math.min(this.#max, value)) : 0;
+  }
+
+  /**
+   * Applique un gain de lust brut : la résistance est pré-appliquée par
+   * l'appelant (resistanceAdjusted), la machine ne la connait pas.
+   */
+  add(magnitude: number, roll = 0): LustChange {
     const from = this.state;
-    const applied = from.adjust(Math.max(0, magnitude), resistancePercent);
+    const applied = from.adjust(Math.max(0, magnitude), 0);
     this.#value = Math.min(this.#max, this.#value + applied);
     const to = this.state;
     return {

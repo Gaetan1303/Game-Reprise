@@ -33,26 +33,39 @@ export function resolveCapture(state: GameState, choice: unknown) {
     baseExperienceReward * (100 + heroCaptureExperienceBonusPercent(state)) / 100,
   );
   const goldReward = choice === 'kiss' ? 75n : 0n;
+  const warnings: string[] = [];
   let capturedRoomId: string | null = null;
   if (choice === 'enslave') {
+    // Valide l'identité dérivée avant toute création : une collision ne doit
+    // laisser aucun captif à moitié créé derrière elle.
+    const originId = active.raid.raider.id ?? pending.id ?? active.id;
+    const characterId = `raider-${originId}`;
+    if (state.dungeon.characters.has(characterId)) {
+      throw new Error(`Character ${characterId} already exists; refusing to overwrite it.`);
+    }
     const slave = createCapturedSlave(state, active);
-    const character = createCapturedCharacter(state, active, slave, state.day);
-    // Validate the identity before changing either registry, so a collision cannot
-    // leave a half-created captive behind.
     if (state.dungeon.slaves.has(slave.id)) {
       throw new Error(`Slave ${slave.id} already exists; refusing to overwrite it.`);
     }
-    registerCharacter(state.dungeon, character);
-    state.dungeon.slaves.set(slave.id, slave);
-    const room = getAvailableSlaveRoom(state);
-    if (room !== undefined) {
-      state.services.assignment.assign(state.dungeon, slave.id, room.roomId);
-      capturedRoomId = room.roomId;
+    const character = createCapturedCharacter(state, active, slave, state.day);
+    try {
+      registerCharacter(state.dungeon, character);
+      state.dungeon.slaves.set(slave.id, slave);
+      const room = getAvailableSlaveRoom(state);
+      if (room !== undefined) {
+        state.services.assignment.assign(state.dungeon, slave.id, room.roomId);
+        capturedRoomId = room.roomId;
+      } else {
+        warnings.push('no-free-room');
+      }
+    } catch (error) {
+      // Rollback des deux registres : aucun captif orphelin sans salle ni
+      // esclave enregistré sans personnage.
+      state.dungeon.characters.delete(character.id);
+      state.dungeon.slaves.delete(slave.id);
+      throw error;
     }
     active.enslaved += 1;
-    if (active.raid.captureCause === 'lust') {
-      grantTaint(state, 'lust', SIN_TAINT_GAINS.captureService, `capture:${active.id}:${pending.id}`);
-    }
   } else if (choice === 'resurrect') {
     const raider = active.raid.raider;
     const originId = raider.id ?? pending.id ?? 'raider';
@@ -65,6 +78,11 @@ export function resolveCapture(state: GameState, choice: unknown) {
     });
   } else {
     active.kissed += 1;
+  }
+  // La Souillure de Luxure suit la capture (cause lust), pas le choix de
+  // résolution : un seul octroi par capture, clé dédupliquée par acte.
+  if (active.raid.captureCause === 'lust') {
+    grantTaint(state, 'lust', SIN_TAINT_GAINS.captureService, `capture:${active.id}:${pending.id}`);
   }
   if (goldReward > 0n) {
     state.services.ledger.apply(state.dungeon, goldReward, 'raid-capture-reward');
@@ -95,7 +113,11 @@ export function resolveCapture(state: GameState, choice: unknown) {
   });
   advanceRaider(state, active);
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), ...(choice === 'kiss' ? { actionScene: { image: resolvedCapture.image, label: 'Kiss · ' + pending.name } } : {}) };
+  return {
+    dungeon: dungeonDto(state),
+    ...(warnings.length > 0 ? { warnings } : {}),
+    ...(choice === 'kiss' ? { actionScene: { image: resolvedCapture.image, label: 'Kiss · ' + pending.name } } : {}),
+  };
 }
 
 

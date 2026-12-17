@@ -34,7 +34,8 @@ export interface BreakResult {
   /** Indique la mort du PNJ ciblé, pas celle du partenaire. */
   readonly killed: boolean;
   readonly holderKilled?: string;
-  readonly reputationPenalty: number;
+  /** Delta de réputation signé : négatif pour le kill (pénalité), 0 sinon. */
+  readonly reputationDelta: number;
   readonly damageBonusPercent: number;
 }
 
@@ -80,7 +81,7 @@ export function breakYandere(
     return {
       outcome: options.outcome, success: false, chance, yandere: true,
       line: 'La cible résiste au break malgré son état de vulnérabilité.',
-      factionExposed: null, defenseCutPercent: 0, killed: false, reputationPenalty: 0,
+      factionExposed: null, defenseCutPercent: 0, killed: false, reputationDelta: 0,
       damageBonusPercent: 0,
     };
   }
@@ -98,7 +99,7 @@ export function breakYandere(
       factionExposed: npc.factionId,
       defenseCutPercent: 0,
       killed: false,
-      reputationPenalty: 0,
+      reputationDelta: 0,
       damageBonusPercent: tuning.yandereDamageBonusPercent,
     };
   }
@@ -112,12 +113,9 @@ export function breakYandere(
       factionExposed: null,
       defenseCutPercent: tuning.sabotageDefenseCutPercent,
       killed: false,
-      reputationPenalty: 0,
+      reputationDelta: 0,
       damageBonusPercent: tuning.yandereDamageBonusPercent,
     };
-  }
-  if (options.outcome !== 'kill') {
-    throw new Error(`Issue de break inconnue « ${String(options.outcome)} » : refus explicite.`);
   }
   const holderId = state.holderId!;
   ctx.deadIds.add(holderId);
@@ -136,7 +134,7 @@ export function breakYandere(
     defenseCutPercent: 0,
     killed: false,
     holderKilled: holderId,
-    reputationPenalty: -tuning.killReputationPenalty,
+    reputationDelta: -tuning.killReputationPenalty,
     damageBonusPercent: tuning.yandereDamageBonusPercent,
   };
 }

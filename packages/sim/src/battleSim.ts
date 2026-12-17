@@ -357,10 +357,7 @@ export class BattleSim {
       machines.set(invader.id, machine);
     }
     if (machine.value !== invader.lust) {
-      machine.reset();
-      if (invader.lust > 0) {
-        machine.add(invader.lust);
-      }
+      machine.resync(invader.lust);
     }
     return machine;
   }
@@ -372,7 +369,7 @@ export class BattleSim {
     magnitude: number,
   ): LustApplication {
     const machine = this.lustMachineOf(battle, invader);
-    const change = machine.add(Math.max(0, magnitude), 0, this.rng.next());
+    const change = machine.add(Math.max(0, magnitude), this.rng.next());
     invader.lust = machine.value;
     if (defender !== null && change.applied > 0) {
       const strikers = this.#lastLustStriker.get(battle) ?? new Map<string, string>();
@@ -484,7 +481,7 @@ export class BattleSim {
   private performDomination(
     battle: BattleState,
     raider: BattleActor,
-    dominator: BattleActor,
+    dominator: Pick<BattleActor, 'id' | 'name' | 'tags'>,
   ): void {
     if (raider.dominated || raider.lust < raider.maxLust) {
       return;
@@ -958,10 +955,15 @@ export class BattleSim {
         if (raider.dominated) {
           continue;
         }
-        const dominator = this.dominatorFor(battle, raider);
-        if (dominator !== undefined) {
-          this.performDomination(battle, raider, dominator);
-        }
+        // Fallback explicite vers le Lord : une capture sans DominationRecord
+        // n'existe pas, même quand tous les défenseurs sont à terre.
+        const dominator = this.dominatorFor(battle, raider) ?? {
+          id: battle.lord.id,
+          name: battle.lord.name,
+          kind: 'monster' as const,
+          tags: [] as readonly string[],
+        };
+        this.performDomination(battle, raider, dominator);
       }
       this.#pendingDomination.set(battle, []);
       const defeated =
@@ -973,7 +975,7 @@ export class BattleSim {
       return;
     }
     for (const raider of captured) {
-      if (raider.dominated) {
+      if (raider.dominated || raider.hp <= 0) {
         continue;
       }
       const pending = this.#pendingDomination.get(battle) ?? [];
@@ -1039,6 +1041,18 @@ export class BattleSim {
       return;
     }
     const pending = this.#pendingDomination.get(battle);
+    if (pending !== undefined) {
+      // Purge des orphelins : une raider morte ou déjà dominée ne consomme pas
+      // le tour du monstre.
+      for (let index = pending.length - 1; index >= 0; index -= 1) {
+        const waiting = battle.actors.find(
+          (candidate) => candidate.id === pending[index] && candidate.kind === 'raider',
+        );
+        if (waiting === undefined || waiting.hp <= 0 || waiting.dominated) {
+          pending.splice(index, 1);
+        }
+      }
+    }
     if (
       pending !== undefined &&
       pending.length > 0 &&

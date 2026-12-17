@@ -697,3 +697,29 @@ describe('allié ressuscité partageant l\u2019id de la raider', () => {
   });
 
 });
+
+describe('captures sans défenseur et purges de domination', () => {
+  it('une capture par lust sans défenseur vivant retombe sur le Lord avec un record', () => {
+    const { sim, battle } = setup([
+      raiderSeed({ id: 'raider-1', lust: 100, maxLust: 100 }),
+      monsterSeed({ id: 'monster-1', hp: 0 }),
+    ]);
+    sim.evaluate(battle);
+    expect(battle.outcome?.type).toBe('raider-captured');
+    expect(sim.dominationRecordOf(battle, 'raider-1')).toBeDefined();
+  });
+
+  it('les dominations en attente des raiders mortes sont purgées, pas jouées', () => {
+    const { sim, battle } = setup([
+      raiderSeed({ id: 'raider-1', lust: 100 }),
+      raiderSeed({ id: 'raider-2' }),
+      monsterSeed({ id: 'monster-1', attack: 0 }),
+    ]);
+    const dead = battle.actors.find((actor) => actor.id === 'raider-1')!;
+    const monster = battle.actors.find((actor) => actor.kind === 'monster')!;
+    sim.evaluate(battle);
+    dead.hp = 0;
+    sim.resolveDefenderTurn(battle, monster);
+    expect(sim.dominationRecordOf(battle, 'raider-1')).toBeUndefined();
+  });
+});

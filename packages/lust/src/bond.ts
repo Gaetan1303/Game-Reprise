@@ -45,6 +45,8 @@ export interface NpcBondState {
   discretion: number;
   suspicion: number;
   geassed: boolean;
+  /** Le choc psychique du geass n'est infligé qu'au premier geass du PNJ. */
+  geassEverApplied?: boolean;
   brokenAtDay: number | null;
   /** Issue historique, inconnue pour les anciennes sauvegardes. */
   betrayalOutcome?: BetrayalOutcome | null;
@@ -114,6 +116,14 @@ export interface NpcChainContext {
   readonly dailyAttachment: Map<string, number>;
   readonly dailyConvoitise: Map<string, number>;
   readonly visitedToday: Set<string>;
+  /**
+   * Débit des ressources de You, fourni par l'appelant : les callbacks jettent
+   * eux-mêmes en cas d'insuffisance. Sans callback, le coût est contrôlé sur
+   * les options de l'action mais n'est pas débité ici (l'appelant reste
+   * responsable du débit).
+   */
+  readonly spendCoherence?: (amount: number) => void;
+  readonly spendMana?: (amount: number) => void;
 }
 
 /**
@@ -183,7 +193,13 @@ export const NTR_TUNING = Object.freeze({
     convoitiseMin: 10,
     coherenceCost: 6,
     manaCost: 2,
-    purificationDays: 3,
+    /** Coût en cohérence du rite de purification de l'Église. */
+    purifyCoherenceCost: 3,
+    /**
+     * Fenêtre de purification en jours, borne inclusive : le vol au jour D
+     * reste purifiable jusqu'au jour D + purificationWindowDays compris.
+     */
+    purificationWindowDays: 3,
   }),
   break: Object.freeze({
     baseChance: 60,
@@ -358,6 +374,7 @@ export function defaultNpcBondState(npc: NpcEntity): NpcBondState {
     discretion: 100,
     suspicion: 0,
     geassed: false,
+    geassEverApplied: false,
     brokenAtDay: null,
     betrayalOutcome: null,
     holderKilledAtDay: null,

@@ -13,10 +13,13 @@ import { pickLine, STAGE_LINES } from './catalogue.js';
 import { assertNtrEnabled } from './seduce.js';
 
 export interface GeassOptions {
-  /** Ressources courantes de You : la fonction refuse explicitement si insuffisantes. */
+  /**
+   * Ressources courantes de You : contrôlées seulement quand le contexte ne
+   * fournit pas de callbacks de débit (sinon ce sont eux la source de vérité).
+   */
   readonly coherence: number;
   readonly mana: number;
-  /** Tirage ∈ [0,1[ injecté (déterministe). */
+  /** Tirage ∈ [0,1[ injecté, utilisé pour la prose uniquement (jamais un chance). */
   readonly roll: number;
 }
 
@@ -31,8 +34,8 @@ export interface GeassResult {
 /**
  * Geass (nœud tronc palier I `envy.trunk.gaze`) : le vol définitif.
  * Requiert le nœud, la convoitise au seuil du tuning, un PNJ volable et le
- * réglage NTR actif. Coût 6 COH + 2 Mana ; réversible par purification
- * de l'Église sous 3 jours seulement.
+ * réglage NTR actif. Coût 6 COH + 2 Mana ; réversible par purification de
+ * l'Église dans la fenêtre inclusive du tuning seulement.
  */
 export function geass(
   ctx: NpcChainContext,
@@ -60,18 +63,30 @@ export function geass(
   if (state.geassed) {
     throw new Error(`« ${npc.name} » porte déjà le geass.`);
   }
-  if (options.coherence < tuning.coherenceCost) {
+  // Débit avant toute mutation : les callbacks jettent eux-mêmes, le geass
+  // n'est jamais gratuit. Sans callback, le contrôle sur les options tient lieu
+  // de contrat et l'appelant reste responsable du débit.
+  if (ctx.spendCoherence !== undefined) {
+    ctx.spendCoherence(tuning.coherenceCost);
+  } else if (options.coherence < tuning.coherenceCost) {
     throw new Error(`Coût du geass : ${tuning.coherenceCost} de cohérence.`);
   }
-  if (options.mana < tuning.manaCost) {
+  if (ctx.spendMana !== undefined) {
+    ctx.spendMana(tuning.manaCost);
+  } else if (options.mana < tuning.manaCost) {
     throw new Error(`Coût du geass : ${tuning.manaCost} de mana.`);
   }
   state.geassed = true;
   state.allegiance = 'geass';
   state.stolenAtDay = ctx.day;
   emitNpcEvent(ctx, 'NPC_GEASSED', npc.id, state.holderId, 1);
-  // L'emprise magique est la plus destructrice pour la psyché.
-  applyPsycheHit(ctx, npc, state, NTR_TUNING.psyche.geassHit);
+  // L'emprise magique est la plus destructrice pour la psyché : le choc n'est
+  // infligé qu'au premier geass du PNJ, sinon le cycle geass → purify → geass
+  // devient une ferme de psyché gratuite.
+  if (state.geassEverApplied !== true) {
+    state.geassEverApplied = true;
+    applyPsycheHit(ctx, npc, state, NTR_TUNING.psyche.geassHit);
+  }
   return {
     geassed: true,
     stolenAtDay: state.stolenAtDay,
@@ -86,24 +101,33 @@ export interface PurifyResult {
   readonly allegiance: NpcBondState['allegiance'];
 }
 
-/** Purification de l'Église : ne détache que sous 3 jours après le vol. */
+/**
+ * Purification de l'Église : ne détache que dans la fenêtre du geass (borne
+ * inclusive, voir `purificationWindowDays`). Volontairement sans
+ * `assertNtrEnabled` : le rite appartient à l'Église et reste disponible même
+ * quand le vol de PNJ est coupé. Coût de cohérence débité via le contexte.
+ */
 export function purifyGeass(
   ctx: NpcChainContext,
   npc: NpcEntity,
   state: NpcBondState,
 ): PurifyResult {
   requireAdult(npc);
+  if (ctx.deadIds.has(npc.id)) {
+    throw new Error(`« ${npc.name} » est morte : aucune purification.`);
+  }
   if (!state.geassed) {
     throw new Error(`« ${npc.name} » ne porte pas de geass.`);
   }
   if (state.stolenAtDay === null) {
     throw new Error(`« ${npc.name} » : jour du vol inconnu, purification refusée.`);
   }
-  if (ctx.day - state.stolenAtDay > NTR_TUNING.geass.purificationDays) {
+  if (ctx.day - state.stolenAtDay > NTR_TUNING.geass.purificationWindowDays) {
     throw new Error('Le geass est ancré : la fenêtre de purification est fermée.');
   }
+  ctx.spendCoherence?.(NTR_TUNING.geass.purifyCoherenceCost);
   state.geassed = false;
-  state.allegiance = 'holder';
+  state.allegiance = npc.holderId === null || ctx.deadIds.has(npc.holderId) ? 'contested' : 'holder';
   state.stolenAtDay = null;
   return { purified: true, allegiance: state.allegiance };
 }
