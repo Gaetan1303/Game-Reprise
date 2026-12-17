@@ -3,6 +3,9 @@ import type { GameState } from '../state/types.js';
 import { BUILDING_DEFINITIONS, CRAFT_RECIPES } from '../../../../../packages/content/src/index.js';
 import { buildingLevel } from '../systems/materials.js';
 import type { DungeonAction } from '../../../../../packages/contracts/src/rooms.js';
+import { CRAFTING_ITEM_DEFINITIONS, CRAFTING_RECIPE_DEFINITIONS } from '../../../../../packages/content/src/craftingCatalog.js';
+import { stackQuantity } from '../../../../../packages/domain/src/crafting.js';
+import { domainCraftingQuote } from '../systems/crafting.js';
 
 function buildingAction(
   state: GameState,
@@ -69,4 +72,51 @@ function craftRecipeDto(state: GameState, recipe: (typeof CRAFT_RECIPES)[number]
 
 export function listCraftRecipeDtos(state: GameState) {
   return CRAFT_RECIPES.map((recipe) => craftRecipeDto(state, recipe));
+}
+
+
+/** DTO for the deterministic materials/components/consumables forge. */
+export function listForgeDto(state: GameState) {
+  const items = CRAFTING_ITEM_DEFINITIONS.map((item) => ({
+    id: item.id,
+    name: item.name,
+    kind: item.kind,
+    description: item.description,
+    quantity: stackQuantity(state.domainInventory, item.id),
+    usableBy: item.usableBy ?? [],
+  }));
+  const recipes = CRAFTING_RECIPE_DEFINITIONS.map((recipe) => {
+    const quote = domainCraftingQuote(state, recipe);
+    return {
+      id: recipe.id,
+      name: recipe.name,
+      description: recipe.description,
+      station: recipe.station,
+      requiredStationLevel: recipe.requiredStationLevel,
+      inputs: recipe.inputs.map((part) => ({ ...part, itemName: CRAFTING_ITEM_DEFINITIONS.find((item) => item.id === part.itemId)?.name ?? part.itemId })),
+      output: { ...recipe.output, itemName: CRAFTING_ITEM_DEFINITIONS.find((item) => item.id === recipe.output.itemId)?.name ?? recipe.output.itemId },
+      goldCost: quote.goldCost.toString(),
+      enabled: recipe.enabled,
+      available: quote.available,
+      reason: quote.reason,
+      missing: quote.missing,
+      action: {
+        id: 'craft-domain-item' as const,
+        label: `Fabriquer · ${quote.goldCost} or`,
+        enabled: quote.available,
+        ...(quote.reason ? { disabledReason: quote.reason } : {}),
+        payload: { recipeId: recipe.id },
+      } as DungeonAction,
+    };
+  });
+  const history = [...state.craftingHistory].reverse().map((entry) => ({
+    id: entry.id,
+    day: entry.day,
+    recipeId: entry.recipeId,
+    outputItemId: entry.outputItemId,
+    outputName: CRAFTING_ITEM_DEFINITIONS.find((item) => item.id === entry.outputItemId)?.name ?? entry.outputItemId,
+    outputQuantity: entry.outputQuantity,
+    goldCost: entry.goldCost.toString(),
+  }));
+  return { items, recipes, history };
 }

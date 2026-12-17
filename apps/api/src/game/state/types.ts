@@ -12,7 +12,8 @@ import type { DemonAlly, RaidState } from '../../../../../packages/sim/src/raidS
 import type { DomainEvent } from '../../../../../packages/sim/src/world.js';
 import { createOccupantPolicies } from '../../../../../packages/domain/src/occupants.js';
 import type { CityState } from '../../../../../packages/domain/src/city.js';
-import type { EquipmentState } from '../../../../../packages/domain/src/equipment.js';
+import type { EquipmentState, InventoryState } from '../../../../../packages/domain/src/equipment.js';
+import type { CraftingHistoryEntry } from '../../../../../packages/domain/src/crafting.js';
 import {
   RoomPlacementService,
   LedgerService,
@@ -140,8 +141,12 @@ export interface GameState {
   builtAmenities: Set<string>;
   /** Niveau des bâtiments du donjon (0 = non construit). */
   buildings: Map<string, number>;
-  /** Stock d'items fabriqués à l'atelier, prêts à être équipés gratuitement. */
+  /** Stock historique d'équipement pour les résidents ; conservé pour compatibilité. */
   itemStock: Record<string, number>;
+  /** Réserve persistante du nouveau crafting, distincte du stock historique et du héros. */
+  domainInventory: InventoryState;
+  /** Historique récent des fabrications du nouveau crafting. */
+  craftingHistory: CraftingHistoryEntry[];
   layoutEditing: boolean;
   activeView: GameView;
   activeTownLocationId: string | null;

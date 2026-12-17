@@ -14,6 +14,8 @@ import type { DomainEvent } from '../../../../../packages/sim/src/world.js';
 import type { RaidReportDto } from '../../../../../packages/contracts/src/rooms.js';
 import type { DemonAlly } from '../../../../../packages/sim/src/raidSim.js';
 import type { CityState } from '../../../../../packages/domain/src/city.js';
+import type { InventoryState } from '../../../../../packages/domain/src/equipment.js';
+import type { CraftingHistoryEntry } from '../../../../../packages/domain/src/crafting.js';
 import { CITY_CLOCK_OPEN_MINUTE, validateCityState } from '../../../../../packages/domain/src/city.js';
 import { isRecord, isInteger } from '../state/validation.js';
 import { decodeSaveValue } from './codec.js';
@@ -53,6 +55,9 @@ export interface SaveSnapshot {
   builtAmenities: Set<string>;
   buildings?: Map<string, number>;
   itemStock?: Record<string, number>;
+  /** Added after v3; absent from legacy saves. */
+  domainInventory?: InventoryState;
+  craftingHistory?: CraftingHistoryEntry[];
   layoutEditing: boolean;
   setupComplete: boolean;
   onboardingStage?: OnboardingStage;
@@ -183,6 +188,8 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     !(value.builtAmenities instanceof Set) ||
     (value.buildings !== undefined && !(value.buildings instanceof Map)) ||
     (value.itemStock !== undefined && !isRecord(value.itemStock)) ||
+    (value.domainInventory !== undefined && (!isRecord(value.domainInventory) || !Array.isArray(value.domainInventory.stacks) || !Array.isArray(value.domainInventory.instances))) ||
+    (value.craftingHistory !== undefined && !Array.isArray(value.craftingHistory)) ||
     typeof value.layoutEditing !== 'boolean' ||
     typeof value.setupComplete !== 'boolean' ||
     !Array.isArray(value.marketStock) ||

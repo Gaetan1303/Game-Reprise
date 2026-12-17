@@ -1,8 +1,9 @@
-import type { InventoryState, ItemCategory, ItemStack } from './equipment.js';
+import type { InventoryState, ItemStack } from './equipment.js';
 
-/** Moteur de crafting déterministe : aucune dépendance au RNG ou à l'économie. */
-export type CraftingStationId = 'workshop' | 'alchemy-lab' | 'workbench';
+/** First-lot crafting is deterministic and uses the existing Workshop building. */
+export type CraftingStationId = 'workshop';
 export type CraftingItemKind = 'material' | 'component' | 'consumable';
+export type CraftingUser = 'hero' | 'resident';
 
 export interface CraftingItemDefinition {
   id: string;
@@ -10,9 +11,10 @@ export interface CraftingItemDefinition {
   kind: CraftingItemKind;
   description: string;
   stackable: true;
-  inventoryCategory: Extract<ItemCategory, 'material' | 'consumable'>;
-  /** Sans cette propriété, aucun utilisateur n'est autorisé implicitement. */
-  usableBy?: readonly ('hero' | 'resident')[];
+  /** Components share the material storage category, but keep their own game-design kind. */
+  inventoryCategory: 'material' | 'consumable';
+  /** Required for consumables; omitted for raw materials and components. */
+  usableBy?: readonly CraftingUser[];
 }
 
 export interface CraftingIngredient { itemId: string; quantity: number; }
@@ -26,7 +28,7 @@ export interface CraftingRecipeDefinition {
   inputs: readonly CraftingIngredient[];
   output: CraftingIngredient;
   goldCost?: bigint;
-  /** Faux par défaut dans les catalogues tant que le game design ne valide pas la recette. */
+  /** False until recipe inputs, outputs, quantities and costs are approved. */
   enabled: boolean;
 }
 
@@ -42,6 +44,16 @@ export interface CraftingTransactionResult {
   inventory: InventoryState;
   consumed: CraftingIngredient[];
   produced: CraftingIngredient;
+}
+
+export interface CraftingHistoryEntry {
+  id: string;
+  day: number;
+  recipeId: string;
+  outputItemId: string;
+  outputQuantity: number;
+  consumed: CraftingIngredient[];
+  goldCost: bigint;
 }
 
 function assertPositiveInteger(value: number, label: string): void {
@@ -65,14 +77,27 @@ export function stackQuantity(inventory: Pick<InventoryState, 'stacks'>, itemId:
     .reduce((total, stack) => total + stack.quantity, 0);
 }
 
+export function validateCraftingItem(item: CraftingItemDefinition): void {
+  if (!item.id || !item.name || !item.description || item.stackable !== true) throw new Error('Invalid crafting item definition.');
+  if (item.kind === 'consumable') {
+    if (item.inventoryCategory !== 'consumable' || !Array.isArray(item.usableBy) || item.usableBy.length === 0 ||
+      item.usableBy.some((user) => user !== 'hero' && user !== 'resident') || new Set(item.usableBy).size !== item.usableBy.length) {
+      throw new Error(`Consumable ${item.id} must declare valid, unique users.`);
+    }
+  } else if (item.inventoryCategory !== 'material' || item.usableBy !== undefined) {
+    throw new Error(`Material or component ${item.id} has an invalid inventory category or usage rule.`);
+  }
+}
+
 export function validateCraftingRecipe(recipe: CraftingRecipeDefinition): void {
-  if (!recipe.id || !recipe.name) throw new Error('A crafting recipe requires an id and a name.');
-  if (!Number.isSafeInteger(recipe.requiredStationLevel) || recipe.requiredStationLevel < 0) {
+  if (!recipe.id || !recipe.name || !recipe.description || recipe.station !== 'workshop') throw new Error('Invalid crafting recipe definition.');
+  if (!Number.isSafeInteger(recipe.requiredStationLevel) || recipe.requiredStationLevel < 1) {
     throw new Error(`Invalid station level for recipe ${recipe.id}.`);
   }
   if (recipe.goldCost !== undefined && recipe.goldCost < 0n) throw new Error(`Invalid gold cost for ${recipe.id}.`);
   if (!recipe.output.itemId) throw new Error(`Missing output item for ${recipe.id}.`);
   assertPositiveInteger(recipe.output.quantity, `Output quantity for ${recipe.id}`);
+  if (!Array.isArray(recipe.inputs) || recipe.inputs.length === 0) throw new Error(`Recipe ${recipe.id} must have at least one input.`);
   const seen = new Set<string>();
   for (const input of recipe.inputs) {
     if (!input.itemId || seen.has(input.itemId)) throw new Error(`Invalid or duplicate ingredient in ${recipe.id}.`);
@@ -94,16 +119,13 @@ export function quoteCrafting(
   })).filter((input) => input.quantity > 0);
   let reason: string | null = null;
   if (!recipe.enabled) reason = 'Cette recette n’est pas encore validée.';
-  else if (options.stationLevel < recipe.requiredStationLevel) reason = `Niveau ${recipe.requiredStationLevel} du poste requis.`;
+  else if (options.stationLevel < recipe.requiredStationLevel) reason = `Niveau ${recipe.requiredStationLevel} de l’atelier requis.`;
   else if (missing.length) reason = 'Matériaux ou composants insuffisants.';
   else if (options.goldAvailable < goldCost) reason = 'Or insuffisant.';
   return { recipeId: recipe.id, available: reason === null, reason, missing, goldCost };
 }
 
-/**
- * Calcule une nouvelle réserve sans muter la source. L'API doit valider les
- * autres préconditions avant de publier ensemble inventaire et débit d'or.
- */
+/** Pure transaction: the caller commits this inventory and the gold ledger together. */
 export function applyCraftingInventoryTransaction(
   inventory: InventoryState,
   recipe: CraftingRecipeDefinition,
@@ -131,10 +153,15 @@ export function applyCraftingInventoryTransaction(
   };
 }
 
-/** Réserve dédiée au domaine, indépendante de l'inventaire d'instances du héros. */
+/** Dedicated domain reserve; it never aliases the hero inventory or legacy resident itemStock. */
 export function createDomainInventory(ownerId = 'dungeon'): InventoryState {
   return {
     id: `${ownerId}-crafting-inventory`, ownerId, kind: 'domain', capacity: null,
     instances: [], stacks: [], access: 'manager', allowedCategories: ['material', 'consumable'],
   };
+}
+
+/** Item-level permission check shared by hero and resident consumption flows. */
+export function canUseCraftingConsumable(item: CraftingItemDefinition, user: CraftingUser): boolean {
+  return item.kind === 'consumable' && item.usableBy?.includes(user) === true;
 }

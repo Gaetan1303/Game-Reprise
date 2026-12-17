@@ -10,7 +10,7 @@ const GENERAL_ACTIONS = new Set([
   'assign-slave-job', 'toggle-slave-raid', 'recover-slave', 'train-slave-lust', 'assign-slave-task',
   'give-slave-item', 'remove-slave-item', 'recall-slave', 'hold-scene', 'train-slave-skill',
   'train-slave-stat', 'upgrade-research', 'build-amenity', 'enter-amenity', 'back-to-amenities',
-  'construct-building', 'upgrade-building', 'craft-item',
+  'construct-building', 'upgrade-building', 'craft-item', 'craft-domain-item',
   'save-load', 'resume-encounter', 'open-guidebook', 'open-encyclopedia', 'open-raid-diary', 'soul-action', 'set-hero',
   'set-portrait', 'allocate-stat', 'unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill',
   'equip-equipment', 'unequip-equipment', 'use-consumable', 'upgrade-spell', 'toggle-prepared-spell', 'sin-learn', 'npc-setting',

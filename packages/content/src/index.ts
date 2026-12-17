@@ -20,3 +20,6 @@ export * from './npcs.js';
 export * from './dialogue/actions.js';
 export * from './dialogue/lines.js';
 export * from './craftingCatalog.js';
+export * from './materials.js';
+export * from './components.js';
+export * from './consumables.js';

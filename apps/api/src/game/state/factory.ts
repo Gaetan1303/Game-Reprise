@@ -31,6 +31,7 @@ import {
 import { catalogCharacters } from '../systems/characterCatalog.js';
 import { createEquipmentState } from '../../../../../packages/domain/src/equipment.js';
 import { equipment } from '../../../../../packages/content/src/equipment.js';
+import { createDomainInventory } from '../../../../../packages/domain/src/crafting.js';
 
 export function createRoom(id: string, title: string, dungeonId: string, kind: Room['kind'], mediaId: string): Room {
   return {
@@ -262,6 +263,8 @@ export function createGameState(prologueV04 = false): GameState {
     ),
     buildings: new Map(BUILDING_DEFINITIONS.map((building) => [building.id, 0])),
     itemStock: {},
+    domainInventory: createDomainInventory(dungeonId),
+    craftingHistory: [],
     layoutEditing: false,
     activeView: 'starter-setup',
     activeTownLocationId: null,

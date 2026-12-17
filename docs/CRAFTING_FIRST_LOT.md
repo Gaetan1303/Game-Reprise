@@ -37,9 +37,10 @@ API doit valider phase de jeu, bâtiment, or, persistance et version globale.
 
 ## Consommables
 
-Chaque définition peut déclarer `usableBy` (`hero`, `resident`). En l'absence
-de cette propriété, aucun utilisateur n'est autorisé implicitement : la
-commande d'utilisation devra refuser l'objet jusqu'à déclaration explicite.
+Chaque définition de consommable doit déclarer `usableBy` (`hero`, `resident`
+ou les deux). Le contrat expose `canUseCraftingConsumable` pour appliquer cette
+restriction. Les effets et commandes d'utilisation restent à raccorder lorsque
+les effets concrets des consommables seront validés ; aucun effet n'est inventé.
 
 ## Compatibilité
 
@@ -54,3 +55,11 @@ Affixes, sets, loot probabiliste, durabilité, réparation, amélioration d'obje
 enchantement, gravure, démantèlement, queues de production, échec, destruction,
 qualité aléatoire, prix variables et commerce. Ces systèmes restent désactivés
 jusqu'à validation explicite de leurs règles et coefficients.
+
+## État de l'intégration
+
+L'interface de forge est branchée dans l'écran Bâtiments et reprend les espaces
+Réserve, Catalogue de fabrication et Journal. Les commandes API, les devis,
+les transactions déterministes et la sauvegarde du stock/journal sont câblés.
+Le catalogue de contenu reste vide tant que les objets et recettes ne sont pas
+validés : l'interface affiche donc un état vide plutôt que des recettes fictives.

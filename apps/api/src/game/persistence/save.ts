@@ -11,7 +11,8 @@ import { encodeSaveValue } from './codec.js';
 import { TUTORIAL_START_GOLD, MAX_RESEARCH_LEVEL, MANA_PHIAL_ID } from '../state/definitions.js';
 import { createGameState } from '../state/factory.js';
 import { migrateCharacterRegistry, normalizePlayer } from './migrations.js';
-import { normalizeItemStock } from './saveValidator.js';
+import { normalizeItemStock, normalizeDomainInventory, normalizeCraftingHistory } from './saveValidator.js';
+import { craftingItemFor } from '../../../../../packages/content/src/craftingCatalog.js';
 import { materialsCap } from '../systems/materials.js';
 import { ensureCityState } from '../city/state.js';
 import { normalizeSinState } from '../sins/engine.js';
@@ -49,6 +50,8 @@ export function exportSave(state: GameState): string {
     builtAmenities: state.builtAmenities,
     buildings: state.buildings,
     itemStock: state.itemStock,
+    domainInventory: state.domainInventory,
+    craftingHistory: state.craftingHistory,
     layoutEditing: state.layoutEditing,
     setupComplete: state.setupComplete,
     onboardingStage: state.onboardingStage,
@@ -142,6 +145,8 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
     }
   }
   state.itemStock = normalizeItemStock(snapshot.itemStock, (itemId) => itemId === MANA_PHIAL_ID || itemFor(itemId) !== undefined);
+  state.domainInventory = normalizeDomainInventory(snapshot.domainInventory, (itemId) => craftingItemFor(itemId) !== undefined, state.dungeon.id);
+  state.craftingHistory = normalizeCraftingHistory(snapshot.craftingHistory);
   // Les matériaux d'une vieille sauvegarde démarrent vides, plafonnés par l'entrepôt.
   snapshot.dungeon.materials = Math.max(
     0,

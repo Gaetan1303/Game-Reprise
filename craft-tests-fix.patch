@@ -1,0 +1,22 @@
+--- a/packages/domain/src/crafting.test.ts
++++ b/packages/domain/src/crafting.test.ts
+@@ -39,7 +39,7 @@
+       recipeId: recipe.id, available: false, reason: 'Matériaux ou composants insuffisants.',
+       missing: [{ itemId: ore.id, quantity: 1 }], goldCost: 5n,
+     });
+-    expect(quoteCrafting(inventory, recipe, { stationLevel: 0, goldAvailable: 10n }).reason).toContain('niveau 1');
++    expect(quoteCrafting(inventory, recipe, { stationLevel: 0, goldAvailable: 10n }).reason).toMatch(/niveau 1/i);
+   });
+ 
+   it('applies a deterministic transaction without mutating its source inventory', () => {
+--- a/apps/api/src/game/persistence/crafting.test.ts
++++ b/apps/api/src/game/persistence/crafting.test.ts
+@@ -16,6 +16,8 @@
+ 
+   it('routes domain crafting actions and rejects unknown recipes without mutating state', () => {
+     const state = createGameState();
++    // Global management actions require the initial trap/monster setup to be complete.
++    state.setupComplete = true;
+     const before = structuredClone(state.domainInventory);
+     expect(() => applyGlobalAction(state, 'craft-domain-item', { recipeId: 'not-in-catalog' }))
+       .toThrow('Cette recette de forge n’existe pas.');

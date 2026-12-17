@@ -105,6 +105,7 @@ export type DungeonActionId =
   | 'construct-building'
   | 'upgrade-building'
   | 'craft-item'
+  | 'craft-domain-item'
   | 'city-explore'
   | 'city-resolve-event'
   | 'city-infiltrate'

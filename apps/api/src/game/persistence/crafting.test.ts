@@ -1,0 +1,56 @@
+import { describe, expect, it } from 'vitest';
+import { createGameState } from '../state/factory.js';
+import { dungeonDto } from '../dto/dungeon.js';
+import { normalizeCraftingHistory, normalizeDomainInventory } from './saveValidator.js';
+import { exportSave, restoreSave } from './save.js';
+import { applyGlobalAction } from '../commands/global.js';
+
+describe('domain crafting persistence and DTO', () => {
+  it('initializes the independent domain reserve and exposes the forge', () => {
+    const state = createGameState();
+    expect(state.domainInventory.kind).toBe('domain');
+    expect(state.domainInventory.stacks).toEqual([]);
+    expect(state.craftingHistory).toEqual([]);
+    expect(dungeonDto(state).forge).toEqual({ items: [], recipes: [], history: [] });
+  });
+
+  it('routes domain crafting actions and rejects unknown recipes without mutating state', () => {
+    const state = createGameState();
+    // Global management actions require the initial trap/monster setup to be complete.
+    state.setupComplete = true;
+    const before = structuredClone(state.domainInventory);
+    expect(() => applyGlobalAction(state, 'craft-domain-item', { recipeId: 'not-in-catalog' }))
+      .toThrow('Cette recette de forge n’existe pas.');
+    expect(state.domainInventory).toEqual(before);
+    expect(state.craftingHistory).toEqual([]);
+  });
+
+  it('round-trips the domain crafting journal and defaults missing fields for legacy saves', () => {
+    const state = createGameState();
+    state.craftingHistory.push({ id: 'craft-1', day: 1, recipeId: 'recipe-1', outputItemId: 'potion-1', outputQuantity: 2, consumed: [{ itemId: 'herb-1', quantity: 3 }], goldCost: 0n });
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(restored.domainInventory.kind).toBe('domain');
+    expect(restored.craftingHistory).toEqual(state.craftingHistory);
+  });
+
+  it('normalizes only known positive domain stacks and merges duplicate ids', () => {
+    const normalized = normalizeDomainInventory({
+      stacks: [
+        { definitionId: 'ore', quantity: 2 },
+        { definitionId: 'ore', quantity: 3 },
+        { definitionId: 'unknown', quantity: 9 },
+        { definitionId: 'ore', quantity: -1 },
+      ],
+    }, (id) => id === 'ore');
+    expect(normalized.stacks).toEqual([{ definitionId: 'ore', quantity: 5 }]);
+    expect(normalized.instances).toEqual([]);
+    expect(normalized.kind).toBe('domain');
+  });
+
+  it('bounds and validates the crafting journal', () => {
+    const valid = { id: 'c1', day: 2, recipeId: 'r1', outputItemId: 'potion', outputQuantity: 1,
+      consumed: [{ itemId: 'herb', quantity: 2 }], goldCost: 3n };
+    expect(normalizeCraftingHistory([valid, { ...valid, id: 2 }])).toEqual([valid]);
+    expect(normalizeCraftingHistory(Array.from({ length: 35 }, (_, index) => ({ ...valid, id: `c${index}` }))).length).toBe(30);
+  });
+});

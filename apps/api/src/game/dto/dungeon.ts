@@ -11,7 +11,7 @@ import { hasStarterDefenses } from '../state/rooms.js';
 import { raidActions, raidView } from './raid.js';
 import { heroDto } from './hero.js';
 import { dungeonMaterials, materialsCap } from '../systems/materials.js';
-import { listBuildingDtos, listCraftRecipeDtos } from './workshop.js';
+import { listBuildingDtos, listCraftRecipeDtos, listForgeDto } from './workshop.js';
 import { narrativeStepDto } from '../systems/narrative.js';
 import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
 import { npcsDto } from '../npc/chain.js';
@@ -214,6 +214,7 @@ export function dungeonDto(state: GameState) {
     materialsCap: materialsCap(state),
     buildings: listBuildingDtos(state),
     crafting: listCraftRecipeDtos(state),
+    forge: listForgeDto(state),
     view: state.activeView,
     onboardingStage: state.onboardingStage,
     tutorialSpells: state.onboardingStage === 'learning' ? tutorialSpells : [],
