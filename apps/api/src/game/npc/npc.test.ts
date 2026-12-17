@@ -57,6 +57,18 @@ function stageNpc(state: ReturnType<typeof createGameState>, npcId: string, patc
 }
 
 describe('pont NTR api', () => {
+  it('conserve une issue historique valide sans inventer celle des anciennes sauvegardes', () => {
+    const snapshot = normalizeNpcChainSnapshot({ states: [
+      { npcId: 'old', brokenAtDay: 2 },
+      { npcId: 'new', brokenAtDay: 3, betrayalOutcome: 'kill', holderKilledAtDay: 3 },
+      { npcId: 'invalid', brokenAtDay: null, betrayalOutcome: 'kill', holderKilledAtDay: 3 },
+    ] }, 4);
+    expect(snapshot.states[0]?.betrayalOutcome).toBeNull();
+    expect(snapshot.states[1]?.betrayalOutcome).toBe('kill');
+    expect(snapshot.states[1]?.holderKilledAtDay).toBe(3);
+    expect(snapshot.states[2]?.betrayalOutcome).toBeNull();
+    expect(snapshot.states[2]?.holderKilledAtDay).toBeNull();
+  });
   it('expose les nouveaux PNJ et branche les services de ville', () => {
     const state = readyState();
     const dto = npcsDto(state);

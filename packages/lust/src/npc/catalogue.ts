@@ -13,7 +13,8 @@ export type NpcBeatKind =
   | 'hypnose'
   | 'infiltration'
   | 'geass'
-  | 'break';
+  | 'break'
+  | 'satisfy';
 
 export interface NpcSceneBeat {
   readonly kind: NpcBeatKind;
@@ -75,6 +76,14 @@ export const NPC_BEATS: Readonly<Record<NpcBeatKind, NpcSceneBeat>> = Object.fre
     opening: 'Elle a gardé le couteau. Elle dit que c’était pour toi.',
     closing: 'Ce qui restait de son ancien amour ne tiendra plus jamais debout.',
   }),
+  satisfy: Object.freeze({
+    kind: 'satisfy',
+    tag: 'ntr',
+    cohCost: 0,
+    requiredStage: 'in_love',
+    opening: 'Elle se place devant toi, prête à te donner ce que tu demandes.',
+    closing: 'Sa dévotion est devenue une promesse qu’elle renouvelle chaque jour.',
+  }),
 });
 
 /** Lignes de stade : la tonale imposée, une entrée par palier. */
@@ -117,6 +126,23 @@ export const BREAK_OUTCOME_LINES: Readonly<
     'L’ancien amant ne parlera plus jamais. Elle a nettoyé elle-même, sans trembler.',
     'On l’a retrouvé au pied de l’escalier. Personne n’a songe à la regarder.',
   ]),
+});
+
+/** Répliques de soumission après le break. La scène reste suggestive. */
+export const SATISFY_LINES: Readonly<Record<'love' | 'yandere', readonly string[]>> = Object.freeze({
+  love: Object.freeze([
+    'Elle revient vers toi sans hésiter : « Dis-moi comment te plaire. »',
+    'Son sourire est tendre. « Je veux que tu sois satisfait. »',
+  ]),
+  yandere: Object.freeze([
+    'Elle s’agenouille avec un calme inquiétant : « Tout ce que tu veux. »',
+    'Son regard ne quitte pas le tien. « Je ferai tout pour toi. »',
+  ]),
+});
+
+export const SATISFY_FAIL_LINES: Readonly<Record<'love' | 'yandere', readonly string[]>> = Object.freeze({
+  love: Object.freeze(['Elle hésite, puis demande un moment pour reprendre son souffle.']),
+  yandere: Object.freeze(['Elle serre les dents : son obsession vacille, mais elle reviendra.']),
 });
 
 /** Actes LUST jugés brutaux : une blessure `deep` (wounds.ts) accompagne la scène. */

@@ -52,14 +52,15 @@ describe('paliers de lien', () => {
     expect(BOND_STAGES[4].lines).toContain('Elle a gardé le couteau. Elle dit que c’était pour toi.');
   });
 
-  it('écrit les six beats de scène en données, avec tag et coût COH', () => {
+  it('écrit les beats de scène en données, avec tag et coût COH', () => {
     expect(NPC_BEATS.rencontre.tag).toBe('gaze');
     expect(NPC_BEATS.seduction.tag).toBe('voice');
     expect(NPC_BEATS.hypnose.tag).toBe('oral');
     expect(NPC_BEATS.infiltration.tag).toBe('infiltration');
     expect(NPC_BEATS.geass.tag).toBe('ntr');
     expect(NPC_BEATS.break.tag).toBe('correction');
-    expect(Object.values(NPC_BEATS).every((beat) => beat.cohCost > 0)).toBe(true);
+    expect(NPC_BEATS.satisfy.tag).toBe('ntr');
+    expect(Object.entries(NPC_BEATS).every(([kind, beat]) => kind === 'satisfy' || beat.cohCost > 0)).toBe(true);
   });
 
   it('regroupe tous les seuils dans un seul objet de tuning gelé', () => {

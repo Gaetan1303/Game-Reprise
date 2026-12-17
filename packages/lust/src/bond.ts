@@ -5,6 +5,9 @@
  * Tous les seuils sont regroupés dans `NTR_TUNING` (tuning).
  */
 
+export type BetrayalOutcome = 'denounce' | 'sabotage' | 'kill';
+export type SatisfyRoute = 'love' | 'yandere';
+
 export type BondStageId = 'neutral' | 'curious' | 'attracted' | 'in_love' | 'yandere';
 export type Allegiance = 'holder' | 'contested' | 'hero' | 'geass';
 export type InfiltrationAction = 'trap' | 'charm-guard' | 'open-gate' | 'delay-patrol';
@@ -43,6 +46,12 @@ export interface NpcBondState {
   suspicion: number;
   geassed: boolean;
   brokenAtDay: number | null;
+  /** Issue historique, inconnue pour les anciennes sauvegardes. */
+  betrayalOutcome?: BetrayalOutcome | null;
+  holderKilledAtDay?: number | null;
+  /** Dévotion gagnée par les scènes de soumission après le break. */
+  devotion?: number;
+  satisfyCount?: number;
   stolenAtDay: number | null;
   /** Jauge de rupture psychique [0,100] : hypnose, actes et geass l'accumulent. */
   psyche?: number;
@@ -65,7 +74,8 @@ export type NpcEventType =
   | 'NPC_CORRUPTED'
   | 'CLERGY_PROPAGATED'
   | 'HOLDER_BECOMES_RIVAL'
-  | 'NPC_KILLED';
+  | 'NPC_KILLED'
+  | 'NPC_SATISFIED';
 
 export interface NpcDomainEvent {
   readonly type: NpcEventType;
@@ -185,6 +195,12 @@ export const NTR_TUNING = Object.freeze({
     sabotageDefenseCutPercent: 25,
     killReputationPenalty: 2,
     yandereDamageBonusPercent: 15,
+  }),
+  satisfy: Object.freeze({
+    loveChance: 85,
+    yandereChance: 100,
+    devotionGain: 10,
+    coherenceGain: 2,
   }),
   /** Rupture psychique : actions qui altèrent la psyché, corruption cléricale, messe noire. */
   psyche: Object.freeze({
@@ -343,6 +359,10 @@ export function defaultNpcBondState(npc: NpcEntity): NpcBondState {
     suspicion: 0,
     geassed: false,
     brokenAtDay: null,
+    betrayalOutcome: null,
+    holderKilledAtDay: null,
+    devotion: 0,
+    satisfyCount: 0,
     stolenAtDay: null,
     psyche: 0,
     psycheBrokenAtDay: null,

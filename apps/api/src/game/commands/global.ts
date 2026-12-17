@@ -97,6 +97,7 @@ import {
   npcPurifyCommand,
   npcRecruitDetteCommand,
   npcSeduceCommand,
+  npcSatisfyCommand,
   npcSettingCommand,
   npcServiceCommand,
 } from './npc.js';
@@ -633,6 +634,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['npc-geass', npcGeassCommand],
   ['npc-purify', npcPurifyCommand],
   ['npc-break', npcBreakCommand],
+  ['npc-satisfy', npcSatisfyCommand],
   ['npc-corrupt', npcCorruptCommand],
   ['npc-recruit-dette', npcRecruitDetteCommand],
   ['npc-setting', npcSettingCommand],

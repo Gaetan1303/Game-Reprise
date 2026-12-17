@@ -12,6 +12,7 @@ import {
   type NpcEntity,
   type NpcRivalry,
   type NtrSettings,
+  type SatisfyRoute,
 } from '../bond.js';
 import { applyBondLines, type NpcBeatKind, type NpcSceneBeat } from './catalogue.js';
 import { decayAttachment, humiliate, seduce, seductionChance, type SeduceOptions, type SeduceResult } from './seduce.js';
@@ -28,6 +29,7 @@ import { infiltrate, type InfiltrationOptions, type InfiltrationResult } from '.
 import { geass, purifyGeass, type GeassOptions, type GeassResult } from './geass.js';
 import { breakYandere, type BreakOptions, type BreakResult, type BreakOutcome } from './break.js';
 import { corruptClergy, type CorruptClergyOptions, type CorruptClergyResult } from './corrupt.js';
+import { satisfy, type SatisfyOptions, type SatisfyResult } from './satisfy.js';
 
 applyBondLines();
 
@@ -64,6 +66,11 @@ export interface NpcBondDto {
   readonly dead: boolean;
   readonly stealable: boolean;
   readonly brokenAtDay: number | null;
+  readonly betrayalOutcome: BreakOutcome | null;
+  readonly satisfyRoute: SatisfyRoute | null;
+  readonly holderKilledAtDay: number | null;
+  readonly devotion: number;
+  readonly satisfyCount: number;
   readonly stolenAtDay: number | null;
   /** Jauge de rupture psychique (0-100) et état brisé / corrompu. */
   readonly psyche: number;
@@ -98,6 +105,12 @@ function clampHundred(value: unknown): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
+function normalizeBetrayal(entry: Record<string, unknown>): BreakOutcome | null {
+  const outcome = entry.betrayalOutcome;
+  return optionalDay(entry.brokenAtDay) !== null &&
+    (outcome === 'denounce' || outcome === 'sabotage' || outcome === 'kill') ? outcome : null;
+}
+
 function optionalDay(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.floor(value) : null;
 }
@@ -122,6 +135,11 @@ export function normalizeNpcChainSnapshot(raw: unknown, day: number): NpcChainSn
       suspicion: clampHundred(entry.suspicion),
       geassed: entry.geassed === true,
       brokenAtDay: optionalDay(entry.brokenAtDay),
+      betrayalOutcome: normalizeBetrayal(entry),
+      holderKilledAtDay: optionalDay(entry.brokenAtDay) !== null && entry.betrayalOutcome === 'kill'
+        ? optionalDay(entry.holderKilledAtDay) : null,
+      devotion: clampHundred(entry.devotion),
+      satisfyCount: optionalDay(entry.satisfyCount) ?? 0,
       stolenAtDay: optionalDay(entry.stolenAtDay),
       psyche: clampHundred(entry.psyche ?? 0),
       psycheBrokenAtDay: optionalDay(entry.psycheBrokenAtDay),
@@ -345,6 +363,10 @@ export class NpcBondChain {
     return breakYandere(this.#context(), this.entity(npcId), this.state(npcId), options);
   }
 
+  satisfy(npcId: string, options: SatisfyOptions): SatisfyResult {
+    return satisfy(this.#context(), this.entity(npcId), this.state(npcId), options);
+  }
+
   /** Corruption d'une membre du clergé dont la psyché est brisée. */
   corrupt(npcId: string, options: CorruptClergyOptions): CorruptClergyResult {
     return corruptClergy(this.#context(), this.entity(npcId), this.state(npcId), options);
@@ -428,14 +450,22 @@ export class NpcBondChain {
       dead,
       stealable: canSteal(npc),
       brokenAtDay: state.brokenAtDay,
+      betrayalOutcome: state.betrayalOutcome ?? null,
+      satisfyRoute: state.brokenAtDay === null ? null : state.betrayalOutcome === 'kill' ? 'yandere' : 'love',
+      holderKilledAtDay: state.holderKilledAtDay ?? null,
+      devotion: state.devotion ?? 0,
+      satisfyCount: state.satisfyCount ?? 0,
       stolenAtDay: state.stolenAtDay,
       psyche: state.psyche ?? 0,
       psycheBroken: (state.psycheBrokenAtDay ?? null) !== null,
       corrupted: state.corrupted === true,
       corruptible: npc.oath === 'church' && (state.psycheBrokenAtDay ?? null) !== null && state.corrupted !== true && !dead,
       actions: this.#actionsView(npc, state, stage.id, dead),
-      breakOptions: stage.yandere && state.brokenAtDay === null && !dead
-        ? ['denounce', 'sabotage', 'kill']
+      breakOptions: this.#settings.ntrEnabled && stage.yandere && state.brokenAtDay === null && !dead &&
+        state.attachment >= NTR_TUNING.break.attachmentRequired &&
+        state.convoitise >= NTR_TUNING.break.convoitiseRequired
+        ? (state.holderId !== null && state.holderId !== npcId && !this.#deadIds.has(state.holderId)
+          ? ['denounce', 'sabotage', 'kill'] : ['denounce', 'sabotage'])
         : [],
     };
   }
@@ -497,6 +527,13 @@ export class NpcBondChain {
         : state.attachment < NTR_TUNING.break.attachmentRequired ? 'Attachement < 100.'
         : state.convoitise < NTR_TUNING.break.convoitiseRequired ? 'Convoitise < 100.' : '',
     }));
+    views.push(this.#actionView('satisfy', 'Soumettre', base, {
+      chance: state.brokenAtDay === null ? null : state.betrayalOutcome === 'kill'
+        ? NTR_TUNING.satisfy.yandereChance : NTR_TUNING.satisfy.loveChance,
+      cost: 'action',
+      enabled: !dead && this.#settings.ntrEnabled && state.brokenAtDay !== null,
+      why: dead ? 'Elle est morte.' : state.brokenAtDay === null ? 'Break requis.' : '',
+    }));
     return views;
   }
 
@@ -528,4 +565,6 @@ export class NpcBondChain {
 
 export { breakYandere };
 export type { BreakOutcome, BreakOptions, BreakResult };
+export { satisfy } from './satisfy.js';
+export type { SatisfyOptions, SatisfyResult };
 export type { NpcBeatKind, NpcSceneBeat };

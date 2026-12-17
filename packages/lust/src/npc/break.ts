@@ -4,6 +4,7 @@ import {
   requireAdult,
   requireField,
   stageFor,
+  type BetrayalOutcome,
   type NpcBondState,
   type NpcChainContext,
   type NpcEntity,
@@ -11,7 +12,7 @@ import {
 import { BREAK_OUTCOME_LINES, pickLine } from './catalogue.js';
 import { assertNtrEnabled } from './seduce.js';
 
-export type BreakOutcome = 'denounce' | 'sabotage' | 'kill';
+export type BreakOutcome = BetrayalOutcome;
 
 export interface BreakOptions {
   /** Issue exclusive choisie dans la modale de break. */
@@ -84,6 +85,7 @@ export function breakYandere(
     };
   }
   state.brokenAtDay = ctx.day;
+  state.betrayalOutcome = options.outcome;
   emitNpcEvent(ctx, 'NPC_BROKEN', npc.id, state.holderId, 1);
 
   if (options.outcome === 'denounce') {
@@ -119,6 +121,7 @@ export function breakYandere(
   }
   const holderId = state.holderId!;
   ctx.deadIds.add(holderId);
+  state.holderKilledAtDay = ctx.day;
   emitNpcEvent(ctx, 'NPC_KILLED', holderId, npc.id, 1);
   for (let i = ctx.rivalries.length - 1; i >= 0; i--) {
     if (ctx.rivalries[i]?.holderId === holderId) ctx.rivalries.splice(i, 1);

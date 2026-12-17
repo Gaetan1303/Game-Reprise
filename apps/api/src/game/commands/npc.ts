@@ -320,7 +320,36 @@ function npcBreakCommandUnsafe(state: GameState, payload: NpcPayload) {
     }
   }
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), line: result.line, success: result.success, holderKilled: result.holderKilled ?? null };
+  return { dungeon: dungeonDto(state), line: result.line, success: result.success, outcome: result.outcome, holderKilled: result.holderKilled ?? null };
+}
+
+function npcSatisfyCommandUnsafe(state: GameState, payload: NpcPayload) {
+  const npcId = requireNpcId(payload);
+  const chain = buildNpcChain(state);
+  const result = chain.satisfy(npcId, { roll: npcRoll(state) });
+  if (result.success) {
+    state.player.soul.coherence = Math.min(100, state.player.soul.coherence + result.coherenceGain);
+    const character = state.dungeon.characters.get(`npc-${npcId}`);
+    if (character !== undefined) {
+      character.history.push({
+        id: `satisfy-npc-${npcId}-${result.count}`,
+        day: state.day,
+        type: 'betrayal',
+        description: `Soumission NTR accomplie sur la voie ${result.route}.`,
+      });
+    }
+  }
+  commitNpcChain(state, chain);
+  state.dungeon.version += 1;
+  return {
+    dungeon: dungeonDto(state),
+    line: result.line,
+    success: result.success,
+    route: result.route,
+    devotion: result.devotion,
+    devotionGain: result.devotionGain,
+    coherenceGain: result.coherenceGain,
+  };
 }
 
 function npcRecruitDetteCommandUnsafe(state: GameState, payload: NpcPayload) {
@@ -464,6 +493,10 @@ export function npcPurifyCommand(state: GameState, payload: NpcPayload) {
 
 export function npcBreakCommand(state: GameState, payload: NpcPayload) {
   return withNpcTransaction(state, () => npcBreakCommandUnsafe(state, payload));
+}
+
+export function npcSatisfyCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcSatisfyCommandUnsafe(state, payload));
 }
 
 export function npcRecruitDetteCommand(state: GameState, payload: NpcPayload) {

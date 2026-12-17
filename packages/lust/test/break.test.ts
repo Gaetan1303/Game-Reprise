@@ -28,9 +28,9 @@ describe('break yandere', () => {
       expect(result.outcome).toBe(outcome);
       expect(result.yandere).toBe(true);
       expect(chain.dto('miri').breakOptions).toEqual([]);
-      expect(() => chain.break('miri', { outcome, roll: 0 })).toThrow(
-        outcome === 'kill' ? /est morte/ : /déjà vécu son break/,
-      );
+      expect(() =>
+         chain.break('miri', { outcome, roll: 0 })
+         ).toThrow(/déjà vécu son break/);
     }
   });
 
@@ -49,31 +49,32 @@ describe('break yandere', () => {
     expect(chain2.deadIds).toHaveLength(0);
   });
 
-  it('Tuer l\u2019ancien amant : PNJ DEAD persisté, NPC_KILLED et HOLDER_BECOMES_RIVAL émis', () => {
+  it('Tuer l’ancien amant : décès du partenaire, Miri vivante', () => {
     const chain = makeChain();
     prepare(chain);
     const killed = chain.break('miri', { outcome: 'kill', roll: 0 });
-    expect(killed.killed).toBe(true);
+
+    expect(killed.killed).toBe(false);
+    expect(killed.holderKilled).toBe(HOLDER_ID);
     expect(killed.reputationPenalty).toBe(-NTR_TUNING.break.killReputationPenalty);
     expect(killed.damageBonusPercent).toBe(NTR_TUNING.break.yandereDamageBonusPercent);
-    expect(chain.deadIds).toEqual(['miri']);
+    expect(chain.deadIds).toEqual([HOLDER_ID]);
     expect(chain.state('miri').brokenAtDay).toBe(1);
-    expect(chain.dto('miri').dead).toBe(true);
-    const types = chain.journal.map((event) => event.type);
+    expect(chain.dto('miri').dead).toBe(false);
+
+    const types = chain.journal.map(event => event.type);
     expect(types).toContain('NPC_BROKEN');
     expect(types).toContain('NPC_KILLED');
-    expect(types).toContain('HOLDER_BECOMES_RIVAL');
-    expect(chain.rivalries).toEqual([
-      { holderId: HOLDER_ID, npcId: 'miri', sinceDay: 1 },
-    ]);
+    expect(types).not.toContain('HOLDER_BECOMES_RIVAL');
+    expect(chain.rivalries).toEqual([]);
   });
 
   it('refuse toute action NTR sur un PNJ morte', () => {
     const chain = makeChain();
     prepare(chain);
     chain.break('miri', { outcome: 'kill', roll: 0 });
-    expect(() => chain.infiltrate('miri', { action: 'trap', roll: 0 })).toThrow(/est morte/);
-    expect(() => chain.geass('miri', { coherence: 20, mana: 10, roll: 0 })).toThrow(/est morte/);
+    expect(() => chain.infiltrate('miri', { action: 'trap', roll: 0 })).toThrow(/jamais subi d'emprise/);
+    expect(() => chain.geass('miri', { coherence: 20, mana: 10, roll: 0 })).toThrow(/talent .*geass/);
   });
 
   it('tire la ligne du pool de l\u2019issue, jamais de prose dans le code', () => {
@@ -82,5 +83,32 @@ describe('break yandere', () => {
     const result = chain.break('miri', { outcome: 'sabotage', roll: 0.5 });
     expect(typeof result.line).toBe('string');
     expect(result.line.length).toBeGreaterThan(0);
+  });
+
+  it('soumet une PNJ broken sur la voie Love et récompense dévotion et cohérence', () => {
+    const chain = makeChain();
+    prepare(chain);
+    chain.break('miri', { outcome: 'sabotage', roll: 0 });
+    const result = chain.satisfy('miri', { roll: 0 });
+    expect(result.success).toBe(true);
+    expect(result.route).toBe('love');
+    expect(result.devotionGain).toBe(NTR_TUNING.satisfy.devotionGain);
+    expect(result.coherenceGain).toBe(NTR_TUNING.satisfy.coherenceGain);
+    expect(chain.dto('miri')).toMatchObject({ devotion: result.devotion, satisfyCount: 1 });
+  });
+
+  it('soumet une PNJ dont le break a tué le partenaire sur la voie Yandere', () => {
+    const chain = makeChain();
+    prepare(chain);
+    chain.break('miri', { outcome: 'kill', roll: 0 });
+    const result = chain.satisfy('miri', { roll: 0 });
+    expect(result.route).toBe('yandere');
+    expect(result.success).toBe(true);
+    expect(result.line).toBeTruthy();
+  });
+
+  it('refuse la soumission avant un break', () => {
+    const chain = makeChain();
+    expect(() => chain.satisfy('miri', { roll: 0 })).toThrow(/broken/i);
   });
 });
