@@ -71,6 +71,7 @@ export function exportSave(state: GameState): string {
     npcs: state.npcs,
     relations: state.relations ?? {},
     dialogue: state.dialogue ?? null,
+    dialogueQueue: state.dialogueQueue ?? [],
     idSequence: state.idSequence(),
     clockTick: state.clockTick(),
   };
@@ -104,6 +105,13 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.relations = normalizeRelationsSnapshot(snapshot.relations);
   // Session de dialogue : fermée ou suspendue conservée telle quelle, jamais réactivée au chargement.
   state.dialogue = normalizeDialogueSession(snapshot.dialogue);
+  // File des remises narratives : sessions corrompues ignorées, jamais réactivées.
+  state.dialogueQueue = Array.isArray(snapshot.dialogueQueue)
+    ? snapshot.dialogueQueue.flatMap((entry) => {
+        const session = normalizeDialogueSession(entry);
+        return session === null ? [] : [session];
+      })
+    : [];
   state.day = snapshot.day;
   state.reputationGoal = snapshot.reputationGoal;
   state.threat = snapshot.threat;

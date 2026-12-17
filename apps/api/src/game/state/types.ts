@@ -129,6 +129,8 @@ export interface GameState {
   relations?: import('../relations/types.js').RelationsSnapshot;
   /** Session de dialogue Visual Novel courante ; une seule à la fois. */
   dialogue?: import('../dialogue/state.js').DialogueSession | null;
+  /** File persistante des remises narratives en attente (une seule active). */
+  dialogueQueue?: import('../dialogue/state.js').DialogueSession[];
 
   rank: number;
   difficulty: 'casual' | 'normal' | 'brutal';

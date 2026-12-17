@@ -1,4 +1,4 @@
-import type { DialogueSession, DialogueTurnIn, DialogueTurnInChoice } from './state.js';
+import type { DialogueSession, DialogueTurnIn, DialogueTurnInChoice, DialogueTurnInLine } from './state.js';
 
 const STATUSES = new Set(['ACTIVE', 'SUSPENDED', 'CLOSED']);
 const SPEAKERS = new Set(['receptionist', 'you', 'narration']);
@@ -25,7 +25,14 @@ function normalizeTurnIn(raw: unknown): DialogueTurnIn | null {
       }),
     });
   }
-  return choices.length > 0 ? { contractId: candidate.contractId, choices } : null;
+  const farewell = Array.isArray(candidate.farewell)
+    ? candidate.farewell.flatMap((line) => {
+        const item = line as Record<string, unknown> | null;
+        return item !== null && typeof item === 'object' && SPEAKERS.has(String(item.speaker)) && typeof item.text === 'string'
+          ? [{ speaker: item.speaker as DialogueTurnInLine['speaker'], text: item.text }] : [];
+      })
+    : [];
+  return choices.length > 0 ? { contractId: candidate.contractId, choices, ...(farewell.length > 0 ? { farewell } : {}) } : null;
 }
 
 /**

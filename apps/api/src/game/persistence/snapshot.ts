@@ -78,6 +78,8 @@ export interface SaveSnapshot {
   relations?: unknown;
   /** Session de dialogue courante ; absent des vieilles sauvegardes. */
   dialogue?: unknown;
+  /** File des remises narratives en attente ; absent des vieilles sauvegardes. */
+  dialogueQueue?: unknown;
   encyclopedia?: {
     levels?: Record<string, unknown>;
     firstSeenDay?: Record<string, unknown>;

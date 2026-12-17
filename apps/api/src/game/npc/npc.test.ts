@@ -16,6 +16,7 @@ import {
   npcSettingCommand,
 } from '../commands/npc.js';
 import { buildNpcChain, npcsDto } from './chain.js';
+import { guardsFriendly, monsterDiscountPercent } from './perks.js';
 import { npcAccessReason } from '../world/navigation.js';
 import { dungeonDto } from '../dto/dungeon.js';
 
@@ -275,5 +276,31 @@ describe('pont NTR api', () => {
     dead.surface.knownNpcs['taverniere'] = 'tavern';
     dead.npcs = { ...normalizeNpcChainSnapshot(dead.npcs, dead.day), deadIds: ['taverniere'] };
     expect(npcAccessReason(dead, 'taverniere')).toMatch(/décédé/);
+  });
+
+  it('l’avantage professionnel suit l’humeur, pas la présence immédiate', () => {
+    // Réceptionniste conquise (aimante) : ristourne de 15 %.
+    const loved = readyState();
+    stageNpc(loved, 'receptionist', { attachment: 80 });
+    expect(monsterDiscountPercent(loved)).toBe(15);
+    // Capturée : l’avantage permanent reste (le lien n’a pas disparu) ; seuls les
+    // services et dialogues sont bloqués (testé ci-dessus).
+    const captured = readyState();
+    stageNpc(captured, 'receptionist', { attachment: 80 });
+    captured.dungeon.characters.set('npc-receptionist', { status: 'enslaved' } as never);
+    expect(monsterDiscountPercent(captured)).toBe(15);
+    // Décédée : une morte n’accorde plus rien.
+    const dead = readyState();
+    stageNpc(dead, 'receptionist', { attachment: 80 });
+    dead.npcs = { ...normalizeNpcChainSnapshot(dead.npcs, dead.day), deadIds: ['receptionist'] };
+    expect(monsterDiscountPercent(dead)).toBe(0);
+  });
+
+  it('un garde décédé ne protège plus la rue (humeur morte = normal)', () => {
+    const state = readyState();
+    stageNpc(state, 'kaede', { attachment: 80 });
+    expect(guardsFriendly(state)).toBe(true);
+    state.npcs = { ...normalizeNpcChainSnapshot(state.npcs, state.day), deadIds: ['kaede'] };
+    expect(guardsFriendly(state)).toBe(false);
   });
 });

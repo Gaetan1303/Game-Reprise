@@ -103,7 +103,7 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
       encounterCount: relation.encounterCount,
       topics: [...relation.discoveredTopics],
     },
-    speaker: session.history.at(-1)?.speaker === 'narration' ? '' : npcName,
+    speaker: session.history.at(-1)?.speaker === 'narration' ? '' : session.history.at(-1)?.speaker ?? '',
     text: session.history.at(-1)?.text ?? '',
     history: session.history.map((entry) => ({ ...entry })),
     actions: [...turnInActions(session), ...actions],

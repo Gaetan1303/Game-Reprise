@@ -40,6 +40,8 @@ export interface DialogueTurnInChoice {
 export interface DialogueTurnIn {
   contractId: string;
   choices: DialogueTurnInChoice[];
+  /** Adieux joués après le choix, avant la clôture de la conversation. */
+  farewell?: DialogueTurnInLine[];
 }
 
 export interface DialogueSession {
@@ -77,8 +79,17 @@ export function openDialogue(
   locationId: string,
   openingText: string,
 ): DialogueSession {
-  if (state.dialogue !== undefined && state.dialogue !== null && state.dialogue.status === 'ACTIVE') {
+  const existing = state.dialogue ?? null;
+  if (existing !== null && existing.status === 'ACTIVE') {
     throw new Error('Une conversation est déjà en cours. Terminez-la avant d’en ouvrir une autre.');
+  }
+  // Une session suspendue (remise de contrat en attente…) n'est jamais écrasée :
+  // elle part dans la file persistante des remises narratives.
+  if (existing !== null && existing.status === 'SUSPENDED') {
+    state.dialogueQueue ??= [];
+    if (!state.dialogueQueue.some((queued) => queued.dialogueId === existing.dialogueId)) {
+      state.dialogueQueue.push(existing);
+    }
   }
   const context = contextForLocation(locationId);
   const session: DialogueSession = {
@@ -147,6 +158,24 @@ export function appendLine(state: GameState, session: DialogueSession, speaker: 
 
 export function closeDialogue(session: DialogueSession): void {
   session.status = 'CLOSED';
+}
+
+/**
+ * Fait avancer la conversation courante : une session fermée est retirée et la
+ * première remise en attente de la file redevient la session courante (en pause).
+ * Une seule conversation reste ACTIVE à tout moment.
+ */
+export function advanceDialogue(state: GameState): DialogueSession | null {
+  const current = state.dialogue ?? null;
+  if (current !== null && current.status === 'ACTIVE') return current;
+  const queue = state.dialogueQueue ?? [];
+  if (current === null || current.status === 'CLOSED') {
+    const next = queue.shift() ?? null;
+    // Sans file, la session fermée reste en place (comportement historique).
+    if (next !== null) state.dialogue = next;
+    return next;
+  }
+  return current;
 }
 
 export function suspendDialogue(session: DialogueSession): void {
