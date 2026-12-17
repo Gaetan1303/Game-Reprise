@@ -30,8 +30,7 @@ describe('geass', () => {
     const chain = makeChain({ settings: { envyGazeOwned: true } });
     chain.state('lys').convoitise = 100;
     const result = chain.geass('lys', FULL);
-    expect(result.geassed).toBe(true);
-    expect(result.stolenAtDay).toBe(1);
+    expect(result.geassAtDay).toBe(1);
     expect(result.coherenceCost).toBe(6);
     expect(result.manaCost).toBe(2);
     expect(chain.state('lys').allegiance).toBe('geass');
@@ -53,9 +52,9 @@ describe('geass', () => {
     chain.geass('lys', FULL);
     chain.setDay(4); // 3 jours après le vol
     const purified = chain.purify('lys');
-    expect(purified.purified).toBe(true);
+    expect(purified.allegiance).toBe('contested'); // lys n'a pas de détenteur
     expect(chain.state('lys').geassed).toBe(false);
-    expect(chain.state('lys').stolenAtDay).toBeNull();
+    expect(chain.state('lys').geassAtDay).toBeNull();
 
     const chainLate = makeChain({ settings: { envyGazeOwned: true }, day: 1 });
     chainLate.state('lys').convoitise = 100;
@@ -93,7 +92,7 @@ describe('purification : allegiance et fenêtre', () => {
     chain.state('lys').convoitise = 100;
     chain.geass('lys', FULL); // vol au jour 1
     chain.setDay(4); // J+3 : dernier jour de la fenêtre
-    expect(chain.purify('lys').purified).toBe(true);
+    expect(chain.purify('lys').allegiance).toBe('contested'); // lys n'a pas de détenteur
 
     const chainLate = makeChain({ settings: { envyGazeOwned: true }, day: 1 });
     chainLate.state('lys').convoitise = 100;

@@ -34,7 +34,7 @@ function visibleNpcs(state: GameState) {
         const character = state.dungeon.characters.get(`npc-${npc.npcId}`);
         const captured = character?.status === 'enslaved';
         const scenesUnlocked = npc.attachment > 0 || npc.hypnoActive || npc.geassed ||
-          npc.allegiance === 'hero' || npc.stolenAtDay !== null || npc.brokenAtDay !== null || npc.dead || captured;
+          npc.allegiance === 'hero' || npc.geassAtDay !== null || npc.brokenAtDay !== null || npc.dead || captured;
         const taggedScenes = !scenesUnlocked
           ? []
           : npc.geassed || captured

@@ -5,12 +5,11 @@ import {
   NTR_TUNING,
   requireAdult,
   setAllegiance,
-  stageFor,
   type NpcBondState,
   type NpcChainContext,
   type NpcEntity,
 } from '../bond.js';
-import { pickLine, STAGE_LINES } from './catalogue.js';
+import { GEASS_LINES, pickLine } from './catalogue.js';
 import { assertNtrEnabled } from './seduce.js';
 
 export interface GeassOptions {
@@ -26,8 +25,7 @@ export interface GeassOptions {
 }
 
 export interface GeassResult {
-  readonly geassed: boolean;
-  readonly stolenAtDay: number;
+  readonly geassAtDay: number;
   readonly coherenceCost: number;
   readonly manaCost: number;
   readonly line: string;
@@ -80,7 +78,7 @@ export function geass(
   }
   state.geassed = true;
   setAllegiance(state, 'geass');
-  state.stolenAtDay = ctx.day;
+  state.geassAtDay = ctx.day;
   emitNpcEvent(ctx, 'NPC_GEASSED', npc.id, state.holderId, 1);
   // L'emprise magique est la plus destructrice pour la psyché : le choc n'est
   // infligé qu'au premier geass du PNJ, sinon le cycle geass → purify → geass
@@ -90,16 +88,14 @@ export function geass(
     applyPsycheHit(ctx, npc, state, NTR_TUNING.psyche.geassHit);
   }
   return {
-    geassed: true,
-    stolenAtDay: state.stolenAtDay,
+    geassAtDay: state.geassAtDay,
     coherenceCost: tuning.coherenceCost,
     manaCost: tuning.manaCost,
-    line: pickLine(STAGE_LINES[stageFor(state.attachment).id], options.roll),
+    line: pickLine(GEASS_LINES, options.roll),
   };
 }
 
 export interface PurifyResult {
-  readonly purified: boolean;
   readonly allegiance: NpcBondState['allegiance'];
 }
 
@@ -121,15 +117,15 @@ export function purifyGeass(
   if (!state.geassed) {
     throw new Error(`« ${npc.name} » ne porte pas de geass.`);
   }
-  if (state.stolenAtDay === null) {
+  if (state.geassAtDay === null) {
     throw new Error(`« ${npc.name} » : jour du vol inconnu, purification refusée.`);
   }
-  if (ctx.day - state.stolenAtDay > NTR_TUNING.geass.purificationWindowDays) {
+  if (ctx.day - state.geassAtDay > NTR_TUNING.geass.purificationWindowDays) {
     throw new Error('Le geass est ancré : la fenêtre de purification est fermée.');
   }
   ctx.spendCoherence?.(NTR_TUNING.geass.purifyCoherenceCost);
   state.geassed = false;
   setAllegiance(state, npc.holderId === null || ctx.deadIds.has(npc.holderId) ? 'contested' : 'holder');
-  state.stolenAtDay = null;
-  return { purified: true, allegiance: state.allegiance };
+  state.geassAtDay = null;
+  return { allegiance: state.allegiance };
 }

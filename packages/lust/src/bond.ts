@@ -53,10 +53,12 @@ export interface NpcBondState {
   /** Issue historique, inconnue pour les anciennes sauvegardes. */
   betrayalOutcome?: BetrayalOutcome | null;
   holderKilledAtDay?: number | null;
-  /** Dévotion gagnée par les scènes de soumission après le break. */
+  /** Dévotion gagnée par les scènes de soumission après le break (affichage seul : aucun gate ne la lit). */
   devotion?: number;
+  /** Nombre de soumissions (affichage seul : aucun gate ne le lit). */
   satisfyCount?: number;
-  stolenAtDay: number | null;
+  /** Jour du geass (anciennement `stolenAtDay`) : seule la chaîne geass écrit ce champ. */
+  geassAtDay: number | null;
   /** Jauge de rupture psychique [0,100] : hypnose, actes et geass l'accumulent. */
   psyche?: number;
   /** Jour où la psyché a cédé (100) : graines plus faciles, corruption cléricale ouverte. */
@@ -167,7 +169,12 @@ export const NTR_TUNING = Object.freeze({
   lustAct: Object.freeze({
     dailyCap: 12,
   }),
-  /** Convoitise gagnée par acte LUST joué sous emprise (clés = tags d'acte). */
+  /**
+   * Convoitise gagnée par acte LUST joué sous emprise (clés = tags d'acte).
+   * Échelle volontairement basse (2–6) : l'acte LUST est un cycle lent de
+   * palier, à comparer aux 18–28 de convoitise des sorts de combat, qui
+   * consomment une vraie ressource de raid.
+   */
   convoitisePerAct: Object.freeze({
     oral: 2,
     breast: 3,
@@ -401,7 +408,7 @@ export function defaultNpcBondState(npc: NpcEntity): NpcBondState {
     holderKilledAtDay: null,
     devotion: 0,
     satisfyCount: 0,
-    stolenAtDay: null,
+    geassAtDay: null,
     psyche: 0,
     psycheBrokenAtDay: null,
     corrupted: false,

@@ -294,7 +294,7 @@ function npcPurifyCommandUnsafe(state: GameState, payload: NpcPayload) {
     });
   }
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), purified: result.purified, line: `« ${npc.name} » est libérée du geass par la purification de l’Église.` };
+  return { dungeon: dungeonDto(state), purified: true, allegiance: result.allegiance, line: `« ${npc.name} » est libérée du geass par la purification de l’Église.` };
 }
 
 function npcBreakCommandUnsafe(state: GameState, payload: NpcPayload) {

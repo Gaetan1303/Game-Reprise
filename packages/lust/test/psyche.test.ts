@@ -57,7 +57,7 @@ describe('rupture psychique et corruption du clergé', () => {
         suspicion: 3,
         geassed: false,
         brokenAtDay: null,
-        stolenAtDay: null,
+        geassAtDay: null,
         psyche: 250,
         psycheBrokenAtDay: 4,
         corrupted: true,

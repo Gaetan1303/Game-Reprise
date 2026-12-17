@@ -41,7 +41,7 @@ function stageNpc(state: State, npcId: string, patch: Record<string, unknown>): 
     suspicion: 0,
     geassed: false,
     brokenAtDay: null,
-    stolenAtDay: null,
+    geassAtDay: null,
     ...patch,
   });
   state.npcs = { ...base, states };

@@ -78,7 +78,7 @@ export interface NpcBondDto {
   readonly holderKilledAtDay: number | null;
   readonly devotion: number;
   readonly satisfyCount: number;
-  readonly stolenAtDay: number | null;
+  readonly geassAtDay: number | null;
   /** Jauge de rupture psychique (0-100) et état brisé / corrompu. */
   readonly psyche: number;
   readonly psycheBroken: boolean;
@@ -159,7 +159,9 @@ export function normalizeNpcChainSnapshot(raw: unknown, day: number): NpcChainSn
           ? optionalDay(entry.holderKilledAtDay) : null,
         devotion: clampHundred(entry.devotion),
         satisfyCount: optionalDay(entry.satisfyCount) ?? 0,
-        stolenAtDay: optionalDay(entry.stolenAtDay),
+        // `stolenAtDay` est l'ancien nom du champ : lecture de compatibilité
+        // des sauvegardes antérieures au renommage.
+        geassAtDay: optionalDay(entry.geassAtDay ?? entry.stolenAtDay),
         psyche: clampHundred(entry.psyche ?? 0),
         // Une rupture psychique ne peut pas avoir eu lieu dans le futur.
         psycheBrokenAtDay: psycheBrokenAtDay === null ? null : Math.min(psycheBrokenAtDay, day),
@@ -478,37 +480,58 @@ export class NpcBondChain {
       holderKilledAtDay: state.holderKilledAtDay ?? null,
       devotion: state.devotion ?? 0,
       satisfyCount: state.satisfyCount ?? 0,
-      stolenAtDay: state.stolenAtDay,
+      geassAtDay: state.geassAtDay,
       psyche: state.psyche ?? 0,
       psycheBroken: (state.psycheBrokenAtDay ?? null) !== null,
       corrupted: state.corrupted === true,
       corruptible: npc.oath === 'church' && (state.psycheBrokenAtDay ?? null) !== null && state.corrupted !== true && !dead,
-      actions: this.#actionsView(npc, state, stage.id, dead),
-      breakOptions: this.#settings.ntrEnabled && stage.yandere && state.brokenAtDay === null && !dead &&
-        state.attachment >= NTR_TUNING.break.attachmentRequired &&
-        state.convoitise >= NTR_TUNING.break.convoitiseRequired
-        ? (state.holderId !== null && state.holderId !== npcId && !this.#deadIds.has(state.holderId)
-          ? ['denounce', 'sabotage', 'kill'] : ['denounce', 'sabotage'])
-        : [],
+      actions: this.#actionsView(npc, state, dead),
+      breakOptions: this.#breakGate(npc, state).outcomes,
     };
   }
 
-  #actionsView(npc: NpcEntity, state: NpcBondState, stageId: BondStageId, dead: boolean): readonly NpcActionView[] {
+  /**
+   * Gate unique du break yandere : partagée par la fiche DTO (breakOptions)
+   * et la vue d'action, pour que les deux ne divergent jamais.
+   */
+  #breakGate(npc: NpcEntity, state: NpcBondState): { enabled: boolean; why: string; outcomes: readonly BreakOutcome[] } {
+    const dead = this.#deadIds.has(npc.id);
+    if (dead) return { enabled: false, why: 'Elle est morte.', outcomes: [] };
+    if (!this.#settings.ntrEnabled) {
+      return { enabled: false, why: 'Vol de PNJ désactivé : recrutement par dette.', outcomes: [] };
+    }
+    if (state.brokenAtDay !== null) return { enabled: false, why: 'Break déjà joué.', outcomes: [] };
+    if (!stageFor(state.attachment).yandere) {
+      return { enabled: false, why: 'Palier yandere requis.', outcomes: [] };
+    }
+    if (state.attachment < NTR_TUNING.break.attachmentRequired) {
+      return { enabled: false, why: 'Attachement < 100.', outcomes: [] };
+    }
+    if (state.convoitise < NTR_TUNING.break.convoitiseRequired) {
+      return { enabled: false, why: 'Convoitise < 100.', outcomes: [] };
+    }
+    const outcomes: readonly BreakOutcome[] =
+      state.holderId !== null && state.holderId !== npc.id && !this.#deadIds.has(state.holderId)
+        ? ['denounce', 'sabotage', 'kill']
+        : ['denounce', 'sabotage'];
+    return { enabled: true, why: '', outcomes };
+  }
+
+  #actionsView(npc: NpcEntity, state: NpcBondState, dead: boolean): readonly NpcActionView[] {
     const views: NpcActionView[] = [];
-    const base = { npc, state, stageId, dead };
-    views.push(this.#actionView('seduce', 'Séduire', base, {
+    views.push(this.#actionView('seduce', 'Séduire', {
       chance: this.#hero === null ? null : seductionChance(npc, state.attachment, this.#hero.cha),
       cost: '1 action',
       enabled: !dead && this.#settings.ntrEnabled,
       why: dead ? 'Elle est morte.' : this.#settings.ntrEnabled ? '' : 'Vol de PNJ désactivé : recrutement par dette.',
     }));
-    views.push(this.#actionView('hypnotize', 'Hypnotiser', base, {
+    views.push(this.#actionView('hypnotize', 'Hypnotiser', {
       chance: this.#hero === null ? null : hypnosisChance(npc, state.attachment, this.#hero.ment, state.hypnoUntilTick > this.#tick, state.hypnosisSuccesses ?? (this.#everHypnotized.has(npc.id) ? 1 : 0)),
       cost: '1 action',
       enabled: !dead && this.#settings.ntrEnabled,
       why: dead ? 'Elle est morte.' : this.#settings.ntrEnabled ? '' : 'Vol de PNJ désactivé : recrutement par dette.',
     }));
-    views.push(this.#actionView('lust-act', 'Acte LUST', base, {
+    views.push(this.#actionView('lust-act', 'Acte LUST', {
       chance: null,
       cost: 'sous emprise',
       enabled: !dead && this.#settings.ntrEnabled &&
@@ -519,7 +542,7 @@ export class NpcBondChain {
           ? 'Palier trop bas et aucune hypnose active.'
         : '',
     }));
-    views.push(this.#actionView('infiltrate', 'Infiltration', base, {
+    views.push(this.#actionView('infiltrate', 'Infiltration', {
       chance: null,
       cost: 'discrétion',
       enabled: !dead && this.#settings.ntrEnabled && stageFor(state.attachment).allowsInfiltration &&
@@ -531,7 +554,7 @@ export class NpcBondChain {
     }));
     const geassEnabled = !dead && this.#settings.ntrEnabled && this.#settings.envyGazeOwned &&
       state.convoitise >= NTR_TUNING.geass.convoitiseMin && canSteal(npc) && !state.geassed;
-    views.push(this.#actionView('geass', 'Geass', base, {
+    views.push(this.#actionView('geass', 'Geass', {
       chance: null,
       cost: `${NTR_TUNING.geass.coherenceCost} COH + ${NTR_TUNING.geass.manaCost} mana`,
       enabled: geassEnabled,
@@ -541,18 +564,14 @@ export class NpcBondChain {
         : !canSteal(npc) ? 'PNJ non volable hors quête.'
         : state.geassed ? 'Geass déjà posé.' : '',
     }));
-    views.push(this.#actionView('break', 'Break yandere', base, {
+    const breakGate = this.#breakGate(npc, state);
+    views.push(this.#actionView('break', 'Break yandere', {
       chance: null,
       cost: '100 attachement + 100 convoitise',
-      enabled: !dead && this.#settings.ntrEnabled && state.brokenAtDay === null &&
-        state.attachment >= NTR_TUNING.break.attachmentRequired &&
-        state.convoitise >= NTR_TUNING.break.convoitiseRequired,
-      why: dead ? 'Elle est morte.'
-        : state.brokenAtDay !== null ? 'Break déjà joué.'
-        : state.attachment < NTR_TUNING.break.attachmentRequired ? 'Attachement < 100.'
-        : state.convoitise < NTR_TUNING.break.convoitiseRequired ? 'Convoitise < 100.' : '',
+      enabled: breakGate.enabled,
+      why: breakGate.why,
     }));
-    views.push(this.#actionView('satisfy', 'Soumettre', base, {
+    views.push(this.#actionView('satisfy', 'Soumettre', {
       chance: state.brokenAtDay === null ? null : state.betrayalOutcome === 'kill'
         ? NTR_TUNING.satisfy.yandereChance : NTR_TUNING.satisfy.loveChance,
       cost: 'action',
@@ -560,7 +579,7 @@ export class NpcBondChain {
       why: dead ? 'Elle est morte.' : state.brokenAtDay === null ? 'Break requis.' : '',
     }));
     const humiliateFloor = stageFor(state.attachment).attachmentMin;
-    views.push(this.#actionView('humiliate', 'Humilier', base, {
+    views.push(this.#actionView('humiliate', 'Humilier', {
       chance: null,
       cost: '1 action',
       enabled: !dead && this.#settings.ntrEnabled && state.attachment > humiliateFloor,
@@ -574,7 +593,6 @@ export class NpcBondChain {
   #actionView(
     id: string,
     label: string,
-    _base: { npc: NpcEntity; state: NpcBondState; stageId: BondStageId; dead: boolean },
     view: { chance: number | null; cost: string; enabled: boolean; why: string },
   ): NpcActionView {
     return { id, label, enabled: view.enabled, why: view.why, chance: view.chance, cost: view.cost };
