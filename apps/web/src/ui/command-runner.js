@@ -11,20 +11,25 @@ export function createCommandRunner({ showToast, refresh }) {
   return async function runCommand(command, { feedback } = {}) {
     if (pending) return null;
     pending = true;
+    let result;
     try {
-      const result = await command.send();
+      result = await command.send();
       if (feedback) {
         const message = feedback(result);
         if (message) showToast(message);
       }
-      await refresh();
-      return result;
     } catch (error) {
       showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
       try { await refresh(); } catch { /* la vue courante reste disponible pour réessayer. */ }
       return null;
+    }
+    try {
+      await refresh();
+    } catch (error) {
+      showToast(error instanceof Error ? `Action réussie, affichage à actualiser : ${error.message}` : 'Action réussie, affichage à actualiser.', 'warning');
     } finally {
       pending = false;
     }
+    return result;
   };
 }

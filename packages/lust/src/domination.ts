@@ -240,6 +240,18 @@ export class Domination {
     return [...this.#dominatedIds];
   }
 
+  snapshot() {
+    return { raider: this.raider, records: this.#records, dominatedIds: [...this.#dominatedIds] };
+  }
+
+  static restore(snapshot: ReturnType<Domination['snapshot']>): Domination {
+    const session = new Domination();
+    session.raider = snapshot.raider;
+    session.#records = snapshot.records;
+    session.#dominatedIds = new Set(snapshot.dominatedIds);
+    return session;
+  }
+
   static forRaider(raider: Raider): Domination {
     const session = new Domination();
     session.raider = raider;

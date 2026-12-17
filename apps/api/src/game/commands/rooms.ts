@@ -31,6 +31,10 @@ export function applyRoomAction(
   actionId: string,
   payload: Readonly<Record<string, unknown>> = {},
 ): { room?: RoomDto; dungeon: ReturnType<typeof dungeonDto> } {
+  if (state.storyFlags.PROLOGUE_V04 && state.onboardingStage !== 'day-one' &&
+      (state.onboardingStage !== 'learning' || !['place-trap', 'place-monster', 'arm-trap', 'remove-occupant'].includes(actionId))) {
+    throw new Error('Action indisponible pendant le prologue.');
+  }
   if (state.surface.travel !== null || state.city.pendingEvent !== null) {
     throw new Error('Le donjon se gère hors déplacement et hors rencontre.');
   }
@@ -151,7 +155,7 @@ export function applyRoomAction(
     if (definition === undefined) {
       throw new Error('Unknown trap.');
     }
-    if (state.setupComplete) {
+    if (state.setupComplete || state.storyFlags.PROLOGUE_V04) {
       state.services.ledger.apply(
         state.dungeon,
         -TRAP_COSTS[definition.id]!,
@@ -173,6 +177,9 @@ export function applyRoomAction(
       durationTicks: definition.durationTicks,
       lastTriggeredRaiderId: null,
     };
+    if (state.storyFlags.PROLOGUE_V04 && state.onboardingStage === 'learning' && room.occupants.some(item => item.kind === 'trap' && !item.armed)) {
+      state.services.placement.remove(state.dungeon, roomId);
+    }
     state.services.placement.place(state.dungeon, roomId, occupant);
     room.kind = 'trap_room';
   } else if (actionId === 'place-monster') {
@@ -181,7 +188,7 @@ export function applyRoomAction(
     if (definition === undefined) {
       throw new Error('Unknown monster.');
     }
-    if (state.setupComplete) {
+    if (state.setupComplete || state.storyFlags.PROLOGUE_V04) {
       state.services.ledger.apply(
         state.dungeon,
         -MONSTER_COSTS[definition.id]!,
@@ -207,7 +214,13 @@ export function applyRoomAction(
       room.kind = 'monster_den';
     }
   } else if (actionId === 'remove-occupant') {
-    state.services.placement.remove(state.dungeon, roomId);
+    const removed = state.services.placement.remove(state.dungeon, roomId);
+    if (state.storyFlags.PROLOGUE_V04 && state.onboardingStage === 'learning') {
+      for (const occupant of removed) {
+        const refund = occupant.kind === 'trap' && occupant.armed ? TRAP_COSTS[occupant.trapId] : occupant.kind === 'monster' ? MONSTER_COSTS[occupant.monsterId] : undefined;
+        if (refund) state.services.ledger.apply(state.dungeon, refund, 'tutorial-defense-refund');
+      }
+    }
     if (room.kind !== 'slave_room') {
       room.kind = 'standard';
     }
@@ -216,6 +229,7 @@ export function applyRoomAction(
     if (trap?.kind !== 'trap') {
       throw new Error('This room has no trap.');
     }
+    if (state.storyFlags.PROLOGUE_V04 && state.onboardingStage === 'learning' && actionId === 'arm-trap') state.services.ledger.apply(state.dungeon, -TRAP_COSTS[trap.trapId]!, 'tutorial-trap-repair');
     trap.armed = actionId === 'arm-trap';
     state.dungeon.version += 1;
   } else if (actionId === 'train-monster') {

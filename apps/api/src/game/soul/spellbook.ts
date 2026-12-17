@@ -1,7 +1,14 @@
-import { spells } from '../../../../../packages/content/src/spells.js';
+import { spells, type SpellDef } from '../../../../../packages/content/src/spells.js';
 import { soulSpells } from '../../../../../packages/content/src/soulSpells.js';
 import type { GameState } from '../state/types.js';
+export const tutorialSpells: readonly SpellDef[] = [
+  { ...spells.find(item => item.id === 'ember-bolt')!, id: 'tutorial-resonance', title: 'R\u00e9sonance r\u00e9siduelle' },
+  { ...soulSpells.find(item => item.id === 'beasts.draconic-shell')!, id: 'tutorial-veil', title: 'Voile de la Cicatrice', tags: ['support', 'buff'] },
+  { ...spells.find(item => item.id === 'spank')!, id: 'tutorial-absorption', title: 'Absorption r\u00e9siduelle', tags: ['mana-drain'], image: '/images/spells/mending-light.webp', magnitude: 0 },
+];
+
 export function raidSpellbook(state: GameState) {
+  if (state.storyFlags.PROLOGUE_V04 && state.onboardingStage === 'first-raid') return [...tutorialSpells];
   const soul = state.player.soul;
   return [...spells.filter(s => state.preparedSpellIds.has(s.id)),
     ...soulSpells.filter(s => soul.coherence > 0 && (soul.prepared.includes(s.id) || soul.trapPrepared.includes(s.id))).map(s => {

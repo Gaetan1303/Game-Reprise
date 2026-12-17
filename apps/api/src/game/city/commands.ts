@@ -18,6 +18,8 @@ import {
 } from '../../../../../packages/content/src/index.js';
 import type { CityEventDef } from '../../../../../packages/content/src/city/events.js';
 import {
+  activeSeedCount,
+  drawActionEvent,
   plantableSeedCount,
   seedsPlantedOnDay,
   cityChannelRandom,
@@ -31,7 +33,8 @@ import {
   guardOutcome,
   planAdventureChoice,
 } from '../../../../../packages/sim/src/index.js';
-import { clampIndicator } from '../../../../../packages/domain/src/city.js';
+import { clampIndicator, corruptionPhaseOf } from '../../../../../packages/domain/src/city.js';
+import type { CityEventOrigin } from '../../../../../packages/domain/src/city.js';
 import {
   CityError,
   checkCityReceipt,
@@ -130,6 +133,7 @@ function runCityCommand(
       const reward = previous === 2;
       if (reward) discoverFragment(state);
       pushCityLog(city,state.day,'event',faction+' · manifestation reconnue'+(reward?' · offre de fragment.':'.'),state.nextId);
+      maybeSpawnActionEvent(state, city, 'diplomacy');
       return;
     }
     case 'world-travel':
@@ -178,6 +182,8 @@ function cityExploreCommand(state: GameState, city: CityState, district: unknown
     lastEventDay: city.lastEventDay,
     day: state.day,
     discoverableTargetIds: discoverable,
+    phase: corruptionPhaseOf(city.chaosBp, city.mode),
+    activeSeeds: activeSeedCount(city.seeds),
   };
 
   const weights = exploreCategoryWeights({
@@ -219,6 +225,46 @@ function cityExploreCommand(state: GameState, city: CityState, district: unknown
   };
 }
 
+/**
+ * Lets a player action spawn a corruption-aware city event.
+ * The event becomes `pendingEvent` and is resolved with `city-resolve-event`.
+ * Does nothing when an event is already pending or the action passes quietly.
+ */
+export function maybeSpawnActionEvent(
+  state: GameState,
+  city: CityState,
+  origin: Exclude<CityEventOrigin, 'explore'>,
+): void {
+  if (city.pendingEvent !== null) return;
+  const discoverable = new Set(
+    CITY_CHARACTERS.filter((character) => city.dossiers[character.id] === undefined).map(
+      (character) => character.id,
+    ),
+  );
+  const rng = cityChannelRandom(city, 'action-event', state.day);
+  const event = drawActionEvent(
+    origin,
+    {
+      consumedEventIds: new Set(city.consumedEventIds),
+      lastEventDay: city.lastEventDay,
+      day: state.day,
+      discoverableTargetIds: discoverable,
+      phase: corruptionPhaseOf(city.chaosBp, city.mode),
+      activeSeeds: activeSeedCount(city.seeds),
+    },
+    rng,
+  );
+  city.rngCounter += 1;
+  if (event === undefined) return;
+  city.pendingEvent = {
+    id: state.nextId(),
+    definitionId: event.id,
+    day: state.day,
+    minute: city.minuteOfDay,
+    status: 'pending',
+  };
+}
+
 function cityResolveEventCommand(
   state: GameState,
   city: CityState,
@@ -239,8 +285,12 @@ function cityResolveEventCommand(
   }
   const event = cityEventById(pending.definitionId);
   if (event === undefined) {
+    // Définition disparue du catalogue : la rencontre s'efface proprement (le
+    // DTO affiche le repli « Poursuivre »), la ville n'est plus bloquée.
     city.pendingEvent = null;
-    throw new CityError('CITY_NO_ELIGIBLE_CONTENT', 'This event is no longer available.');
+    city.rngCounter += 1;
+    pushCityLog(city, state.day, 'city-event', 'Une rencontre évanouie s\'efface sans effet.', state.nextId);
+    return;
   }
   const choice = event.choices.find((candidate) => candidate.id === payload.choiceId);
   if (choice === undefined) {
@@ -386,6 +436,7 @@ function cityInfiltrateCommand(
   };
   city.rngCounter += 1;
   pushCityLog(city, state.day, 'infiltrate', `Your informants uncover ${target.name}.`, state.nextId);
+  maybeSpawnActionEvent(state, city, 'infiltration');
 }
 
 function cityInfiltrateDossier(
@@ -516,6 +567,7 @@ function cityPlantSeedCommand(state: GameState, city: CityState): void {
     { type: 'log', message: `You plant a chaos seed (${id}). It will wake tomorrow.` },
   ], 'plant-seed');
   city.rngCounter += 1;
+  maybeSpawnActionEvent(state, city, 'corruption');
 }
 
 function cityConquerCommand(state: GameState, city: CityState): void {

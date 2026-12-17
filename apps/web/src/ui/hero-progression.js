@@ -8,6 +8,12 @@ const FAMILIES = [
   ['lust', 'LUST', '◈'],
   ['general', 'Général', '✦'],
 ];
+const SIN_ICONS = {
+  Luxure: '/images/icons/lust_icon.webp', Gourmandise: '/images/icons/grow_icon.webp',
+  Avarice: '/images/icons/treasure_icon.webp', Orgueil: '/images/icons/trophy_icon.webp',
+  Envie: '/images/icons/perception.webp', Colère: '/images/icons/fiery.webp',
+  Paresse: '/images/icons/drowsy_icon.webp',
+};
 
 const FILTERS = [
   ['all', 'Tous les états'],
@@ -79,6 +85,8 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
   selection.query ??= '';
   selection.filter ??= 'all';
   const familyBar = createElement('div', 'progression-families');
+  const sinWheel = createElement('nav', 'sin-tree-roulette');
+  sinWheel.setAttribute('aria-label', 'Arbres des Péchés');
   familyBar.setAttribute('role', 'group');
   familyBar.setAttribute('aria-label', 'Famille');
   const toolbar = createElement('div', 'progression-toolbar');
@@ -101,7 +109,7 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
   const details = createElement('aside', 'progression-detail');
   details.setAttribute('aria-label', 'Détails de la sélection');
   layout.append(catalog, details);
-  section.append(familyBar, toolbar, summary, pathDescription, layout);
+  section.append(familyBar, sinWheel, toolbar, summary, pathDescription, layout);
 
   function renderDetails(entry) {
     details.replaceChildren();
@@ -228,6 +236,20 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
     for (const button of familyBar.children) button.setAttribute('aria-pressed', String(button.dataset.family === selection.family));
     const matching = entries.filter(entry => entry.family === selection.family);
     const groups = [...new Set(matching.map(entry => entry.group))];
+    sinWheel.hidden = !tree || selection.family !== 'lust';
+    sinWheel.replaceChildren();
+    if (!sinWheel.hidden) for (const group of groups) {
+      const option = createElement('button', 'sin-tree-choice');
+      option.type = 'button';
+      option.setAttribute('aria-pressed', String(group === selection.group));
+      option.setAttribute('aria-label', `Arbre ${group}`);
+      const symbol = createElement('img');
+      symbol.src = SIN_ICONS[group] ?? '/images/icons/lust_icon.webp';
+      symbol.alt = '';
+      option.append(symbol, createElement('span', undefined, group));
+      option.addEventListener('click', () => { selection.group = group; refreshFilters(); });
+      sinWheel.append(option);
+    }
     if (!groups.includes(selection.group)) selection.group = tree ? groups[0] ?? '' : '';
     const branches = [...new Set(matching.filter(entry => !selection.group || entry.group === selection.group)
       .map(entry => entry.branch).filter(Boolean))];

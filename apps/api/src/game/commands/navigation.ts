@@ -74,8 +74,8 @@ export function openRaidDiaryCommand(state: Pick<GameState, 'activeView'>) {
   state.activeView = 'raid-diary';
 }
 
-export function mainMenuCommand(state: Pick<GameState, 'activeView' | 'activeTownLocationId' | 'activeAmenityId'>) {
-  state.activeView = 'main-menu';
+export function mainMenuCommand(state: Pick<GameState, 'activeView' | 'activeTownLocationId' | 'activeAmenityId' | 'surface'>) {
+  state.activeView = state.surface.position === 'helliyard' && state.surface.travel === null ? 'main-menu' : 'world-map';
   state.activeTownLocationId = null;
   state.activeAmenityId = null;
 }

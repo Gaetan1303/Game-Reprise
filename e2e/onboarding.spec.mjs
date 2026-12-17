@@ -1,34 +1,104 @@
-import { resolve } from 'node:path';
+﻿import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect, test } from './fixtures.mjs';
 
-test('onboarding : menu principal, réveil, double clic maîtrisé, identité', async ({ page }) => {
+test('Prologue V0.4 : introduction, questions, passage et reconstruction', async ({ page }) => {
+  test.setTimeout(120_000);
   await page.goto(pathToFileURL(resolve('build/apps/web/index.html')).href);
-  await expect(page.getByRole('heading', { name: 'Lancer Royaume Déchu' })).toBeVisible();
   await page.getByRole('link', { name: 'ouvrez le jeu' }).click();
-  await expect(page.getByRole('heading', { name: /Royaume Déchu/i })).toBeVisible();
-
-  const begin = page.getByRole('button', { name: /Commencer l’aventure/ });
-  await expect(begin).toBeVisible();
-  await begin.dblclick().catch(() => {});
-  await expect(begin).toHaveCount(0);
-
-  await expect(page.getByRole('heading', { name: /réveil des cendres/i })).toBeVisible();
-  const awaken = page.getByRole('button', { name: /Reconstruire votre identité/ });
-  await expect(awaken).toBeVisible({ timeout: 10_000 });
-  await awaken.dblclick().catch(() => {});
-
-  await expect(page.getByRole('heading', { name: /Reconstruire son identité/i })).toBeVisible({ timeout: 10_000 });
-  await expect(page.getByLabel('Nom')).toBeVisible();
-  await expect(page.locator('#hero-portrait')).toHaveCount(0);
-  await expect(page.locator('.portrait-grid')).toHaveCount(0);
-  await page.getByRole('button', { name: /Suivant/ }).click();
-  const classes = page.getByRole('navigation', { name: 'Classes de personnage' });
-  await expect(classes.getByRole('button')).toHaveCount(8);
-  await classes.getByRole('button', { name: /Marionnettiste/ }).click();
-  const artwork = page.getByRole('img', { name: 'Marionnettiste' });
-  await expect(artwork).toHaveAttribute('src', '/images/descendant/heritage/mind.webp');
-  await expect.poll(() => artwork.evaluate(image => image.naturalWidth)).toBeGreaterThan(0);
+  await page.getByRole('button', { name: /Commencer l/ }).click();
+  const overlay = page.locator('.narrative-overlay');
+  await expect(overlay).toHaveAttribute('data-step-id', 'I01');
+  const advance = async (id) => {
+    await expect(overlay).toHaveAttribute('data-step-id', id);
+    await overlay.getByRole('button', { name: 'Continuer', exact: true }).click();
+  };
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
+  await page.getByRole('button', { name: 'Sauvegarder dans ce navigateur' }).click();
+  await expect(page.locator('#settings-dialog .save-load-status')).toContainText('Partie sauvegard');
+  await page.getByRole('button', { name: 'Fermer les paramètres' }).click();
+  await advance('I01');
+  await expect(overlay).toHaveAttribute('data-step-id', 'I02');
+  await page.getByRole('button', { name: 'Paramètres', exact: true }).click();
+  await page.getByRole('button', { name: 'Charger depuis ce navigateur' }).click();
+  await expect(page.locator('#settings-dialog .save-load-status')).toContainText('Partie charg');
+  await page.getByRole('button', { name: 'Fermer les paramètres' }).click();
+  for (let i=1;i<=27;i++) await advance(`I${String(i).padStart(2,'0')}`);
+  for (let i=1;i<=4;i++) await advance(`A0${i}`);
+  await overlay.getByRole('button', { name: /Qui es-tu/ }).click();
+  await advance('A05');
+  await overlay.getByRole('button', { name: /Que dois-je faire/ }).click();
+  await advance('A10');
+  await overlay.getByRole('button', { name: /Je saurai me/ }).click();
+  await advance('A12'); await advance('F01');
+  await overlay.getByRole('button', { name: /repartir de/ }).click();
+  await advance('F04');
+  await advance('F05');
+  await expect(page.locator('#hero-hair')).toHaveCount(0);
+  await page.locator('#hero-name').fill('Aiden');
+  await expect(page.getByRole('navigation', { name: 'Classes de personnage' }).getByRole('button')).toHaveCount(8);
+  await page.getByRole('button', { name: /Marionnettiste/ }).click();
   await page.getByRole('button', { name: 'Choisir cette origine' }).click();
-  await expect(page.getByRole('heading', { name: 'Le Premier Éveil' })).toBeVisible();
+  await advance('F07'); await advance('F08');
+  await page.getByRole('button', { name: /Choisir la difficult/ }).click();
+  await page.getByRole('button', { name: /Normale/ }).click();
+  await advance('F11');
+  await overlay.getByRole('button', { name: 'Confirmer ma reconstruction' }).click();
+  await advance('F12'); await advance('F13');
+  await expect(overlay).toHaveCount(0);
+  await expect(page.getByRole('navigation').filter({ hasText: 'Aiden' }).first()).toBeVisible();
+});
+
+test('Prologue V0.4 : apprentissage, raid et reconstruction', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto(pathToFileURL(resolve('build/apps/web/index.html')).href);
+  await page.getByRole('link', { name: 'ouvrez le jeu' }).click();
+  await page.getByRole('button', { name: /Commencer l/ }).click();
+  const overlay = page.locator('.narrative-overlay');
+  const advance = async (id) => {
+    await expect(overlay).toHaveAttribute('data-step-id', id);
+    await overlay.getByRole('button', { name: 'Continuer', exact: true }).click();
+  };
+  for (let i=1;i<=27;i++) await advance(`I${String(i).padStart(2,'0')}`);
+  for (let i=1;i<=4;i++) await advance(`A0${i}`);
+  await overlay.getByRole('button', { name: /Qui es-tu/ }).click();
+  await advance('A05');
+  await overlay.getByRole('button', { name: /Que dois-je faire/ }).click();
+  await advance('A10');
+  await overlay.getByRole('button', { name: /Guide-moi/ }).click();
+  await advance('A11'); await advance('T01'); await advance('T02'); await advance('T03');
+  await page.getByRole('button', { name: /Réparer.*Snare/i }).click();
+  await advance('T04'); await advance('T05');
+  await page.getByRole('button', { name: /Invoquer.*Goblin/i }).click();
+  await advance('T06'); await advance('T07'); await advance('T08'); await advance('T09');
+  await page.getByRole('button', { name: /Terminer la journ/ }).click();
+  await expect(overlay).toHaveAttribute('data-step-id', 'R01');
+  for (let i=0;i<150;i++) {
+    const state = await (await page.request.get('http://127.0.0.1:3001/dungeons/demo')).json();
+    await expect(page.locator('#screen')).toHaveAttribute('data-version', String(state.version));
+    if (state.narrative) { await advance(state.narrative.stepId); continue; }
+    if (state.onboardingStage === 'report') break;
+    const button = page.locator('button[data-action-id="resolve-capture"]:enabled, button[data-action-id="continue-raid"]:enabled, button[data-action-id="advance-raid"]:enabled, button[data-action-id="end-battle-turn"]:enabled').first();
+    await button.click();
+    await expect.poll(async () => (await (await page.request.get('http://127.0.0.1:3001/dungeons/demo')).json()).version).not.toBe(state.version);
+    await expect(page.locator('#screen')).not.toHaveAttribute('data-version', String(state.version));
+  }
+  await page.locator('button[data-action-id="return-to-dungeon"]:enabled').click();
+  await advance('F01');
+  await overlay.getByRole('button', { name: /repartir de/ }).click();
+  await advance('F04');
+  await advance('F05');
+  await expect(page.locator('#hero-hair')).toHaveCount(0);
+  await page.locator('#hero-name').fill('Aiden');
+  await expect(page.getByRole('navigation', { name: 'Classes de personnage' }).getByRole('button')).toHaveCount(8);
+  await page.getByRole('button', { name: /Marionnettiste/ }).click();
+  await page.getByRole('button', { name: 'Choisir cette origine' }).click();
+  await advance('F07'); await advance('F08');
+  await page.getByRole('button', { name: /Choisir la difficult/ }).click();
+  await page.getByRole('button', { name: /Normale/ }).click();
+  await advance('F11');
+  await overlay.getByRole('button', { name: 'Confirmer ma reconstruction' }).click();
+  await advance('F12'); await advance('F13');
+  await expect(overlay).toHaveCount(0);
+  await expect(page.getByRole('navigation').filter({ hasText: 'Aiden' }).first()).toBeVisible();
 });

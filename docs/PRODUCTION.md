@@ -15,9 +15,13 @@ pnpm build
 
 Le dossier `build/` contient le lanceur, l’API compilée, l’interface et ses ressources. L’assemblage privilégie les WebP des portraits, icônes et sorts. Il inclut leurs nouveaux fichiers avant même le suivi Git. Les portraits téléversés restent hors distribution. En CI, une ressource suivie absente fait échouer l’assemblage.
 
+Les ressources personnelles (`PNJ/`, `slaves/`, ignorées par Git) ne sont jamais copiées dans la distribution : l’interface utilise les portraits de classe de remplacement. L’assemblage produit `build/manifest.json`, le manifeste SHA-256 de chaque fichier embarqué, et échoue si un fichier interdit (ressources personnelles, portraits téléversés, secrets, sauvegardes locales) s’y est glissé. Les dépendances de production (`sharp`) sont installées dans le dossier : la distribution est exécutable telle quelle.
+
 ## Lancer depuis un artefact
 
 Extrayez tout l’artefact `game-reprise` dans un dossier. Sous Windows, double-cliquez sur `Jouer.cmd`. Pour un lancement manuel, exécutez ces commandes à la racine extraite ou depuis `build/`.
+
+Si un dossier `runtime/` contenant `node.exe` (Windows x64) est présent à côté de `Jouer.cmd`, le lanceur l’utilise en priorité : aucun Node.js ni pnpm à installer. Sinon, il revient sur le Node.js du système.
 
 ```sh
 pnpm install --prod --frozen-lockfile

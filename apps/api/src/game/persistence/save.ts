@@ -1,10 +1,13 @@
+import { SeededRandom, World, RaidSim } from '../../../../../packages/sim/src/index.js';
+import { Domination } from '../../../../../packages/lust/src/domination.js';
+import { scenes } from '../../../../../packages/content/src/index.js';
 import { restoreWorld } from '../world/save.js';
 import type { GameState } from '../state/types.js';
 import { BUILDING_DEFINITIONS, MAX_BUILDING_LEVEL, buildingFor, itemFor } from '../../../../../packages/content/src/index.js';
 import { readSnapshot, type SaveSnapshot } from './snapshot.js';
 import { isRecord, isInteger } from '../state/validation.js';
 import { encodeSaveValue } from './codec.js';
-import { MAX_RESEARCH_LEVEL, MANA_PHIAL_ID } from '../state/definitions.js';
+import { TUTORIAL_START_GOLD, MAX_RESEARCH_LEVEL, MANA_PHIAL_ID } from '../state/definitions.js';
 import { createGameState } from '../state/factory.js';
 import { migrateCharacterRegistry, normalizePlayer } from './migrations.js';
 import { normalizeItemStock } from './saveValidator.js';
@@ -20,13 +23,13 @@ import {
 } from '../encyclopedia/knowledge.js';
 
 export function exportSave(state: GameState): string {
-  if (state.activeRaid !== null) {
+  if (state.activeRaid !== null && !state.storyFlags.PROLOGUE_V04) {
     throw new Error('Save and load are only available between raids.');
   }
   syncEncyclopediaKnowledge(state);
   const snapshot: SaveSnapshot = {
     format: 'game-reprise-save',
-    version: 2,
+    version: state.storyFlags.PROLOGUE_V04 ? 3 : 2,
     dungeon: state.dungeon,
     player: state.player,
     day: state.day,
@@ -48,6 +51,8 @@ export function exportSave(state: GameState): string {
     layoutEditing: state.layoutEditing,
     setupComplete: state.setupComplete,
     onboardingStage: state.onboardingStage,
+    reconstructionDraft: state.reconstructionDraft,
+    reconstructionDifficulty: state.reconstructionDifficulty,
     storyFlags: state.storyFlags,
     storyClues: state.storyClues,
     narrativeStepId: state.narrativeStepId,
@@ -64,11 +69,16 @@ export function exportSave(state: GameState): string {
     idSequence: state.idSequence(),
     clockTick: state.clockTick(),
   };
+  if (state.activeRaid) {
+    const { world, rng, domination, sim: _sim, ...raid } = state.activeRaid;
+    void _sim;
+    snapshot.activeRaid = { ...raid, world: world.snapshot(), rng: rng.snapshot(), domination: domination?.snapshot() ?? null };
+  }
   return JSON.stringify(snapshot, encodeSaveValue);
 }
 
 export function restoreSave(currentState: GameState, serialized: unknown): GameState {
-  if (currentState.activeRaid !== null) {
+  if (currentState.activeRaid !== null && !currentState.storyFlags.PROLOGUE_V04) {
     throw new Error('Finish the active raid before loading a save.');
   }
   const snapshot = readSnapshot(serialized);
@@ -140,6 +150,8 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.layoutEditing = snapshot.layoutEditing;
   state.setupComplete = snapshot.setupComplete;
   state.onboardingStage = (snapshot.onboardingStage as string | undefined) === 'last-faithful' ? 'first-night' : snapshot.onboardingStage ?? (snapshot.setupComplete ? 'day-one' : 'awakening');
+  if (snapshot.reconstructionDraft) state.reconstructionDraft = normalizePlayer(snapshot.reconstructionDraft);
+  state.reconstructionDifficulty = snapshot.reconstructionDifficulty;
   state.storyFlags =
     snapshot.storyFlags !== undefined && isRecord(snapshot.storyFlags)
       ? Object.fromEntries(
@@ -176,10 +188,21 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   // déjà acquis par la partie est recalculé sans toucher au reste de l'état.
   state.encyclopedia = normalizeEncyclopediaKnowledge(snapshot.encyclopedia);
   syncEncyclopediaKnowledge(state);
-  state.activeView = snapshot.version === 1 ? 'hero' : 'main-menu';
+  state.activeView = snapshot.version === 1 ? 'hero' : !state.setupComplete && state.onboardingStage !== 'destiny' ? 'starter-setup' : 'main-menu';
   state.activeTownLocationId = null;
   state.activeAmenityId = null;
   restoreWorld(state, snapshot.world);
+  if (snapshot.activeRaid) {
+    const { world: worldSnapshot, rng: rngSnapshot, domination, ...raid } = snapshot.activeRaid;
+    const world = World.restore({ next: state.nextId }, worldSnapshot);
+    const rng = SeededRandom.restore(rngSnapshot);
+    state.activeRaid = { ...raid, world, rng, sim: new RaidSim(world, state.services.policies, rng, scenes), domination: domination ? Domination.restore(domination) : null };
+    state.activeView = raid.complete ? 'raid-result' : raid.pendingCapture ? 'capture-resolution' : 'raid';
+  }
   state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
+  if (state.storyFlags.PROLOGUE_V04 && !state.storyFlags.V04_EXTENDED_DEFENSES && ['main-menu', 'intro', 'awakening', 'learning'].includes(state.onboardingStage)) {
+    state.services.ledger.apply(state.dungeon, TUTORIAL_START_GOLD - 1_000n, 'tutorial-expanded-defense-budget');
+    state.storyFlags.V04_EXTENDED_DEFENSES = true;
+  }
   return state;
 }

@@ -51,8 +51,10 @@ export function starterDefenses(state: GameState): { trap: boolean; monster: boo
 }
 
 export function hasStarterDefenses(state: GameState): boolean {
-  const defenses = starterDefenses(state);
-  return defenses.trap && defenses.monster;
+  return state.floorRoomIds.some(trapRoom =>
+    getRoom(state, trapRoom).occupants.some(item => item.kind === 'trap' && item.armed) &&
+    state.floorRoomIds.some(monsterRoom => monsterRoom !== trapRoom &&
+      getRoom(state, monsterRoom).occupants.some(item => item.kind === 'monster' && item.hp > 0)));
 }
 
 export function actionIdFrom(value: string): RoomActionId {

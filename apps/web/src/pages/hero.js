@@ -216,11 +216,10 @@ export function createHeroView({ createDungeonAction, post, request, showToast, 
     portraitSection.append(portraitGrid);
     const sheet = createElement('div', 'character-sheet hero-sheet');
     const identity = createElement('aside', 'sheet-identity');
-    const appearance = createElement('div','soul-portrait');
-    appearance.dataset.condition = hero.soul.fragmentation ? 'fragmented' : hero.soul.mutations.length ? 'altered' : 'stable';
-    appearance.append(portraitPreview);
+    portraitPreview.classList.add('hero-dashboard-portrait');
+    portraitPreview.hidden = !portraitUrl;
     identity.append(createElement('p', 'eyebrow', hero.classTitle),
-      createElement('h3', 'raider-name', hero.name), appearance, renderPlayerResources(dungeon),
+      createElement('h3', 'raider-name', hero.name), portraitPreview, renderPlayerResources(dungeon),
       createElement('p', undefined, `Cohérence ${hero.soul.coherence}/100 · Charge ${hero.soul.load}/${hero.soul.capacity}`));
     const tools = createElement('div', 'progression-toolbar');
     const browse = createElement('button', 'action-button', 'Catalogue des Skills');

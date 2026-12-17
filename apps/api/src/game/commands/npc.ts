@@ -10,6 +10,7 @@ import type { NpcServiceId } from '../../../../../packages/content/src/index.js'
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
 import { ensureCityState, consumeDayMinutes, pushCityLog } from '../city/state.js';
 import { fullPardon } from '../sins/engine.js';
+import { npcActScenes } from '../npc/assets.js';
 import { NPC_INFORMATION_COST } from '../state/definitions.js';
 
 type NpcPayload = Readonly<Record<string, unknown>>;
@@ -187,7 +188,14 @@ function npcHypnotizeCommandUnsafe(state: GameState, payload: NpcPayload) {
   sinSpendCoherence(state, HYPNOTIZE_COHERENCE_COST);
   commitNpcChain(state, chain);
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), line: result.line, success: result.success };
+  return {
+    dungeon: dungeonDto(state),
+    line: result.line,
+    success: result.success,
+    ...(result.success
+      ? { actionScene: { image: '/images/spells/geass.webp', label: 'Geass — emprise mentale', animation: 'geass' as const } }
+      : {}),
+  };
 }
 
 function npcLustActCommandUnsafe(state: GameState, payload: NpcPayload) {
@@ -197,7 +205,13 @@ function npcLustActCommandUnsafe(state: GameState, payload: NpcPayload) {
   const result = chain.lustAct(npcId, { act, tick: state.clockTick(), roll: npcRoll(state) });
   commitNpcChain(state, chain);
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), line: result.line, convoitise: result.convoitise };
+  const scene = npcActScenes(npcId).find((entry) => entry.act === act);
+  return {
+    dungeon: dungeonDto(state),
+    line: result.line,
+    convoitise: result.convoitise,
+    ...(scene ? { actionScene: { image: scene.url, label: `LUST · ${act}`, animation: 'lust' as const } } : {}),
+  };
 }
 
 function npcInfiltrateCommandUnsafe(state: GameState, payload: NpcPayload) {
@@ -414,6 +428,33 @@ export function npcInfiltrateCommand(state: GameState, payload: NpcPayload) {
 
 export function npcGeassCommand(state: GameState, payload: NpcPayload) {
   return withNpcTransaction(state, () => npcGeassCommandUnsafe(state, payload));
+}
+
+function npcCorruptCommandUnsafe(state: GameState, payload: NpcPayload) {
+  const npcId = requireNpcId(payload);
+  const chain = buildNpcChain(state);
+  const npc = chain.entity(npcId);
+  const result = chain.corrupt(npcId, { roll: npcRoll(state) });
+  commitNpcChain(state, chain);
+  if (result.success) {
+    const city = ensureCityState(state);
+    pushCityLog(city, state.day, 'npc-corruption', `« ${npc.name} » (clergé) bascule dans la corruption : la messe noire commence.`, state.nextId);
+    const character = state.dungeon.characters.get(`npc-${npcId}`);
+    if (character !== undefined) {
+      character.history.push({
+        id: `corruption-npc-${npcId}`,
+        day: state.day,
+        type: 'betrayal',
+        description: 'Corrupted after her psyche broke; she will hold the black mass.',
+      });
+    }
+  }
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state), line: result.line, corrupted: result.corrupted };
+}
+
+export function npcCorruptCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcCorruptCommandUnsafe(state, payload));
 }
 
 export function npcPurifyCommand(state: GameState, payload: NpcPayload) {

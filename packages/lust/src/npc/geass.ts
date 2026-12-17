@@ -1,4 +1,5 @@
 import {
+  applyPsycheHit,
   canSteal,
   emitNpcEvent,
   NTR_TUNING,
@@ -69,6 +70,8 @@ export function geass(
   state.allegiance = 'geass';
   state.stolenAtDay = ctx.day;
   emitNpcEvent(ctx, 'NPC_GEASSED', npc.id, state.holderId, 1);
+  // L'emprise magique est la plus destructrice pour la psyché.
+  applyPsycheHit(ctx, npc, state, NTR_TUNING.psyche.geassHit);
   return {
     geassed: true,
     stolenAtDay: state.stolenAtDay,

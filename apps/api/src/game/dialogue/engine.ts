@@ -2,11 +2,12 @@ import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
 import { socialActionById } from '../../../../../packages/content/src/dialogue/actions.js';
 import { npcAccessReason } from '../world/navigation.js';
 import { consumeCityMinutes } from '../city/state.js';
-import { npcHypnotizeCommand, npcRoll, npcSeduceCommand, npcServiceCommand } from '../commands/npc.js';
+import { npcHypnotizeCommand, npcLustActCommand, npcRoll, npcSeduceCommand, npcServiceCommand } from '../commands/npc.js';
 import { applyRelationDelta, recordGift, recordInteraction } from '../relations/engine.js';
 import { detectSuspicionTierCrossing } from '../relations/suspicion.js';
 import { resolveIncident } from '../relations/incidents.js';
 import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
+import { pickNpcLine, pickServiceLine } from './voices.js';
 
 import type { GameState } from '../state/types.js';
 import {
@@ -32,6 +33,7 @@ import {
 export interface DialogueActionOutcome {
   line: string;
   incidentTriggered: boolean;
+  actionScene?: { image: string; label: string; animation: 'geass' | 'lust' };
 }
 
 function requireActiveSession(state: GameState, dialogueId: unknown, revision: unknown): DialogueSession {
@@ -50,6 +52,11 @@ function requireActiveSession(state: GameState, dialogueId: unknown, revision: u
 
 function npcNameOf(npcId: string): string {
   return npcDefinitionById(npcId)?.name ?? npcId;
+}
+
+/** Variation stable des répliques, sans consommer un tirage de gameplay. */
+function voiceRoll(state: GameState, session: DialogueSession): number {
+  return ((state.day * 137 + state.clockTick() * 37 + session.revision * 71 + session.history.length * 19) % 997) / 997;
 }
 
 function gainPublicSuspicion(state: GameState, session: DialogueSession, publicSuspicion: number): void {
@@ -106,7 +113,7 @@ export function executeDialogueAction(
   let line = '';
 
   if (action.id === 'end') {
-    appendLine(state, session, 'narration', `Vous mettez fin à la conversation avec « ${npcName} ».`);
+    appendLine(state, session, npcName, pickNpcLine(session.targetNpcId, 'farewell', true, voiceRoll(state, session)));
     closeDialogue(session);
     touchDialogue(state, session);
     return { line: 'Conversation terminée.', incidentTriggered: false };
@@ -124,12 +131,10 @@ export function executeDialogueAction(
     const odds = socialOdds({ actionId: action.id, relation, context: contextOf(session), attemptsToday: attemptsOf(session, action.id) - 1 });
     const success = npcRoll(state) < odds.chance;
     applyImpact(state, session, action.id, success);
-    line = success
-      ? `« ${npcName} » accepte vos excuses, l’atmosphère se détend.`
-      : `« ${npcName} » reste sur ses gardes malgré vos excuses.`;
+    line = pickNpcLine(session.targetNpcId, 'apologize', success, voiceRoll(state, session));
     recordInteraction(state, relation, 'conversation', `Excuses : ${success ? 'acceptées' : 'refusées'}.`, () => state.nextId());
     appendLine(state, session, npcName, line);
-    gainPublicSuspicion(state, session, action.publicSuspicion);
+    if (!success) gainPublicSuspicion(state, session, action.publicSuspicion);
     touchDialogue(state, session);
     return { line, incidentTriggered: session.pendingIncident !== null };
   }
@@ -142,16 +147,10 @@ export function executeDialogueAction(
     const odds = socialOdds({ actionId: action.id, relation, context: contextOf(session), attemptsToday: attemptsOf(session, action.id) - 1 });
     const success = npcRoll(state) < odds.chance;
     applyImpact(state, session, action.id, success);
-    line = action.id === 'greet'
-      ? success
-        ? `« ${npcName} » vous reconnaît et vous salue.`
-        : `« ${npcName} » vous adresse un signe de tête distrait.`
-      : success
-        ? `« ${npcName} » engage volontiers la conversation.`
-        : `« ${npcName} » répond par monosyllabes, l’occupation presse.`;
+    line = pickNpcLine(session.targetNpcId, action.id, success, voiceRoll(state, session));
     recordInteraction(state, relation, 'conversation', `${action.label} : ${success ? 'réussi' : 'bancal'}.`, () => state.nextId());
     appendLine(state, session, npcName, line);
-    gainPublicSuspicion(state, session, action.publicSuspicion);
+    if (!success) gainPublicSuspicion(state, session, action.publicSuspicion);
     touchDialogue(state, session);
     return { line, incidentTriggered: session.pendingIncident !== null };
   }
@@ -159,6 +158,7 @@ export function executeDialogueAction(
   // Actions déléguées aux commandes métier existantes.
   const npcPayload = { npcId: session.targetNpcId } as Record<string, unknown>;
   let success = true;
+  let actionScene: DialogueActionOutcome['actionScene'];
   if (action.delegate === 'npc-seduce') {
     const result = npcSeduceCommand(state, npcPayload);
     success = result.success === true;
@@ -179,21 +179,48 @@ export function executeDialogueAction(
     }
   } else if (action.delegate === 'npc-hypnotize') {
     const result = npcHypnotizeCommand(state, npcPayload);
-    success = true;
+    success = result.success === true;
     line = result.line ?? '';
+    if (success && session.contextType === 'PUBLIC') {
+      session.contextType = 'PRIVATE';
+      appendLine(state, session, 'narration', 'Sous votre emprise, vous vous éloignez ensemble des regards : la conversation devient privée.');
+    }
     recordInteraction(state, relation, 'power', `Hypnose tentée : ${result.line ?? ''}`, () => state.nextId());
+  } else if (action.delegate === 'npc-lust-act') {
+    consumeCityMinutes(state.city, action.minutes, 0);
+    countAttempt(session, action.id);
+    const result = npcLustActCommand(state, { ...npcPayload, act: action.act });
+    line = result.line ?? '';
+    actionScene = result.actionScene;
+    recordInteraction(state, relation, 'power', `Acte LUST : ${action.act ?? 'inconnu'}.`, () => state.nextId());
   } else if (action.delegate === 'npc-service-quest' || action.delegate === 'npc-service-rumor' || action.delegate === 'npc-service-info') {
     const service = action.delegate === 'npc-service-quest' ? 'quest'
       : action.delegate === 'npc-service-rumor' ? 'rumor' : 'sell-information';
     const result = npcServiceCommand(state, { ...npcPayload, service });
-    line = result.line ?? '';
+    line = pickServiceLine(session.targetNpcId, service, voiceRoll(state, session)) ?? result.line ?? '';
+  }
+
+  if (action.delegate === 'npc-seduce') {
+    line = pickNpcLine(session.targetNpcId, 'seduce', success, voiceRoll(state, session)) || line;
+  } else if (action.delegate === 'npc-seduce-gift') {
+    line = pickNpcLine(session.targetNpcId, 'gift', success, voiceRoll(state, session)) || line;
+  } else if (action.delegate === 'npc-seduce-tete') {
+    line = pickNpcLine(session.targetNpcId, 'privateMeeting', success, voiceRoll(state, session)) || line;
+  } else if (action.delegate === 'npc-hypnotize') {
+    line = pickNpcLine(session.targetNpcId, 'hypnotize', success, voiceRoll(state, session)) || line;
   }
 
   applyImpact(state, session, action.id, success);
   appendLine(state, session, npcName, line);
-  gainPublicSuspicion(state, session, action.publicSuspicion);
+  if (!success) gainPublicSuspicion(state, session, action.publicSuspicion);
   touchDialogue(state, session);
-  return { line, incidentTriggered: session.pendingIncident !== null };
+  return {
+    line,
+    incidentTriggered: session.pendingIncident !== null,
+    ...(action.delegate === 'npc-hypnotize' && success
+      ? { actionScene: { image: '/images/spells/geass.webp', label: 'Geass — emprise mentale', animation: 'geass' as const } }
+      : actionScene ? { actionScene } : {}),
+  };
 }
 
 export function openDialogueSession(state: GameState, targetNpcId: unknown): DialogueSession {
@@ -206,6 +233,8 @@ export function openDialogueSession(state: GameState, targetNpcId: unknown): Dia
   const locationId = location ?? 'helliyard';
   const reason = npcAccessReason(state, targetNpcId, 0);
   if (reason) throw new Error(reason);
-  const opening = `Vous approchez « ${def.name} » — ${def.role}.`;
-  return openDialogue(state, targetNpcId, locationId, opening);
+  const opening = pickNpcLine(targetNpcId, 'opening', true, ((state.day * 137 + state.clockTick() * 37) % 997) / 997);
+  const session = openDialogue(state, targetNpcId, locationId, opening);
+  session.history[0]!.speaker = def.name;
+  return session;
 }

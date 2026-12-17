@@ -20,6 +20,13 @@ export type Command =
   | { type: 'CLEAR_BLOCKED' }
   | { type: 'EMIT_EVENT'; eventType: string; payload: unknown };
 
+export interface WorldSnapshot {
+  tick: number;
+  sequence: number;
+  blocked: Blocked | null;
+  events: DomainEvent[];
+}
+
 export class World {
   private currentTick = 0;
   private sequence = 0;
@@ -27,6 +34,20 @@ export class World {
   private readonly eventLog: DomainEvent[] = [];
 
   constructor(private readonly ids: IdGenerator) {}
+
+  snapshot(): WorldSnapshot {
+    return { tick: this.currentTick, sequence: this.sequence, blocked: this.currentBlock, events: this.eventLog.slice() };
+  }
+
+  static restore(ids: IdGenerator, snapshot: WorldSnapshot): World {
+    if (!Number.isSafeInteger(snapshot.tick) || snapshot.tick < 0 || !Number.isSafeInteger(snapshot.sequence) || snapshot.sequence < 0 || !Array.isArray(snapshot.events)) throw new TypeError('Invalid world state.');
+    const world = new World(ids);
+    world.currentTick = snapshot.tick;
+    world.sequence = snapshot.sequence;
+    world.currentBlock = snapshot.blocked;
+    world.eventLog.push(...snapshot.events);
+    return world;
+  }
 
   get tick(): number {
     return this.currentTick;

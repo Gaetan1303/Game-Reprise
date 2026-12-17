@@ -1,0 +1,79 @@
+name: Release (brouillon)
+
+# Prépare une release EN BROUILLON : archive Windows x64 portable avec runtime
+# Node embarqué, SHA-256, téléversée comme artifact et attachée à une release
+# GitHub en brouillon. Aucune publication réelle : la validation humaine reste
+# requise avant de publier.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (ex. 0.4.0)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  package-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Embarquer le runtime Node.js Windows x64
+        run: |
+          NODE_VERSION=$(curl -fsS https://nodejs.org/dist/index.json | node -e "let d='';process.stdin.on('data',c=>d+=c).on('end',()=>{const v=JSON.parse(d).find(r=>r.version.startsWith('v24.'));console.log(v.version)})")
+          echo "Runtime embarqué : Node ${NODE_VERSION} win-x64"
+          curl -fsSLo node-win.zip "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-win-x64.zip"
+          unzip -q node-win.zip -d node-win
+          mkdir -p build/runtime
+          mv node-win/node-*-win-x64/node.exe build/runtime/node.exe
+          rm -rf node-win node-win.zip
+      - name: Smoke test de la distribution
+        run: node scripts/smoke-http.mjs build
+      - name: Empaqueter l'archive
+        run: |
+          cd build
+          zip -qr ../royaume-dechu-${{ inputs.version }}-win-x64.zip .
+          cd ..
+          sha256sum royaume-dechu-${{ inputs.version }}-win-x64.zip > royaume-dechu-${{ inputs.version }}-win-x64.zip.sha256
+      - name: Valider l'archive extraite
+        run: |
+          mkdir -p /tmp/extract
+          unzip -q royaume-dechu-${{ inputs.version }}-win-x64.zip -d /tmp/extract
+          node scripts/verify-artifact.mjs /tmp/extract
+      - name: Notes de version (brouillon)
+        run: |
+          cat > /tmp/notes.md <<'__NOTES__'
+          ## Royaume Déchu — distribution Windows x64 portable
+
+          - Extrayez l'archive dans un dossier, double-cliquez sur `Jouer.cmd`.
+          - Runtime Node.js embarqué : aucun Node.js ni pnpm à installer.
+          - `royaume-dechu-*.zip.sha256` : empreinte SHA-256 de l'archive.
+          - `manifest.json` (dans l'archive) : empreinte de chaque fichier embarqué.
+          - Sauvegardes : les sauvegardes du navigateur sont liées à l'adresse
+            `http://127.0.0.1:3001/` ; celles de l'ancienne adresse :8000 restent
+            accessibles via un lancement à deux terminaux (voir README).
+
+          **Release en brouillon : à valider sur une machine Windows réelle avant publication.**
+          __NOTES__
+          gh release create "v${{ inputs.version }}" --draft --title "Royaume Déchu ${{ inputs.version }}" --notes-file /tmp/notes.md \
+            "royaume-dechu-${{ inputs.version }}-win-x64.zip" \
+            "royaume-dechu-${{ inputs.version }}-win-x64.zip.sha256"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: royaume-dechu-${{ inputs.version }}-win-x64
+          path: |
+            royaume-dechu-${{ inputs.version }}-win-x64.zip
+            royaume-dechu-${{ inputs.version }}-win-x64.zip.sha256
+          if-no-files-found: error

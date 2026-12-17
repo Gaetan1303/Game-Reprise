@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.mjs';
+import { expect, test, startCampaign } from './fixtures.mjs';
 
 const api = 'http://127.0.0.1:3001';
 const dungeon = `${api}/dungeons/demo`;
@@ -14,10 +14,7 @@ test('dialogue Visual Novel : Parler ouvre la session, Saluer fait évoluer la c
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
 
-  await post('/rooms/floor-1/actions/place-trap', { occupantId: 'snare' });
-  await post('/rooms/floor-2/actions/place-monster', { occupantId: 'goblin-guard' });
-  await action('start-game', { signatureId: 'blood.vital-trace' });
-  await action('skip-tutorial');
+  await startCampaign(action);
 
   // La Villageoise est rencontrée en ville : la sauvegarde est patchée côté API
   // (le serveur reste autoritaire, la validation de sauvegarde s'applique).
@@ -47,6 +44,11 @@ test('dialogue Visual Novel : Parler ouvre la session, Saluer fait évoluer la c
   await expect(overlay).toBeVisible();
   await expect(overlay.locator('.dialogue-place')).toContainText('city-streets');
   await expect(overlay.locator('.dialogue-text')).not.toBeEmpty();
+  const textBox = await overlay.locator('.dialogue-main').boundingBox();
+  const npcBox = await overlay.locator('.dialogue-side-npc .portrait').boundingBox();
+  const heroBox = await overlay.locator('.dialogue-side-hero .portrait').boundingBox();
+  expect(textBox.x + textBox.width).toBeLessThanOrEqual(npcBox.x + 1);
+  expect(npcBox.width).toBeGreaterThan(heroBox.width);
 
   const textBefore = await overlay.locator('.dialogue-text').textContent();
   await overlay.getByRole('button', { name: /Saluer/ }).click();

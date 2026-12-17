@@ -22,7 +22,8 @@ jobs:
       - run: pnpm run lint
       - run: pnpm test
       - run: pnpm build
-      - run: pnpm --dir build install --prod --frozen-lockfile
+      - name: Smoke test HTTP de la distribution
+        run: node scripts/smoke-http.mjs build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - name: Conserver les diagnostics Playwright
@@ -41,8 +42,7 @@ jobs:
             build/images
             build/gifs
             build/data
-            build/PNJ
-            build/slaves
+            build/manifest.json
             build/Jouer.cmd
             build/README.md
             build/package.json
@@ -52,3 +52,16 @@ jobs:
             !build/**/data/portraits/**
           compression-level: 0
           if-no-files-found: error
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm test

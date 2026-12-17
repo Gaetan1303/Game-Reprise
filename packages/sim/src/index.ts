@@ -15,3 +15,4 @@ export * from './city/exploration.js';
 export * from './city/chaos.js';
 export * from './city/governance.js';
 export * from './city/adventure.js';
+export * from './city/corruption.js';

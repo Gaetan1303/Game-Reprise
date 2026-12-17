@@ -1,6 +1,6 @@
 import type { GameState } from '../state/types.js';
 import type { CityEffect, CityState } from '../../../../../packages/domain/src/city.js';
-import { clampIndicator } from '../../../../../packages/domain/src/city.js';
+import { CITY_CHAOS_MAX_BP, clampIndicator } from '../../../../../packages/domain/src/city.js';
 import {
   cityChannelRandom,
   cityTick,
@@ -217,6 +217,10 @@ export function applyCityEffects(
               state.searchHeat = Math.max(0, Math.min(4, state.searchHeat + 1));
             }
           }
+          break;
+        }
+        case 'chaos': {
+          city.chaosBp = Math.max(0, Math.min(CITY_CHAOS_MAX_BP, Math.round(city.chaosBp + effect.deltaBp)));
           break;
         }
         case 'discover': {

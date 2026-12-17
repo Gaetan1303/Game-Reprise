@@ -104,7 +104,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
   const card = createElement('article', 'world-page-card ntr-card');
   card.append(
     createElement('h3', undefined, npc.name),
-    createElement('small', 'muted', `${npc.role ?? 'PNJ'} · ${npc.stageLabel} · ${NPC_ALLEGIANCE_LABELS[npc.allegiance] ?? npc.allegiance}${npc.dead ? ' · morte' : ''}`),
+    createElement('small', 'muted', `${npc.role ?? 'PNJ'} · ${npc.stageLabel} · ${NPC_ALLEGIANCE_LABELS[npc.allegiance] ?? npc.allegiance}${npc.dead ? ' · morte' : ''}${npc.corrupted ? ' · corrompue (messe noire)' : npc.psycheBroken ? ' · psyché brisée' : ''}`),
   );
   card.append(createPortrait({
     src: npc.profileImage,
@@ -134,6 +134,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
     ntrMeter('Convoitise', npc.convoitise),
     ntrMeter('Discrétion', npc.discretion),
     ntrMeter('Suspicion', npc.suspicion),
+    ntrMeter('Psyché', npc.psyche ?? 0),
   );
   card.append(gauges);
   const actions = createElement('div', 'ntr-actions');
@@ -174,6 +175,9 @@ function renderNtrCard(deps, npc, ntrEnabled) {
   }
   if (npc.geassed) {
     actions.append(ntrButton(deps, 'npc-purify', { npcId: npc.npcId }, 'Purification de l’Église', true, 'Défait le geass sous 3 jours.'));
+  }
+  if (npc.corruptible) {
+    actions.append(ntrButton(deps, 'npc-corrupt', { npcId: npc.npcId }, 'Corrompre (clergé brisé)', true, 'La psyché brisée, elle basculera vers la messe noire.'));
   }
   if (!ntrEnabled && npc.stealable) {
     actions.append(ntrButton(deps, 'npc-recruit-dette', { npcId: npc.npcId }, 'Recruter par dette', true, ''));

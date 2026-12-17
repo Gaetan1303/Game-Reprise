@@ -1,6 +1,7 @@
 import { worldDto, inventoryDto } from '../world/dto.js';
 import { npcAccessReason } from '../world/navigation.js';
 import { HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
+import { tutorialSpells } from '../soul/spellbook.js';
 import { pendingAtInvasion } from '../soul/sanctuary.js';
 import type { GameState } from '../state/types.js';
 import { RESEARCH_LEVEL_COSTS, MAX_RESEARCH_LEVEL } from '../state/definitions.js';
@@ -74,7 +75,8 @@ export function dungeonDto(state: GameState) {
     makeDungeonAction('open-slave-rooms', 'Slave Rooms', true, ''),
     makeDungeonAction('open-buildings', 'Buildings & Workshop', true, ''),
     makeDungeonAction('open-amenities', 'Amenities', true, ''),
-    makeDungeonAction('end-day', 'End Day', true, ''),
+    makeDungeonAction('end-day', 'End Day', state.surface.position === 'helliyard' && state.surface.travel === null,
+      'Revenez à Helliyard par la carte du monde pour terminer la journée.'),
   ];
   const difficultyChoices = (['casual', 'normal', 'brutal'] as const).map((difficulty) =>
     makeDungeonAction(
@@ -90,8 +92,8 @@ export function dungeonDto(state: GameState) {
         ...(state.onboardingStage === 'main-menu'
           ? [makeDungeonAction('begin-onboarding', 'Commencer l’aventure', true, '')]
           : []),
-        ...(state.onboardingStage === 'awakening'
-          ? [makeDungeonAction('continue-onboarding', 'Commencer la création de votre identité', true, '')]
+        ...(state.onboardingStage === 'awakening' && !state.storyFlags.PROLOGUE_V04
+          ? [makeDungeonAction('continue-onboarding', 'Choisir votre voie', true, '')]
           : []),
         ...(state.onboardingStage === 'identity'
           ? [makeDungeonAction('commit-character', 'Valider cette identité', true, '')]
@@ -168,12 +170,13 @@ export function dungeonDto(state: GameState) {
                         makeDungeonAction('quick-menu', 'Quick Menu', true, ''),
                         ...(state.surface.position === 'helliyard' && ['dungeon-manager', 'buildings', 'slave-room-manager'].includes(state.activeView) ? [makeDungeonAction('end-day', 'End Day', true, '')] : []),
                       ];
-  const navigation = !state.setupComplete ||
+  const navigation = (state.storyFlags.PROLOGUE_V04 && state.onboardingStage !== 'day-one') || !state.setupComplete ||
     state.onboardingStage === 'destiny' ||
     state.activeView === 'raid-result' || (state.activeRaid !== null && !state.activeRaid.complete)
     ? []
     : [
-        makeDungeonAction('main-menu', 'Donjon', true, ''),
+        makeDungeonAction('main-menu', 'Donjon', state.surface.position === 'helliyard' && state.surface.travel === null,
+          'Revenez à Helliyard par la carte du monde.'),
         makeDungeonAction('open-world-map', 'Monde', true, ''),
         makeDungeonAction('open-hero', state.player.name, true, ''),
         makeDungeonAction('open-inventory', 'Inventaire', true, ''),
@@ -190,7 +193,7 @@ export function dungeonDto(state: GameState) {
     le: state.player.le,
     energy: state.player.energy,
     mana: state.player.mana,
-    hero: heroDto(state),
+    hero: heroDto(state.reconstructionDraft ? { ...state, player: state.reconstructionDraft } : state),
     day: state.day,
     threat: state.threat,
     researchLevel: state.researchLevel,
@@ -211,18 +214,19 @@ export function dungeonDto(state: GameState) {
     crafting: listCraftRecipeDtos(state),
     view: state.activeView,
     onboardingStage: state.onboardingStage,
+    tutorialSpells: state.onboardingStage === 'learning' ? tutorialSpells : [],
     lastRaidReport:
       [...state.raidReports.values()].sort((a, b) => b.day - a.day)[0] ?? null,
     narrative:
       state.narrativeStepId === null
         ? null
-        : narrativeStepDto(PROLOGUE_STEPS[state.narrativeStepId]!),
-    storyFlags: { ...state.storyFlags },
+        : narrativeStepDto(state, PROLOGUE_STEPS[state.narrativeStepId]!),
+    storyFlags: Object.fromEntries(Object.entries(state.storyFlags).filter(([key]) => !key.startsWith('V04_') && !/^SEEN_[IATQRF]\d\d$/.test(key))),
     storyClues: state.storyClues,
     world: worldDto(state),
     inventory: state.activeView === 'inventory' ? inventoryDto(state) : null,
     npcs: visibleNpcs(state),
-    systemAction: navigation.length && !state.city.pendingEvent && !state.surface.travel ? makeDungeonAction('quick-menu', 'Système', true, '') : null,
+    systemAction: null,
     raid: state.activeRaid === null ? null : raidView(state),
     capturePending:
       state.activeRaid?.pendingCapture === null || state.activeRaid === null

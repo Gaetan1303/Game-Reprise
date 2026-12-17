@@ -14,8 +14,13 @@ export function renderEquipmentSheet({ name, portrait, items }, renderAction) {
   const buttons = [];
   function select(item) {
     for (const [button, candidate] of buttons) button.setAttribute('aria-pressed', String(candidate === item));
-    detail.replaceChildren(createElement('h4', undefined, item.title));
-    if (item.detail || item.rarity) detail.append(createElement('span', 'gear-meta', item.detail ?? item.rarity));
+    const heading = createElement('div', 'gear-detail-heading');
+    if (item.image) heading.append(createArtwork(item.image, '', 'gear-detail-art'));
+    const title = createElement('div');
+    title.append(createElement('h4', undefined, item.title),
+      createElement('span', 'gear-meta', `${item.rarity ?? 'Équipement'} · ${item.slot ?? ''}`));
+    heading.append(title);
+    detail.replaceChildren(heading);
     if (item.description) detail.append(createElement('p', undefined, item.description));
     if (item.action) detail.append(renderAction(item.action));
   }
@@ -23,6 +28,7 @@ export function renderEquipmentSheet({ name, portrait, items }, renderAction) {
     const button = createElement('button', style);
     button.type = 'button';
     button.setAttribute('aria-label', item.title);
+    button.dataset.rarity = item.rarity ?? 'Commun';
     button.title = item.title;
     if (item.image) button.append(createArtwork(item.image, '', 'gear-item-art'));
     button.append(createElement('span', undefined, item.title));

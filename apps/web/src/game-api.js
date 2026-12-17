@@ -80,12 +80,17 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'end-day': (action) => postDungeonAction(action),
     'begin-onboarding': (action) => postDungeonAction(action),
     'continue-onboarding': (action) => postDungeonAction(action),
+    'back-onboarding': (action) => postDungeonAction(action),
     'start-game': (action) =>
       postDungeonAction({ ...action, payload: getStartGamePayload() }),
     'commit-character': (action) =>
       postDungeonAction({ ...action, payload: getCharacterCommitPayload() }),
     'commit-origin': (action) =>
-      postDungeonAction({ ...action, payload: { originId: globalThis.document.querySelector('#hero-origin')?.value } }),
+      postDungeonAction({ ...action, payload: {
+        name: globalThis.document.querySelector('#hero-name')?.value || undefined,
+        originId: globalThis.document.querySelector('#hero-origin')?.value,
+        allocation: Object.fromEntries([...globalThis.document.querySelectorAll('[data-creation-stat]')].map(input => [input.dataset.creationStat, Number(input.value)])),
+      } }),
     'commit-awakening': (action) =>
       postDungeonAction({ ...action, payload: { signatureId: globalThis.document.querySelector('#hero-signature')?.value } }),
     'set-difficulty': (action) => postDungeonAction(action),
@@ -195,6 +200,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'npc-infiltrate': (action) => postDungeonAction(action),
     'npc-geass': (action) => postDungeonAction(action),
     'npc-purify': (action) => postDungeonAction(action),
+    'npc-corrupt': (action) => postDungeonAction(action),
     'npc-break': (action) => postDungeonAction(action),
     'npc-recruit-dette': (action) => postDungeonAction(action),
     'npc-setting': (action) => postDungeonAction(action),

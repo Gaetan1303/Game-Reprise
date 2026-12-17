@@ -84,46 +84,37 @@ function requireValue<T>(value: T | undefined): T {
   return value;
 }
 
+function beginV04(state: ReturnType<typeof createGameState>) {
+  applyGlobalAction(state, 'begin-onboarding');
+  while (state.narrativeStepId !== 'Q01') applyGlobalAction(state, 'narrative-continue', { stepId: state.narrativeStepId, revision: state.dungeon.version });
+  applyGlobalAction(state, 'narrative-choice', { stepId: 'Q01', revision: state.dungeon.version, choice: 'proceed' });
+  applyGlobalAction(state, 'narrative-continue', { stepId: 'A10', revision: state.dungeon.version });
+}
+
 describe('game state and room actions', () => {
   it('keeps deferred survivors out of the starting campaign', () => {
-    const state = createGameState();
+    const state = createGameState(true);
+    expect(listSlaveDtos(state)).toEqual([]);
+    expect(['kael', 'vaelen', 'miri', 'sylas'].every(id => !state.dungeon.characters.has('npc-' + id))).toBe(true);
+    beginV04(state);
+    applyGlobalAction(state, 'narrative-choice', { stepId: 'Q02', revision: state.dungeon.version, choice: 'skip' });
     const dto = dungeonDto(state);
-
     expect(dto).not.toHaveProperty('initialResidents');
-    expect(['kael', 'vaelen', 'miri', 'sylas'].every((id) => !state.dungeon.characters.has(`npc-${id}`))).toBe(true);
-    expect(dto.npcs.npcs.map((npc) => npc.npcId)).not.toEqual(expect.arrayContaining(['kael', 'vaelen', 'miri', 'sylas']));
-    expect(dto.world.journal.find((quest) => quest.id === 'prologue')?.objectives.map((objective) => objective.text).join(' ')).not.toMatch(/Kael|Vaelen|Miri|Sylas/i);
-    expect(listSlaveDtos(state).map((slave) => slave.name)).toEqual(['Mira', 'Sera']);
-
-    applyGlobalAction(state, 'begin-onboarding');
-    applyGlobalAction(state, 'continue-onboarding');
-    applyGlobalAction(state, 'commit-character', { name: 'Aster', portraitId: 'warden' });
-    applyGlobalAction(state, 'commit-origin', { originId: 'blood' });
-    applyGlobalAction(state, 'commit-awakening', { signatureId: 'blood.vital-trace' });
-    expect(dungeonDto(state).onboardingStage).toBe('first-night');
-    expect(dungeonDto(state).narrative).toBeNull();
-    expect(dungeonDto(state).npcs.npcs.map((npc) => npc.name).join(' ')).not.toMatch(/Kael|Vaelen|Miri|Sylas/i);
+    expect(dto.npcs.npcs.map(npc => npc.name).join(' ')).not.toMatch(/Kael|Vaelen|Miri|Sylas/i);
+    expect(dto.world.journal.find(quest => quest.id === 'prologue')?.objectives.map(objective => objective.text).join(' ')).not.toMatch(/Kael|Vaelen|Miri|Sylas/i);
+    expect(dto.onboardingStage).toBe('reconstruction');
   });
 
   it('starts a new campaign at the main menu, then walks the awakening', () => {
-    const state = createGameState();
+    const state = createGameState(true);
     expect(dungeonDto(state).onboardingStage).toBe('main-menu');
-    expect(dungeonDto(state).actions).toContainEqual(
-      expect.objectContaining({ id: 'begin-onboarding', label: 'Commencer l’aventure' }),
-    );
-    applyGlobalAction(state, 'begin-onboarding');
+    expect(dungeonDto(state).actions).toContainEqual(expect.objectContaining({ id: 'begin-onboarding' }));
+    beginV04(state);
     expect(dungeonDto(state).onboardingStage).toBe('awakening');
-    expect(dungeonDto(state).actions).toContainEqual(
-      expect.objectContaining({ id: 'continue-onboarding', label: 'Commencer la création de votre identité' }),
-    );
-    applyGlobalAction(state, 'continue-onboarding');
-    expect(dungeonDto(state).onboardingStage).toBe('identity');
-    expect(dungeonDto(state).actions).not.toContainEqual(expect.objectContaining({ id: 'start-game' }));
-    applyGlobalAction(state, 'commit-character', { name: 'Aster', portraitId: 'warden' });
-    expect(state.player.name).toBe('Aster');
-    expect(state.player.portraitId).toBe('warden');
-    expect(dungeonDto(state).onboardingStage).toBe('origin');
+    expect(dungeonDto(state).narrative?.stepId).toBe('Q02');
+    expect(state.player.originId).toBeNull();
     expect(state.setupComplete).toBe(false);
+    expect(() => applyGlobalAction(state, 'commit-character', { name: 'Aster' })).toThrow();
   });
 
   it('reaches the dawn of the Marches after the first raid and opens day one through the destiny choice', () => {
@@ -160,62 +151,20 @@ describe('game state and room actions', () => {
     expect(dungeonDto(state).onboardingStage).toBe('day-one');
   });
 
-  it('starts by requiring a free trap and monster in two different rooms', () => {
-    const state = createGameState();
-    const rooms = listSlaveRoomDtos(state);
-    applyGlobalAction(state, 'begin-onboarding');
-    applyGlobalAction(state, 'continue-onboarding');
-
-    expect(dungeonDto(state)).toMatchObject({
-      name: 'Helliyard',
-      gold: '1000',
-      level: 1,
-      le: 1,
-      energy: 1,
-      mana: 3,
-      day: 1,
-      reputation: 0,
-      threat: 0,
-      view: 'starter-setup',
-    });
-    expect(dungeonDto(state).actions).toContainEqual(
-      expect.objectContaining({ id: 'commit-character', enabled: true }),
-    );
-    expect(dungeonDto(state).actions).toContainEqual(
-      expect.objectContaining({
-        id: 'set-difficulty',
-        label: 'Normal · Selected',
-        payload: { difficulty: 'normal' },
-      }),
-    );
-    expect(listDungeonRoomDtos(state)[0]?.actions).toContainEqual(
-      expect.objectContaining({ id: 'place-trap', label: 'Free · Snare', enabled: true }),
-    );
-    expect(rooms).toHaveLength(10);
-    expect(rooms[0]).toMatchObject({ title: 'Room One', built: true });
-    expect(rooms[1]).toMatchObject({
-      title: 'Room Two',
-      built: false,
-      cost: '200',
-      actions: [{ id: 'build-room', enabled: true }],
-    });
-    expect(rooms[2]).toMatchObject({ title: 'Room Three', cost: '400' });
-
-    applyRoomAction(state, 'floor-1', 'place-trap', { occupantId: 'snare' });
-    expect(listDungeonRoomDtos(state)[1]?.actions).toContainEqual(
-      expect.objectContaining({ id: 'place-monster', enabled: true }),
-    );
-    expect(listDungeonRoomDtos(state)[1]?.actions).not.toContainEqual(
-      expect.objectContaining({ id: 'place-trap' }),
-    );
+  it('requires paid trap and monster defenses in separate rooms', () => {
+    const state = createGameState(true);
+    expect(dungeonDto(state)).toMatchObject({ name: 'Helliyard', gold: '2450', level: 1, le: 1, energy: 1, mana: 3, day: 1, view: 'starter-setup' });
+    expect(listSlaveRoomDtos(state)).toHaveLength(10);
+    expect(() => applyRoomAction(state, 'floor-1', 'place-trap', { occupantId: 'snare' })).toThrow();
+    beginV04(state);
+    applyGlobalAction(state, 'narrative-choice', { stepId: 'Q02', revision: state.dungeon.version, choice: 'learn' });
+    expect(listDungeonRoomDtos(state)[0]?.actions).toContainEqual(expect.objectContaining({ id: 'arm-trap', enabled: true }));
+    applyRoomAction(state, 'floor-1', 'arm-trap');
+    expect(() => applyRoomAction(state, 'floor-1', 'place-monster', { occupantId: 'goblin-guard' })).toThrow();
     applyRoomAction(state, 'floor-2', 'place-monster', { occupantId: 'goblin-guard' });
-    expect(dungeonDto(state).actions).not.toContainEqual(
-      expect.objectContaining({ id: 'start-game' }),
-    );
-    expect(dungeonDto(state).gold).toBe('1000');
-
-    applyGlobalAction(state, 'start-game', {signatureId:'blood.vital-trace'});
-    expect(dungeonDto(state).view).toBe('main-menu');
+    expect(dungeonDto(state).gold).toBe('2100');
+    expect(() => applyGlobalAction(state, 'start-game')).toThrow();
+    expect(() => applyGlobalAction(state, 'end-day')).toThrow();
   });
 
   it('builds rooms through the server action and keeps starter defenses on separate floors', () => {
@@ -654,7 +603,7 @@ describe('game state and room actions', () => {
 it('applies equipped spell gear without a historical class bonus in combat', () => {
   const state = createGameState();
   startReadyGame(state);
-  applyGlobalAction(state, 'equip-equipment', { equipmentId: 'arcanist-focus' });
+  applyGlobalAction(state, 'equip-equipment', { equipmentId: 'nexus-focus' });
   applyRoomAction(state, 'floor-3', 'place-trap', { occupantId: 'dart-wall' });
   resolveEndDay(state);
   applyGlobalAction(state, 'advance-raid');
@@ -669,7 +618,7 @@ it('applies equipped spell gear without a historical class bonus in combat', () 
   const beforeSpell = state.activeRaid!.raid.raider.hp;
   applyGlobalAction(state, 'cast-spell', { spellId: 'ember-bolt' });
   expect(state.activeRaid!.raid.raider.hp).toBe(
-    beforeSpell - Math.floor(14 * 1.10 * (100 - damageResistance) / 100),
+    beforeSpell - Math.floor(14 * 1.08 * (100 - damageResistance) / 100),
   );
 });
 
@@ -701,23 +650,14 @@ describe('character management', () => {
       'strength', 'magic', 'espionage', 'craft', 'diplomacy', 'command',
     ]);
     expect(hero.stats.every((stat) => stat.value === 8)).toBe(true);
-    expect(hero.portraits).toHaveLength(3);
-    expect(hero.portraits.map((portrait) => portrait.id)).toEqual([
-      'warden',
-      'arcanist',
-      'tactician',
-    ]);
-    expect(hero.portraits.find((portrait) => portrait.id === 'warden')).toMatchObject({
-      url: '/images/icons/knight_icon.webp',
+    expect(hero.portraits).toHaveLength(8);
+    expect(hero.portraits.map(portrait => portrait.id).sort()).toEqual(['beasts','blood','laws','mind','shadows','souls','surface','void']);
+    expect(hero.portraits.find(portrait => portrait.id === 'blood')).toMatchObject({
+      url: '/images/descendant/heritage/blood.webp',
       selected: false,
       action: expect.objectContaining({ id: 'set-portrait', enabled: true }),
     });
-    expect(hero.portraits.find((portrait) => portrait.id === 'arcanist')?.url)
-      .toBe('/images/icons/sorcerer_icon.webp');
-    expect(hero.portraits.find((portrait) => portrait.id === 'tactician')?.url)
-      .toBe('/images/icons/warrior_icon.webp');
-    expect(hero.portraits.every((portrait) => portrait.url.startsWith('/images/icons/')))
-      .toBe(true);
+    expect(hero.portraits.every(portrait => portrait.url === '/images/descendant/heritage/' + portrait.id + '.webp')).toBe(true);
     const lockedSkill = requireValue(
       hero.skills.find((skill) => skill.id === 'general.management.iron-logistics'),
     );
@@ -855,11 +795,11 @@ describe('character management', () => {
   it('sets and validates the hero portrait', () => {
     const state = createGameState();
     startReadyGame(state);
-    applyGlobalAction(state, 'set-portrait', { portraitId: 'warden' });
-    expect(state.player.portraitId).toBe('warden');
+    applyGlobalAction(state, 'set-portrait', { portraitId: 'blood' });
+    expect(state.player.portraitId).toBe('blood');
     expect(dungeonDto(state).hero?.portrait).toEqual({
-      id: 'warden',
-      url: '/images/icons/knight_icon.webp',
+      id: 'blood',
+      url: '/images/descendant/heritage/blood.webp',
     });
     expect(() => applyGlobalAction(state, 'set-portrait', { portraitId: 'unknown' })).toThrow(
       'Choose a valid portrait.',
@@ -873,28 +813,25 @@ describe('character management', () => {
 
     const restored = restoreSave(createGameState(), exportSave(state));
     expect(restored.player.portraitId).toBeNull();
-    expect(dungeonDto(restored).hero?.portraits.map((portrait) => portrait.id)).toEqual([
-      'warden',
-      'arcanist',
-      'tactician',
-    ]);
+    expect(restored.player.retiredPortraitId).toBe('knight');
+    expect(dungeonDto(restored).hero?.portraits.map(portrait => portrait.id).sort()).toEqual(['beasts','blood','laws','mind','shadows','souls','surface','void']);
   });
 
   it('preserves equipment across hero edits and rejects legacy class switching', () => {
     const state = createGameState();
     startReadyGame(state);
     const hero = requireValue(dungeonDto(state).hero);
-    expect(hero.equipment.find((item) => item.id === 'warden-oathblade')).toMatchObject({
-      image: '/images/icons/warrior_icon.webp',
+    expect(hero.equipment.find((item) => item.id === 'oathblade')).toMatchObject({
+      image: '/images/icons/knight_icon.webp',
       action: expect.objectContaining({ id: 'equip-equipment', enabled: true }),
     });
 
-    applyGlobalAction(state, 'equip-equipment', { equipmentId: 'warden-oathblade' });
-    expect(state.player.equippedEquipmentId).toBe('warden-oathblade');
-    applyGlobalAction(state, 'equip-equipment', { equipmentId: 'arcanist-focus' });
+    applyGlobalAction(state, 'equip-equipment', { equipmentId: 'oathblade' });
+    expect(state.player.equippedEquipmentId).toBe('oathblade');
+    applyGlobalAction(state, 'equip-equipment', { equipmentId: 'nexus-focus' });
     expect(() => applyGlobalAction(state, 'set-hero', { name: 'Loki', classId: 'arcanist' })).toThrow(/Premier Éveil/);
     applyGlobalAction(state, 'set-hero', { name: 'Renamed' });
-    expect(state.player.equippedEquipmentId).toBe('arcanist-focus');
+    expect(state.player.equippedEquipmentId).toBe('nexus-focus');
   });
 
   it('accepts safe custom portraits and preserves them in saved games', () => {
@@ -1075,7 +1012,7 @@ describe('character management', () => {
     state.player.skillPoints = 1;
     state.player.skills = { 'general.management.iron-logistics': 2 };
     state.player.equippedSkillIds = ['general.management.iron-logistics'];
-    state.player.portraitId = 'warden';
+    state.player.portraitId = 'blood';
     state.player.spellRanks = { 'ember-bolt': 2 };
 
     const restored = restoreSave(createGameState(), exportSave(state));
@@ -1085,7 +1022,7 @@ describe('character management', () => {
       skillPoints: 1,
       skills: { 'general.management.iron-logistics': 2 },
       equippedSkillIds: ['general.management.iron-logistics'],
-      portraitId: 'warden',
+      portraitId: 'blood',
       spellRanks: { 'ember-bolt': 2 },
     });
     expect(restored.player.stats).toEqual({
@@ -1972,7 +1909,7 @@ describe('rpg rules reliability', () => {
     const state = createGameState();
     startReadyGame(state);
     const future = JSON.parse(exportSave(state)) as Record<string, unknown>;
-    future.version = 3;
+    future.version = 4;
     expect(() => restoreSave(state, JSON.stringify(future))).toThrow(TypeError);
   });
 

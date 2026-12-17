@@ -37,12 +37,20 @@ export interface NpcBondState {
   allegiance: Allegiance;
   holderId: string | null;
   hypnoUntilTick: number;
+  hypnosisSuccesses?: number;
   infiltrated: boolean;
   discretion: number;
   suspicion: number;
   geassed: boolean;
   brokenAtDay: number | null;
   stolenAtDay: number | null;
+  /** Jauge de rupture psychique [0,100] : hypnose, actes et geass l'accumulent. */
+  psyche?: number;
+  /** Jour où la psyché a cédé (100) : graines plus faciles, corruption cléricale ouverte. */
+  psycheBrokenAtDay?: number | null;
+  /** Clergé corrompu (messe noire quotidienne, propagation aux autres membres). */
+  corrupted?: boolean;
+  corruptedAtDay?: number | null;
 }
 
 /** Journal du domaine : chaque événement porte le quadruplet imposé. */
@@ -53,6 +61,9 @@ export type NpcEventType =
   | 'NPC_BLOWN'
   | 'NPC_GEASSED'
   | 'NPC_BROKEN'
+  | 'NPC_PSYCHE_BROKEN'
+  | 'NPC_CORRUPTED'
+  | 'CLERGY_PROPAGATED'
   | 'HOLDER_BECOMES_RIVAL'
   | 'NPC_KILLED';
 
@@ -123,10 +134,12 @@ export const NTR_TUNING = Object.freeze({
   hypnosis: Object.freeze({
     baseChance: 55,
     mentWeight: 3,
-    minChance: 15,
-    maxChance: 95,
+    minChance: 0,
+    maxChance: 100,
     highAttachmentAt: 75,
     highAttachmentBonus: 15,
+    activeHypnosisBonus: 15,
+    successBonus: 10,
     durationTicks: 2,
   }),
   lustAct: Object.freeze({
@@ -163,11 +176,33 @@ export const NTR_TUNING = Object.freeze({
     purificationDays: 3,
   }),
   break: Object.freeze({
+    baseChance: 60,
+    activeHypnosisBonus: 25,
+    minChance: 15,
+    maxChance: 100,
     attachmentRequired: 100,
     convoitiseRequired: 100,
     sabotageDefenseCutPercent: 25,
     killReputationPenalty: 2,
     yandereDamageBonusPercent: 15,
+  }),
+  /** Rupture psychique : actions qui altèrent la psyché, corruption cléricale, messe noire. */
+  psyche: Object.freeze({
+    hypnosisHit: 25,
+    lustActHit: 5,
+    geassHit: 40,
+    brokenAt: 100,
+    corruptBaseChance: 40,
+    corruptBrokenBonus: 30,
+    corruptMinChance: 15,
+    corruptMaxChance: 90,
+    corruptSuspicionGain: 15,
+    propagateChance: 40,
+    propagateHit: 25,
+    propagateCorruptChance: 50,
+    blackMassChaosBp: 150,
+    blackMassReligionLoss: 5,
+    seedChancePerDay: 35,
   }),
 });
 
@@ -302,11 +337,36 @@ export function defaultNpcBondState(npc: NpcEntity): NpcBondState {
     allegiance: npc.holderId === null ? 'contested' : 'holder',
     holderId: npc.holderId,
     hypnoUntilTick: 0,
+    hypnosisSuccesses: 0,
     infiltrated: false,
     discretion: 100,
     suspicion: 0,
     geassed: false,
     brokenAtDay: null,
     stolenAtDay: null,
+    psyche: 0,
+    psycheBrokenAtDay: null,
+    corrupted: false,
+    corruptedAtDay: null,
   };
+}
+
+/**
+ * Frappe psychique : accumulate la jauge et marque la rupture au franchissement
+ * du seuil (une seule fois). Retourne true si la psyché vient de céder.
+ */
+export function applyPsycheHit(
+  ctx: NpcChainContext,
+  npc: NpcEntity,
+  state: NpcBondState,
+  hit: number,
+): boolean {
+  const tuning = NTR_TUNING.psyche;
+  state.psyche = Math.min(tuning.brokenAt, (state.psyche ?? 0) + hit);
+  if (state.psyche >= tuning.brokenAt && (state.psycheBrokenAtDay ?? null) === null) {
+    state.psycheBrokenAtDay = ctx.day;
+    emitNpcEvent(ctx, 'NPC_PSYCHE_BROKEN', npc.id, state.holderId, hit);
+    return true;
+  }
+  return false;
 }

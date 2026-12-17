@@ -63,7 +63,7 @@ export function advanceRaid(state: GameState) {
     if (event.type !== 'TRAP_TRIGGERED') continue;
     const payload = (event.payload ?? {}) as { effect?: unknown; trapId?: unknown };
     const sinId = sinOfTrapEffect(typeof payload.effect === 'string' ? payload.effect : '');
-    if (sinId !== null) {
+    if (sinId !== null && state.onboardingStage !== 'first-raid') {
       grantTaint(state, sinId, SIN_TAINT_GAINS.trap, `trap:${active.id}:${event.id}`);
     }
   }

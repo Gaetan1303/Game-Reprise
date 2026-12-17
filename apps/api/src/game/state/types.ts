@@ -61,6 +61,8 @@ export interface HeroBonus {
 export interface PlayerResources {
   name: string;
   originId: CharacterOriginId | null;
+  heritageBonusOrigin?: CharacterOriginId | null;
+  creationAllocation?: Partial<PrimaryStats>;
   appearance: PlayerAppearance;
   soul: SoulState;
   /** Registre des Péchés : Souillure, talents, moules, onaholes et baux. */
@@ -80,6 +82,10 @@ export interface PlayerResources {
   portraitId: string | null;
   customPortraitUrl: string | null;
   customPortraitDataUrl?: string | null;
+  /** Historical identifiers retained when their catalog entries no longer exist. */
+  retiredClassId?: string;
+  retiredPortraitId?: string;
+  retiredEquipmentId?: string;
   spellRanks: Record<string, number>;
 }
 
@@ -138,6 +144,8 @@ export interface GameState {
   activeTownLocationId: string | null;
   activeAmenityId: string | null;
   setupComplete: boolean;
+  reconstructionDraft?: PlayerResources;
+  reconstructionDifficulty?: GameState['difficulty'];
   /** Persistent position in the redesigned new-player journey. */
   onboardingStage: OnboardingStage;
   storyFlags: Record<string, boolean>;

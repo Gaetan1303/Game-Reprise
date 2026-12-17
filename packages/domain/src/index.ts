@@ -6,3 +6,4 @@ export * from './stats.js';
 export * from './city.js';
 export * from './worldProgress.js';
 export * from './invasion.js';
+export * from './characterCore.js';

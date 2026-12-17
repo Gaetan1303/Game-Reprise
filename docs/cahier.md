@@ -404,7 +404,6 @@ Les phases sont proposées, non calendaires. La narration peut être prototypée
 
 | # | Critère d’acceptation |
 |---|---|
-| CA-1 | Les classes warden, arcanist et tactician ont leurs passifs affichés. |
 | CA-2 | Les plafonds et prérequis proviennent du moteur. |
 | CA-3 | Une allocation invalide ne consomme aucun point. |
 | CA-4 | La progression est conservée après sauvegarde. |

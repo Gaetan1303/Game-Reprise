@@ -72,6 +72,7 @@
   object-position: center top;
   justify-self: center;
 }
+.hero-sheet .sheet-identity .hero-dashboard-portrait { width:100%; max-height:40rem; min-height:25rem; aspect-ratio:auto; border-radius:.4rem; object-fit:cover; object-position:center 18%; margin:1rem 0; }
 
 .player-resources { display: flex; flex-wrap: wrap; gap: .25rem .7rem; margin: .35rem 0; }
 .player-resources div { display: flex; align-items: baseline; gap: .25rem; }

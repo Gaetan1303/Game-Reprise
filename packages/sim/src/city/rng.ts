@@ -9,7 +9,8 @@ export type CityChannel =
   | 'guard'
   | 'purification'
   | 'city-tick'
-  | 'world-travel';
+  | 'world-travel'
+  | 'action-event';
 
 export interface CityRngSource {
   rngSeed: number;
@@ -24,6 +25,7 @@ const CHANNEL_SALT: Record<CityChannel, number> = {
   purification: 0x5e6f_7081,
   'city-tick': 0x6f70_8192,
   'world-travel': 0x3141_5926,
+  'action-event': 0x7081_92a3,
 };
 
 /** Stable channel RNG: same day, same counter and channel always replay identically. */

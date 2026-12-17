@@ -27,6 +27,7 @@ import {
 import { infiltrate, type InfiltrationOptions, type InfiltrationResult } from './infiltration.js';
 import { geass, purifyGeass, type GeassOptions, type GeassResult } from './geass.js';
 import { breakYandere, type BreakOptions, type BreakResult, type BreakOutcome } from './break.js';
+import { corruptClergy, type CorruptClergyOptions, type CorruptClergyResult } from './corrupt.js';
 
 applyBondLines();
 
@@ -64,6 +65,11 @@ export interface NpcBondDto {
   readonly stealable: boolean;
   readonly brokenAtDay: number | null;
   readonly stolenAtDay: number | null;
+  /** Jauge de rupture psychique (0-100) et état brisé / corrompu. */
+  readonly psyche: number;
+  readonly psycheBroken: boolean;
+  readonly corrupted: boolean;
+  readonly corruptible: boolean;
   readonly actions: readonly NpcActionView[];
   readonly breakOptions: readonly BreakOutcome[];
 }
@@ -110,12 +116,17 @@ export function normalizeNpcChainSnapshot(raw: unknown, day: number): NpcChainSn
       allegiance: (ALLEGIANCES.includes(entry.allegiance as string) ? entry.allegiance : 'contested') as Allegiance,
       holderId: typeof entry.holderId === 'string' ? entry.holderId : null,
       hypnoUntilTick: optionalDay(entry.hypnoUntilTick) ?? 0,
+      hypnosisSuccesses: optionalDay(entry.hypnosisSuccesses) ?? (Array.isArray(source.everHypnotized) && source.everHypnotized.includes(entry.npcId) ? 1 : 0),
       infiltrated: entry.infiltrated === true,
       discretion: clampHundred(entry.discretion ?? 100),
       suspicion: clampHundred(entry.suspicion),
       geassed: entry.geassed === true,
       brokenAtDay: optionalDay(entry.brokenAtDay),
       stolenAtDay: optionalDay(entry.stolenAtDay),
+      psyche: clampHundred(entry.psyche ?? 0),
+      psycheBrokenAtDay: optionalDay(entry.psycheBrokenAtDay),
+      corrupted: entry.corrupted === true,
+      corruptedAtDay: optionalDay(entry.corruptedAtDay),
     }))
     .filter((entry) => entry.npcId !== '');
   const stringList = (value: unknown): string[] =>
@@ -281,6 +292,11 @@ export class NpcBondChain {
     return state;
   }
 
+  /** Identifiants enregistrés, dans l'ordre d'insertion (résolution journalière stable). */
+  npcIds(): readonly string[] {
+    return [...this.#states.keys()];
+  }
+
   isStealable(npcId: string): boolean {
     return canSteal(this.entity(npcId));
   }
@@ -327,6 +343,11 @@ export class NpcBondChain {
 
   break(npcId: string, options: BreakOptions): BreakResult {
     return breakYandere(this.#context(), this.entity(npcId), this.state(npcId), options);
+  }
+
+  /** Corruption d'une membre du clergé dont la psyché est brisée. */
+  corrupt(npcId: string, options: CorruptClergyOptions): CorruptClergyResult {
+    return corruptClergy(this.#context(), this.entity(npcId), this.state(npcId), options);
   }
 
   /**
@@ -408,6 +429,10 @@ export class NpcBondChain {
       stealable: canSteal(npc),
       brokenAtDay: state.brokenAtDay,
       stolenAtDay: state.stolenAtDay,
+      psyche: state.psyche ?? 0,
+      psycheBroken: (state.psycheBrokenAtDay ?? null) !== null,
+      corrupted: state.corrupted === true,
+      corruptible: npc.oath === 'church' && (state.psycheBrokenAtDay ?? null) !== null && state.corrupted !== true && !dead,
       actions: this.#actionsView(npc, state, stage.id, dead),
       breakOptions: stage.yandere && state.brokenAtDay === null && !dead
         ? ['denounce', 'sabotage', 'kill']
@@ -425,7 +450,7 @@ export class NpcBondChain {
       why: dead ? 'Elle est morte.' : this.#settings.ntrEnabled ? '' : 'Vol de PNJ désactivé : recrutement par dette.',
     }));
     views.push(this.#actionView('hypnotize', 'Hypnotiser', base, {
-      chance: this.#hero === null ? null : hypnosisChance(npc, state.attachment, this.#hero.ment),
+      chance: this.#hero === null ? null : hypnosisChance(npc, state.attachment, this.#hero.ment, state.hypnoUntilTick > this.#tick, state.hypnosisSuccesses ?? (this.#everHypnotized.has(npc.id) ? 1 : 0)),
       cost: '1 action',
       enabled: !dead && this.#settings.ntrEnabled,
       why: dead ? 'Elle est morte.' : this.#settings.ntrEnabled ? '' : 'Vol de PNJ désactivé : recrutement par dette.',
@@ -433,10 +458,10 @@ export class NpcBondChain {
     views.push(this.#actionView('lust-act', 'Acte LUST', base, {
       chance: null,
       cost: 'sous emprise',
-      enabled: !dead && this.#settings.ntrEnabled && stageFor(state.attachment).allowsLust &&
+      enabled: !dead && this.#settings.ntrEnabled && (stageFor(state.attachment).allowsLust || state.hypnoUntilTick > this.#tick) &&
         state.hypnoUntilTick > this.#tick,
       why: dead ? 'Elle est morte.'
-        : !stageFor(state.attachment).allowsLust ? 'Palier trop bas, même sous hypnose.'
+        : !stageFor(state.attachment).allowsLust && state.hypnoUntilTick <= this.#tick ? 'Palier trop bas et aucune hypnose active.'
         : state.hypnoUntilTick <= this.#tick ? 'Emprise expirée.' : '',
     }));
     views.push(this.#actionView('infiltrate', 'Infiltration', base, {
