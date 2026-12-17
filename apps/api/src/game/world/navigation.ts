@@ -3,6 +3,7 @@ import type { GameState } from '../state/types.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
 import { CITY, HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
 import { cityAccessReason, serviceReason, timeReason } from './rules.js';
+import { npcServiceMinutes } from '../../../../../packages/content/src/index.js';
 
 const GENERAL_ACTIONS = new Set([
   'open-world-map', 'world-open-place', 'open-hero', 'open-sanctuary', 'open-inventory', 'open-journal', 'quick-menu',
@@ -67,7 +68,9 @@ export function assertSurfaceCommand(state: GameState, id: string, payload: Read
     return;
   }
   if (id.startsWith('npc-') && id !== 'npc-setting') {
-    const minutes = id === 'npc-service' ? payload.service === 'purify' ? 60 : 30 : 0;
+    const minutes = id === 'npc-service' && typeof payload.service === 'string'
+      ? npcServiceMinutes(payload.service as Parameters<typeof npcServiceMinutes>[0])
+      : 0;
     const reason = npcAccessReason(state, payload.npcId, minutes);
     if (reason) throw new Error(reason);
     return;

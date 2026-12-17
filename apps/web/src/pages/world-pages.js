@@ -59,28 +59,6 @@ const NPC_ALLEGIANCE_LABELS = {
   geass: 'Volée par le Geass',
 };
 
-const NPC_SERVICE_LABELS = {
-  'guard-duty': 'Consulter la cheffe de la garde',
-  'arcane-consultation': 'Consulter Olga',
-  'black-market-spells': 'Voir les sorts au noir',
-  'sell-information': 'Acheter un renseignement · 10 or',
-  espionage: 'Lancer une opération d’espionnage',
-  'knight-briefing': 'Briefing des chevaliers',
-  pray: 'Prier',
-  purify: 'Purification',
-  quest: 'Demander une quête',
-  rumor: 'Écouter les rumeurs',
-  serve: 'Servir au comptoir',
-  manage: 'Gérer la taverne',
-  'debt-quest': 'Suivre la dette de Tsunade',
-  chat: 'Parler à la villageoise',
-  'sleep-over': 'Dormir sur place',
-  'guard-training': 'Entraînement avec la garde',
-  'alter-reports': 'Modifier les rapports',
-  'influence-surroundings': 'Influencer les alentours',
-  'private-office': 'Entrer dans le bureau privé',
-};
-
 function ntrMeter(label, value, max = 100) {
   const meter = createElement('div', 'ntr-meter');
   meter.append(createElement('span', 'ntr-meter-label', `${label} · ${Math.max(0, Math.ceil(value))}/${max}`));
@@ -193,7 +171,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
       deps,
       'npc-service',
       { npcId: npc.npcId, service },
-      `${action.payload.label ?? NPC_SERVICE_LABELS[service] ?? service} · ${action.payload.minutes ?? (service === 'purify' ? 60 : 30)} min`,
+      `${action.payload.label ?? service} · ${action.payload.minutes ?? 30} min`,
       action.enabled && !npc.dead,
       action.disabledReason ?? 'Interaction de ville',
     ));

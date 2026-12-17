@@ -5,7 +5,7 @@ import { getAvailableSlaveRoom } from '../state/rooms.js';
 import { sinSpendCoherence } from '../sins/engine.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 import { NTR_DISABLED_FLAG, buildNpcChain, commitNpcChain, ensureNpcSnapshot } from '../npc/chain.js';
-import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
+import { npcDefinitionById, npcServiceMinutes } from '../../../../../packages/content/src/index.js';
 import type { NpcServiceId } from '../../../../../packages/content/src/index.js';
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
 import { ensureCityState, consumeDayMinutes, pushCityLog } from '../city/state.js';
@@ -119,7 +119,7 @@ function npcServiceCommandUnsafe(state: GameState, payload: NpcPayload) {
   if (service === 'purify') {
     fullPardon(state);
   } else {
-    consumeDayMinutes(state, 30);
+    consumeDayMinutes(state, npcServiceMinutes(service));
   }
   const flag = `NPC_SERVICE_${npcId.toUpperCase()}_${service.toUpperCase().replaceAll('-', '_')}`;
   state.storyFlags[flag] = true;
