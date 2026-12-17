@@ -231,7 +231,28 @@ function eventChoiceDto(
 export function cityPendingEventDto(state: GameState, city: CityState): CityEventDto | null {
   if (city.pendingEvent === null) return null;
   const event = cityEventById(city.pendingEvent.definitionId);
-  if (event === undefined) return null;
+  if (event === undefined) {
+    // Définition disparue du catalogue (dérive de contenu) : sans ce repli, la
+    // ville reste bloquée sans overlay — toutes les actions refusent
+    // « Résolvez d'abord la rencontre » alors que rien n'est affiché.
+    return {
+      id: city.pendingEvent.id,
+      eventId: city.pendingEvent.id,
+      title: 'Rencontre évanouie',
+      text: 'Le souvenir de la rencontre s\'efface — elle n\'a plus d\'effet.',
+      portrait: null,
+      choices: [{
+        id: 'dismiss',
+        label: 'Poursuivre',
+        enabled: true,
+        action: action('city-resolve-event', 'Poursuivre', true, undefined, {
+          eventId: city.pendingEvent.id,
+          choiceId: '__dismiss__',
+        }),
+        outcome: 'Le moment passe.',
+      }],
+    };
+  }
   const narrowed = city.pendingEvent.narrowedChoices;
   const choices = event.choices
     .filter((choice) => narrowed === undefined || narrowed.includes(choice.id))

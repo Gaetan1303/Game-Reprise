@@ -1,4 +1,5 @@
 import {
+  applyPsycheHit,
   clampChance,
   emitNpcEvent,
   NTR_TUNING,
@@ -74,6 +75,8 @@ export function hypnotize(
   state.hypnosisSuccesses = (state.hypnosisSuccesses ?? (ctx.everHypnotized.has(npc.id) ? 1 : 0)) + 1;
   ctx.everHypnotized.add(npc.id);
   emitNpcEvent(ctx, 'NPC_HYPNOISED', npc.id, state.holderId, tuning.durationTicks);
+  // Chaque emprise altère la psyché ; à 100, la cible est « brisée ».
+  applyPsycheHit(ctx, npc, state, NTR_TUNING.psyche.hypnosisHit);
   return {
     success: true,
     chance,
@@ -143,6 +146,8 @@ export function npcLustAct(
   const applied = Math.min(gain, capLeft);
   ctx.dailyConvoitise.set(npc.id, (ctx.dailyConvoitise.get(npc.id) ?? 0) + applied);
   state.convoitise = Math.min(100, state.convoitise + applied);
+  // Un acte joué sous emprise ronge la psyché (rupture plus rapide en enchaînant).
+  applyPsycheHit(ctx, npc, state, NTR_TUNING.psyche.lustActHit);
 
   let lustApplied = 0;
   let wound: WoundSeverity | null = null;

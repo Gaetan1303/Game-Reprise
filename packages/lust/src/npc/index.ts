@@ -27,6 +27,7 @@ import {
 import { infiltrate, type InfiltrationOptions, type InfiltrationResult } from './infiltration.js';
 import { geass, purifyGeass, type GeassOptions, type GeassResult } from './geass.js';
 import { breakYandere, type BreakOptions, type BreakResult, type BreakOutcome } from './break.js';
+import { corruptClergy, type CorruptClergyOptions, type CorruptClergyResult } from './corrupt.js';
 
 applyBondLines();
 
@@ -64,6 +65,11 @@ export interface NpcBondDto {
   readonly stealable: boolean;
   readonly brokenAtDay: number | null;
   readonly stolenAtDay: number | null;
+  /** Jauge de rupture psychique (0-100) et état brisé / corrompu. */
+  readonly psyche: number;
+  readonly psycheBroken: boolean;
+  readonly corrupted: boolean;
+  readonly corruptible: boolean;
   readonly actions: readonly NpcActionView[];
   readonly breakOptions: readonly BreakOutcome[];
 }
@@ -117,6 +123,10 @@ export function normalizeNpcChainSnapshot(raw: unknown, day: number): NpcChainSn
       geassed: entry.geassed === true,
       brokenAtDay: optionalDay(entry.brokenAtDay),
       stolenAtDay: optionalDay(entry.stolenAtDay),
+      psyche: clampHundred(entry.psyche ?? 0),
+      psycheBrokenAtDay: optionalDay(entry.psycheBrokenAtDay),
+      corrupted: entry.corrupted === true,
+      corruptedAtDay: optionalDay(entry.corruptedAtDay),
     }))
     .filter((entry) => entry.npcId !== '');
   const stringList = (value: unknown): string[] =>
@@ -282,6 +292,11 @@ export class NpcBondChain {
     return state;
   }
 
+  /** Identifiants enregistrés, dans l'ordre d'insertion (résolution journalière stable). */
+  npcIds(): readonly string[] {
+    return [...this.#states.keys()];
+  }
+
   isStealable(npcId: string): boolean {
     return canSteal(this.entity(npcId));
   }
@@ -328,6 +343,11 @@ export class NpcBondChain {
 
   break(npcId: string, options: BreakOptions): BreakResult {
     return breakYandere(this.#context(), this.entity(npcId), this.state(npcId), options);
+  }
+
+  /** Corruption d'une membre du clergé dont la psyché est brisée. */
+  corrupt(npcId: string, options: CorruptClergyOptions): CorruptClergyResult {
+    return corruptClergy(this.#context(), this.entity(npcId), this.state(npcId), options);
   }
 
   /**
@@ -409,6 +429,10 @@ export class NpcBondChain {
       stealable: canSteal(npc),
       brokenAtDay: state.brokenAtDay,
       stolenAtDay: state.stolenAtDay,
+      psyche: state.psyche ?? 0,
+      psycheBroken: (state.psycheBrokenAtDay ?? null) !== null,
+      corrupted: state.corrupted === true,
+      corruptible: npc.oath === 'church' && (state.psycheBrokenAtDay ?? null) !== null && state.corrupted !== true && !dead,
       actions: this.#actionsView(npc, state, stage.id, dead),
       breakOptions: stage.yandere && state.brokenAtDay === null && !dead
         ? ['denounce', 'sabotage', 'kill']

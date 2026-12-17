@@ -89,6 +89,7 @@ import {
 import { touchSinManualAction } from '../sins/engine.js';
 import {
   npcBreakCommand,
+  npcCorruptCommand,
   npcGeassCommand,
   npcHypnotizeCommand,
   npcInfiltrateCommand,
@@ -632,6 +633,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['npc-geass', npcGeassCommand],
   ['npc-purify', npcPurifyCommand],
   ['npc-break', npcBreakCommand],
+  ['npc-corrupt', npcCorruptCommand],
   ['npc-recruit-dette', npcRecruitDetteCommand],
   ['npc-setting', npcSettingCommand],
   ['npc-service', npcServiceCommand],
