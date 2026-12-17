@@ -14,9 +14,12 @@ if (subfolder !== undefined && !/^[\w-]+$/.test(subfolder)) throw new Error('Dos
 const build = join(root, 'build', subfolder ?? '');
 const tracked = execFileSync('git', ['ls-files', '-z', '--', 'images', 'gifs', 'data',
   ':(glob)**/package.json'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
-// Les assets PNJ font partie du jeu et sont ignorés par Git. Ils doivent être
-// copiés depuis le dépôt de travail pour composer la distribution complète.
-const pnjFiles = await readdir(join(root, 'PNJ'), { recursive: true, withFileTypes: true });
+// Les assets PNJ font partie du jeu et sont ignorés par Git. Ils sont copiés
+// depuis le dépôt de travail s'il existe ; sans eux (CI, extraction neuve), la
+// distribution est composée sans illustrations PNJ plutôt que d'échouer.
+const pnjFiles = existsSync(join(root, 'PNJ'))
+  ? await readdir(join(root, 'PNJ'), { recursive: true, withFileTypes: true })
+  : [];
 const pnjPaths = pnjFiles.filter(entry => entry.isFile())
   .map(entry => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/'));
 const imageRoots = ['images'];
