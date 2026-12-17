@@ -255,7 +255,9 @@ describe('game state and room actions', () => {
     const raiderName = state.activeRaid!.raid.raider.name;
     const damageResistance = state.activeRaid!.raid.raider.resistances.damage;
     const beforeSpell = state.activeRaid!.raid.raider.hp;
-    applyGlobalAction(state, 'cast-spell', { spellId: 'ember-bolt' });
+    expect(applyGlobalAction(state, 'cast-spell', { spellId: 'ember-bolt' })).toMatchObject({
+      actionScene: { image: '/images/spells/ember-bolt.webp', label: 'Ember Bolt', animation: 'spell' },
+    });
     expect(state.activeRaid!.raid.raider.hp).toBe(
       beforeSpell - Math.floor(14 * (100 - damageResistance) / 100),
     );

@@ -129,12 +129,13 @@ export function showActionScene(scene, createElement, spellResult) {
   const image = createElement('img');
   image.src = scene.image;
   image.alt = scene.label;
+  image.addEventListener('error', () => { image.hidden = true; }, { once: true });
   const close = createElement('button', 'action-button', 'Continuer');
   close.type = 'button';
   close.addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.append(image, createElement('strong', undefined, scene.label));
-  if (spellResult) {
+  if (spellResult && (spellResult.lustGained > 0 || spellResult.manaStolen > 0)) {
     dialog.append(createElement('p', undefined,
       `Luxure +${spellResult.lustGained} · Mana récupérée ${spellResult.manaStolen}`));
   }

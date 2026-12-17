@@ -117,7 +117,9 @@ export function castRaidSpell(state: GameState, rawSpellId: unknown) {
   );
   const actionScene = spellId === 'spank'
     ? { image: raiderActImage(active, 'spank'), label: 'Spank · ' + active.raid.raider.name }
-    : undefined;
+    : spell.image.startsWith('/images/spells/')
+      ? { image: spell.image, label: spell.title, animation: 'spell' as const }
+      : undefined;
   const lustBefore = active.raid.raider.lust;
   const raiderManaBefore = active.raid.raider.mana ?? 0;
   active.sim.castSpell(state.dungeon, active.raid, spellId, {
