@@ -30,6 +30,11 @@ export function npcAccessReason(state: GameState, id: unknown, minutes = 0): str
   const npc = typeof id === 'string' ? npcDefinitionById(id) : undefined;
   if (!npc) return 'Personnage inconnu.';
   if (isCharacterOnMission(state, `npc-${npc.id}`)) return 'Ce personnage est actuellement en mission.';
+  // Capturée, détenue ou réduite en esclavage : elle ne tient plus son rôle en ville.
+  const characterStatus = state.dungeon.characters.get(`npc-${npc.id}`)?.status;
+  if (characterStatus === 'captured' || characterStatus === 'detained' || characterStatus === 'enslaved') {
+    return 'Ce personnage est retenu dans votre donjon.';
+  }
   const location = state.surface.knownNpcs[npc.id] ?? (NPC_LOCATIONS[npc.id] === HOME ? HOME : undefined);
   if (!location) return 'Découvrez ce personnage avant de le rencontrer.';
   if (state.npcs?.deadIds.includes(npc.id)) return 'Ce personnage est décédé.';
