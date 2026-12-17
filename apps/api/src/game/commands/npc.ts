@@ -5,7 +5,7 @@ import { getAvailableSlaveRoom } from '../state/rooms.js';
 import { sinSpendCoherence } from '../sins/engine.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 import { NTR_DISABLED_FLAG, buildNpcChain, commitNpcChain, ensureNpcSnapshot } from '../npc/chain.js';
-import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
+import { npcDefinitionById, npcServiceMinutes } from '../../../../../packages/content/src/index.js';
 import type { NpcServiceId } from '../../../../../packages/content/src/index.js';
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
 import { ensureCityState, consumeDayMinutes, pushCityLog } from '../city/state.js';
@@ -14,6 +14,7 @@ import { npcActScenes } from '../npc/assets.js';
 import { isPerkService, perkServiceMinutes, runPerkService } from '../npc/perks.js';
 import { npcAccessReason } from '../world/navigation.js';
 import { NPC_INFORMATION_COST } from '../state/definitions.js';
+import { runInTransaction } from '../state/rollback.js';
 
 type NpcPayload = Readonly<Record<string, unknown>>;
 
@@ -118,7 +119,7 @@ function npcServiceCommandUnsafe(state: GameState, payload: NpcPayload) {
   if (service === 'purify') {
     fullPardon(state);
   } else {
-    consumeDayMinutes(state, 30);
+    consumeDayMinutes(state, npcServiceMinutes(service));
   }
   const flag = `NPC_SERVICE_${npcId.toUpperCase()}_${service.toUpperCase().replaceAll('-', '_')}`;
   state.storyFlags[flag] = true;
@@ -406,51 +407,19 @@ function npcSettingCommandUnsafe(state: GameState, payload: NpcPayload) {
   };
 }
 
-interface NpcMutationSnapshot {
-  dungeon: GameState['dungeon'];
-  soul: GameState['player']['soul'];
-  sin: GameState['player']['sin'];
-  city: GameState['city'];
-  npcs: GameState['npcs'];
-  storyFlags: Record<string, boolean>;
-  storyClues: number;
-  searchHeat: number;
-  sequence: number;
-  clock: number;
-}
 
 /**
  * Local transaction boundary for the NPC layer. NPC resolution may roll,
  * allocate ids, spend resources and update the bond snapshot before a domain
  * guard fails; all of those mutations are restored together on rejection.
  */
-function withNpcTransaction<T>(state: GameState, operation: () => T): T {
-  const snapshot: NpcMutationSnapshot = {
-    dungeon: structuredClone(state.dungeon),
-    soul: structuredClone(state.player.soul),
-    sin: structuredClone(state.player.sin),
-    city: structuredClone(state.city),
-    npcs: structuredClone(state.npcs),
-    storyFlags: structuredClone(state.storyFlags),
-    storyClues: state.storyClues,
-    searchHeat: state.searchHeat,
-    sequence: state.idSequence(),
-    clock: state.clockTick(),
-  };
-  try {
-    return operation();
-  } catch (error) {
-    state.dungeon = snapshot.dungeon;
-    state.player.soul = snapshot.soul;
-    state.player.sin = snapshot.sin;
-    state.city = snapshot.city;
-    state.npcs = snapshot.npcs;
-    state.storyFlags = snapshot.storyFlags;
-    state.storyClues = snapshot.storyClues;
-    state.searchHeat = snapshot.searchHeat;
-    state.restoreCounters(snapshot.sequence, snapshot.clock);
-    throw error;
-  }
+/**
+ * Transaction des commandes PNJ : toute exception (métier ou technique) restaure
+ * l'état complet via l'instantané partagé (héros, donjon, ville, NTR, relations,
+ * temps, RNG, identifiants). Exportée pour les tests de non-régression.
+ */
+export function withNpcTransaction<T>(state: GameState, operation: () => T): T {
+  return runInTransaction(state, operation);
 }
 
 export function npcSeduceCommand(state: GameState, payload: NpcPayload) {

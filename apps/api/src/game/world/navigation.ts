@@ -3,6 +3,7 @@ import type { GameState } from '../state/types.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
 import { CITY, HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
 import { cityAccessReason, serviceReason, timeReason } from './rules.js';
+import { npcServiceMinutes } from '../../../../../packages/content/src/index.js';
 
 const GENERAL_ACTIONS = new Set([
   'open-world-map', 'world-open-place', 'open-hero', 'open-sanctuary', 'open-inventory', 'open-journal', 'quick-menu',
@@ -29,6 +30,11 @@ export function npcAccessReason(state: GameState, id: unknown, minutes = 0): str
   const npc = typeof id === 'string' ? npcDefinitionById(id) : undefined;
   if (!npc) return 'Personnage inconnu.';
   if (isCharacterOnMission(state, `npc-${npc.id}`)) return 'Ce personnage est actuellement en mission.';
+  // Capturée, détenue ou réduite en esclavage : elle ne tient plus son rôle en ville.
+  const characterStatus = state.dungeon.characters.get(`npc-${npc.id}`)?.status;
+  if (characterStatus === 'captured' || characterStatus === 'detained' || characterStatus === 'enslaved') {
+    return 'Ce personnage est retenu dans votre donjon.';
+  }
   const location = state.surface.knownNpcs[npc.id] ?? (NPC_LOCATIONS[npc.id] === HOME ? HOME : undefined);
   if (!location) return 'Découvrez ce personnage avant de le rencontrer.';
   if (state.npcs?.deadIds.includes(npc.id)) return 'Ce personnage est décédé.';
@@ -67,7 +73,9 @@ export function assertSurfaceCommand(state: GameState, id: string, payload: Read
     return;
   }
   if (id.startsWith('npc-') && id !== 'npc-setting') {
-    const minutes = id === 'npc-service' ? payload.service === 'purify' ? 60 : 30 : 0;
+    const minutes = id === 'npc-service' && typeof payload.service === 'string'
+      ? npcServiceMinutes(payload.service as Parameters<typeof npcServiceMinutes>[0])
+      : 0;
     const reason = npcAccessReason(state, payload.npcId, minutes);
     if (reason) throw new Error(reason);
     return;

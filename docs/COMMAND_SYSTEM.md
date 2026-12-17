@@ -51,9 +51,13 @@ UI (pages/, ui/)                         — présentation uniquement
 
 ## Garanties
 
+- **Transactions unifiées** : toutes les mutations de commandes à effets multiples passent par `runInTransaction` (`apps/api/src/game/state/rollback.ts`). L'instantané couvre héros (XP, niveau, points, ressources, cohérence), relations, NTR, inventaire, temps, drapeaux narratifs, encyclopédie, RNG et compteurs d'identifiants : une erreur technique pendant une commande (y compris après l'attribution d'une récompense) restaure l'état complet. Les sites couverts : commandes PNJ (`withNpcTransaction`), commandes urbaines et effets urbains (`applyCityEffects`). Un échec métier reste un refus normal sans rollback.
+- **Registre des services PNJ** : libellés, durées et coûts vivent dans `NPC_SERVICE_REGISTRY` (`packages/content/src/npcServices.ts`), seule source de vérité. Le DTO fournit `label` + `minutes` aux actions de service ; le frontend n'embarque aucune constante (affichage `payload.label ?? service`, `payload.minutes ?? 30`).
+
 - **Idempotence partielle** : `soulMasteryForWork` enregistre une empreinte de commande dans `state.player.soul.receipts` (64 dernières) pour prévenir les doubles dépenses de maîtrise.
 - **Cohérence** : `state.dungeon.version++` après chaque mutation ; la révision de ville est incrémentée si le temps urbain a avancé.
 - **Compatibilité historique** : aucun identifiant renommé ; `raise-demon` (jamais consommé) est le seul retrait, documenté dans `GLOBAL_AUDIT.md`.
+- **Idempotence journalière** : `resolveDaily` refuse un second appel pour le même jour (`city.lastResolvedDay`) — voir `GAMELOOP.md`.
 - **Validation des registres** : `apps/api/src/commands-registry.test.ts` et `apps/web/src/game-api.test.js` font échouer la CI si un id du contrat perd son handler, si un doublon apparaît ou si un handler frontend n'a pas de contrat (hors allowlist `set-hero`).
 
 ## Règle d'extension

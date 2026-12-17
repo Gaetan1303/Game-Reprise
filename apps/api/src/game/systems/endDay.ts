@@ -3,6 +3,7 @@ import { pendingAtInvasion, resolveSoulOperation } from '../soul/sanctuary.js';
 import { CITY_CLOCK_CLOSE_MINUTE, CITY_CLOCK_OPEN_MINUTE } from '../../../../../packages/domain/src/city.js';
 import type { GameState } from '../state/types.js';
 import { resolveDaily } from './daySystem.js';
+import { captureRollback, restoreRollback } from '../state/rollback.js';
 import { gamePhaseOf } from '../lifecycle/gamePhase.js';
 import { ensureCityState } from '../city/state.js';
 
@@ -21,18 +22,16 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
 
   const sequence = state.idSequence();
   const tick = state.clockTick();
-  const previous = {
-    dungeon: structuredClone(state.dungeon),
-    player: structuredClone(state.player),
+  // Instantané partagé (héros, donjon, ville, NTR, relations, drapeaux, temps…)
+  // + champs propres à la résolution journalière.
+  const previous = captureRollback(state);
+  const dailyPrevious = {
     knownSpellIds: new Set(state.knownSpellIds),
     preparedSpellIds: new Set(state.preparedSpellIds),
     raidEvents: new Map(state.raidEvents),
-    activeView: state.activeView,
     activeRaid: state.activeRaid,
     dayEvent: state.dayEvent,
-    city: structuredClone(city),
     missions: structuredClone(state.missions),
-    npcs: state.npcs === undefined ? undefined : { ...state.npcs },
   };
   try {
     const op=pendingAtInvasion(state);
@@ -48,8 +47,13 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
     syncMissions(state);
     return resolveDaily(state);
   } catch (error) {
-    Object.assign(state, previous);
-    state.npcs = previous.npcs;
+    restoreRollback(state, previous);
+    state.knownSpellIds = dailyPrevious.knownSpellIds;
+    state.preparedSpellIds = dailyPrevious.preparedSpellIds;
+    state.raidEvents = dailyPrevious.raidEvents;
+    state.activeRaid = dailyPrevious.activeRaid;
+    state.dayEvent = dailyPrevious.dayEvent;
+    state.missions = dailyPrevious.missions;
     state.restoreCounters(sequence, tick);
     throw error;
   }

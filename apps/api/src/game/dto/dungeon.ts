@@ -7,6 +7,7 @@ import { pendingAtInvasion } from '../soul/sanctuary.js';
 import type { GameState } from '../state/types.js';
 import { RESEARCH_LEVEL_COSTS, MAX_RESEARCH_LEVEL } from '../state/definitions.js';
 import { makeDungeonAction } from './actions.js';
+import { npcServiceDef } from '../../../../../packages/content/src/index.js';
 import { hasStarterDefenses } from '../state/rooms.js';
 import { raidActions, raidView } from './raid.js';
 import { heroDto } from './hero.js';
@@ -63,7 +64,9 @@ function visibleNpcs(state: GameState) {
           const actionReason = service === 'sell-information' && state.dungeon.gold < NPC_INFORMATION_COST
             ? `Un renseignement coûte ${NPC_INFORMATION_COST} or.`
             : '';
-          return [makeDungeonAction('npc-service', service, !actionReason, actionReason, { npcId: npc.npcId, service })];
+          const def = npcServiceDef(service);
+          return [makeDungeonAction('npc-service', service, !actionReason, actionReason,
+            { npcId: npc.npcId, service, minutes: def.minutes, label: def.label })];
         }),
       }); }),
   };

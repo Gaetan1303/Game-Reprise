@@ -8,6 +8,7 @@ import { addSlaveExperience, slaveLust, slaveLustStage, slaveIncomePercent, slav
 import { heroUpkeepDiscountPercent } from './hero.js';
 import { startNightRaid } from '../raid/start.js';
 import { resolveCityDay } from '../city/lifecycle.js';
+import { ensureCityState } from '../city/state.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { resolveSinDayEnd } from '../sins/engine.js';
 import { buildNpcChain, commitNpcChain } from '../npc/chain.js';
@@ -154,6 +155,13 @@ function resolveBuildings(state: GameState) {
 }
 
 export function resolveDaily(state: GameState) {
+  // Idempotence : la journée ne peut être résolue qu'une seule fois. Un double
+  // clic, une relance réseau ou un appel direct ne doit produire ni double
+  // revenu, ni double propagation, ni double récompense.
+  const city = ensureCityState(state);
+  if (city.lastResolvedDay === state.day) {
+    throw new Error('La journée a déjà été résolue ; terminez d’abord le raid de la nuit.');
+  }
   const eventRng = new SeededRandom(state.day * 104_729 + state.dungeon.version);
   state.dayEvent = dayEvents[Math.floor(eventRng.next() * dayEvents.length)]!;
   const economy = state.services.economy.resolve(

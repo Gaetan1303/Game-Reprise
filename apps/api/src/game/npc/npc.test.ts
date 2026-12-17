@@ -16,6 +16,7 @@ import {
   npcSettingCommand,
 } from '../commands/npc.js';
 import { buildNpcChain, npcsDto } from './chain.js';
+import { npcAccessReason } from '../world/navigation.js';
 import { dungeonDto } from '../dto/dungeon.js';
 
 function readyState() {
@@ -261,5 +262,18 @@ describe('pont NTR api', () => {
     stageNpc(state, 'neela', { attachment: 100, convoitise: 100, holderId: null });
     expect(() => npcBreakCommand(state, { npcId: 'neela', outcome: 'kill' })).toThrow(/partenaire/);
     expect(buildNpcChain(state).state('neela').brokenAtDay).toBeNull();
+  });
+
+  it('bloque les services d’une PNJ capturée ou décédée (disponibilité centralisée)', () => {
+    // Capturée : retenue dans le donjon, plus aucun service ni dialogue en ville.
+    const captured = readyState();
+    captured.dungeon.characters.set('npc-taverniere', { status: 'enslaved' } as never);
+    expect(npcAccessReason(captured, 'taverniere')).toMatch(/donjon/);
+
+    // Décédée : bloquée même déjà découverte.
+    const dead = readyState();
+    dead.surface.knownNpcs['taverniere'] = 'tavern';
+    dead.npcs = { ...normalizeNpcChainSnapshot(dead.npcs, dead.day), deadIds: ['taverniere'] };
+    expect(npcAccessReason(dead, 'taverniere')).toMatch(/décédé/);
   });
 });
