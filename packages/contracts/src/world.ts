@@ -28,6 +28,10 @@ export interface QuestEntryDto {
   done: boolean;
   objectives: { text: string; done: boolean }[];
   reward?: string;
+  /** Commanditaire du contrat (nom du PNJ). */
+  giver?: string;
+  /** Conseil du journal de quêtes. */
+  hint?: string;
 }
 
 export interface WorldDto {
@@ -41,7 +45,16 @@ export interface WorldDto {
   routes: { from: string; to: string }[];
   actions: WorldActionDto[];
   exitAction?: WorldActionDto;
-  guild: { status: string; rank: string; renown: number; actions: WorldActionDto[] };
+  guild: {
+    status: string;
+    rank: string;
+    renown: number;
+    /** Prochain rang et renommée requise ; `null` au rang maximal. */
+    nextRank: { title: string; renown: number } | null;
+    /** Une conversation de remise attend la Réceptionniste. */
+    pendingTurnIn: boolean;
+    actions: WorldActionDto[];
+  };
   journal: QuestEntryDto[];
   travel: { title: string; text: string; choices: WorldActionDto[] } | null;
 }

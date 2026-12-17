@@ -1,18 +1,24 @@
 /**
  * Missions de la Guilde des aventuriers.
  *
- * Deux exports à brancher :
- *  - `EXTRA_GUILD_CONTRACTS` : même forme que `GUILD_CONTRACTS` (worldMap.ts).
- *    Le moteur actuel (world/activities.ts) sait déjà les accepter, les faire
- *    avancer sur place (`action` + `minutes`) et les rémunérer. Ajout :
- *      export const GUILD_CONTRACTS = [...GUILD_CONTRACTS_BASE, ...EXTRA_GUILD_CONTRACTS] as const;
- *  - `GUILD_MISSION_TEXTS` : prose (donneur, briefing, narration, remise),
- *    indexée par id de contrat, à lire dans le DTO et les dialogues.
+ * Exports branchés dans le moteur :
+ *  - `EXTRA_GUILD_CONTRACTS` : fusionné dans `GUILD_CONTRACTS` (worldMap.ts) ;
+ *    world/activities.ts les accepte, les fait avancer sur place et les paie.
+ *  - `PLANNED_GUILD_CONTRACTS` : affichés au tableau comme « À venir »
+ *    (désactivés tant que leur lieu est verrouillé), jamais acceptables.
+ *  - `GUILD_MISSION_TEXTS` : briefing / narration / conseil, lus par
+ *    world/activities.ts (journal de ville) et world/dto.ts (journal de quêtes).
+ *  - `GUILD_RANKS` : titre de rang affiché, prérequis des contrats, prochain palier.
  *
  * `renown` = rang requis (la remise d’un contrat donne +1 renommée).
- * Paliers : voir GUILD_RANKS.
+ * `district` (optionnel) = quartier de la ville où l’action `survey` est possible.
+ *
+ * Ce module n’importe PAS worldMap.ts (qui l’importe) : les ids de lieux
+ * ci-dessous sont dupliqués et vérifiés par guildMissions.test.ts.
  */
-import { CITY, FERRY, STONE } from '../worldMap.js';
+const CITY = 'city';
+const FERRY = 'hameau-des-passeurs';
+const STONE = 'pierre-muette';
 
 export interface GuildContractDef {
   readonly id: string;
@@ -25,10 +31,17 @@ export interface GuildContractDef {
   readonly gold: bigint;
   readonly renown: number;
   readonly evidence?: string;
+  /** Quartier de la ville requis pour l’action sur place (contrats `place: CITY`). */
+  readonly district?: string;
 }
 
-export const GUILD_RANKS: readonly { readonly minRenown: number; readonly title: string }[] = Object.freeze([
-  { minRenown: 0, title: 'Novice' },
+export interface GuildRank {
+  readonly minRenown: number;
+  readonly title: string;
+}
+
+export const GUILD_RANKS: readonly GuildRank[] = Object.freeze([
+  { minRenown: 0, title: 'Aspirant' },
   { minRenown: 1, title: 'Éclaireur' },
   { minRenown: 3, title: 'Pisteur' },
   { minRenown: 6, title: 'Vétéran' },
@@ -41,17 +54,22 @@ export function guildRankTitle(renown: number): string {
   return title;
 }
 
+/** Prochain palier de rang, ou `null` au rang maximal. */
+export function nextGuildRank(renown: number): GuildRank | null {
+  return GUILD_RANKS.find((rank) => rank.minRenown > renown) ?? null;
+}
+
 const COMPTOIR = 'comptoir-des-invoques';
 const BETE = 'hameau-de-la-bete';
 
 export const EXTRA_GUILD_CONTRACTS: readonly GuildContractDef[] = Object.freeze([
-  // ───────────── Rang Novice (renommée 0) ─────────────
+  // ───────────── Rang Aspirant (renommée 0) ─────────────
   { id: 'cave-de-la-taverne', category: 'Extermination', title: 'Gelée dans la cave',
     objective: 'Nettoyer la cave de la taverne, envahie par des gelées.', action: 'Descendre dans la cave',
-    place: CITY, minutes: 40, gold: 30n, renown: 0, evidence: 'Gelée de cave' },
+    place: CITY, minutes: 40, gold: 30n, renown: 0, evidence: 'Gelée de cave', district: 'tavern' },
   { id: 'registre-egare', category: 'Enquête', title: 'Le registre égaré',
     objective: 'Retrouver dans les rues basses le registre volé à la Guilde.', action: 'Fouiller les ruelles',
-    place: CITY, minutes: 45, gold: 35n, renown: 0, evidence: 'Registre de la Guilde' },
+    place: CITY, minutes: 45, gold: 35n, renown: 0, evidence: 'Registre de la Guilde', district: 'city-streets' },
   { id: 'pli-du-comptoir', category: 'Livraison', title: 'Un pli sous scellé',
     objective: 'Porter un pli scellé de la Guilde au Comptoir des Invoqués.', action: 'Remettre le pli au relais',
     place: COMPTOIR, minutes: 35, gold: 40n, renown: 0 },
@@ -79,18 +97,18 @@ export const EXTRA_GUILD_CONTRACTS: readonly GuildContractDef[] = Object.freeze(
     place: FERRY, minutes: 55, gold: 95n, renown: 3, evidence: 'Grimoire calciné' },
   { id: 'ronde-de-nuit', category: 'Protection', title: 'La ronde de Kaede',
     objective: 'Renforcer la garde de nuit dans les rues basses, là où des gens disparaissent.', action: 'Patrouiller la nuit',
-    place: CITY, minutes: 60, gold: 75n, renown: 3 },
+    place: CITY, minutes: 60, gold: 75n, renown: 3, district: 'city-streets' },
 
   // ───────────── Rang Vétéran (renommée 6) ─────────────
   { id: 'cultistes-sous-l-eglise', category: 'Purge', title: 'Le murmure sous l’Aube',
     objective: 'Descendre dans la crypte de l’église et en chasser un culte tentaculaire.', action: 'Purger la crypte',
-    place: CITY, minutes: 60, gold: 130n, renown: 6, evidence: 'Sceau cultiste' },
+    place: CITY, minutes: 60, gold: 130n, renown: 6, evidence: 'Sceau cultiste', district: 'church' },
   { id: 'convoi-disparu', category: 'Enquête', title: 'Le convoi disparu',
     objective: 'Découvrir ce qu’est devenu le convoi attendu au Hameau de la Bête.', action: 'Suivre les traces du convoi',
     place: BETE, minutes: 55, gold: 120n, renown: 6, evidence: 'Fanion du convoi' },
   { id: 'noble-au-bal', category: 'Chasse', title: 'Le noble qui ne vieillit pas',
     objective: 'Démasquer un incube qui se fait passer pour un noble dans le quartier des marchés.', action: 'Démasquer l’imposteur',
-    place: CITY, minutes: 55, gold: 150n, renown: 6, evidence: 'Cachet d’incube' },
+    place: CITY, minutes: 55, gold: 150n, renown: 6, evidence: 'Cachet d’incube', district: 'market' },
 
   // ───────────── Rang Maître des Marches (renommée 10) ─────────────
   { id: 'sentinelle-d-obsidienne', category: 'Extermination', title: 'L’obsidienne s’éveille',
@@ -105,13 +123,13 @@ export const EXTRA_GUILD_CONTRACTS: readonly GuildContractDef[] = Object.freeze(
 export const PLANNED_GUILD_CONTRACTS: readonly GuildContractDef[] = Object.freeze([
   { id: 'ruines-de-yozakura', category: 'Reconnaissance', title: 'Sous les cerisiers morts',
     objective: 'Cartographier l’entrée des ruines de Yozakura sans réveiller les Tisseurs d’Ombre.', action: 'Cartographier l’entrée',
-    place: 'ruines-de-yozakura', minutes: 70, gold: 220n, renown: 8 },
+    place: 'ruines-de-yozakura', minutes: 70, gold: 220n, renown: 10 },
   { id: 'val-putride', category: 'Ressources', title: 'L’air du Val-Putride',
     objective: 'Rapporter un flacon d’air contaminé du Val-Putride pour la Guilde et l’Église.', action: 'Prélever l’air vicié',
-    place: 'val-putride', minutes: 60, gold: 210n, renown: 8, evidence: 'Flacon d’air vicié' },
+    place: 'val-putride', minutes: 60, gold: 210n, renown: 10, evidence: 'Flacon d’air vicié' },
   { id: 'crocs-brises', category: 'Diplomatie', title: 'Parler aux Crocs Brisés',
     objective: 'Négocier un passage sûr avec le clan du camp des Crocs Brisés.', action: 'Parlementer avec le clan',
-    place: 'camp-des-crocs-brises', minutes: 75, gold: 240n, renown: 9 },
+    place: 'camp-des-crocs-brises', minutes: 75, gold: 240n, renown: 10 },
 ]);
 
 export interface GuildMissionText {

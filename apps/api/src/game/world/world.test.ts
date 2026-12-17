@@ -3,6 +3,8 @@ import { applyGlobalAction, applyRoomAction, createGameState, dungeonDto, export
 import { CITY, FERRY, HOME, STONE, GUILD_CONTRACTS } from '../../../../../packages/content/src/worldMap.js';
 import { cityChannelRandom } from '../../../../../packages/sim/src/index.js';
 import { cityEventById } from '../../../../../packages/content/src/index.js';
+import { dialogueDto } from '../dialogue/dto.js';
+import { getRelation } from '../relations/engine.js';
 
 type State = ReturnType<typeof createGameState>;
 
@@ -215,5 +217,117 @@ describe('JRPG de surface', () => {
     command(restored, 'city-resolve-event', { eventId: 'legacy', choiceId: cityEventById('npc-street-vendor')!.choices.at(-1)!.id });
     journey(restored, HOME);
     expect(restored.city.minuteOfDay).toBe(1200);
+  });
+});
+
+describe('contrats de guilde par rang', () => {
+  function memberAtGuild() {
+    const state = campaign();
+    journey(state, CITY);
+    applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
+    command(state, 'world-guild', { step: 'join' });
+    return state;
+  }
+  const guildActionsOf = (state: State) => dungeonDto(state).world.guild.actions;
+  const accept = (state: State, id: string) => guildActionsOf(state).find((action) => action.payload?.step === 'accept' && action.payload?.contractId === id);
+
+  /** Rejoue le premier contrat de ville (taverne) jusqu'à la remise. */
+  function claimedTavernContract() {
+    const state = memberAtGuild();
+    const id = 'cave-de-la-taverne';
+    command(state, 'world-guild', { step: 'accept', contractId: id });
+    state.city.minuteOfDay = 660; // la taverne ouvre à 10 h
+    applyGlobalAction(state, 'enter-town-location', { locationId: 'tavern' });
+    command(state, 'world-guild', { step: 'survey', contractId: id });
+    applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
+    const before = state.dungeon.gold;
+    command(state, 'world-guild', { step: 'claim', contractId: id });
+    return { state, id, paid: state.dungeon.gold - before };
+  }
+
+  it('montre les contrats du rang courant et du suivant, masque les autres', () => {
+    const state = memberAtGuild();
+    expect(accept(state, 'cave-de-la-taverne')?.enabled).toBe(true);
+    expect(accept(state, 'gobelins-du-bac')).toMatchObject({ enabled: false, disabledReason: 'Rang Éclaireur requis.' });
+    expect(accept(state, 'toile-de-la-route')).toBeUndefined();
+    state.surface.guild.renown = 3;
+    expect(accept(state, 'toile-de-la-route')?.enabled).toBe(true);
+    expect(accept(state, 'cultistes-sous-l-eglise')).toMatchObject({ enabled: false, disabledReason: 'Rang Vétéran requis.' });
+  });
+
+  it('un contrat de ville ne se joue que dans son quartier, puis la remise est payée et mise en attente', () => {
+    const state = memberAtGuild();
+    const id = 'cave-de-la-taverne';
+    command(state, 'world-guild', { step: 'accept', contractId: id });
+    expect(guildActionsOf(state).some((action) => action.payload?.step === 'survey')).toBe(false);
+    state.city.minuteOfDay = 660;
+    applyGlobalAction(state, 'enter-town-location', { locationId: 'tavern' });
+    expect(guildActionsOf(state).find((action) => action.payload?.step === 'survey')?.enabled).toBe(true);
+    expect(state.city.history.some((entry) => entry.message.includes('Gelée') === false && entry.type === 'world-guild')).toBe(true);
+    const { state: done, paid } = claimedTavernContract();
+    expect(paid).toBe(GUILD_CONTRACTS.find((contract) => contract.id === id)!.gold);
+    expect(done.surface.guild.renown).toBe(1);
+    expect(done.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
+    expect(done.dialogue!.turnIn!.choices.length).toBeGreaterThanOrEqual(5);
+    expect(done.dialogue!.history.some((entry) => entry.speaker === 'you')).toBe(true);
+    expect(done.dialogue!.history.some((entry) => entry.text.includes('Éclaireur'))).toBe(true);
+    expect(dungeonDto(done).world.guild.pendingTurnIn).toBe(true);
+  });
+
+  it('parler à la Réceptionniste reprend la remise ; un seul choix, qui agit sur la relation', () => {
+    const { state } = claimedTavernContract();
+    applyGlobalAction(state, 'start-dialogue', { npcId: 'receptionist' });
+    const session = state.dialogue!;
+    expect(session.status).toBe('ACTIVE');
+    expect(dialogueDto(state, session).actions[0]!.id.startsWith('turnin:')).toBe(true);
+    const before = getRelation(state, 'you', 'npc-receptionist')!.affinity;
+    command(state, 'dialogue-action', { dialogueId: session.dialogueId, revision: session.revision, actionId: 'turnin:joke' });
+    expect(getRelation(state, 'you', 'npc-receptionist')!.affinity).toBeGreaterThan(before);
+    expect(state.dialogue!.turnIn).toBeNull();
+    expect(dialogueDto(state, state.dialogue!).actions.some((action) => action.id.startsWith('turnin:'))).toBe(false);
+    expect(() => command(state, 'dialogue-action', { dialogueId: session.dialogueId, revision: state.dialogue!.revision, actionId: 'turnin:joke' }))
+      .toThrow(/plus disponible/);
+    expect(dungeonDto(state).world.guild.pendingTurnIn).toBe(false);
+  });
+
+  it('une remise en attente survit à la sauvegarde', () => {
+    const { state } = claimedTavernContract();
+    const restored = restoreSave(campaign(), exportSave(state));
+    expect(restored.dialogue?.status).toBe('SUSPENDED');
+    expect(restored.dialogue?.turnIn?.choices.map((choice) => choice.id)).toEqual(state.dialogue!.turnIn!.choices.map((choice) => choice.id));
+    expect(dungeonDto(restored).world.guild.pendingTurnIn).toBe(true);
+  });
+
+  it('ne bloque pas une autre conversation tant qu’on ne l’a pas reprise', () => {
+    const { state } = claimedTavernContract();
+    applyGlobalAction(state, 'start-dialogue', { npcId: 'harsk' });
+    expect(state.dialogue).toMatchObject({ status: 'ACTIVE', targetNpcId: 'harsk' });
+  });
+
+  it('les contrats prévus sont grisés, jamais acceptables, et n’apparaissent qu’au bon rang', () => {
+    const state = memberAtGuild();
+    const previews = () => guildActionsOf(state).filter((action) => action.payload?.step === 'preview');
+    expect(previews()).toHaveLength(0);
+    state.surface.guild.renown = 6;
+    expect(previews().map((action) => action.payload?.contractId).sort()).toEqual(['crocs-brises', 'ruines-de-yozakura', 'val-putride']);
+    expect(previews().every((action) => !action.enabled && action.disabledReason === 'Rang Maître des Marches requis.')).toBe(true);
+    state.surface.guild.renown = 10;
+    expect(previews().find((action) => action.payload?.contractId === 'ruines-de-yozakura')?.disabledReason).toMatch(/Yozakura/);
+    expect(() => command(state, 'world-guild', { step: 'preview', contractId: 'ruines-de-yozakura' })).toThrow(/Yozakura/);
+    expect(() => command(state, 'world-guild', { step: 'accept', contractId: 'ruines-de-yozakura' })).toThrow(/indisponible/);
+  });
+
+  it('le rang vient de GUILD_RANKS, avec prochain palier, et le journal porte le commanditaire et le conseil', () => {
+    const state = memberAtGuild();
+    expect(dungeonDto(state).world.guild).toMatchObject({ rank: 'Aspirant', nextRank: { title: 'Éclaireur', renown: 1 } });
+    state.surface.guild.renown = 3;
+    expect(dungeonDto(state).world.guild).toMatchObject({ rank: 'Pisteur', nextRank: { title: 'Vétéran', renown: 6 } });
+    state.surface.guild.renown = 10;
+    expect(dungeonDto(state).world.guild).toMatchObject({ rank: 'Maître des Marches', nextRank: null });
+    command(state, 'world-guild', { step: 'accept', contractId: 'cave-de-la-taverne' });
+    const entry = dungeonDto(state).world.journal.find((quest) => quest.id === 'cave-de-la-taverne')!;
+    expect(entry.giver).toBeTruthy();
+    expect(entry.hint).toMatch(/lanterne/);
+    expect(entry.reward).toContain('30');
   });
 });

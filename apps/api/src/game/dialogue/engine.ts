@@ -8,6 +8,7 @@ import { detectSuspicionTierCrossing } from '../relations/suspicion.js';
 import { resolveIncident } from '../relations/incidents.js';
 import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
 import { pickNpcLine, pickServiceLine } from './voices.js';
+import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn } from './turnIn.js';
 
 import type { GameState } from '../state/types.js';
 import {
@@ -104,6 +105,7 @@ export function executeDialogueAction(
 ): DialogueActionOutcome {
   const session = requireActiveSession(state, payload.dialogueId, payload.revision);
   const actionId = typeof payload.actionId === 'string' ? payload.actionId : '';
+  if (actionId.startsWith(TURN_IN_PREFIX)) return applyTurnInChoice(state, session, actionId);
   const action = socialActionById(actionId);
   if (action === undefined) {
     throw new Error(`Action sociale inconnue : « ${actionId} ».`);
@@ -229,6 +231,10 @@ export function openDialogueSession(state: GameState, targetNpcId: unknown): Dia
   }
   const def = npcDefinitionById(targetNpcId);
   if (def === undefined) throw new Error('Personnage inconnu.');
+  if (targetNpcId === TURN_IN_NPC_ID) {
+    const resumed = resumeTurnIn(state);
+    if (resumed !== null) return resumed;
+  }
   const location = state.surface.knownNpcs[targetNpcId] ?? null;
   const locationId = location ?? 'helliyard';
   const reason = npcAccessReason(state, targetNpcId, 0);

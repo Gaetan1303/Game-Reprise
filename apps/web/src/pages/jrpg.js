@@ -26,6 +26,12 @@ function actionGroup(title, actions, createControl) {
   return group(title, [actionGroupBody(actions, createControl)]);
 }
 
+/** Action sur place d'un contrat en cours (quartier de la ville, service, lieu de la carte). */
+function contractSteps(world, createControl) {
+  const steps = world.guild.actions.filter((action) => action.payload?.step === 'survey');
+  return steps.length ? [actionGroup('Contrat en cours', steps, createControl)] : [];
+}
+
 function recent(world) {
   const list = createElement('ul', 'jrpg-log');
   for (const entry of world.recent.slice(0, 4)) {
@@ -121,6 +127,7 @@ export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction,
     const investigations = world.actions.filter((action) => action.id === 'world-investigate');
     section.append(actionGroup('Visiter la ville', visits, (action) => surfaceControl(world, action)));
     if (investigations.length) section.append(actionGroup('Enquêter', investigations, (action) => surfaceControl(world, action)));
+    section.append(...contractSteps(world, (action) => surfaceControl(world, action)));
     const services = createElement('div', 'jrpg-service-grid');
     for (const location of town.locations.filter((entry) => !entry.id.startsWith('unknown-'))) {
       const card = createElement('article', 'jrpg-service');
@@ -149,15 +156,25 @@ export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction,
     const world = dungeon.world;
     const block = createElement('div', 'jrpg-page');
     if (location.id === 'adventurers-guild') {
-      const rank = createElement('p', undefined, `${world.guild.rank} · ${world.guild.renown} renommée`);
+      const next = world.guild.nextRank ? ` · prochain rang : ${world.guild.nextRank.title} (${world.guild.nextRank.renown} renommée)` : '';
+      const rank = createElement('p', undefined, `${world.guild.rank} · ${world.guild.renown} renommée${next}`);
       const actions = world.guild.actions;
+      const turnIn = [];
+      if (world.guild.pendingTurnIn) {
+        const talk = createElement('button', 'action-button', 'Parler à la Réceptionniste · remise du rapport');
+        talk.type = 'button';
+        talk.addEventListener('click', () => openDialogue('receptionist'));
+        turnIn.push(talk);
+      }
       block.append(group(world.guild.status === 'member' ? 'Tableau des contrats' : 'Inscription', [
         rank,
+        ...turnIn,
         ...(actions.length ? [actionGroupBody(actions, (action) => surfaceControl(world, action))] :
           [createElement('p', 'muted', world.journal.some((quest) => quest.type === 'Contrat' && !quest.done)
             ? 'Consultez le Journal pour suivre votre objectif.' : 'Aucun contrat à accepter actuellement.')]),
       ]));
     }
+    if (location.id !== 'adventurers-guild') block.append(...contractSteps(world, (action) => surfaceControl(world, action)));
     const rest = world.actions.filter((action) => action.id === 'world-rest');
     if (rest.length) block.append(actionGroup('Repos', rest, (action) => surfaceControl(world, action)));
     const present = dungeon.npcs.npcs.filter((npc) => npc.lastLocation === location.id);
@@ -179,6 +196,8 @@ export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction,
       entries.append(group(quest.title, [
         createElement('p', 'eyebrow', `${quest.type} · ${quest.status}`),
         objectives,
+        ...(quest.giver ? [createElement('p', 'muted', `Commanditaire : ${quest.giver}`)] : []),
+        ...(quest.hint ? [createElement('p', 'muted', `Conseil : ${quest.hint}`)] : []),
         ...(quest.reward ? [createElement('p', 'muted', quest.reward)] : []),
       ]));
     }

@@ -197,7 +197,7 @@ const SCENES: Readonly<Record<string, ContractScene>> = {
     ],
   },
 
-  // ── Rang Novice ──
+  // ── Rang Aspirant ──
   'cave-de-la-taverne': {
     lines: [
       Y('« La cave est nettoyée. Voici la gelée : {evidence}. »'),

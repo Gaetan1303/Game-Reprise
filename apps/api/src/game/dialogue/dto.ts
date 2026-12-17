@@ -10,6 +10,7 @@ import { socialOdds } from '../relations/modifiers.js';
 import { buildNpcChain } from '../npc/chain.js';
 import { YOU_CHARACTER_ID } from '../relations/types.js';
 import { attemptsOf, contextOf, sessionRelation, type DialogueSession } from './state.js';
+import { turnInActions } from './turnIn.js';
 import type { GameState } from '../state/types.js';
 import type { DialogueDto, DialogueActionDto } from '../../../../../packages/contracts/src/dialogue.js';
 
@@ -105,7 +106,7 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
     speaker: session.history.at(-1)?.speaker === 'narration' ? '' : npcName,
     text: session.history.at(-1)?.text ?? '',
     history: session.history.map((entry) => ({ ...entry })),
-    actions,
+    actions: [...turnInActions(session), ...actions],
     line: session.pendingIncident?.line ?? '',
   };
 }

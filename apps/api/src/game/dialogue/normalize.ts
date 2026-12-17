@@ -1,6 +1,32 @@
-import type { DialogueSession } from './state.js';
+import type { DialogueSession, DialogueTurnIn, DialogueTurnInChoice } from './state.js';
 
 const STATUSES = new Set(['ACTIVE', 'SUSPENDED', 'CLOSED']);
+const SPEAKERS = new Set(['receptionist', 'you', 'narration']);
+
+function normalizeTurnIn(raw: unknown): DialogueTurnIn | null {
+  if (raw === null || typeof raw !== 'object') return null;
+  const candidate = raw as Record<string, unknown>;
+  if (typeof candidate.contractId !== 'string' || !Array.isArray(candidate.choices)) return null;
+  const choices: DialogueTurnInChoice[] = [];
+  for (const entry of candidate.choices) {
+    if (entry === null || typeof entry !== 'object') continue;
+    const choice = entry as Record<string, unknown>;
+    if (typeof choice.id !== 'string' || typeof choice.label !== 'string' || !Array.isArray(choice.lines)) continue;
+    const effects = choice.effects !== null && typeof choice.effects === 'object' ? choice.effects as Record<string, unknown> : {};
+    choices.push({
+      id: choice.id,
+      label: choice.label,
+      effects: Object.fromEntries((['trust', 'affinity', 'knowledge'] as const)
+        .flatMap((key) => typeof effects[key] === 'number' ? [[key, effects[key] as number]] : [])),
+      lines: choice.lines.flatMap((line) => {
+        const item = line as Record<string, unknown> | null;
+        return item !== null && typeof item === 'object' && SPEAKERS.has(String(item.speaker)) && typeof item.text === 'string'
+          ? [{ speaker: item.speaker as DialogueTurnInChoice['lines'][number]['speaker'], text: item.text }] : [];
+      }),
+    });
+  }
+  return choices.length > 0 ? { contractId: candidate.contractId, choices } : null;
+}
 
 /**
  * Normalise la session de dialogue d'une sauvegarde : une session ACTIVE est
@@ -44,5 +70,7 @@ export function normalizeDialogueSession(raw: unknown): DialogueSession | null {
       : null,
     status: status === 'ACTIVE' ? 'SUSPENDED' : (status as DialogueSession['status']),
   };
+  const turnIn = normalizeTurnIn(candidate.turnIn);
+  if (turnIn !== null) session.turnIn = turnIn;
   return session;
 }

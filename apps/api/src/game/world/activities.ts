@@ -1,7 +1,10 @@
 import type { GameState } from '../state/types.js';
 import type { WorldActionDto } from '../../../../../packages/contracts/src/world.js';
 import { CITY, FERRY, HOME, STONE, DISTRICTS, NPC_LOCATIONS, GUILD_CONTRACTS, SURFACE_BALANCE as balance, WORLD_PLACES } from '../../../../../packages/content/src/worldMap.js';
+import { GUILD_MISSION_TEXTS, PLANNED_GUILD_CONTRACTS, guildRankTitle, nextGuildRank } from '../../../../../packages/content/src/city/guildMissions.js';
+import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
 import { cityChannelRandom } from '../../../../../packages/sim/src/index.js';
+import { openTurnInDialogue } from '../dialogue/turnIn.js';
 import { consumeDayMinutes, pushCityLog } from '../city/state.js';
 import { sinNap, sinTalentActiveRank } from '../sins/engine.js';
 import { cityAccessReason, placeUnlocked, returnMinutes, routeBetween, serviceReason, surfaceBlock, timeReason, travelReason, travelMinutes } from './rules.js';
@@ -121,6 +124,32 @@ export function investigationActions(state: GameState): Activity[] {
   return actions;
 }
 
+type MissionBeat = 'briefing' | 'survey' | 'claim';
+
+/** Écrit dans le journal de ville la réplique du donneur de mission (textes de guildMissions.ts). */
+function logMission(state: GameState, contractId: string, beat: MissionBeat): void {
+  const text = GUILD_MISSION_TEXTS[contractId];
+  const line = beat === 'briefing' ? text?.briefing[0] : beat === 'claim' ? text?.onClaim[0] : text?.onSurvey;
+  if (!text || !line) return;
+  const giver = npcDefinitionById(text.giverId)?.name ?? text.giverId;
+  pushCityLog(state.city, state.day, 'world-guild', beat === 'survey' ? line : `${giver} : ${line}`, state.nextId);
+}
+
+/** Remise du rapport : conversation avec la Réceptionniste (en pause jusqu'à ce qu'on lui parle). */
+function openContractTurnIn(state: GameState, contract: (typeof GUILD_CONTRACTS)[number], handedIn: number, renownBefore: number): void {
+  const roll = ((state.day * 53 + state.clockTick() * 29 + handedIn * 17) % 997) / 997;
+  openTurnInDialogue(state, contract.id, {
+    handedIn,
+    renownBefore,
+    renownAfter: state.surface.guild.renown,
+    nearClosing: state.city.minuteOfDay >= balance.guildClose - 30,
+    gold: contract.gold,
+    title: contract.title,
+    ...(contract.evidence ? { evidence: contract.evidence } : {}),
+  }, state.surface.knownNpcs.receptionist ?? guildId, roll);
+  logMission(state, contract.id, 'claim');
+}
+
 export function guildActions(state: GameState): Activity[] {
   const world = state.surface;
   const guild = world.guild;
@@ -136,21 +165,41 @@ export function guildActions(state: GameState): Activity[] {
       'Maître Harsk et la réceptionniste vous inscrivent au rang d’Aspirant. Inscription gratuite.');
   }
   if (guild.status !== 'member') return actions;
+  // On montre les contrats du rang actuel et ceux du prochain rang (grisés) : pas les 19 d'un coup.
+  const horizon = nextGuildRank(guild.renown)?.minRenown ?? Infinity;
   for (const contract of GUILD_CONTRACTS) {
     const status = guild.contracts[contract.id];
+    if (!status && contract.renown > horizon) continue;
     if (inGuild && !status) {
-      const locked = guild.renown < contract.renown ? 'Rang Éclaireur requis.' :
+      const locked = guild.renown < contract.renown ? `Rang ${guildRankTitle(contract.renown)} requis.` :
         !placeUnlocked(world, contract.place) ? 'Reconnaissez la route avant d’accepter ce contrat.' : undefined;
-      add('accept', `Accepter · ${contract.title}`, 0, () => { guild.contracts[contract.id] = 'active'; },
-        `${contract.category} · ${contract.objective}`, contract.id, locked);
-    } else if (world.position === contract.place && status === 'active') {
-      add('survey', contract.action, contract.minutes, () => { guild.contracts[contract.id] = 'ready'; }, undefined, contract.id);
+      add('accept', `Accepter · ${contract.title}`, 0, () => {
+        guild.contracts[contract.id] = 'active';
+        logMission(state, contract.id, 'briefing');
+      }, `${contract.category} · ${contract.objective}`, contract.id, locked);
+    } else if (world.position === contract.place && status === 'active' && (!contract.district || world.district === contract.district)) {
+      add('survey', contract.action, contract.minutes, () => {
+        guild.contracts[contract.id] = 'ready';
+        logMission(state, contract.id, 'survey');
+      }, contract.district ? contract.objective : undefined, contract.id);
     } else if (inGuild && status === 'ready') {
       add('claim', `Remettre le rapport · ${contract.title}`, 0, () => {
+        const handedIn = Object.values(guild.contracts).filter((entry) => entry === 'claimed').length;
+        const renownBefore = guild.renown;
         state.services.ledger.apply(state.dungeon, contract.gold, `guild:${contract.id}`);
         guild.renown += balance.contractStanding;
         guild.contracts[contract.id] = 'claimed';
+        openContractTurnIn(state, contract, handedIn, renownBefore);
       }, `${contract.gold} or et ${balance.contractStanding} renommée de guilde.`, contract.id);
+    }
+  }
+  if (inGuild) {
+    // Contrats prévus : visibles mais jamais acceptables tant que leur lieu est verrouillé.
+    for (const planned of PLANNED_GUILD_CONTRACTS) {
+      if (planned.renown > horizon) continue;
+      const reason = guild.renown < planned.renown ? `Rang ${guildRankTitle(planned.renown)} requis.` :
+        WORLD_PLACES.find((place) => place.id === planned.place)?.locked ?? 'Ce contrat n’est pas encore ouvert.';
+      add('preview', `À venir · ${planned.title}`, 0, () => undefined, `${planned.category} · ${planned.objective}`, planned.id, reason);
     }
   }
   return actions;

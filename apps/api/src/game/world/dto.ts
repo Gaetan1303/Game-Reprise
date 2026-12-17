@@ -2,6 +2,9 @@ import type { GameState } from '../state/types.js';
 import type { QuestEntryDto, WorldDto } from '../../../../../packages/contracts/src/world.js';
 import { CITY, FERRY, STONE, DISTRICTS, GUILD_CONTRACTS, INVESTIGATION_STEPS, SURFACE_BALANCE, WORLD_PLACES, WORLD_ROUTES } from '../../../../../packages/content/src/worldMap.js';
 import { itemFor } from '../../../../../packages/content/src/index.js';
+import { GUILD_MISSION_TEXTS, guildRankTitle, nextGuildRank } from '../../../../../packages/content/src/city/guildMissions.js';
+import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
+import { pendingTurnIn } from '../dialogue/turnIn.js';
 import { formatCityClock } from '../../../../../packages/domain/src/city.js';
 import { MANA_PHIAL_ID, MANA_PHIAL_RECOVERY, PLAYER_MANA_CAP } from '../state/definitions.js';
 import { gamePhaseOf } from '../lifecycle/gamePhase.js';
@@ -30,7 +33,10 @@ export function journalDto(state: GameState): QuestEntryDto[] {
   for (const contract of GUILD_CONTRACTS) {
     const status = guild.contracts[contract.id];
     if (!status) continue;
+    const text = GUILD_MISSION_TEXTS[contract.id];
+    const giver = text ? npcDefinitionById(text.giverId)?.name : undefined;
     quests.push({ id: contract.id, type: 'Contrat', title: contract.title, done: status === 'claimed',
+      ...(giver ? { giver } : {}), ...(text ? { hint: text.tip } : {}),
       status: status === 'claimed' ? 'Récompensé' : status === 'ready' ? 'Rapport à remettre' : 'En cours',
       objectives: [{ text: contract.objective, done: status !== 'active' }, { text: 'Remettre le rapport à la Guilde.', done: status === 'claimed' }],
       reward: `${contract.gold} or · ${SURFACE_BALANCE.contractStanding} renommée de guilde` });
@@ -53,7 +59,7 @@ export function inventoryDto(state: GameState) {
       return item && quantity > 0 ? [{ id, title: item.title, quantity }] : [];
     }),
     special: { fragments: state.player.soul.fragments.length },
-    questItems: GUILD_CONTRACTS.flatMap((contract) => 'evidence' in contract && state.surface.guild.contracts[contract.id] === 'ready' ? [contract.evidence] : []),
+    questItems: GUILD_CONTRACTS.flatMap((contract) => contract.evidence && state.surface.guild.contracts[contract.id] === 'ready' ? [contract.evidence] : []),
   };
 }
 
@@ -63,6 +69,7 @@ export function worldDto(state: GameState): WorldDto & { recent: ReturnType<type
   const minutes = explorationMinutes(state);
   const activeTravel = world.travel;
   const phase = gamePhaseOf(state);
+  const nextRank = nextGuildRank(guild.renown);
   const actions = [
     ...(world.position === CITY ? DISTRICTS.map((district) => worldAction('city-explore',
       district.name, cityAccessReason(state) ?? timeReason(state, minutes), { district: district.id }, minutes)) : []),
@@ -99,8 +106,9 @@ export function worldDto(state: GameState): WorldDto & { recent: ReturnType<type
       .map(({ from, to }) => ({ from, to })),
     actions,
     ...(world.position === CITY ? { exitAction: worldAction('open-world-map', 'Sortir vers la carte', surfaceBlock(state)) } : {}),
-    guild: { status: guild.status, rank: guild.status !== 'member' ? 'Sans affiliation' :
-        guild.renown >= SURFACE_BALANCE.scoutRenown ? 'Éclaireur' : 'Aspirant', renown: guild.renown,
+    guild: { status: guild.status, rank: guild.status !== 'member' ? 'Sans affiliation' : guildRankTitle(guild.renown), renown: guild.renown,
+      nextRank: guild.status === 'member' && nextRank ? { title: nextRank.title, renown: nextRank.minRenown } : null,
+      pendingTurnIn: pendingTurnIn(state),
       actions: guildActions(state).map(({ action }) => action) },
     journal: journalDto(state),
     travel: activeTravel ? {

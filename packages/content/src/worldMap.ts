@@ -1,3 +1,4 @@
+import { EXTRA_GUILD_CONTRACTS, type GuildContractDef } from './city/guildMissions.js';
 export type PlaceKind = 'dungeon' | 'city' | 'village' | 'forest' | 'ruins' | 'road' | 'camp' | 'cave' | 'quest' | 'danger' | 'secret';
 
 interface Route {
@@ -97,7 +98,7 @@ export const INVESTIGATION_STEPS = [
   'Atteindre Pierre-Muette.',
 ] as const;
 
-export const GUILD_CONTRACTS = [
+const GUILD_CONTRACTS_BASE = [
   { id: 'reconnaissance-des-passeurs', category: 'Reconnaissance', title: 'Reconnaissance des Passeurs',
     objective: 'Relever les marques de passage au Hameau des Passeurs.', action: 'Relever les marques des Passeurs',
     place: FERRY, minutes: 40, gold: 40n, renown: 0 },
@@ -111,3 +112,6 @@ export const GUILD_CONTRACTS = [
     objective: 'Recueillir au Hameau de la Bête le témoignage sur les passages des Marches.', action: 'Recueillir le témoignage',
     place: 'hameau-de-la-bete', minutes: 30, gold: 60n, renown: 1, evidence: 'Témoignage du Conclave' },
 ] as const;
+
+/** Contrats d’origine + contrats par rang de city/guildMissions.ts. */
+export const GUILD_CONTRACTS: readonly GuildContractDef[] = [...GUILD_CONTRACTS_BASE, ...EXTRA_GUILD_CONTRACTS];

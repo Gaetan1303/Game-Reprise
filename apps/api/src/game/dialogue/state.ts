@@ -23,6 +23,25 @@ export interface DialogueEffect {
   expiresTick: number | null;
 }
 
+export interface DialogueTurnInLine {
+  speaker: 'receptionist' | 'you' | 'narration';
+  text: string;
+}
+
+export interface DialogueTurnInChoice {
+  id: string;
+  label: string;
+  /** Deltas de relation : `knowledge` alimente la familiarité. */
+  effects: { trust?: number; affinity?: number; knowledge?: number };
+  lines: DialogueTurnInLine[];
+}
+
+/** Choix offerts après la remise d'un contrat (un seul est pris). */
+export interface DialogueTurnIn {
+  contractId: string;
+  choices: DialogueTurnInChoice[];
+}
+
 export interface DialogueSession {
   dialogueId: string;
   playerCharacterId: string;
@@ -42,6 +61,8 @@ export interface DialogueSession {
   attemptsToday: Record<string, number>;
   attemptsDay: number;
   pendingIncident: { line: string; closesDialogue: boolean } | null;
+  /** Conversation de remise de contrat : choix encore disponibles. */
+  turnIn?: DialogueTurnIn | null;
   status: DialogueStatus;
 }
 
