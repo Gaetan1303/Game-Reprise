@@ -12,6 +12,7 @@ import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn } from 
 
 import type { GameState } from '../state/types.js';
 import {
+  advanceDialogue,
   appendLine,
   closeDialogue,
   contextOf,
@@ -110,14 +111,21 @@ export function executeDialogueAction(
   if (action === undefined) {
     throw new Error(`Action sociale inconnue : « ${actionId} ».`);
   }
+  // Toute action (hors adieux) revalide la disponibilité : capturée, décédée,
+  // en mission, déplacée ou horaires, une PNJ indisponible ne peut plus être jouée.
+  if (action.id !== 'end') {
+    const blocked = npcAccessReason(state, session.targetNpcId, action.minutes);
+    if (blocked) throw new Error(blocked);
+  }
   const npcName = npcNameOf(session.targetNpcId);
   const relation = sessionRelation(state, session);
   let line = '';
 
   if (action.id === 'end') {
     appendLine(state, session, npcName, pickNpcLine(session.targetNpcId, 'farewell', true, voiceRoll(state, session)));
-    closeDialogue(session);
     touchDialogue(state, session);
+    closeDialogue(session);
+    advanceDialogue(state);
     return { line: 'Conversation terminée.', incidentTriggered: false };
   }
 
@@ -231,14 +239,16 @@ export function openDialogueSession(state: GameState, targetNpcId: unknown): Dia
   }
   const def = npcDefinitionById(targetNpcId);
   if (def === undefined) throw new Error('Personnage inconnu.');
-  if (targetNpcId === TURN_IN_NPC_ID) {
-    const resumed = resumeTurnIn(state);
-    if (resumed !== null) return resumed;
-  }
+  // Disponibilité validée AVANT toute reprise : une remise en attente ne court-circuite
+  // jamais les vérifications (capture, décès, mission, lieu, horaires).
   const location = state.surface.knownNpcs[targetNpcId] ?? null;
   const locationId = location ?? 'helliyard';
   const reason = npcAccessReason(state, targetNpcId, 0);
   if (reason) throw new Error(reason);
+  if (targetNpcId === TURN_IN_NPC_ID) {
+    const resumed = resumeTurnIn(state);
+    if (resumed !== null) return resumed;
+  }
   const opening = pickNpcLine(targetNpcId, 'opening', true, ((state.day * 137 + state.clockTick() * 37) % 997) / 997);
   const session = openDialogue(state, targetNpcId, locationId, opening);
   session.history[0]!.speaker = def.name;

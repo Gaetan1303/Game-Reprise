@@ -34,6 +34,8 @@ export interface TurnInChoice {
 export interface TurnInScene {
   readonly lines: readonly TurnInLine[];
   readonly choices: readonly TurnInChoice[];
+  /** Adieux : joués APRÈS le choix du héros, jamais pendant la scène. */
+  readonly farewell: readonly TurnInLine[];
 }
 
 export interface TurnInContext {
@@ -514,13 +516,12 @@ export function buildTurnIn(contractId: string, ctx: TurnInContext, roll: number
   else lines.push(...(pick(WELCOME[tier], roll) ?? []));
   lines.push(...scene.lines);
   if (rankAfter !== rankBefore) lines.push(...(RANK_UP[rankAfter] ?? []));
-  lines.push(...FAREWELL[tier]);
 
   const choices = [...(scene.choice ? [scene.choice] : []), ...COMMON_CHOICES].map((choice) => ({
     ...choice,
     lines: choice.lines.map((line) => fill(line, ctx)),
   }));
-  return { lines: lines.map((line) => fill(line, ctx)), choices };
+  return { lines: lines.map((line) => fill(line, ctx)), choices, farewell: FAREWELL[tier].map((line) => fill(line, ctx)) };
 }
 
 /** Marqueurs de locuteur → nom affichable dans l’historique. */

@@ -3,6 +3,7 @@ import type { WorldActionDto } from '../../../../../packages/contracts/src/world
 import { CITY, FERRY, HOME, STONE, DISTRICTS, NPC_LOCATIONS, GUILD_CONTRACTS, SURFACE_BALANCE as balance, WORLD_PLACES } from '../../../../../packages/content/src/worldMap.js';
 import { GUILD_MISSION_TEXTS, PLANNED_GUILD_CONTRACTS, guildRankTitle, nextGuildRank } from '../../../../../packages/content/src/city/guildMissions.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
+import { runInTransaction } from '../state/rollback.js';
 import { cityChannelRandom } from '../../../../../packages/sim/src/index.js';
 import { openTurnInDialogue } from '../dialogue/turnIn.js';
 import { consumeDayMinutes, pushCityLog } from '../city/state.js';
@@ -11,6 +12,15 @@ import { cityAccessReason, placeUnlocked, returnMinutes, routeBetween, serviceRe
 
 type Activity = { action: WorldActionDto; apply: () => void };
 const guildId = 'adventurers-guild';
+
+/**
+ * Catégories dont la résolution exige un véritable affrontement. Tant que le
+ * moteur de combat de surface n'est pas relié aux contrats de guilde, ces
+ * contrats restent affichés mais verrouillés explicitement : une mission de
+ * combat ne doit jamais passer à l'état « prêt » par simple consommation de temps.
+ */
+const COMBAT_CATEGORIES: ReadonlySet<string> = new Set(['Extermination', 'Purge', 'Chasse', 'Traque']);
+const COMBAT_LOCK_REASON = 'Résolution par combat requise : les affrontements de surface ne sont pas encore reliés aux contrats de guilde.';
 
 export function worldAction(id: WorldActionDto['id'], label: string, reason?: string, payload?: WorldActionDto['payload'], minutes?: number, description?: string): WorldActionDto {
   return { id, label, enabled: reason === undefined, ...(reason ? { disabledReason: reason } : {}), ...(payload ? { payload } : {}), ...(minutes !== undefined ? { minutes } : {}), ...(description ? { description } : {}) };
@@ -172,16 +182,20 @@ export function guildActions(state: GameState): Activity[] {
     if (!status && contract.renown > horizon) continue;
     if (inGuild && !status) {
       const locked = guild.renown < contract.renown ? `Rang ${guildRankTitle(contract.renown)} requis.` :
-        !placeUnlocked(world, contract.place) ? 'Reconnaissez la route avant d’accepter ce contrat.' : undefined;
+        !placeUnlocked(world, contract.place) ? 'Reconnaissez la route avant d’accepter ce contrat.' :
+        COMBAT_CATEGORIES.has(contract.category) ? COMBAT_LOCK_REASON : undefined;
       add('accept', `Accepter · ${contract.title}`, 0, () => {
         guild.contracts[contract.id] = 'active';
         logMission(state, contract.id, 'briefing');
       }, `${contract.category} · ${contract.objective}`, contract.id, locked);
     } else if (world.position === contract.place && status === 'active' && (!contract.district || world.district === contract.district)) {
+      // Sauvegarde ancienne : un contrat de combat déjà accepté ne peut plus passer
+      // à « prêt » par le temps ; l'action reste visible, explicitement refusée.
       add('survey', contract.action, contract.minutes, () => {
         guild.contracts[contract.id] = 'ready';
         logMission(state, contract.id, 'survey');
-      }, contract.district ? contract.objective : undefined, contract.id);
+      }, contract.district ? contract.objective : undefined, contract.id,
+      COMBAT_CATEGORIES.has(contract.category) ? COMBAT_LOCK_REASON : undefined);
     } else if (inGuild && status === 'ready') {
       add('claim', `Remettre le rapport · ${contract.title}`, 0, () => {
         const handedIn = Object.values(guild.contracts).filter((entry) => entry === 'claimed').length;
@@ -219,7 +233,11 @@ export function applyWorldActivity(state: GameState, id: string, payload: Readon
   const selected = candidates.find(({ action }) => action.payload?.step === payload.step &&
     action.payload?.contractId === payload.contractId);
   if (!selected || !selected.action.enabled) throw new Error(selected?.action.disabledReason ?? 'Cette activité est indisponible.');
-  if (id !== 'world-rest') consumeDayMinutes(state, selected.action.minutes ?? 0, returnMinutes(state.surface));
-  selected.apply();
-  pushCityLog(state.city, state.day, id, selected.action.label, state.nextId);
+  // Transaction globale : temps, or, renommée, journaux, dialogues et relations
+  // sont restaurés si une étape échoue (par exemple une exception après le versement).
+  runInTransaction(state, () => {
+    if (id !== 'world-rest') consumeDayMinutes(state, selected.action.minutes ?? 0, returnMinutes(state.surface));
+    selected.apply();
+    pushCityLog(state.city, state.day, id, selected.action.label, state.nextId);
+  });
 }
