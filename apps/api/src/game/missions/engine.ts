@@ -21,6 +21,7 @@ export interface MissionResult {
   eventId: 'local-discovery' | null;
   archived: boolean;
 }
+export interface MissionParameters { minutes: number; success: number; event: number }
 export interface Mission {
   id: string;
   kind: MissionKind;
@@ -28,6 +29,7 @@ export interface Mission {
   startedAt: number;
   dueAt: number;
   seed: string;
+  parameters: MissionParameters;
   result: MissionResult | null;
 }
 export interface MissionRegistry { missions: Mission[] }
@@ -49,7 +51,9 @@ export function startMission(registry: MissionRegistry, input: { id: string; kin
   const active = registry.missions.filter(m => m.result === null);
   if (active.some(m => m.agentId === input.agentId)) throw new Error('Agent already assigned.');
   if (active.length >= capacity) throw new Error('Mission capacity reached.');
-  const mission: Mission = { id: input.id, kind: input.kind, agentId: input.agentId, startedAt: input.now, dueAt: input.now + LOCAL_MISSIONS[input.kind].minutes, seed: input.seed, result: null };
+  const parameters = { ...LOCAL_MISSIONS[input.kind] };
+  if (!Number.isSafeInteger(input.now + parameters.minutes)) throw new Error('Invalid mission deadline.');
+  const mission: Mission = { id: input.id, kind: input.kind, agentId: input.agentId, startedAt: input.now, dueAt: input.now + parameters.minutes, seed: input.seed, parameters, result: null };
   registry.missions.push(mission);
   return mission;
 }
@@ -57,7 +61,7 @@ export function resolveDueMissions(registry: MissionRegistry, now: number): Miss
   if (!Number.isSafeInteger(now) || now < 0) throw new Error('Invalid world time.');
   const due = registry.missions.filter(m => m.result === null && m.dueAt <= now).sort((a,b) => a.dueAt - b.dueAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return due.map(m => {
-    const def = LOCAL_MISSIONS[m.kind];
+    const def = m.parameters;
     const seed = `${m.seed}:${m.id}`;
     const result: MissionResult = { missionId: m.id, agentId: m.agentId, completedAt: m.dueAt, outcome: roll(seed, 'outcome') < def.success ? 'success' : 'failure', eventId: roll(seed, 'event') < def.event ? 'local-discovery' : null, archived: false };
     m.result = result;

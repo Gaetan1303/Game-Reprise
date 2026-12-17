@@ -1,5 +1,13 @@
 import { LOCAL_MISSIONS, type MissionRegistry } from './engine.js';
 
+const LEGACY_PROBABILITIES = {
+  'local-recon': { success: 80, event: 25 }, gather: { success: 75, event: 20 },
+  ruins: { success: 60, event: 40 }, 'road-watch': { success: 70, event: 25 },
+  survivors: { success: 65, event: 35 }, 'deep-recon': { success: 50, event: 45 },
+  'urban-observe': { success: 85, event: 15 }, 'urban-investigate': { success: 65, event: 25 },
+  'urban-infiltrate': { success: 55, event: 35 }, counterintel: { success: 65, event: 25 },
+} as const;
+
 /** Validate before installing a saved registry; old saves start empty. */
 export function restoreMissionRegistry(value: unknown): MissionRegistry {
   if (value === undefined) return { missions: [] };
@@ -12,7 +20,18 @@ export function restoreMissionRegistry(value: unknown): MissionRegistry {
     const m = raw as Record<string, unknown>;
     if (typeof m.id !== 'string' || !m.id || ids.has(m.id) || typeof m.agentId !== 'string' || !m.agentId || typeof m.seed !== 'string' || !m.seed || typeof m.kind !== 'string' || !Object.hasOwn(LOCAL_MISSIONS, m.kind)) throw new Error('Invalid mission identity.');
     const kind = m.kind as keyof typeof LOCAL_MISSIONS;
-    if (typeof m.startedAt !== 'number' || !Number.isSafeInteger(m.startedAt) || m.startedAt < 0 || typeof m.dueAt !== 'number' || !Number.isSafeInteger(m.dueAt) || m.dueAt !== m.startedAt + LOCAL_MISSIONS[kind].minutes) throw new Error('Invalid mission deadline.');
+    if (typeof m.startedAt !== 'number' || !Number.isSafeInteger(m.startedAt) || m.startedAt < 0 || typeof m.dueAt !== 'number' || !Number.isSafeInteger(m.dueAt) || m.dueAt <= m.startedAt) throw new Error('Invalid mission deadline.');
+    // Legacy saves retain their recorded duration and the V0.1 probabilities.
+    const legacy = LEGACY_PROBABILITIES[kind];
+    const rawParameters = m.parameters === undefined
+      ? { minutes: m.dueAt - m.startedAt, ...legacy }
+      : m.parameters;
+    if (!rawParameters || typeof rawParameters !== 'object') throw new Error('Invalid mission parameters.');
+    const { minutes, success, event } = rawParameters as Record<string, unknown>;
+    if (typeof minutes !== 'number' || !Number.isSafeInteger(minutes) || minutes <= 0 || minutes !== m.dueAt - m.startedAt ||
+        typeof success !== 'number' || !Number.isFinite(success) || success < 0 || success > 100 ||
+        typeof event !== 'number' || !Number.isFinite(event) || event < 0 || event > 100) throw new Error('Invalid mission parameters.');
+    const parameters = { minutes, success, event };
     ids.add(m.id);
     let result: MissionRegistry['missions'][number]['result'] = null;
     if (m.result === null) {
@@ -24,7 +43,7 @@ export function restoreMissionRegistry(value: unknown): MissionRegistry {
       if (r.missionId !== m.id || r.agentId !== m.agentId || r.completedAt !== m.dueAt || (r.outcome !== 'success' && r.outcome !== 'failure') || (r.eventId !== null && r.eventId !== 'local-discovery') || typeof r.archived !== 'boolean') throw new Error('Invalid mission result.');
       result = { missionId: m.id, agentId: m.agentId, completedAt: m.dueAt, outcome: r.outcome, eventId: r.eventId, archived: r.archived };
     }
-    registry.missions.push({ id: m.id, agentId: m.agentId, kind, seed: m.seed, startedAt: m.startedAt, dueAt: m.dueAt, result });
+    registry.missions.push({ id: m.id, agentId: m.agentId, kind, seed: m.seed, startedAt: m.startedAt, dueAt: m.dueAt, parameters, result });
   }
   return registry;
 }
