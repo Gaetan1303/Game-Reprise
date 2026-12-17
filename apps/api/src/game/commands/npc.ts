@@ -430,6 +430,33 @@ export function npcGeassCommand(state: GameState, payload: NpcPayload) {
   return withNpcTransaction(state, () => npcGeassCommandUnsafe(state, payload));
 }
 
+function npcCorruptCommandUnsafe(state: GameState, payload: NpcPayload) {
+  const npcId = requireNpcId(payload);
+  const chain = buildNpcChain(state);
+  const npc = chain.entity(npcId);
+  const result = chain.corrupt(npcId, { roll: npcRoll(state) });
+  commitNpcChain(state, chain);
+  if (result.success) {
+    const city = ensureCityState(state);
+    pushCityLog(city, state.day, 'npc-corruption', `« ${npc.name} » (clergé) bascule dans la corruption : la messe noire commence.`, state.nextId);
+    const character = state.dungeon.characters.get(`npc-${npcId}`);
+    if (character !== undefined) {
+      character.history.push({
+        id: `corruption-npc-${npcId}`,
+        day: state.day,
+        type: 'betrayal',
+        description: 'Corrupted after her psyche broke; she will hold the black mass.',
+      });
+    }
+  }
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state), line: result.line, corrupted: result.corrupted };
+}
+
+export function npcCorruptCommand(state: GameState, payload: NpcPayload) {
+  return withNpcTransaction(state, () => npcCorruptCommandUnsafe(state, payload));
+}
+
 export function npcPurifyCommand(state: GameState, payload: NpcPayload) {
   return withNpcTransaction(state, () => npcPurifyCommandUnsafe(state, payload));
 }

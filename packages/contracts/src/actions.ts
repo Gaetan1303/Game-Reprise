@@ -45,6 +45,7 @@ export type DungeonActionId =
   | 'npc-geass'
   | 'npc-purify'
   | 'npc-break'
+  | 'npc-corrupt'
   | 'npc-recruit-dette'
   | 'npc-setting'
   | 'npc-service'
