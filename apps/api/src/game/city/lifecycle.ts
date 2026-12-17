@@ -9,6 +9,7 @@ import {
   CITY_STAGE_LADDER,
 } from '../../../../../packages/sim/src/index.js';
 import { CityError, ensureCityState, pushCityLog } from './state.js';
+import { captureRollback, restoreRollback } from '../state/rollback.js';
 
 /**
  * Single entry point for every chaos change that happens outside the daily tick
@@ -114,54 +115,6 @@ export function assertCityAvailable(state: GameState): CityState {
   return city;
 }
 
-interface CityMutationSnapshot {
-  city: CityState;
-  gold: bigint;
-  materials: number;
-  mana: number;
-  energy: number;
-  ledgerLength: number;
-  activeView: GameState['activeView'];
-  searchHeat: number;
-  storyClues: number;
-  storyFlags: Record<string, boolean>;
-  ledger: GameState['dungeon']['ledger'];
-  idSequence: number;
-  clockTick: number;
-}
-
-function snapshotMutation(state: GameState, city: CityState): CityMutationSnapshot {
-  return {
-    city: structuredClone(city),
-    gold: state.dungeon.gold,
-    materials: state.dungeon.materials ?? 0,
-    mana: state.player.mana,
-    energy: state.player.energy,
-    ledgerLength: state.dungeon.ledger.length,
-    activeView: state.activeView,
-    searchHeat: state.searchHeat,
-    storyClues: state.storyClues,
-    storyFlags: structuredClone(state.storyFlags),
-    ledger: structuredClone(state.dungeon.ledger),
-    idSequence: state.idSequence(),
-    clockTick: state.clockTick(),
-  };
-}
-
-function restoreMutation(state: GameState, city: CityState, snapshot: CityMutationSnapshot): void {
-  Object.assign(city, snapshot.city);
-  state.dungeon.gold = snapshot.gold;
-  state.dungeon.materials = snapshot.materials;
-  state.player.mana = snapshot.mana;
-  state.player.energy = snapshot.energy;
-  state.dungeon.ledger.length = snapshot.ledgerLength;
-  state.activeView = snapshot.activeView;
-  state.searchHeat = snapshot.searchHeat;
-  state.storyClues = snapshot.storyClues;
-  state.storyFlags = snapshot.storyFlags;
-  state.dungeon.ledger = snapshot.ledger;
-  state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
-}
 
 function cityMaterials(state: GameState): number {
   return Math.max(0, state.dungeon.materials ?? 0);
@@ -206,7 +159,7 @@ export function applyCityEffects(
   effects: readonly CityEffect[],
   label: string,
 ): void {
-  const snapshot = snapshotMutation(state, city);
+  const snapshot = captureRollback(state);
   try {
     for (const effect of effects) {
       switch (effect.type) {
@@ -287,7 +240,7 @@ export function applyCityEffects(
       }
     }
   } catch (error) {
-    restoreMutation(state, city, snapshot);
+    restoreRollback(state, snapshot);
     throw error;
   }
 }

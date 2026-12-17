@@ -35,6 +35,7 @@ import {
   planAdventureChoice,
 } from '../../../../../packages/sim/src/index.js';
 import { clampIndicator, corruptionPhaseOf } from '../../../../../packages/domain/src/city.js';
+import { captureRollback, restoreRollback } from '../state/rollback.js';
 import type { CityEventOrigin } from '../../../../../packages/domain/src/city.js';
 import {
   CityError,
@@ -69,23 +70,10 @@ export function applyCityCommand(
   const { replayed } = checkCityReceipt(city, requestId, fingerprint, expectedRevision);
   if (replayed) return;
 
-  const snapshot = {
-    city: structuredClone(city),
-    world: structuredClone(state.surface),
-    activeTownLocationId: state.activeTownLocationId,
-    soul: structuredClone(state.player.soul),
-    searchHeat: state.searchHeat, storyClues: state.storyClues,
-    gold: state.dungeon.gold,
-    materials: state.dungeon.materials ?? 0,
-    mana: state.player.mana,
-    energy: state.player.energy,
-    ledgerLength: state.dungeon.ledger.length,
-    activeView: state.activeView,
-    storyFlags: structuredClone(state.storyFlags),
-    ledger: structuredClone(state.dungeon.ledger),
-    idSequence: state.idSequence(),
-    clockTick: state.clockTick(),
-  };
+  // Transaction partagée : toute exception restaure le héros (XP, points,
+  // ressources, cohérence), le donjon, la ville, les PNJ, les relations,
+  // les drapeaux, le temps et les compteurs RNG/identifiants.
+  const snapshot = captureRollback(state);
   try {
     runCityCommand(state, city, actionId, payload);
     if (actionId === 'city-resolve-event' || actionId === 'city-adventure-choice') discoverFragment(state);
@@ -95,20 +83,7 @@ export function applyCityCommand(
     city.revision += 1;
     recordCityReceipt(city, requestId, fingerprint);
   } catch (error) {
-    Object.assign(city, snapshot.city);
-    state.surface = snapshot.world;
-    state.activeTownLocationId = snapshot.activeTownLocationId;
-    state.player.soul = snapshot.soul;
-    state.searchHeat = snapshot.searchHeat; state.storyClues = snapshot.storyClues;
-    state.dungeon.gold = snapshot.gold;
-    state.dungeon.materials = snapshot.materials;
-    state.player.mana = snapshot.mana;
-    state.player.energy = snapshot.energy;
-    state.dungeon.ledger.length = snapshot.ledgerLength;
-    state.dungeon.ledger = snapshot.ledger;
-    state.activeView = snapshot.activeView;
-    state.storyFlags = snapshot.storyFlags;
-    state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
+    restoreRollback(state, snapshot);
     throw error;
   }
 }
