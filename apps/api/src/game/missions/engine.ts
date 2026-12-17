@@ -1,0 +1,71 @@
+/** Pure mission kernel. The caller owns persistence, clock and resource transactions. */
+export const LOCAL_MISSIONS = {
+  'local-recon': { minutes: 120, success: 80, event: 25 },
+  gather: { minutes: 240, success: 75, event: 20 },
+  ruins: { minutes: 480, success: 60, event: 40 },
+  'road-watch': { minutes: 240, success: 70, event: 25 },
+  survivors: { minutes: 360, success: 65, event: 35 },
+  'deep-recon': { minutes: 720, success: 50, event: 45 },
+  // Includes 45 minutes each way between Helliyard and the city.
+  'urban-observe': { minutes: 120, success: 85, event: 15 },
+  'urban-investigate': { minutes: 210, success: 65, event: 25 },
+  'urban-infiltrate': { minutes: 210, success: 55, event: 35 },
+  counterintel: { minutes: 180, success: 65, event: 25 },
+} as const;
+export type MissionKind = keyof typeof LOCAL_MISSIONS;
+export interface MissionResult {
+  missionId: string;
+  agentId: string;
+  completedAt: number;
+  outcome: 'success' | 'failure';
+  eventId: 'local-discovery' | null;
+  archived: boolean;
+}
+export interface Mission {
+  id: string;
+  kind: MissionKind;
+  agentId: string;
+  startedAt: number;
+  dueAt: number;
+  seed: string;
+  result: MissionResult | null;
+}
+export interface MissionRegistry { missions: Mission[] }
+export function missionMinute(day: number, minuteOfDay: number): number {
+  if (!Number.isSafeInteger(day) || day < 1 || !Number.isInteger(minuteOfDay) || minuteOfDay < 0 || minuteOfDay >= 1440) throw new Error('Invalid world time.');
+  return (day - 1) * 1440 + minuteOfDay;
+}
+function roll(seed: string, channel: string): number {
+  let hash = 2166136261;
+  for (const char of `${seed}:${channel}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return (hash >>> 0) / 4294967296 * 100;
+}
+export function startMission(registry: MissionRegistry, input: { id: string; kind: MissionKind; agentId: string; now: number; seed: string }, eligibleAgentIds: ReadonlySet<string>, capacity: number): Mission {
+  if (!Object.hasOwn(LOCAL_MISSIONS, input.kind)) throw new Error('Unknown mission.');
+  if (!eligibleAgentIds.has(input.agentId)) throw new Error('Agent unavailable.');
+  if (!Number.isSafeInteger(input.now) || input.now < 0 || !input.id || !input.seed) throw new Error('Invalid mission parameters.');
+  if (!Number.isInteger(capacity) || capacity < 1) throw new Error('Invalid mission capacity.');
+  if (registry.missions.some(m => m.id === input.id)) throw new Error('Duplicate mission.');
+  const active = registry.missions.filter(m => m.result === null);
+  if (active.some(m => m.agentId === input.agentId)) throw new Error('Agent already assigned.');
+  if (active.length >= capacity) throw new Error('Mission capacity reached.');
+  const mission: Mission = { id: input.id, kind: input.kind, agentId: input.agentId, startedAt: input.now, dueAt: input.now + LOCAL_MISSIONS[input.kind].minutes, seed: input.seed, result: null };
+  registry.missions.push(mission);
+  return mission;
+}
+export function resolveDueMissions(registry: MissionRegistry, now: number): MissionResult[] {
+  if (!Number.isSafeInteger(now) || now < 0) throw new Error('Invalid world time.');
+  const due = registry.missions.filter(m => m.result === null && m.dueAt <= now).sort((a,b) => a.dueAt - b.dueAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return due.map(m => {
+    const def = LOCAL_MISSIONS[m.kind];
+    const seed = `${m.seed}:${m.id}`;
+    const result: MissionResult = { missionId: m.id, agentId: m.agentId, completedAt: m.dueAt, outcome: roll(seed, 'outcome') < def.success ? 'success' : 'failure', eventId: roll(seed, 'event') < def.event ? 'local-discovery' : null, archived: false };
+    m.result = result;
+    return result;
+  });
+}
+export function archiveMission(registry: MissionRegistry, id: string): void {
+  const result = registry.missions.find(m => m.id === id)?.result;
+  if (!result) throw new Error('Mission result unavailable.');
+  result.archived = true;
+}

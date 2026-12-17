@@ -24,6 +24,7 @@ import { createJrpgPages } from './pages/jrpg.js';
 import { renderWorldCodex } from './pages/world-codex.js';
 import { createBuildingsView } from './pages/buildings.js';
 import { createAmenitiesView } from './pages/amenities.js';
+import { renderMissions } from './pages/missions.js';
 import { createResidentsView } from './pages/residents.js';
 import { renderSimplePage } from './pages/reference.js';
 import { renderNtrPanel, renderWorldPage } from './pages/world-pages.js';
@@ -217,6 +218,7 @@ function renderScreen(dungeon, data) {
     screen.append(renderDungeonManager(data.floors, dungeon));
   } else if (dungeon.view === 'slave-room-manager') {
     screen.append(renderRoomGrid(data.rooms, 'Chambres des esclaves', 'Hébergement et gestion des résidents'));
+    screen.append(renderMissions(dungeon, runDungeonAction));
     screen.append(renderSlaves(data.slaves));
     const residents = dungeon.npcs.npcs.filter((npc) => npc.lastLocation === 'helliyard');
     if (residents.length) screen.append(renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: residents } }, { runNpcAction, openDialogue: dialogueController.openDialogue }));

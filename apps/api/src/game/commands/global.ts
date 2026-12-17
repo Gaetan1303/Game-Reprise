@@ -1,3 +1,5 @@
+import { missionCommand } from '../missions/commands.js';
+import { syncMissions } from '../missions/runtime.js';
 import { addPlayerExperience } from '../systems/hero.js';
 import { soulMasteryForWork } from '../soul/context.js';
 import { awaken } from '../soul/architecture.js';
@@ -173,7 +175,13 @@ export function applyGlobalAction(
     state.dungeon.version = draftState.dungeon.version;
     return { dungeon: dungeonDto(state) };
   }
-  return applyGlobalActionInternal(state, actionId, payload);
+  const result = applyGlobalActionInternal(state, actionId, payload);
+  const completed = syncMissions(state);
+  if (completed.length > 0) {
+    state.dungeon.version += 1;
+    return { ...result, dungeon: dungeonDto(state) };
+  }
+  return result;
 }
 
 function applyGlobalActionInternal(
@@ -512,6 +520,10 @@ function applyGlobalActionInternal(
   } else if (!state.setupComplete) {
     throw new Error('Choose your starting trap and monster first.');
   } else {
+    if (actionId === 'mission-start' || actionId === 'mission-archive') {
+      missionCommand(state, actionId, payload);
+      return { dungeon: dungeonDto(state) };
+    }
     if (actionId === 'soul-action') {
       const commandId = payload.commandId;
       if (typeof commandId !== 'string' || commandId.length > 100 || !commandId.length) throw new Error('Identifiant de commande requis.');

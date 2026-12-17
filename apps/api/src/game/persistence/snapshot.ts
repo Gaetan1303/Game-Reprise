@@ -31,6 +31,7 @@ export type ActiveRaidSnapshot = Omit<ActiveRaid, 'world' | 'sim' | 'rng' | 'dom
 };
 
 export interface SaveSnapshot {
+  missions?: import('../missions/engine.js').MissionRegistry;
   format: 'game-reprise-save';
   version: 1 | 2 | 3;
   activeRaid?: ActiveRaidSnapshot;

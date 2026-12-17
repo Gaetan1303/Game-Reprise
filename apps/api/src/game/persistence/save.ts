@@ -1,3 +1,4 @@
+import { restoreMissionRegistry } from '../missions/persistence.js';
 import { SeededRandom, World, RaidSim } from '../../../../../packages/sim/src/index.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
 import { scenes } from '../../../../../packages/content/src/index.js';
@@ -61,6 +62,7 @@ export function exportSave(state: GameState): string {
     raidReports: state.raidReports,
     pendingDemon: state.pendingDemon,
     city: state.city,
+    missions: state.missions ?? { missions: [] },
     world: state.surface,
     encyclopedia: state.encyclopedia,
     npcs: state.npcs,
@@ -83,6 +85,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   }
   const snapshot = readSnapshot(serialized);
   const state = createGameState();
+  state.missions = restoreMissionRegistry(snapshot.missions);
   migrateCharacterRegistry(snapshot.dungeon, snapshot.day);
   state.dungeon = snapshot.dungeon;
   state.player = normalizePlayer(snapshot.player);

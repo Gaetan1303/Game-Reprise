@@ -112,6 +112,7 @@ export interface EncyclopediaKnowledge {
 }
 
 export interface GameState {
+  missions?: import('../missions/engine.js').MissionRegistry;
   surface: import('../../../../../packages/domain/src/worldProgress.js').WorldProgress;
   dungeon: Dungeon;
   player: PlayerResources;

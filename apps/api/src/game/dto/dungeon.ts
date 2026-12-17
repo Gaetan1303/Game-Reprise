@@ -1,3 +1,4 @@
+import { missionsDto } from '../missions/commands.js';
 import { worldDto, inventoryDto } from '../world/dto.js';
 import { npcAccessReason } from '../world/navigation.js';
 import { HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
@@ -183,6 +184,7 @@ export function dungeonDto(state: GameState) {
         makeDungeonAction('open-journal', 'Journal', true, ''),
       ];
   return {
+    missions: missionsDto(state),
     id: state.dungeon.id,
     name: state.dungeon.name,
     gold: state.dungeon.gold.toString(),
