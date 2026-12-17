@@ -30,8 +30,9 @@ export interface BreakResult {
   readonly factionExposed: string | null;
   /** sabotage : défenses de la ville réduites. */
   readonly defenseCutPercent: number;
-  /** kill : PNJ DEAD définitif, faction en deuil, −réputation. */
+  /** Indique la mort du PNJ ciblé, pas celle du partenaire. */
   readonly killed: boolean;
+  readonly holderKilled?: string;
   readonly reputationPenalty: number;
   readonly damageBonusPercent: number;
 }
@@ -39,8 +40,7 @@ export interface BreakResult {
 /**
  * Break yandere (Colère : tags `correction`, `marque`) : requiert 100 d'attachement
  * ET 100 de convoitise. Trois issues exclusives : Dénoncer, Saboter, Tuer l'ancien
- * amant. Le meurtre passe le PNJ DEAD, persiste via l'état de la machine et crée
- * la rivalité du détenteur (invasion-roadmap §5).
+ * amant. Le décès concerne le partenaire et clôt ses rivalités.
  */
 export function breakYandere(
   ctx: NpcChainContext,
@@ -53,6 +53,15 @@ export function breakYandere(
   requireField(options.outcome, npc, 'outcome');
   if (ctx.deadIds.has(npc.id)) {
     throw new Error(`« ${npc.name} » est morte : aucune action NTR.`);
+  }
+  if (!['denounce', 'sabotage', 'kill'].includes(options.outcome)) {
+    throw new Error('Issue de break inconnue.');
+  }
+  if (state.brokenAtDay !== null) {
+    throw new Error(`« ${npc.name} » a déjà vécu son break.`);
+  }
+  if (options.outcome === 'kill' && (state.holderId === null || state.holderId === npc.id || ctx.deadIds.has(state.holderId))) {
+    throw new Error('Aucun ancien partenaire vivant identifié.');
   }
   const tuning = NTR_TUNING.break;
   const stage = stageFor(state.attachment);
@@ -73,9 +82,6 @@ export function breakYandere(
       factionExposed: null, defenseCutPercent: 0, killed: false, reputationPenalty: 0,
       damageBonusPercent: 0,
     };
-  }
-  if (state.brokenAtDay !== null) {
-    throw new Error(`« ${npc.name} » a déjà vécu son break.`);
   }
   state.brokenAtDay = ctx.day;
   emitNpcEvent(ctx, 'NPC_BROKEN', npc.id, state.holderId, 1);
@@ -111,11 +117,11 @@ export function breakYandere(
   if (options.outcome !== 'kill') {
     throw new Error(`Issue de break inconnue « ${String(options.outcome)} » : refus explicite.`);
   }
-  ctx.deadIds.add(npc.id);
-  emitNpcEvent(ctx, 'NPC_KILLED', npc.id, state.holderId, 1);
-  if (state.holderId !== null && !ctx.rivalries.some((r) => r.holderId === state.holderId)) {
-    ctx.rivalries.push({ holderId: state.holderId, npcId: npc.id, sinceDay: ctx.day });
-    emitNpcEvent(ctx, 'HOLDER_BECOMES_RIVAL', npc.id, state.holderId, 1);
+  const holderId = state.holderId!;
+  ctx.deadIds.add(holderId);
+  emitNpcEvent(ctx, 'NPC_KILLED', holderId, npc.id, 1);
+  for (let i = ctx.rivalries.length - 1; i >= 0; i--) {
+    if (ctx.rivalries[i]?.holderId === holderId) ctx.rivalries.splice(i, 1);
   }
   return {
     outcome: options.outcome,
@@ -125,7 +131,8 @@ export function breakYandere(
     line: pickLine(BREAK_OUTCOME_LINES.kill, options.roll),
     factionExposed: null,
     defenseCutPercent: 0,
-    killed: true,
+    killed: false,
+    holderKilled: holderId,
     reputationPenalty: -tuning.killReputationPenalty,
     damageBonusPercent: tuning.yandereDamageBonusPercent,
   };

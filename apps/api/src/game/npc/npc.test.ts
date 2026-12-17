@@ -232,13 +232,10 @@ describe('pont NTR api', () => {
     expect(() => npcBreakCommand(state, { npcId: 'neela', outcome: 'kill' })).toThrow(/break/i);
   });
 
-  it('marque le PNJ mort après l’issue kill du break', () => {
+  it('refuse kill sans partenaire identifié', () => {
     const state = readyState();
-    stageNpc(state, 'neela', { attachment: 100, convoitise: 100 });
-
-    npcBreakCommand(state, { npcId: 'neela', outcome: 'kill' });
-
-    expect(buildNpcChain(state).state('neela').geassed).toBe(false);
-    expect(state.dungeon.characters.get('npc-neela')?.status).toBe('dead');
+    stageNpc(state, 'neela', { attachment: 100, convoitise: 100, holderId: null });
+    expect(() => npcBreakCommand(state, { npcId: 'neela', outcome: 'kill' })).toThrow(/partenaire/);
+    expect(buildNpcChain(state).state('neela').brokenAtDay).toBeNull();
   });
 });

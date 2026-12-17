@@ -295,19 +295,20 @@ function npcBreakCommandUnsafe(state: GameState, payload: NpcPayload) {
   const result = chain.break(npcId, { outcome, roll: npcRoll(state) });
   sinSpendCoherence(state, BREAK_COHERENCE_COST);
   commitNpcChain(state, chain);
-  if (result.killed) {
+  if (result.holderKilled !== undefined) {
     state.dungeon.reputation = Math.max(0, state.dungeon.reputation - NTR_TUNING.break.killReputationPenalty);
-    const character = state.dungeon.characters.get(`npc-${npcId}`);
+    const character = state.dungeon.characters.get(`npc-${result.holderKilled}`);
     if (character !== undefined) {
       character.status = 'dead';
       character.history.push({
-        id: `death-npc-${npcId}`,
+        id: `death-npc-${result.holderKilled}`,
         day: state.day,
         type: 'death',
         description: 'Killed by the mortal outcome of a yandere break.',
       });
     }
-  } else {
+  }
+  if (result.success) {
     const character = state.dungeon.characters.get(`npc-${npcId}`);
     if (character !== undefined) {
       character.history.push({
@@ -319,7 +320,7 @@ function npcBreakCommandUnsafe(state: GameState, payload: NpcPayload) {
     }
   }
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), line: result.line };
+  return { dungeon: dungeonDto(state), line: result.line, success: result.success, holderKilled: result.holderKilled ?? null };
 }
 
 function npcRecruitDetteCommandUnsafe(state: GameState, payload: NpcPayload) {
