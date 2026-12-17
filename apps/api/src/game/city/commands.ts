@@ -239,8 +239,12 @@ function cityResolveEventCommand(
   }
   const event = cityEventById(pending.definitionId);
   if (event === undefined) {
+    // Définition disparue du catalogue : la rencontre s'efface proprement (le
+    // DTO affiche le repli « Poursuivre »), la ville n'est plus bloquée.
     city.pendingEvent = null;
-    throw new CityError('CITY_NO_ELIGIBLE_CONTENT', 'This event is no longer available.');
+    city.rngCounter += 1;
+    pushCityLog(city, state.day, 'city-event', 'Une rencontre évanouie s\'efface sans effet.', state.nextId);
+    return;
   }
   const choice = event.choices.find((candidate) => candidate.id === payload.choiceId);
   if (choice === undefined) {
