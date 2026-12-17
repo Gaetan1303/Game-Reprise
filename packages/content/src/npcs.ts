@@ -41,7 +41,12 @@ export type NpcServiceId =
   | 'serve'
   | 'manage'
   | 'debt-quest'
-  | 'chat';
+  | 'chat'
+  | 'sleep-over'
+  | 'guard-training'
+  | 'alter-reports'
+  | 'influence-surroundings'
+  | 'private-office';
 
 export const NPC_FACTION_IDS = Object.freeze({
   crown: 'crown',
@@ -84,7 +89,7 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
     questActive: false,
     locationId: 'city-gate',
     tags: ['garde', 'couronne'],
-    services: ['guard-duty'],
+    services: ['guard-duty', 'guard-training', 'alter-reports', 'influence-surroundings'],
   },
   {
     id: 'olga',
@@ -138,7 +143,7 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
     questActive: false,
     locationId: 'city-gate',
     tags: ['chevaliers', 'garde', 'couronne'],
-    services: ['knight-briefing'],
+    services: ['knight-briefing', 'guard-training', 'alter-reports', 'influence-surroundings'],
   },
   {
     id: 'pretresse',
@@ -174,7 +179,7 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
     questActive: true,
     locationId: 'adventurers-guild',
     tags: ['guilde', 'rumeurs', 'quêtes'],
-    services: ['quest', 'rumor'],
+    services: ['quest', 'rumor', 'private-office'],
   },
   {
     id: 'taverniere',
@@ -192,7 +197,7 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
     questActive: false,
     locationId: 'tavern',
     tags: ['taverne', 'service'],
-    services: ['serve', 'manage'],
+    services: ['serve', 'manage', 'sleep-over'],
   },
   {
     id: 'tsunade',
@@ -364,6 +369,9 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
     holderPresent: true,
     essential: false,
     questActive: false,
+    locationId: 'tavern',
+    tags: ['taverne', 'auberge'],
+    services: ['sleep-over'],
   },
   {
     id: 'joran',

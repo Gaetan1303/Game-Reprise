@@ -6,8 +6,29 @@ import {
   cityTick,
   governanceDailyTick,
   cityModeAfterChaos,
+  CITY_STAGE_LADDER,
 } from '../../../../../packages/sim/src/index.js';
 import { CityError, ensureCityState, pushCityLog } from './state.js';
+
+/**
+ * Single entry point for every chaos change that happens outside the daily tick
+ * (events, black mass, smuggling…). It clamps the value, records the stages that
+ * were crossed (so « the city enters a new phase » is never missed) and keeps the
+ * city mode in sync. Returns the delta that was really applied.
+ */
+export function applyChaosDelta(state: GameState, city: CityState, deltaBp: number): number {
+  const before = city.chaosBp;
+  const after = Math.max(0, Math.min(CITY_CHAOS_MAX_BP, Math.round(before + deltaBp)));
+  city.chaosBp = after;
+  for (const entry of CITY_STAGE_LADDER) {
+    if (after >= entry.thresholdBp && !city.reachedStages.includes(entry.stage)) {
+      city.reachedStages.push(entry.stage);
+      pushCityLog(city, state.day, 'stage', `The city enters a new phase: ${entry.stage}.`, state.nextId);
+    }
+  }
+  city.mode = cityModeAfterChaos(after, city.mode);
+  return after - before;
+}
 
 /**
  * Daily city tick, called from the end-of-day resolution after the economy and
@@ -220,7 +241,7 @@ export function applyCityEffects(
           break;
         }
         case 'chaos': {
-          city.chaosBp = Math.max(0, Math.min(CITY_CHAOS_MAX_BP, Math.round(city.chaosBp + effect.deltaBp)));
+          applyChaosDelta(state, city, effect.deltaBp);
           break;
         }
         case 'discover': {

@@ -11,6 +11,8 @@ import { SeededRandom } from '../../../../../packages/sim/src/index.js';
 import { ensureCityState, consumeDayMinutes, pushCityLog } from '../city/state.js';
 import { fullPardon } from '../sins/engine.js';
 import { npcActScenes } from '../npc/assets.js';
+import { isPerkService, perkServiceMinutes, runPerkService } from '../npc/perks.js';
+import { npcAccessReason } from '../world/navigation.js';
 import { NPC_INFORMATION_COST } from '../state/definitions.js';
 
 type NpcPayload = Readonly<Record<string, unknown>>;
@@ -75,6 +77,11 @@ const NPC_SERVICE_LINES: Readonly<Record<NpcServiceId, string>> = Object.freeze(
   manage: 'La Tavernière explique les charges et les décisions de la taverne.',
   'debt-quest': 'Tsunade révèle l’ampleur de sa dette : la suite de quête est ouverte.',
   chat: 'La Villageoise raconte ce qu’elle a vu pendant sa promenade.',
+  'sleep-over': 'Vous passez la nuit sur place.',
+  'guard-training': 'La garde vous entraîne.',
+  'alter-reports': 'Les rapports de ronde sont réécrits.',
+  'influence-surroundings': 'Les patrouilles s’écartent de votre influence.',
+  'private-office': 'Le bureau privé s’ouvre devant vous.',
 });
 
 function requireService(payload: NpcPayload): NpcServiceId {
@@ -94,6 +101,12 @@ function npcServiceCommandUnsafe(state: GameState, payload: NpcPayload) {
   }
 
   ensureCityState(state);
+  if (isPerkService(service)) {
+    const blocked = npcAccessReason(state, npcId, perkServiceMinutes(service));
+    if (blocked) throw new Error(blocked);
+    const line = runPerkService(state, npcId, service);
+    return { dungeon: dungeonDto(state), line, npcId, service };
+  }
   if (service === 'sell-information') {
     const price = NPC_INFORMATION_COST;
     if (state.dungeon.gold < price) throw new Error(`Un renseignement coûte ${price} or.`);

@@ -74,6 +74,11 @@ const NPC_SERVICE_LABELS = {
   manage: 'Gérer la taverne',
   'debt-quest': 'Suivre la dette de Tsunade',
   chat: 'Parler à la villageoise',
+  'sleep-over': 'Dormir sur place',
+  'guard-training': 'Entraînement avec la garde',
+  'alter-reports': 'Modifier les rapports',
+  'influence-surroundings': 'Influencer les alentours',
+  'private-office': 'Entrer dans le bureau privé',
 };
 
 function ntrMeter(label, value, max = 100) {
@@ -188,7 +193,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
       deps,
       'npc-service',
       { npcId: npc.npcId, service },
-      `${NPC_SERVICE_LABELS[service] ?? service} · ${service === 'purify' ? 60 : 30} min`,
+      `${action.payload.label ?? NPC_SERVICE_LABELS[service] ?? service} · ${action.payload.minutes ?? (service === 'purify' ? 60 : 30)} min`,
       action.enabled && !npc.dead,
       action.disabledReason ?? 'Interaction de ville',
     ));

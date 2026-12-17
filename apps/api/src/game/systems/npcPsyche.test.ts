@@ -37,61 +37,124 @@ function stageNpc(state: ReturnType<typeof createGameState>, npcId: string, patc
 }
 
 describe('résolution journalière de la psyché et du clergé corrompu', () => {
-  it('la messe noire nourrit le chaos, affaiblit la religion et fissure les autres membres du clergé', () => {
+  // Tirage constant : 0,20 → sous tous les seuils de chance (graine 35 %, sermon 40 %, bascule 50 %).
+  const lucky = () => 0.2;
+  const unlucky = () => 0.99;
+
+  function psycheStates(state: ReturnType<typeof createGameState>) {
+    return new Map(normalizeNpcChainSnapshot(state.npcs, state.day).states.map((entry) => [entry.npcId, entry]));
+  }
+
+  it('la messe noire nourrit le chaos, affaiblit la religion et fissure le clergé encore sain', () => {
     const state = readyState();
     state.day = 3;
-    // Mère Séraphine : psyché brisée puis corrompue (via npc-corrupt). Clergé au complet : pretresse, liane, anselme, aldous, selyne.
     stageNpc(state, 'seraphine', { psyche: 100, psycheBrokenAtDay: 1, corrupted: true, corruptedAtDay: 1 });
     const city = ensureCityState(state);
-    expect(city.seeds.length).toBeLessThan(CITY_MAX_SEEDS);
 
     const chain = buildNpcChain(state);
-    resolveNpcPsycheDay(state, chain);
+    resolveNpcPsycheDay(state, chain, lucky);
     commitNpcChain(state, chain);
 
-    // Graine de corruption produite par la brisée (tirage journalier 23,65 < 35 %).
     expect(city.seeds).toEqual([{ id: 'seed-npc-seraphine-3', plantedDay: 3, status: 'dormant' }]);
-    // Messe noire : chaos +150, religion −5.
+    // Messe noire : chaos +150, religion −5, un seul journal.
     expect(city.chaosBp).toBe(150);
     expect(city.religion).toBe(CITY_RELIGION_BASE - 5);
-    const massLogs = city.history.filter((entry) => /Messe noire célébrée par « Mère Séraphine »/.test(entry.message));
-    expect(massLogs).toHaveLength(1);
+    expect(city.history.filter((entry) => /Messe noire célébrée par « Mère Séraphine »/.test(entry.message))).toHaveLength(1);
 
-    // Propagation (sermons) : anselme 12,98 < 40 %, aldous 24,30 < 40 %, selyne 51,24 ≥ 40 %.
-    const states = new Map(normalizeNpcChainSnapshot(state.npcs, state.day).states.map((entry) => [entry.npcId, entry]));
-    expect(states.get('anselme')?.psyche).toBe(25);
-    expect(states.get('aldous')?.psyche).toBe(25);
-    expect(states.get('selyne')?.psyche).toBe(0);
-    expect(states.get('pretresse')?.psyche).toBe(0);
-    expect(states.get('liane')?.psyche).toBe(0);
-    // Personne ne bascule dans ce tirage : psyché sous le seuil de rupture.
+    // Propagation : seuls les membres du clergé (serment de l'Église) sont fissurés.
+    const states = psycheStates(state);
+    for (const sister of ['pretresse', 'liane', 'anselme', 'aldous', 'sylas']) {
+      expect(states.get(sister)?.psyche, sister).toBe(25);
+    }
+    expect(states.get('selyne')?.psyche ?? 0).toBe(0);
+    expect(states.get('olga')?.psyche ?? 0).toBe(0);
     expect(states.get('anselme')?.corrupted ?? false).toBe(false);
-    expect(city.history.some((entry) => /rejoint la messe noire/.test(entry.message))).toBe(false);
   });
 
-  it('un clergé fissuré par les sermons bascule à son tour (messe noire en cascade)', () => {
+  it('une PNJ contaminée dans la journée célèbre dès demain, pas le jour même', () => {
     const state = readyState();
     state.day = 3;
     stageNpc(state, 'seraphine', { psyche: 100, psycheBrokenAtDay: 1, corrupted: true, corruptedAtDay: 1 });
-    // Père Anselme déjà fragilisé : 75 + 25 (sermon, tirage 12,98 < 40 %) = rupture.
     stageNpc(state, 'anselme', { psyche: 75 });
+    const city = ensureCityState(state);
 
     const chain = buildNpcChain(state);
-    resolveNpcPsycheDay(state, chain);
+    resolveNpcPsycheDay(state, chain, lucky);
     commitNpcChain(state, chain);
 
-    const states = new Map(normalizeNpcChainSnapshot(state.npcs, state.day).states.map((entry) => [entry.npcId, entry]));
-    // Anselme : rupture + bascule automatique (tirage de corruption 32,83 < 50 %).
+    const states = psycheStates(state);
     expect(states.get('anselme')?.psycheBrokenAtDay).toBe(3);
     expect(states.get('anselme')?.corrupted).toBe(true);
     expect(states.get('anselme')?.corruptedAtDay).toBe(3);
-    // Deux messes noires le même jour (Séraphine puis Anselme) : chaos +300, religion −10.
-    const city = ensureCityState(state);
-    expect(city.chaosBp).toBe(300);
-    expect(city.religion).toBe(CITY_RELIGION_BASE - 10);
+    // Aujourd'hui, seule Séraphine célèbre : chaos +150 et religion −5 (pas de cascade le jour même).
+    expect(city.chaosBp).toBe(150);
+    expect(city.religion).toBe(CITY_RELIGION_BASE - 5);
     const joined = city.history.filter((entry) => /rejoint la messe noire/.test(entry.message));
     expect(joined).toHaveLength(1);
-    expect(joined[0]?.message).toMatch(/Père Anselme/);
+    expect(joined[0]?.message).toMatch(/Père Anselme.*dès demain/);
+
+    // Demain, Anselme célèbre aussi : deux célébrantes, un seul journal.
+    state.day = 4;
+    const nextChain = buildNpcChain(state);
+    resolveNpcPsycheDay(state, nextChain, unlucky);
+    commitNpcChain(state, nextChain);
+    expect(city.chaosBp).toBe(150 + 300);
+    expect(city.religion).toBe(CITY_RELIGION_BASE - 5 - 10);
+    expect(city.history.filter((entry) => /Messe noire célébrée par/.test(entry.message) && /Anselme/.test(entry.message))).toHaveLength(1);
+  });
+
+  it("le résultat ne dépend pas de l'ordre du catalogue : une contaminée n'en contamine pas d'autres le même jour", () => {
+    const state = readyState();
+    state.day = 3;
+    stageNpc(state, 'seraphine', { psyche: 100, psycheBrokenAtDay: 1, corrupted: true, corruptedAtDay: 1 });
+    stageNpc(state, 'anselme', { psyche: 75 });
+    stageNpc(state, 'aldous', { psyche: 0 });
+
+    const chain = buildNpcChain(state);
+    // Séraphine seule tire ses 40 % de sermon ; Anselme (corrompu à l'instant) ne doit rien propager.
+    resolveNpcPsycheDay(state, chain, lucky);
+    commitNpcChain(state, chain);
+    // 1 source × 5 cibles : aldous = 25 (une seule contamination), pas 50.
+    expect(psycheStates(state).get('aldous')?.psyche).toBe(25);
+  });
+
+  it('ne produit rien dans une ville déjà gouvernée', () => {
+    const state = readyState();
+    stageNpc(state, 'seraphine', { psyche: 100, psycheBrokenAtDay: 1, corrupted: true, corruptedAtDay: 1 });
+    const city = ensureCityState(state);
+    city.mode = 'governed';
+    const chain = buildNpcChain(state);
+    resolveNpcPsycheDay(state, chain, lucky);
+    expect(city.chaosBp).toBe(0);
+    expect(city.seeds).toHaveLength(0);
+  });
+
+  it('les graines purifiées ne bloquent pas les graines des PNJ, la capacité active si', () => {
+    const state = readyState();
+    stageNpc(state, 'seraphine', { psyche: 100, psycheBrokenAtDay: 1 });
+    const city = ensureCityState(state);
+    city.seeds = Array.from({ length: CITY_MAX_SEEDS }, (_, index) => ({ id: `old-${index}`, plantedDay: 1, status: 'purified' as const }));
+    resolveNpcPsycheDay(state, buildNpcChain(state), lucky);
+    expect(city.seeds).toHaveLength(CITY_MAX_SEEDS + 1);
+
+    const full = readyState();
+    stageNpc(full, 'seraphine', { psyche: 100, psycheBrokenAtDay: 1 });
+    const fullCity = ensureCityState(full);
+    fullCity.seeds = Array.from({ length: CITY_MAX_SEEDS }, (_, index) => ({ id: `act-${index}`, plantedDay: 1, status: 'active' as const }));
+    resolveNpcPsycheDay(full, buildNpcChain(full), lucky);
+    expect(fullCity.seeds).toHaveLength(CITY_MAX_SEEDS);
+  });
+
+  it('annonce le stage franchi par la messe noire et met le mode à jour', () => {
+    const state = readyState();
+    state.day = 3;
+    stageNpc(state, 'seraphine', { psyche: 100, psycheBrokenAtDay: 1, corrupted: true, corruptedAtDay: 1 });
+    const city = ensureCityState(state);
+    city.chaosBp = 1_950;
+    resolveNpcPsycheDay(state, buildNpcChain(state), unlucky);
+    expect(city.chaosBp).toBe(2_100);
+    expect(city.reachedStages).toContain('whispers');
+    expect(city.history.some((entry) => entry.type === 'stage' && /whispers/.test(entry.message))).toBe(true);
   });
 
   it('npc-corrupt refuse non-clergé et psyché intacte, puis corrompt une brisée et journalise la bascule', () => {

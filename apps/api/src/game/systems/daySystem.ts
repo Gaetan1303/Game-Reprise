@@ -1,3 +1,4 @@
+import { resolveNpcPerksDay } from '../npc/perks.js';
 import type { GameState } from '../state/types.js';
 import { BUILDING_DEFINITIONS, dayEvents, monsters, type DayEventDef } from '../../../../../packages/content/src/index.js';
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
@@ -170,6 +171,8 @@ export function resolveDaily(state: GameState) {
   npcChain.rollDay(state.day);
   // Psyché brisée / clergé corrompu : graines de corruption, messe noire, propagation.
   resolveNpcPsycheDay(state, npcChain);
+  // Avantages des PNJ conquis : aubergiste brisée, réceptionniste brisée.
+  resolveNpcPerksDay(state, npcChain);
   commitNpcChain(state, npcChain);
   state.player.mana = Math.min(10, state.player.mana + state.dayEvent.manaBonus);
   state.advanceClock();

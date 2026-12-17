@@ -1,3 +1,4 @@
+import { monsterCreationCost } from '../npc/perks.js';
 import { residentPortrait } from '../raid/images.js';
 import type { GameState, DungeonFloorSlot, RoomSlot } from '../state/types.js';
 import type { Occupant, Room } from '../../../../../packages/domain/src/models.js';
@@ -7,7 +8,6 @@ import {
   SLAVE_LUST_TRAIN_COST,
   SLAVE_CARE_COST,
   TRAP_COSTS,
-  MONSTER_COSTS,
   MONSTER_TRAINING_COST,
   MAX_MONSTER_LEVEL,
 } from '../state/definitions.js';
@@ -245,7 +245,7 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
     if (room.occupants.length > 0) return [makeAction('remove-occupant', 'Annuler cette d\u00e9fense', true, '')];
     if (room.id === 'floor-2') {
       return monsters.map(monster => {
-        const cost = MONSTER_COSTS[monster.id]!;
+        const cost = monsterCreationCost(state, monster.id);
         return makeAction('place-monster', 'Invoquer ' + monster.title + ' - ' + cost + ' or', state.dungeon.gold >= cost, 'Or insuffisant.',
           { occupantId: monster.id, image: monster.image, description: monsterSummary(monster) });
       });
@@ -280,7 +280,7 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
     );
   });
   for (const monster of availableMonsters) {
-    const cost = MONSTER_COSTS[monster.id]!;
+    const cost = monsterCreationCost(state, monster.id);
     placementActions.push(
       makeAction(
         'place-monster',

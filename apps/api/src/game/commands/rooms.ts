@@ -1,3 +1,4 @@
+import { monsterCreationCost } from '../npc/perks.js';
 import type { RoomAction, RoomDto } from '../../../../../packages/contracts/src/rooms.js';
 import type { GameState } from '../state/types.js';
 import { dungeonDto } from '../dto/dungeon.js';
@@ -8,7 +9,6 @@ import { applyGlobalAction } from './global.js';
 import { traps, monsters } from '../../../../../packages/content/src/index.js';
 import {
   TRAP_COSTS,
-  MONSTER_COSTS,
   MONSTER_TRAINING_COST,
   MONSTER_EXPERIENCE_PER_TRAINING,
   MONSTER_EXPERIENCE_TO_LEVEL,
@@ -191,7 +191,7 @@ export function applyRoomAction(
     if (state.setupComplete || state.storyFlags.PROLOGUE_V04) {
       state.services.ledger.apply(
         state.dungeon,
-        -MONSTER_COSTS[definition.id]!,
+        -monsterCreationCost(state, definition.id),
         `purchase-monster:${definition.id}`,
       );
     }
@@ -217,7 +217,7 @@ export function applyRoomAction(
     const removed = state.services.placement.remove(state.dungeon, roomId);
     if (state.storyFlags.PROLOGUE_V04 && state.onboardingStage === 'learning') {
       for (const occupant of removed) {
-        const refund = occupant.kind === 'trap' && occupant.armed ? TRAP_COSTS[occupant.trapId] : occupant.kind === 'monster' ? MONSTER_COSTS[occupant.monsterId] : undefined;
+        const refund = occupant.kind === 'trap' && occupant.armed ? TRAP_COSTS[occupant.trapId] : occupant.kind === 'monster' ? monsterCreationCost(state, occupant.monsterId) : undefined;
         if (refund) state.services.ledger.apply(state.dungeon, refund, 'tutorial-defense-refund');
       }
     }

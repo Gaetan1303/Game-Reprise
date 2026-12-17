@@ -251,7 +251,9 @@ describe('pont NTR api', () => {
     stageNpc(state, 'pretresse', { psyche: 100, psycheBrokenAtDay: state.day });
 
     const npc = dungeonDto(state).npcs.npcs.find((entry) => entry.npcId === 'pretresse');
-    expect(npc?.profileImage).toContain('/pnj-assets/Pretresse/broken/0_00001_.webp');
+    // Dossier PNJ/ local (ignoré par git) ou image de classe de repli : dans les deux cas, la version « broken ».
+    expect(npc?.profileImage).toMatch(/\/broken\/0_00001_\.webp$/);
+    expect(npc?.profileImage).not.toMatch(/\/calm\//);
   });
 
   it('refuse kill sans partenaire identifié', () => {

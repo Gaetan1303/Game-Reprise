@@ -1,3 +1,4 @@
+import { guardsFriendly } from '../npc/perks.js';
 import { applyWorldActivity, exploreDistrict, resolveTravel, startTravel } from '../world/activities.js';
 import { audienceFactions, citySoulOutcome, explorationMinutes } from '../soul/context.js';
 import { resolveSoulOperation, discoverFragment } from '../soul/sanctuary.js';
@@ -193,7 +194,9 @@ function cityExploreCommand(state: GameState, city: CityState, district: unknown
     chaosPoints: city.chaosBp / 100,
   });
   if (district === 'market' && city.minuteOfDay < 1020) weights.theft += 12;
-  if (district === 'city-gate') weights.guard += 15;
+  // Garde et chevaliers conquis : plus aucune patrouille ne vous arrête en rue.
+  if (guardsFriendly(state)) weights.guard = 0;
+  else if (district === 'city-gate') weights.guard += 15;
   if (district === 'city-streets') weights.npc += 15;
   const eligibleByCategory = new Map<string, CityEventDef[]>();
   for (const category of Object.keys(weights) as Array<keyof typeof weights>) {
@@ -475,6 +478,7 @@ function cityInfiltrateDossier(
   };
   city.rngCounter += 1;
   pushCityLog(city, state.day, 'infiltrate', `You begin the adventure: ${adventure.title}.`, state.nextId);
+  maybeSpawnActionEvent(state, city, 'infiltration');
 }
 
 // --- Adventures ------------------------------------------------------------

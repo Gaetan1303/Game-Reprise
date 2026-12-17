@@ -2,6 +2,7 @@ import { heroClassArtwork } from '../../../../../packages/content/src/portraits.
 import { SOCIAL_ACTIONS } from '../../../../../packages/content/src/dialogue/actions.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
 import { npcPortrait } from '../npc/assets.js';
+import { npcPortraitMood } from '../npc/perks.js';
 import { npcAccessReason } from '../world/navigation.js';
 import { SOCIAL_CONTEXTS } from '../relations/context.js';
 import { suspicionTierLabel } from '../relations/suspicion.js';
@@ -28,8 +29,8 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
   const relation = sessionRelation(state, session);
   const context = contextOf(session);
   const heroPortrait = state.player.customPortraitUrl ?? heroClassArtwork(state.player.originId ?? 'dimensional-architect');
-  const targetPortrait = npcPortrait(session.targetNpcId);
   const npcState = buildNpcChain(state).dto(session.targetNpcId);
+  const targetPortrait = npcPortrait(session.targetNpcId, npcPortraitMood(npcState));
 
   const actions: DialogueActionDto[] = SOCIAL_ACTIONS.map((action) => {
     if (action.id === 'end') {

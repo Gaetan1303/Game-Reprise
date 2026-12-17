@@ -20,6 +20,7 @@ import { DEFERRED_SURVIVOR_NPC_IDS } from '../systems/characterCatalog.js';
 import { npcActScenes, npcPortrait, npcScenesByTags } from '../npc/assets.js';
 import { NPC_INFORMATION_COST } from '../state/definitions.js';
 import { stagePortrait } from '../raid/images.js';
+import { isPerkService, npcMoodOf, npcPortraitMood, perkServiceStatus, seeksMarriage } from '../npc/perks.js';
 
 
 function visibleNpcs(state: GameState) {
@@ -40,14 +41,23 @@ function visibleNpcs(state: GameState) {
             : npc.hypnoActive
               ? npcScenesByTags(npc.npcId, ['hypno']).map(({ tag, url }) => ({ act: tag, image: url }))
               : npcActScenes(npc.npcId).map(({ act, url }) => ({ act, image: url }));
-        const profileImage = npcPortrait(npc.npcId, npc.brokenAtDay !== null || npc.psycheBroken ? 'broken' : 'calm') ?? (npc.npcId === 'pretresse'
-          ? stagePortrait('priestess', 'calm', '/images/classes/priestess/0/calm/0_00001_.webp')
+        const portraitMood = npcPortraitMood(npc);
+        const profileImage = npcPortrait(npc.npcId, portraitMood) ?? (npc.npcId === 'pretresse'
+          ? stagePortrait('priestess', portraitMood, `/images/classes/priestess/0/${portraitMood}/0_00001_.webp`)
           : null);
         return ({ ...npc, actions: accessReason ? [] : npc.actions.filter((action) => action.enabled),
         ...(profileImage ? { profileImage } : {}),
+        mood: npcMoodOf(npc),
+        seeksMarriage: seeksMarriage(state, npc.npcId),
         ...(taggedScenes.length ? { lustActs: taggedScenes } : {}),
         lastLocation: state.surface.knownNpcs[npc.npcId] ?? HOME,
         serviceActions: npc.services.flatMap((service) => {
+          if (isPerkService(service)) {
+            const perk = perkServiceStatus(state, npc.npcId, service);
+            if (!perk.visible || npcAccessReason(state, npc.npcId, perk.minutes)) return [];
+            return [makeDungeonAction('npc-service', service, perk.reason === '', perk.reason,
+              { npcId: npc.npcId, service, minutes: perk.minutes, label: perk.label })];
+          }
           const reason = npcAccessReason(state, npc.npcId, service === 'purify' ? 60 : 30);
           if (reason) return [];
           const actionReason = service === 'sell-information' && state.dungeon.gold < NPC_INFORMATION_COST

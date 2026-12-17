@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { extname, join } from 'node:path';
 import type { Dirent } from 'node:fs';
 import { classImageRoot, preferredClassVariant } from '../assets/classes.js';
+import { stagePortrait } from '../raid/images.js';
 
 const pnjRoot = fileURLToPath(new URL('../../../../../PNJ/', import.meta.url));
 const folders = new Map<string, string>();
@@ -150,19 +151,37 @@ function classFallbackActs(npcId: string): { act: string; url: string }[] {
   return result;
 }
 
-export function npcPortrait(npcId: string, section: 'calm' | 'horny' | 'edging' | 'broken' = 'calm'): string | null {
-  const fallback = fallbackPortraits[normalized(npcId)];
-  const folder = folderFor(npcId);
-  if (!folder) return fallback ?? null;
-  let portraitFiles: string[];
-  try { portraitFiles = readdirSync(join(pnjRoot, folder, section)); } catch {
-    return section === 'calm' ? fallback ?? null : npcPortrait(npcId);
-  }
-  const portrait = portraitFiles.filter((name) => /^0.*\.(png|webp)$/i.test(name)).sort()[0];
-  if (portrait === undefined && section !== 'calm') return npcPortrait(npcId);
+/** Sections d'images d'un PNJ ; le portrait de profil suit l'état de la PNJ. */
+export type NpcPortraitSection = 'calm' | 'horny' | 'edging' | 'broken';
+
+/** Première image d'une section d'un dossier de PNJ (préférence aux fichiers « 0… »). */
+function personalPortrait(folder: string, section: NpcPortraitSection): string | null {
+  let files: string[];
+  try { files = readdirSync(join(pnjRoot, folder, section)).sort(); } catch { return null; }
+  const images = files.filter((name) => /\.(png|webp)$/i.test(name));
+  const portrait = images.find((name) => name.startsWith('0')) ?? images[0];
   return portrait
     ? `/pnj-assets/${folder.split('/').map(encodeURIComponent).join('/')}/${section}/${encodeURIComponent(portrait)}`
-    : fallback ?? null;
+    : null;
+}
+
+/**
+ * Portrait de profil d'un PNJ. Pour une section autre que `calm`, on prend l'image de ce
+ * dossier ; en `broken`, à défaut, celle de la classe de repli ; sinon le portrait calme.
+ */
+export function npcPortrait(npcId: string, section: NpcPortraitSection = 'calm'): string | null {
+  const id = normalized(npcId);
+  const fallback = fallbackPortraits[id];
+  const folder = folderFor(npcId);
+  const calm = (): string | null => (folder ? personalPortrait(folder, 'calm') : null) ?? fallback ?? null;
+  if (section === 'calm') return calm();
+  const personal = folder ? personalPortrait(folder, section) : null;
+  if (personal) return personal;
+  const fallbackClass = fallbackClassByNpcId[id];
+  const calmPortrait = calm();
+  return section === 'broken' && fallbackClass !== undefined && calmPortrait !== null
+    ? stagePortrait(fallbackClass, 'broken', calmPortrait)
+    : calmPortrait;
 }
 
 export function npcActScenes(npcId: string) {
