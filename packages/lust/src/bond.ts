@@ -37,6 +37,7 @@ export interface NpcBondState {
   allegiance: Allegiance;
   holderId: string | null;
   hypnoUntilTick: number;
+  hypnosisSuccesses?: number;
   infiltrated: boolean;
   discretion: number;
   suspicion: number;
@@ -123,11 +124,12 @@ export const NTR_TUNING = Object.freeze({
   hypnosis: Object.freeze({
     baseChance: 55,
     mentWeight: 3,
-    minChance: 15,
-    maxChance: 95,
+    minChance: 0,
+    maxChance: 100,
     highAttachmentAt: 75,
     highAttachmentBonus: 15,
     activeHypnosisBonus: 15,
+    successBonus: 10,
     durationTicks: 2,
   }),
   lustAct: Object.freeze({
@@ -167,7 +169,7 @@ export const NTR_TUNING = Object.freeze({
     baseChance: 60,
     activeHypnosisBonus: 25,
     minChance: 15,
-    maxChance: 95,
+    maxChance: 100,
     attachmentRequired: 100,
     convoitiseRequired: 100,
     sabotageDefenseCutPercent: 25,
@@ -307,6 +309,7 @@ export function defaultNpcBondState(npc: NpcEntity): NpcBondState {
     allegiance: npc.holderId === null ? 'contested' : 'holder',
     holderId: npc.holderId,
     hypnoUntilTick: 0,
+    hypnosisSuccesses: 0,
     infiltrated: false,
     discretion: 100,
     suspicion: 0,

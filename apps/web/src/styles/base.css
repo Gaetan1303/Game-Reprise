@@ -4045,7 +4045,7 @@ body { padding-bottom: 92px; }
 .narrative-card { max-height: 90vh; overflow-y: auto; }
 
 /* Settings remain reachable while the game displays a full-screen scene. */
-.settings-button { position: fixed; top: max(.6rem, env(safe-area-inset-top)); left: max(.6rem, env(safe-area-inset-left)); z-index: 110; display: flex; align-items: center; gap: .4rem; border: 1px solid var(--border-strong, #695576); border-radius: .5rem; padding: .5rem .75rem; background: #211a2d; color: #f0e6f5; font: inherit; cursor: pointer; }
+.settings-button { position: fixed; top: max(.6rem, env(safe-area-inset-top)); right: max(.6rem, env(safe-area-inset-right)); z-index: 110; display: flex; align-items: center; justify-content: center; border: 1px solid var(--border-strong, #695576); border-radius: .5rem; width: 2.5rem; height: 2.5rem; padding: 0; background: #211a2d; color: #f0e6f5; font: inherit; cursor: pointer; }
 .settings-button[hidden] { display: none; }
 .settings-button span { font-size: 1.25rem; line-height: 1; }
 #settings-dialog { width: min(34rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1rem; }
@@ -4054,5 +4054,5 @@ body { padding-bottom: 92px; }
 #settings-content .game-section { padding: .75rem 0 0; margin: 0; background: transparent; border: 0; }
 #settings-content .save-load-controls { display: flex; flex-wrap: wrap; gap: .65rem; }
 .save-load-status { min-height: 1.3em; margin: .75rem 0 0; }
-.topbar > div:first-child { padding-left: 8rem; }
-@media (max-width: 48rem) { .settings-button { font-size: .75rem; padding: .4rem .55rem; } .topbar > div:first-child { padding-left: 0; padding-top: 2.5rem; } }
+.topbar { padding-right: 3.5rem; }
+@media (max-width: 48rem) { .settings-button { font-size: .75rem; } .topbar { padding-right: 3.5rem; } }

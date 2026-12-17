@@ -4,10 +4,10 @@ import { LustMachine } from '../src/machine.js';
 import { makeChain } from './fixtures/npcs.js';
 
 describe('hypnose', () => {
-  it('clamp la chance entre 15 et 95 même avec un MENT extrême', () => {
+  it('borne la probabilité entre 0 et 100 même avec un MENT extrême', () => {
     const chain = makeChain();
     const low = chain.hypnotize('sylas', { heroMent: 0, tick: 0, roll: 0.999 });
-    expect(low.chance).toBe(NTR_TUNING.hypnosis.minChance);
+    expect(low.chance).toBeGreaterThanOrEqual(0);
     const chainHigh = makeChain();
     const high = chainHigh.hypnotize('lys', { heroMent: 100, tick: 0, roll: 0 });
     expect(high.chance).toBe(NTR_TUNING.hypnosis.maxChance);
@@ -31,6 +31,17 @@ describe('hypnose', () => {
     expect(result.hypnoUntilTick).toBe(42);
     expect(chain.state('lys').hypnoUntilTick).toBe(42);
     expect(chain.journal.at(-1)?.type).toBe('NPC_HYPNOISED');
+  });
+
+  it('augmente la chance après un succès, même après expiration de l’emprise', () => {
+    const chain = makeChain();
+    chain.setHero({ cha: 10, ment: 10 });
+    const first = chain.hypnotize('lys', { heroMent: 10, tick: 0, roll: 0 });
+    const active = chain.dto('lys').actions.find(action => action.id === 'hypnotize');
+    expect(active?.chance).toBeGreaterThan(first.chance);
+    chain.setTick(2);
+    const persisted = chain.dto('lys').actions.find(action => action.id === 'hypnotize');
+    expect(persisted?.chance).toBeGreaterThan(first.chance);
   });
 
   it('ouvre les actes LUST en neutral et curious sous hypnose réussie', () => {

@@ -16,12 +16,13 @@ import { BRUTAL_ACTS, pickLine, STAGE_LINES } from './catalogue.js';
 import { assertNtrEnabled } from './seduce.js';
 
 /** Chance d'hypnose pure : clamp(15, 95, 55 + (MENT − MENT_cible) × 3 + bonus attachement). */
-export function hypnosisChance(npc: NpcEntity, attachment: number, heroMent: number, hypnoActive = false): number {
+export function hypnosisChance(npc: NpcEntity, attachment: number, heroMent: number, hypnoActive = false, previousSuccesses = 0): number {
   const tuning = NTR_TUNING.hypnosis;
   const raw = tuning.baseChance
     + (heroMent - npc.ment) * tuning.mentWeight
     + (attachment >= tuning.highAttachmentAt ? tuning.highAttachmentBonus : 0)
-    + (hypnoActive ? tuning.activeHypnosisBonus : 0);
+    + (hypnoActive ? tuning.activeHypnosisBonus : 0)
+    + previousSuccesses * tuning.successBonus;
   return clampChance(raw, tuning.minChance, tuning.maxChance);
 }
 
@@ -58,7 +59,7 @@ export function hypnotize(
   assertNtrEnabled(ctx);
   requireField(options.heroMent, npc, 'heroMent');
   const tuning = NTR_TUNING.hypnosis;
-  const chance = hypnosisChance(npc, state.attachment, options.heroMent, state.hypnoUntilTick > options.tick);
+  const chance = hypnosisChance(npc, state.attachment, options.heroMent, state.hypnoUntilTick > options.tick, state.hypnosisSuccesses ?? (ctx.everHypnotized.has(npc.id) ? 1 : 0));
   const stage = stageFor(state.attachment);
   if (options.roll * 100 >= chance) {
     return {
@@ -70,6 +71,7 @@ export function hypnotize(
     };
   }
   state.hypnoUntilTick = options.tick + tuning.durationTicks;
+  state.hypnosisSuccesses = (state.hypnosisSuccesses ?? (ctx.everHypnotized.has(npc.id) ? 1 : 0)) + 1;
   ctx.everHypnotized.add(npc.id);
   emitNpcEvent(ctx, 'NPC_HYPNOISED', npc.id, state.holderId, tuning.durationTicks);
   return {

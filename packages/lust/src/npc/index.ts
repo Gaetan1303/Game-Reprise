@@ -110,6 +110,7 @@ export function normalizeNpcChainSnapshot(raw: unknown, day: number): NpcChainSn
       allegiance: (ALLEGIANCES.includes(entry.allegiance as string) ? entry.allegiance : 'contested') as Allegiance,
       holderId: typeof entry.holderId === 'string' ? entry.holderId : null,
       hypnoUntilTick: optionalDay(entry.hypnoUntilTick) ?? 0,
+      hypnosisSuccesses: optionalDay(entry.hypnosisSuccesses) ?? (Array.isArray(source.everHypnotized) && source.everHypnotized.includes(entry.npcId) ? 1 : 0),
       infiltrated: entry.infiltrated === true,
       discretion: clampHundred(entry.discretion ?? 100),
       suspicion: clampHundred(entry.suspicion),
@@ -425,7 +426,7 @@ export class NpcBondChain {
       why: dead ? 'Elle est morte.' : this.#settings.ntrEnabled ? '' : 'Vol de PNJ désactivé : recrutement par dette.',
     }));
     views.push(this.#actionView('hypnotize', 'Hypnotiser', base, {
-      chance: this.#hero === null ? null : hypnosisChance(npc, state.attachment, this.#hero.ment, state.hypnoUntilTick > this.#tick),
+      chance: this.#hero === null ? null : hypnosisChance(npc, state.attachment, this.#hero.ment, state.hypnoUntilTick > this.#tick, state.hypnosisSuccesses ?? (this.#everHypnotized.has(npc.id) ? 1 : 0)),
       cost: '1 action',
       enabled: !dead && this.#settings.ntrEnabled,
       why: dead ? 'Elle est morte.' : this.#settings.ntrEnabled ? '' : 'Vol de PNJ désactivé : recrutement par dette.',

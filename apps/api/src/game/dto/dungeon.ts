@@ -75,7 +75,8 @@ export function dungeonDto(state: GameState) {
     makeDungeonAction('open-slave-rooms', 'Slave Rooms', true, ''),
     makeDungeonAction('open-buildings', 'Buildings & Workshop', true, ''),
     makeDungeonAction('open-amenities', 'Amenities', true, ''),
-    makeDungeonAction('end-day', 'End Day', true, ''),
+    makeDungeonAction('end-day', 'End Day', state.surface.position === 'helliyard' && state.surface.travel === null,
+      'Revenez à Helliyard par la carte du monde pour terminer la journée.'),
   ];
   const difficultyChoices = (['casual', 'normal', 'brutal'] as const).map((difficulty) =>
     makeDungeonAction(
@@ -174,7 +175,8 @@ export function dungeonDto(state: GameState) {
     state.activeView === 'raid-result' || (state.activeRaid !== null && !state.activeRaid.complete)
     ? []
     : [
-        makeDungeonAction('main-menu', 'Donjon', true, ''),
+        makeDungeonAction('main-menu', 'Donjon', state.surface.position === 'helliyard' && state.surface.travel === null,
+          'Revenez à Helliyard par la carte du monde.'),
         makeDungeonAction('open-world-map', 'Monde', true, ''),
         makeDungeonAction('open-hero', state.player.name, true, ''),
         makeDungeonAction('open-inventory', 'Inventaire', true, ''),

@@ -51,6 +51,7 @@ function render(dto, handlers, actionScene = null) {
   overlay.setAttribute('aria-label', `Conversation — ${dto.target.name}`);
 
   const card = createElement('article', 'dialogue-card dialogue-card-vn');
+  if (actionScene?.animation === 'lust') card.classList.add('has-lust-scene');
 
   const header = createElement('header', 'dialogue-header');
   const place = createElement('p', 'dialogue-place');

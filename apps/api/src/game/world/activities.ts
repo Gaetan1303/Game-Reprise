@@ -37,6 +37,7 @@ export function exploreDistrict(state: GameState, district: unknown): void {
 
 function arrive(state: GameState, to: string) {
   const world = state.surface;
+  world.travel = null;
   world.position = to;
   delete world.legacyReturn;
   if (!world.visited.includes(to)) world.visited.push(to);

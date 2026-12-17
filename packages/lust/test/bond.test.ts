@@ -65,7 +65,7 @@ describe('paliers de lien', () => {
   it('regroupe tous les seuils dans un seul objet de tuning gelé', () => {
     expect(Object.isFrozen(NTR_TUNING)).toBe(true);
     expect(NTR_TUNING.seduce.minChance).toBe(15);
-    expect(NTR_TUNING.hypnosis.maxChance).toBe(95);
+    expect(NTR_TUNING.hypnosis.maxChance).toBe(100);
   });
 });
 

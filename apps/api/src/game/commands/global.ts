@@ -7,7 +7,6 @@ import { APPEARANCE_PRESETS, CHARACTER_ORIGIN_IDS } from '../onboarding/state.js
 import { heritageBonuses } from '../onboarding/heritage.js';
 import { PRIMARY_STAT_IDS } from '../../../../../packages/domain/src/stats.js';
 import type { PlayerAppearance } from '../onboarding/state.js';
-import { portraitById } from '../../../../../packages/content/src/portraits.js';
 import type { GameState } from '../state/types.js';
 import {
   advanceRaid,
