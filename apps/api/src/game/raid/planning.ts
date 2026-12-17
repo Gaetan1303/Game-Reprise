@@ -5,24 +5,27 @@ export function planRaiderLevelBonuses(
   raiderCount: number,
   threatBudget: number,
   maxLevel: number,
+  seed = 0,
 ): number[] {
   // Keep the planner aligned with the runtime guardrail: a raider is always
   // level 1 at minimum and never exceeds the calculated player/content cap.
   const cappedMaxLevel = Math.max(1, Math.floor(maxLevel));
   const levels = Array.from({ length: raiderCount }, () => 1);
-  let remaining = Math.max(0, Math.floor(threatBudget) - raiderCount);
-  let nextIndex = 0;
-  while (remaining > 0) {
-    const availableIndex = levels.findIndex(
-      (level, offset) => offset >= nextIndex && level < cappedMaxLevel,
+  if (raiderCount <= 0) return [];
+
+  const rng = new SeededRandom(seed);
+  let remainingBudget = Math.max(raiderCount, Math.floor(threatBudget));
+  for (let index = 0; index < levels.length; index += 1) {
+    const remainingRaiders = levels.length - index - 1;
+    const highestAffordable = Math.min(
+      cappedMaxLevel,
+      remainingBudget - remainingRaiders,
     );
-    const wrappedIndex = availableIndex === -1
-      ? levels.findIndex((level) => level < cappedMaxLevel)
-      : availableIndex;
-    if (wrappedIndex === -1) break;
-    levels[wrappedIndex] = levels[wrappedIndex]! + 1;
-    remaining -= 1;
-    nextIndex = (wrappedIndex + 1) % levels.length;
+    const level = highestAffordable <= 1
+      ? 1
+      : 1 + Math.floor(rng.next() * highestAffordable);
+    levels[index] = level;
+    remainingBudget -= level;
   }
   return levels.map((level) => level - 1);
 }

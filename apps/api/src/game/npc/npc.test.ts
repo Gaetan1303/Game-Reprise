@@ -16,6 +16,7 @@ import {
   npcSettingCommand,
 } from '../commands/npc.js';
 import { buildNpcChain, npcsDto } from './chain.js';
+import { dungeonDto } from '../dto/dungeon.js';
 
 function readyState() {
   const state = createGameState();
@@ -242,6 +243,15 @@ describe('pont NTR api', () => {
     expect(broken.line).toBeTruthy();
     expect(buildNpcChain(state).state('neela').brokenAtDay).toBe(state.day);
     expect(() => npcBreakCommand(state, { npcId: 'neela', outcome: 'kill' })).toThrow(/break/i);
+  });
+
+  it('affiche le portrait broken quand la psyché du PNJ est brisée', () => {
+    const state = readyState();
+    state.surface.knownNpcs.pretresse = 'helliyard';
+    stageNpc(state, 'pretresse', { psyche: 100, psycheBrokenAtDay: state.day });
+
+    const npc = dungeonDto(state).npcs.npcs.find((entry) => entry.npcId === 'pretresse');
+    expect(npc?.profileImage).toContain('/pnj-assets/Pretresse/broken/0_00001_.webp');
   });
 
   it('refuse kill sans partenaire identifié', () => {

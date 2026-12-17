@@ -150,15 +150,18 @@ function classFallbackActs(npcId: string): { act: string; url: string }[] {
   return result;
 }
 
-export function npcPortrait(npcId: string) {
+export function npcPortrait(npcId: string, section: 'calm' | 'horny' | 'edging' | 'broken' = 'calm'): string | null {
   const fallback = fallbackPortraits[normalized(npcId)];
   const folder = folderFor(npcId);
   if (!folder) return fallback ?? null;
-  let calmFiles: string[];
-  try { calmFiles = readdirSync(join(pnjRoot, folder, 'calm')); } catch { return fallback ?? null; }
-  const portrait = calmFiles.filter((name) => /^0.*\.(png|webp)$/i.test(name)).sort()[0];
+  let portraitFiles: string[];
+  try { portraitFiles = readdirSync(join(pnjRoot, folder, section)); } catch {
+    return section === 'calm' ? fallback ?? null : npcPortrait(npcId);
+  }
+  const portrait = portraitFiles.filter((name) => /^0.*\.(png|webp)$/i.test(name)).sort()[0];
+  if (portrait === undefined && section !== 'calm') return npcPortrait(npcId);
   return portrait
-    ? `/pnj-assets/${folder.split('/').map(encodeURIComponent).join('/')}/calm/${encodeURIComponent(portrait)}`
+    ? `/pnj-assets/${folder.split('/').map(encodeURIComponent).join('/')}/${section}/${encodeURIComponent(portrait)}`
     : fallback ?? null;
 }
 

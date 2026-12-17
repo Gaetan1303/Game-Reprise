@@ -65,7 +65,7 @@ export function startNightRaid(state: GameState): ActiveRaid {
   );
   const raiderProfileIndexes = planRaiderProfileIndexes(raiderCount, raidSeed);
   const maxLevel = maxRaiderLevel(state.player.level, MAX_RAIDER_LEVEL);
-  let raiderLevels = planRaiderLevelBonuses(raiderCount, budget, maxLevel);
+  let raiderLevels = planRaiderLevelBonuses(raiderCount, budget, maxLevel, raidSeed);
   const threatInput = {
     playerLevel: state.player.level,
     difficulty: state.difficulty,
@@ -89,7 +89,7 @@ export function startNightRaid(state: GameState): ActiveRaid {
   );
   while (!validComposition() && raiderCount > 1) {
     raiderCount -= 1;
-    raiderLevels = planRaiderLevelBonuses(raiderCount, budget, maxLevel);
+    raiderLevels = planRaiderLevelBonuses(raiderCount, budget, maxLevel, raidSeed);
   }
   if (!validComposition()) {
     throw new Error('Could not generate a valid raider composition within the threat budget.');

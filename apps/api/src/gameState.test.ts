@@ -2004,16 +2004,24 @@ describe('invasion composition', () => {
       });
   });
 
-  it('spends the threat budget to field stronger raiders', () => {
+  it('keeps randomized raider levels within the threat budget and player cap', () => {
     const state = seededRaidState(12, 0);
     resolveEndDay(state);
-    const baseLevel = state.activeRaid!.raiderLevel;
+    const base = state.activeRaid!;
 
     const stronger = seededRaidState(12, 2);
     resolveEndDay(stronger);
 
-    expect(baseLevel).toBeGreaterThanOrEqual(6);
-    expect(stronger.activeRaid!.raiderLevel).toBeGreaterThan(baseLevel);
+    for (const raid of [base, stronger.activeRaid!]) {
+      expect(raid.raiderLevels.every((bonus) => bonus + 1 >= 1 && bonus + 1 <= state.player.level + 2)).toBe(true);
+      expect(raid.raiderLevels.reduce((total, bonus) => total + bonus + 1, 0))
+        .toBeLessThanOrEqual(invasionThreatBudget({
+          playerLevel: state.player.level,
+          difficulty: state.difficulty,
+          searchHeat: state.searchHeat,
+          researchLevel: raid === base ? 0 : 2,
+        }));
+    }
   });
 
   it('plans raiders of different levels across one invasion', () => {
