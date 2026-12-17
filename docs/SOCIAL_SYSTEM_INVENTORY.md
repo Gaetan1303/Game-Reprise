@@ -2,7 +2,22 @@
 
 Date : 2026-12-16 · HEAD inventorié : `d8ba2fc` (« rework dialogue, CSS… ») · branche de référence : `origin/main`.
 
-## 0. État du HEAD — résultats des tests de référence
+## Mise à jour post-fusion (2026-12-17, HEAD `3c1156e`)
+
+| Validation | Résultat réel |
+|---|---|
+| `npx vitest run` | ✅ **602/602 verts** (les 34 échecs documentés ci-dessous sont corrigés par l'auteur du dépôt) |
+| `pnpm run typecheck`, `pnpm run lint` | ✅ |
+| CI GitHub (`c64df0f`, `e61d71f`, `3c1156e`) | ❌ `verify: failure` — plus sur les tests mais sur `pnpm build` : `stage-production.mjs` scannait `PNJ/` de façon inconditionnelle (ENOENT en CI, dossier gitigné) ; scan rendu tolérant |
+
+Changements structurels à retenir pour les lots 3-8 (matrice §1 mise à jour en conséquence) :
+
+- **Relations** : le module `apps/api/src/game/relations/` (types, engine, context, suspicion, incidents, modifiers, normalize) existe. `SocialRelation` porte les 8 dimensions bornées (`DIMENSION_BOUNDS`), `firstMetDay`, `encounterCount`, `discoveredTopics`, promesses, cadeaux, conflits, souvenirs, limites — le contrat conceptuel §5 du système social est couvert à ~90 % côté domaine.
+- **Dialogue** : le module `apps/api/src/game/dialogue/` (state, engine, dto, normalize) implémente la session Visual Novel (§13) : ouverture, révision optimiste, tentative anti-farming (`attemptsToday`), effets datés, incident en attente, suspension/reprise persistée. Les actions sociales viennent de `packages/content/src/dialogue/actions.ts` (`SOCIAL_ACTIONS`, `DISCUSSION_TOPICS`).
+- **Reste à brancher** : `packages/content/src/dialogue/lines.ts` (catalogue `NPC_VOICES`/`pickNpcLine`, lot 2) n'a **pas encore de consommateur métier** — l'engine produit encore des répliques template codées en dur. Le branchement (mapping npcId → voix + adaptation `LineSelectionContext` depuis `SocialRelation`) constitue le cœur du lot 3/4.
+- **Packaging** : `stage-production.mjs` inclut désormais `PNJ/` (arbitrage auteur : les assets PNJ font partie du jeu) ; `slaves/`, portraits téléversés, secrets et sauvegardes restent dans la garde FORBIDDEN.
+
+## 0. État du HEAD — résultats des tests de référence (instantané `d8ba2fc`, historique)
 
 | Validation | Résultat réel |
 |---|---|
