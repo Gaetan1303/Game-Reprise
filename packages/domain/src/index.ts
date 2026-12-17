@@ -7,3 +7,4 @@ export * from './city.js';
 export * from './worldProgress.js';
 export * from './invasion.js';
 export * from './characterCore.js';
+export * from './equipment.js';

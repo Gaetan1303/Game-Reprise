@@ -18,9 +18,10 @@ import {
   heroClassArtwork,
   portraitById,
   skills,
-  equipment,
+  equipmentById,
   portraits,
 } from '../../../../../packages/content/src/index.js';
+import { activeEquipmentLoadout } from '../../../../../packages/domain/src/equipment.js';
 import {
   talentFeatureReason,
   talentLockReason,
@@ -166,6 +167,8 @@ export function heroDto(state: GameState) {
   const selectedPortrait =
     state.player.portraitId !== null ? portraitById(state.player.portraitId) : undefined;
   const general = skills.map(skill => heroSkillDto(state, skill));
+  const activeLoadout = activeEquipmentLoadout(state.player.equipmentState);
+  const equippedInstanceIds = new Set(Object.values(activeLoadout?.slots ?? {}));
   return {
     name: state.player.name,
     originId: state.player.originId,
@@ -238,15 +241,24 @@ export function heroDto(state: GameState) {
     affinities: AFFINITY_IDS.map((id) => ({ id, value: state.player.affinities[id] })),
     skills: general,
     ...(detailed && (state.activeView === 'hero' || state.activeView === 'sanctuary') ? { progression: heroProgressionDto(state, general) } : {}),
-    equipment: equipment.map((item) => {
-      const equipped = item.id === state.player.equippedEquipmentId;
+    equipment: state.player.equipmentState.inventory.instances.flatMap((instance) => {
+      const item = equipmentById(instance.definitionId);
+      if (item === undefined) return [];
+      const equipped = equippedInstanceIds.has(instance.id);
       return {
         id: item.id,
+        instanceId: instance.id,
+        definitionId: item.id,
         title: item.title,
         description: item.description,
         image: item.image,
         rarity: item.rarity,
+        rarityTier: item.rarityTier,
         slot: item.slot,
+        itemLevel: item.itemLevel,
+        requiredLevel: item.requiredLevel,
+        value: item.value,
+        effects: { ...item.effects },
         classId: 'any' as const,
         equipped,
         action: makeDungeonAction(
@@ -254,10 +266,50 @@ export function heroDto(state: GameState) {
           equipped ? 'Unequip' : 'Equip',
           true,
           '',
-          { equipmentId: item.id },
+          { instanceId: instance.id, equipmentId: item.id },
         ),
       };
     }),
+    equipmentLoadouts: state.player.equipmentState.loadouts.map((loadout) => ({
+      id: loadout.id,
+      name: loadout.name,
+      active: loadout.id === state.player.equipmentState.activeLoadoutId,
+      slots: { ...loadout.slots },
+      activateAction: makeDungeonAction(
+        'activate-equipment-loadout',
+        loadout.id === state.player.equipmentState.activeLoadoutId
+          ? 'Configuration active'
+          : 'Activer',
+        loadout.id !== state.player.equipmentState.activeLoadoutId,
+        'Cette configuration est déjà active.',
+        { loadoutId: loadout.id },
+      ),
+      renameAction: makeDungeonAction(
+        'rename-equipment-loadout',
+        'Renommer',
+        true,
+        '',
+        { loadoutId: loadout.id },
+      ),
+      deleteAction: makeDungeonAction(
+        'delete-equipment-loadout',
+        'Supprimer',
+        state.player.equipmentState.loadouts.length > 1 &&
+          loadout.id !== state.player.equipmentState.activeLoadoutId,
+        loadout.id === state.player.equipmentState.activeLoadoutId
+          ? 'Activez une autre configuration avant de supprimer celle-ci.'
+          : 'Gardez au moins une configuration.',
+        { loadoutId: loadout.id },
+      ),
+    })),
+    activeEquipmentLoadoutId: state.player.equipmentState.activeLoadoutId,
+    createEquipmentLoadoutAction: makeDungeonAction(
+      'create-equipment-loadout',
+      'Nouvelle configuration',
+      true,
+      '',
+      { name: `Configuration ${state.player.equipmentState.loadouts.length + 1}` },
+    ),
     portrait: {
       id: state.player.portraitId,
       url: state.player.customPortraitUrl ?? selectedPortrait?.url ?? (portraitClass ? heroClassArtwork(portraitClass) : null),

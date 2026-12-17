@@ -29,6 +29,8 @@ import {
   PRIMARY_STAT_CREATION_POINTS,
 } from '../../../../../packages/domain/src/stats.js';
 import { catalogCharacters } from '../systems/characterCatalog.js';
+import { createEquipmentState } from '../../../../../packages/domain/src/equipment.js';
+import { equipment } from '../../../../../packages/content/src/equipment.js';
 
 export function createRoom(id: string, title: string, dungeonId: string, kind: Room['kind'], mediaId: string): Room {
   return {
@@ -235,6 +237,7 @@ export function createGameState(prologueV04 = false): GameState {
       skills: {},
       equippedSkillIds: [],
       equippedEquipmentId: null,
+      equipmentState: createEquipmentState(equipment.map((item) => item.id)),
       portraitId: null,
       customPortraitUrl: null,
       spellRanks: {},

@@ -12,6 +12,7 @@ import type { DemonAlly, RaidState } from '../../../../../packages/sim/src/raidS
 import type { DomainEvent } from '../../../../../packages/sim/src/world.js';
 import { createOccupantPolicies } from '../../../../../packages/domain/src/occupants.js';
 import type { CityState } from '../../../../../packages/domain/src/city.js';
+import type { EquipmentState } from '../../../../../packages/domain/src/equipment.js';
 import {
   RoomPlacementService,
   LedgerService,
@@ -79,6 +80,7 @@ export interface PlayerResources {
   skills: Record<string, number>;
   equippedSkillIds: string[];
   equippedEquipmentId: string | null;
+  equipmentState: EquipmentState;
   portraitId: string | null;
   customPortraitUrl: string | null;
   customPortraitDataUrl?: string | null;

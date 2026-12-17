@@ -36,6 +36,34 @@
 .gear-detail { padding: .75rem; border: 1px solid #68536c; margin-top: .5rem; overflow-wrap: anywhere; }
 .gear-detail h4, .gear-detail p { margin: 0 0 .4rem; }
 .gear-meta { color: #e2bcdb; }
+.gear-loadouts,
+.gear-filters,
+.gear-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+  margin-bottom: .6rem;
+}
+.gear-loadouts .action-wrap { margin: 0; }
+.gear-loadouts button[aria-current=true] { border-color: #e7ba60; color: #f3d8a0; }
+.gear-filters input,
+.gear-filters select {
+  min-height: 36px;
+  padding: 6px 9px;
+  background: #17101f;
+  border: 1px solid #68536c;
+  color: #eadced;
+}
+.gear-filters input { flex: 1 1 180px; }
+.gear-effects {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .35rem .8rem;
+  margin: .65rem 0;
+}
+.gear-effects dt { color: #bcaebd; }
+.gear-effects dd { margin: 0; color: #f3d8a0; }
+.gear-pagination { align-items: center; justify-content: center; }
 .raider-profile-head .raider-portrait { aspect-ratio: auto; min-width: 0; overflow: hidden; margin: 0; align-self: start; }
 .raider-profile-head .raider-portrait-image { max-width: 100%; max-height: 42vh; height: auto; object-fit: contain; }
 .raider-profile-head .raider-portrait-level { top: 4px; right: 4px; }

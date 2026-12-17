@@ -4,6 +4,7 @@ import { isRecord, isInteger } from '../state/validation.js';
 import {
   RETIRED_LEGACY_IDS,
   characterStats,
+  equipment,
   equipmentById,
   portraitById,
   resolveTalentId,
@@ -14,6 +15,70 @@ import type { PlayerResources } from '../state/types.js';
 import { isManagedPortraitUrl, isCustomPortraitDataUrl } from '../state/portraits.js';
 import { normalizePrimaryStats, normalizeAffinities } from '../../../../../packages/domain/src/stats.js';
 import { catalogCharacters } from '../systems/characterCatalog.js';
+import {
+  createEquipmentState,
+  EQUIPMENT_SLOT_IDS,
+  type EquipmentState,
+  type ItemInstance,
+} from '../../../../../packages/domain/src/equipment.js';
+
+function normalizeEquipmentState(value: unknown, legacyEquipmentId: unknown): EquipmentState {
+  const fallback = createEquipmentState(equipment.map((item) => item.id));
+  if (!isRecord(value)) {
+    const legacy = typeof legacyEquipmentId === 'string' ? equipmentById(legacyEquipmentId) : undefined;
+    if (legacy !== undefined) {
+      const instance = fallback.inventory.instances.find((item) => item.definitionId === legacy.id);
+      if (instance) fallback.loadouts[0]!.slots[legacy.slot] = instance.id;
+    }
+    return fallback;
+  }
+  const inventory = value.inventory;
+  if (!isRecord(inventory) || !Array.isArray(inventory.instances)) return fallback;
+  const instances: ItemInstance[] = [];
+  const seen = new Set<string>();
+  for (const raw of inventory.instances) {
+    if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.definitionId !== 'string') continue;
+    if (seen.has(raw.id) || equipmentById(raw.definitionId) === undefined) continue;
+    seen.add(raw.id);
+    instances.push({
+      id: raw.id,
+      definitionId: raw.definitionId,
+      affixes: [],
+      ...(raw.locked === true ? { locked: true } : {}),
+      ...(raw.favorite === true ? { favorite: true } : {}),
+    });
+  }
+  const loadouts = Array.isArray(value.loadouts)
+    ? value.loadouts.flatMap((raw) => {
+        if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.name !== 'string' || !isRecord(raw.slots)) return [];
+        const slots: EquipmentState['loadouts'][number]['slots'] = {};
+        for (const slot of EQUIPMENT_SLOT_IDS) {
+          const instanceId = raw.slots[slot];
+          if (typeof instanceId === 'string' && seen.has(instanceId)) slots[slot] = instanceId;
+        }
+        return [{ id: raw.id, name: raw.name, slots }];
+      })
+    : fallback.loadouts;
+  const activeLoadoutId =
+    typeof value.activeLoadoutId === 'string' &&
+    loadouts.some((loadout) => loadout.id === value.activeLoadoutId)
+      ? value.activeLoadoutId
+      : loadouts[0]?.id ?? null;
+  return {
+    inventory: {
+      id: typeof inventory.id === 'string' ? inventory.id : fallback.inventory.id,
+      ownerId: typeof inventory.ownerId === 'string' ? inventory.ownerId : fallback.inventory.ownerId,
+      kind: 'hero',
+      capacity: null,
+      instances,
+      stacks: [],
+      access: 'owner',
+      allowedCategories: ['equipment', 'consumable', 'material', 'special'],
+    },
+    loadouts,
+    activeLoadoutId,
+  };
+}
 
 function isRankRecord(value: unknown): value is Record<string, number> {
   return (
@@ -223,6 +288,7 @@ export function normalizePlayer(value: PlayerResources): PlayerResources {
           ),
         ]
       : [],
+    equipmentState: normalizeEquipmentState(value.equipmentState, value.equippedEquipmentId),
     equippedEquipmentId:
         typeof value.equippedEquipmentId === 'string' &&
         equipmentById(value.equippedEquipmentId) !== undefined

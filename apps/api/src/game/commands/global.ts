@@ -54,6 +54,7 @@ import {
   unlockSkillCommand,
   equipSkillCommand,
   equipEquipmentCommand,
+  equipmentLoadoutCommand,
   setPortraitCommand,
   upgradeSpellCommand,
 } from './hero.js';
@@ -595,6 +596,10 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['unequip-skill', equipSkillCommand],
   ['equip-equipment', equipEquipmentCommand],
   ['unequip-equipment', equipEquipmentCommand],
+  ['create-equipment-loadout', equipmentLoadoutCommand],
+  ['rename-equipment-loadout', equipmentLoadoutCommand],
+  ['activate-equipment-loadout', equipmentLoadoutCommand],
+  ['delete-equipment-loadout', equipmentLoadoutCommand],
   ['set-portrait', setPortraitCommand],
   ['upgrade-spell', upgradeSpellCommand],
   ['assign-slave-job', assignSlaveJobCommand],
