@@ -756,8 +756,11 @@ export const GENERIC_VOICE: NpcVoice = Object.freeze({
   opening: ['Vous approchez. Le regard qui vous répond est prudent mais ouvert.'],
   greet: { success: ['« Bonjour. Content de vous revoir. »'], fail: ['Un signe de tête distrait, sans plus.'] },
   discuss: { success: ['« Volontiers. Ça fait du bien de parler. »'], fail: ['« Pas maintenant, désolé. »'] },
+  apologize: { success: ['« Excuses acceptées. »'], fail: ['« Je ne peux pas encore vous pardonner. »'] },
   gift: { success: ['« Merci, c’est gentil. »'], fail: ['« Non merci, je préfère ne rien accepter. »'] },
   seduce: { success: ['Un sourire gêné, mais qui ne dit pas non.'], fail: ['« Vous vous méprenez. Arrêtez. »'] },
+  privateMeeting: { success: ['« Retrouvons-nous à l’écart. »'], fail: ['« Je préfère rester ici. »'] },
+  hypnotize: { success: ['Son regard se voile. « Je vous écoute… »'], fail: ['« Que faites-vous ? »'] },
   farewell: ['« À bientôt. »'],
 });
 
