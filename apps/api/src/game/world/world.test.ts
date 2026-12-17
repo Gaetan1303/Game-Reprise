@@ -5,6 +5,7 @@ import { cityChannelRandom } from '../../../../../packages/sim/src/index.js';
 import { cityEventById } from '../../../../../packages/content/src/index.js';
 import { dialogueDto } from '../dialogue/dto.js';
 import { getRelation } from '../relations/engine.js';
+import { endDialogueCommand } from '../commands/dialogue.js';
 
 type State = ReturnType<typeof createGameState>;
 
@@ -231,13 +232,12 @@ describe('contrats de guilde par rang', () => {
   const guildActionsOf = (state: State) => dungeonDto(state).world.guild.actions;
   const accept = (state: State, id: string) => guildActionsOf(state).find((action) => action.payload?.step === 'accept' && action.payload?.contractId === id);
 
-  /** Rejoue le premier contrat de ville (taverne) jusqu'à la remise. */
-  function claimedTavernContract() {
+  /** Rejoue le premier contrat d'énquête en ville jusqu'à la remise. */
+  function claimedRegistreContract() {
     const state = memberAtGuild();
-    const id = 'cave-de-la-taverne';
+    const id = 'registre-egare';
     command(state, 'world-guild', { step: 'accept', contractId: id });
-    state.city.minuteOfDay = 660; // la taverne ouvre à 10 h
-    applyGlobalAction(state, 'enter-town-location', { locationId: 'tavern' });
+    visit(state, 'city-streets');
     command(state, 'world-guild', { step: 'survey', contractId: id });
     applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
     const before = state.dungeon.gold;
@@ -245,37 +245,39 @@ describe('contrats de guilde par rang', () => {
     return { state, id, paid: state.dungeon.gold - before };
   }
 
-  it('montre les contrats du rang courant et du suivant, masque les autres', () => {
+  it('montre les contrats du rang courant et du suivant, verrouille le combat, masque les autres', () => {
     const state = memberAtGuild();
-    expect(accept(state, 'cave-de-la-taverne')?.enabled).toBe(true);
+    expect(accept(state, 'registre-egare')?.enabled).toBe(true);
+    // Les contrats de combat restent visibles mais explicitement refusés.
+    expect(accept(state, 'cave-de-la-taverne')?.disabledReason).toMatch(/combat/);
     expect(accept(state, 'gobelins-du-bac')).toMatchObject({ enabled: false, disabledReason: 'Rang Éclaireur requis.' });
     expect(accept(state, 'toile-de-la-route')).toBeUndefined();
     state.surface.guild.renown = 3;
-    expect(accept(state, 'toile-de-la-route')?.enabled).toBe(true);
+    expect(accept(state, 'toile-de-la-route')?.disabledReason).toMatch(/combat/);
+    expect(accept(state, 'ronde-de-nuit')?.enabled).toBe(true);
     expect(accept(state, 'cultistes-sous-l-eglise')).toMatchObject({ enabled: false, disabledReason: 'Rang Vétéran requis.' });
   });
 
   it('un contrat de ville ne se joue que dans son quartier, puis la remise est payée et mise en attente', () => {
     const state = memberAtGuild();
-    const id = 'cave-de-la-taverne';
+    const id = 'registre-egare';
     command(state, 'world-guild', { step: 'accept', contractId: id });
     expect(guildActionsOf(state).some((action) => action.payload?.step === 'survey')).toBe(false);
-    state.city.minuteOfDay = 660;
-    applyGlobalAction(state, 'enter-town-location', { locationId: 'tavern' });
+    visit(state, 'city-streets');
     expect(guildActionsOf(state).find((action) => action.payload?.step === 'survey')?.enabled).toBe(true);
-    expect(state.city.history.some((entry) => entry.message.includes('Gelée') === false && entry.type === 'world-guild')).toBe(true);
-    const { state: done, paid } = claimedTavernContract();
+    expect(state.city.history.some((entry) => entry.type === 'world-guild')).toBe(true);
+    const { state: done, paid } = claimedRegistreContract();
     expect(paid).toBe(GUILD_CONTRACTS.find((contract) => contract.id === id)!.gold);
     expect(done.surface.guild.renown).toBe(1);
     expect(done.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
     expect(done.dialogue!.turnIn!.choices.length).toBeGreaterThanOrEqual(5);
-    expect(done.dialogue!.history.some((entry) => entry.speaker === 'you')).toBe(true);
+    expect(done.dialogue!.history.some((entry) => entry.speaker === state.player.name)).toBe(true);
     expect(done.dialogue!.history.some((entry) => entry.text.includes('Éclaireur'))).toBe(true);
     expect(dungeonDto(done).world.guild.pendingTurnIn).toBe(true);
   });
 
   it('parler à la Réceptionniste reprend la remise ; un seul choix, qui agit sur la relation', () => {
-    const { state } = claimedTavernContract();
+    const { state } = claimedRegistreContract();
     applyGlobalAction(state, 'start-dialogue', { npcId: 'receptionist' });
     const session = state.dialogue!;
     expect(session.status).toBe('ACTIVE');
@@ -285,23 +287,88 @@ describe('contrats de guilde par rang', () => {
     expect(getRelation(state, 'you', 'npc-receptionist')!.affinity).toBeGreaterThan(before);
     expect(state.dialogue!.turnIn).toBeNull();
     expect(dialogueDto(state, state.dialogue!).actions.some((action) => action.id.startsWith('turnin:'))).toBe(false);
+    // La conversation est close après le choix : un second choix est impossible.
+    expect(state.dialogue!.status).toBe('CLOSED');
     expect(() => command(state, 'dialogue-action', { dialogueId: session.dialogueId, revision: state.dialogue!.revision, actionId: 'turnin:joke' }))
-      .toThrow(/plus disponible/);
+      .toThrow(/conversation active/);
     expect(dungeonDto(state).world.guild.pendingTurnIn).toBe(false);
   });
 
   it('une remise en attente survit à la sauvegarde', () => {
-    const { state } = claimedTavernContract();
+    const { state } = claimedRegistreContract();
     const restored = restoreSave(campaign(), exportSave(state));
     expect(restored.dialogue?.status).toBe('SUSPENDED');
     expect(restored.dialogue?.turnIn?.choices.map((choice) => choice.id)).toEqual(state.dialogue!.turnIn!.choices.map((choice) => choice.id));
     expect(dungeonDto(restored).world.guild.pendingTurnIn).toBe(true);
   });
 
-  it('ne bloque pas une autre conversation tant qu’on ne l’a pas reprise', () => {
-    const { state } = claimedTavernContract();
+  it('ne bloque pas une autre conversation ; la remise attend dans la file puis reprend', () => {
+    const { state } = claimedRegistreContract();
     applyGlobalAction(state, 'start-dialogue', { npcId: 'harsk' });
     expect(state.dialogue).toMatchObject({ status: 'ACTIVE', targetNpcId: 'harsk' });
+    // La remise écartée reste en file, jamais écrasée, et reprend après la clôture.
+    expect(state.dialogueQueue?.map((queued) => queued.targetNpcId)).toEqual(['receptionist']);
+    endDialogueCommand(state, { dialogueId: state.dialogue!.dialogueId });
+    expect(state.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
+    expect(dungeonDto(state).world.guild.pendingTurnIn).toBe(true);
+  });
+
+  it('plusieurs remises successives : or exact et une seule conversation à la fois', () => {
+    const state = memberAtGuild();
+    // L'or est mesuré par remise : une éventuelle amende d'événement de rue ne fausse pas le bilan.
+    let beforeClaim: bigint;
+    command(state, 'world-guild', { step: 'accept', contractId: 'registre-egare' });
+    visit(state, 'city-streets');
+    command(state, 'world-guild', { step: 'survey', contractId: 'registre-egare' });
+    applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
+    beforeClaim = state.dungeon.gold;
+    command(state, 'world-guild', { step: 'claim', contractId: 'registre-egare' });
+    expect(state.dungeon.gold - beforeClaim).toBe(35n);
+    expect(state.surface.guild.renown).toBe(1);
+    expect(state.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
+    // La deuxième remise pousse la première dans la file : jamais d'écrasement.
+    state.surface.guild.renown = 3;
+    command(state, 'world-guild', { step: 'accept', contractId: 'ronde-de-nuit' });
+    visit(state, 'city-streets');
+    command(state, 'world-guild', { step: 'survey', contractId: 'ronde-de-nuit' });
+    applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
+    beforeClaim = state.dungeon.gold;
+    command(state, 'world-guild', { step: 'claim', contractId: 'ronde-de-nuit' });
+    expect(state.dungeon.gold - beforeClaim).toBe(75n);
+    expect(state.surface.guild.renown).toBe(4);
+    expect(state.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
+    expect(state.dialogue!.turnIn?.contractId).toBe('ronde-de-nuit');
+    expect(state.dialogueQueue?.map((queued) => queued.turnIn?.contractId)).toEqual(['registre-egare']);
+  });
+
+  it('une file de remises en attente survit à la sauvegarde', () => {
+    const { state } = claimedRegistreContract();
+    applyGlobalAction(state, 'start-dialogue', { npcId: 'harsk' });
+    expect(state.dialogueQueue?.map((queued) => queued.targetNpcId)).toEqual(['receptionist']);
+    const restored = restoreSave(campaign(), exportSave(state));
+    expect(restored.dialogueQueue?.map((queued) => queued.targetNpcId)).toEqual(['receptionist']);
+    // Une session ACTIVE n'est jamais réactivée au chargement : elle repart en pause.
+    expect(restored.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'harsk' });
+    endDialogueCommand(restored, { dialogueId: restored.dialogue!.dialogueId });
+    expect(restored.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
+  });
+
+  it('une exception après le versement d’or restaure toute l’activité du monde', () => {
+    const state = memberAtGuild();
+    command(state, 'world-guild', { step: 'accept', contractId: 'registre-egare' });
+    visit(state, 'city-streets');
+    command(state, 'world-guild', { step: 'survey', contractId: 'registre-egare' });
+    applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
+    const before = exportSave(state);
+    // Panne simulée au cœur de la remise (ouverture de conversation), APRÈS le versement d'or.
+    const nextId = state.nextId;
+    state.nextId = () => { throw new Error('panne d’écriture'); };
+    expect(() => command(state, 'world-guild', { step: 'claim', contractId: 'registre-egare' })).toThrow(/panne/);
+    state.nextId = nextId;
+    // Or, temps, renommée, contrats et dialogue : tout est restauré, rien de consommé.
+    expect(exportSave(state)).toBe(before);
+    command(state, 'world-guild', { step: 'claim', contractId: 'registre-egare' });
+    expect(state.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
   });
 
   it('les contrats prévus sont grisés, jamais acceptables, et n’apparaissent qu’au bon rang', () => {
@@ -324,10 +391,10 @@ describe('contrats de guilde par rang', () => {
     expect(dungeonDto(state).world.guild).toMatchObject({ rank: 'Pisteur', nextRank: { title: 'Vétéran', renown: 6 } });
     state.surface.guild.renown = 10;
     expect(dungeonDto(state).world.guild).toMatchObject({ rank: 'Maître des Marches', nextRank: null });
-    command(state, 'world-guild', { step: 'accept', contractId: 'cave-de-la-taverne' });
-    const entry = dungeonDto(state).world.journal.find((quest) => quest.id === 'cave-de-la-taverne')!;
+    command(state, 'world-guild', { step: 'accept', contractId: 'registre-egare' });
+    const entry = dungeonDto(state).world.journal.find((quest) => quest.id === 'registre-egare')!;
     expect(entry.giver).toBeTruthy();
-    expect(entry.hint).toMatch(/lanterne/);
-    expect(entry.reward).toContain('30');
+    expect(entry.hint).toMatch(/Ino/);
+    expect(entry.reward).toContain('35');
   });
 });
