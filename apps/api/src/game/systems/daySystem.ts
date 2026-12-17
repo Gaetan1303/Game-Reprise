@@ -10,6 +10,7 @@ import { resolveCityDay } from '../city/lifecycle.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { resolveSinDayEnd } from '../sins/engine.js';
 import { buildNpcChain, commitNpcChain } from '../npc/chain.js';
+import { resolveNpcPsycheDay } from './npcPsyche.js';
 
 function recoverDefenders(state: GameState) {
   const bathhouseRecovery = buildingLevel(state, 'bathhouse') * BATHHOUSE_FATIGUE_RECOVERY_PER_LEVEL;
@@ -167,6 +168,8 @@ export function resolveDaily(state: GameState) {
   // Vol de PNJ : décroissance d'attachement, repos de discrétion, reset des plafonds.
   const npcChain = buildNpcChain(state);
   npcChain.rollDay(state.day);
+  // Psyché brisée / clergé corrompu : graines de corruption, messe noire, propagation.
+  resolveNpcPsycheDay(state, npcChain);
   commitNpcChain(state, npcChain);
   state.player.mana = Math.min(10, state.player.mana + state.dayEvent.manaBonus);
   state.advanceClock();
