@@ -30,6 +30,7 @@ export interface Mission {
   dueAt: number;
   seed: string;
   parameters: MissionParameters;
+  goldReward?: number;
   result: MissionResult | null;
 }
 export interface MissionRegistry { missions: Mission[] }
@@ -57,13 +58,14 @@ export function startMission(registry: MissionRegistry, input: { id: string; kin
   registry.missions.push(mission);
   return mission;
 }
-export function resolveDueMissions(registry: MissionRegistry, now: number): MissionResult[] {
+export function resolveDueMissions(registry: MissionRegistry, now: number, agentAvailable: (id: string) => boolean = () => true): MissionResult[] {
   if (!Number.isSafeInteger(now) || now < 0) throw new Error('Invalid world time.');
   const due = registry.missions.filter(m => m.result === null && m.dueAt <= now).sort((a,b) => a.dueAt - b.dueAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return due.map(m => {
     const def = m.parameters;
     const seed = `${m.seed}:${m.id}`;
-    const result: MissionResult = { missionId: m.id, agentId: m.agentId, completedAt: m.dueAt, outcome: roll(seed, 'outcome') < def.success ? 'success' : 'failure', eventId: roll(seed, 'event') < def.event ? 'local-discovery' : null, archived: false };
+    const available = agentAvailable(m.agentId);
+    const result: MissionResult = { missionId: m.id, agentId: m.agentId, completedAt: m.dueAt, outcome: available && roll(seed, 'outcome') < def.success ? 'success' : 'failure', eventId: available && roll(seed, 'event') < def.event ? 'local-discovery' : null, archived: false };
     m.result = result;
     return result;
   });

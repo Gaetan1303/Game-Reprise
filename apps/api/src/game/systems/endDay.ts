@@ -1,3 +1,4 @@
+import { syncMissions } from '../missions/runtime.js';
 import { pendingAtInvasion, resolveSoulOperation } from '../soul/sanctuary.js';
 import { CITY_CLOCK_CLOSE_MINUTE, CITY_CLOCK_OPEN_MINUTE } from '../../../../../packages/domain/src/city.js';
 import type { GameState } from '../state/types.js';
@@ -30,6 +31,7 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
     activeRaid: state.activeRaid,
     dayEvent: state.dayEvent,
     city: structuredClone(city),
+    missions: structuredClone(state.missions),
     npcs: state.npcs === undefined ? undefined : { ...state.npcs },
   };
   try {
@@ -42,6 +44,8 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
       state.player.soul.coherence=Math.max(0,state.player.soul.coherence-2);
       op.attending = false;
     } else if (op) op.attending = true;
+    // Settle daytime deadlines before the night raid changes agent availability.
+    syncMissions(state);
     return resolveDaily(state);
   } catch (error) {
     Object.assign(state, previous);

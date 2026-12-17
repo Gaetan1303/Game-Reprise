@@ -1,3 +1,4 @@
+import { isCharacterOnMission } from '../missions/runtime.js';
 import type { GameState } from '../state/types.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
 import { CITY, HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
@@ -27,6 +28,7 @@ const MARKET_SERVICES: Readonly<Record<string, string>> = {
 export function npcAccessReason(state: GameState, id: unknown, minutes = 0): string | undefined {
   const npc = typeof id === 'string' ? npcDefinitionById(id) : undefined;
   if (!npc) return 'Personnage inconnu.';
+  if (isCharacterOnMission(state, `npc-${npc.id}`)) return 'Ce personnage est actuellement en mission.';
   const location = state.surface.knownNpcs[npc.id] ?? (NPC_LOCATIONS[npc.id] === HOME ? HOME : undefined);
   if (!location) return 'Découvrez ce personnage avant de le rencontrer.';
   if (state.npcs?.deadIds.includes(npc.id)) return 'Ce personnage est décédé.';

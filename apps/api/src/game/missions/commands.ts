@@ -1,3 +1,4 @@
+import { MISSION_ECONOMY } from './economy.js';
 import type { GameState } from '../state/types.js';
 import { HOME } from '../../../../../packages/content/src/worldMap.js';
 import { LOCAL_MISSIONS, archiveMission, missionMinute, startMission, type MissionKind } from './engine.js';
@@ -24,7 +25,7 @@ export function missionsDto(state: GameState) {
       const summary = missionEventSummary(m.kind, m.result);
       return summary === null ? [] : [{ missionId: m.id, summary }];
     }),
-    catalogue: Object.entries(LOCAL_MISSIONS).map(([kind, def]) => ({ kind, ...def })),
+    catalogue: Object.entries(LOCAL_MISSIONS).map(([kind, def]) => ({ kind, ...def, ...MISSION_ECONOMY[kind as MissionKind] })),
    missions: missions.map(mission => ({
   id: mission.id,
   kind: mission.kind,
@@ -45,9 +46,13 @@ export function missionCommand(state: GameState, actionId: string, payload: Read
     if (!eligible.has(agentId)) throw new Error('Agent indisponible.');
     const registry = missionRegistry(state);
     if (registry.missions.filter(m => m.result === null).length >= CAPACITY) throw new Error('Capacité de missions atteinte.');
+    const economy = MISSION_ECONOMY[kind as MissionKind];
+    if (state.dungeon.gold < BigInt(economy.cost)) throw new Error('Or insuffisant pour cette mission.');
     const now = missionMinute(state.day, state.city.minuteOfDay);
     const id = `mission-${state.nextId()}`;
-    startMission(registry, { id, kind: kind as MissionKind, agentId, now, seed: `${state.dungeon.id}:${now}` }, eligible, CAPACITY);
+    const mission = startMission(registry, { id, kind: kind as MissionKind, agentId, now, seed: `${state.dungeon.id}:${now}` }, eligible, CAPACITY);
+    mission.goldReward = economy.reward;
+    if (economy.cost > 0) state.services.ledger.apply(state.dungeon, -BigInt(economy.cost), `mission-cost:${id}`);
   } else if (actionId === 'mission-archive') {
     if (typeof payload.missionId !== 'string') throw new Error('Identifiant de mission requis.');
     archiveMission(missionRegistry(state), payload.missionId);

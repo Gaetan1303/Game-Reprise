@@ -2,7 +2,7 @@ import type { GameState } from '../state/types.js';
 import type { WorldActionDto } from '../../../../../packages/contracts/src/world.js';
 import { CITY, FERRY, HOME, STONE, DISTRICTS, NPC_LOCATIONS, GUILD_CONTRACTS, SURFACE_BALANCE as balance, WORLD_PLACES } from '../../../../../packages/content/src/worldMap.js';
 import { cityChannelRandom } from '../../../../../packages/sim/src/index.js';
-import { consumeCityMinutes, pushCityLog } from '../city/state.js';
+import { consumeDayMinutes, pushCityLog } from '../city/state.js';
 import { sinNap, sinTalentActiveRank } from '../sins/engine.js';
 import { cityAccessReason, placeUnlocked, returnMinutes, routeBetween, serviceReason, surfaceBlock, timeReason, travelReason, travelMinutes } from './rules.js';
 
@@ -58,7 +58,7 @@ export function startTravel(state: GameState, to: unknown) {
   const reason = travelReason(state, to);
   if (reason) throw new Error(reason);
   const route = routeBetween(state.surface.position, to)!;
-  consumeCityMinutes(state.city, travelMinutes(state, to), returnMinutes(state.surface, to));
+  consumeDayMinutes(state, travelMinutes(state, to), returnMinutes(state.surface, to));
   if (route.danger > 0) {
     const rng = cityChannelRandom(state.city, 'world-travel', state.day);
     state.city.rngCounter += 1;
@@ -170,7 +170,7 @@ export function applyWorldActivity(state: GameState, id: string, payload: Readon
   const selected = candidates.find(({ action }) => action.payload?.step === payload.step &&
     action.payload?.contractId === payload.contractId);
   if (!selected || !selected.action.enabled) throw new Error(selected?.action.disabledReason ?? 'Cette activité est indisponible.');
-  if (id !== 'world-rest') consumeCityMinutes(state.city, selected.action.minutes ?? 0, returnMinutes(state.surface));
+  if (id !== 'world-rest') consumeDayMinutes(state, selected.action.minutes ?? 0, returnMinutes(state.surface));
   selected.apply();
   pushCityLog(state.city, state.day, id, selected.action.label, state.nextId);
 }

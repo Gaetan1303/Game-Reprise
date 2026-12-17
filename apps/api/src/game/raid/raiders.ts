@@ -1,3 +1,4 @@
+import { syncMissions } from '../missions/runtime.js';
 import { raidSpellbook } from '../soul/spellbook.js';
 import { gainMastery, pathOf, prepared } from '../soul/architecture.js';
 import { addMaterials } from '../systems/materials.js';
@@ -287,6 +288,8 @@ export function advanceRaider(state: GameState, active: ActiveRaid): void {
   state.rank = state.dungeon.reputation >= 200 ? 2 : 1;
   state.reputationGoal = state.rank === 1 ? 200 : 500;
   state.activeView = 'raid-result';
+  // Overnight deadlines become visible at dawn, never on individual raid turns.
+  syncMissions(state);
   state.dungeon.version += 1;
   state.raidEvents.set(active.id, [...active.world.events]);
 }

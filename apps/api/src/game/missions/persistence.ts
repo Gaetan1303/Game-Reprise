@@ -43,7 +43,9 @@ export function restoreMissionRegistry(value: unknown): MissionRegistry {
       if (r.missionId !== m.id || r.agentId !== m.agentId || r.completedAt !== m.dueAt || (r.outcome !== 'success' && r.outcome !== 'failure') || (r.eventId !== null && r.eventId !== 'local-discovery') || typeof r.archived !== 'boolean') throw new Error('Invalid mission result.');
       result = { missionId: m.id, agentId: m.agentId, completedAt: m.dueAt, outcome: r.outcome, eventId: r.eventId, archived: r.archived };
     }
-    registry.missions.push({ id: m.id, agentId: m.agentId, kind, seed: m.seed, startedAt: m.startedAt, dueAt: m.dueAt, parameters, result });
+    const goldReward = m.goldReward ?? 0;
+    if (typeof goldReward !== 'number' || !Number.isSafeInteger(goldReward) || goldReward < 0) throw new Error('Invalid mission reward.');
+    registry.missions.push({ id: m.id, agentId: m.agentId, kind, seed: m.seed, startedAt: m.startedAt, dueAt: m.dueAt, parameters, ...(m.goldReward === undefined ? {} : { goldReward }), result });
   }
   return registry;
 }

@@ -34,11 +34,14 @@ export function resetCityClock(city: CityState): void {
   city.pendingEvent = null;
 }
 
-export function consumeDayMinutes(state: GameState, minutes: number): void {
-  consumeCityMinutes(state.city, minutes, returnMinutes(state.surface));
+export function consumeDayMinutes(state: GameState, minutes: number, returnTrip = returnMinutes(state.surface)): void {
+  consumeCityMinutes(state.city, minutes, returnTrip);
 }
 
 export function consumeCityMinutes(city: CityState, minutes: number, returnTrip = 0): void {
+  if (!Number.isSafeInteger(minutes) || minutes < 0 || !Number.isSafeInteger(returnTrip) || returnTrip < 0) {
+    throw new CityError('CITY_TIME_INVALID', 'Invalid time cost.');
+  }
   if (city.minuteOfDay + minutes + returnTrip > CITY_CLOCK_CLOSE_MINUTE) {
     throw new CityError(
       'CITY_TIME_EXHAUSTED',

@@ -1,7 +1,7 @@
 import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
 import { socialActionById } from '../../../../../packages/content/src/dialogue/actions.js';
 import { npcAccessReason } from '../world/navigation.js';
-import { consumeCityMinutes } from '../city/state.js';
+import { consumeDayMinutes } from '../city/state.js';
 import { npcHypnotizeCommand, npcLustActCommand, npcRoll, npcSeduceCommand, npcServiceCommand } from '../commands/npc.js';
 import { applyRelationDelta, recordGift, recordInteraction } from '../relations/engine.js';
 import { detectSuspicionTierCrossing } from '../relations/suspicion.js';
@@ -126,7 +126,7 @@ export function executeDialogueAction(
     if (attemptsOf(session, action.id) >= 1) {
       throw new Error('Une excuse par jour suffit ; insister neconvainc personne.');
     }
-    consumeCityMinutes(state.city, action.minutes, 0);
+    consumeDayMinutes(state, action.minutes, 0);
     countAttempt(session, action.id);
     const odds = socialOdds({ actionId: action.id, relation, context: contextOf(session), attemptsToday: attemptsOf(session, action.id) - 1 });
     const success = npcRoll(state) < odds.chance;
@@ -142,7 +142,7 @@ export function executeDialogueAction(
   if (action.id === 'greet' || action.id === 'discuss') {
     const reason = npcAccessReason(state, session.targetNpcId, action.minutes);
     if (reason) throw new Error(reason);
-    consumeCityMinutes(state.city, action.minutes, 0);
+    consumeDayMinutes(state, action.minutes, 0);
     countAttempt(session, action.id);
     const odds = socialOdds({ actionId: action.id, relation, context: contextOf(session), attemptsToday: attemptsOf(session, action.id) - 1 });
     const success = npcRoll(state) < odds.chance;
@@ -187,7 +187,7 @@ export function executeDialogueAction(
     }
     recordInteraction(state, relation, 'power', `Hypnose tentée : ${result.line ?? ''}`, () => state.nextId());
   } else if (action.delegate === 'npc-lust-act') {
-    consumeCityMinutes(state.city, action.minutes, 0);
+    consumeDayMinutes(state, action.minutes, 0);
     countAttempt(session, action.id);
     const result = npcLustActCommand(state, { ...npcPayload, act: action.act });
     line = result.line ?? '';
