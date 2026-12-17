@@ -229,7 +229,10 @@ export function advanceRaider(state: GameState, active: ActiveRaid): void {
   }
 
   active.complete = true;
-  if (
+  if (state.storyFlags.PROLOGUE_V04 && state.onboardingStage === 'first-raid') {
+    state.onboardingStage = 'report';
+    setNarrativeStep(state, active.defeated >= active.raiderCount ? 'R09' : 'R10');
+  } else if (
     active.day === 1 &&
     prologueNarrativeEnabled(state) &&
     !hasStoryFlag(state, 'SEEN_prologue-report')

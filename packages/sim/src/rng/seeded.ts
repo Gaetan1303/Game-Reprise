@@ -20,6 +20,17 @@ export class SeededRandom implements Rng {
     }
   }
 
+  snapshot(): number[] { return Array.from(this.state); }
+
+  static restore(values: number[]): SeededRandom {
+    if (values.length !== 4 || values.some(value => !Number.isInteger(value) || value < 0 || value >= UINT32_RANGE) || values.every(value => value === 0)) {
+      throw new TypeError('Invalid random state.');
+    }
+    const rng = new SeededRandom(0);
+    rng.state.set(values);
+    return rng;
+  }
+
   next(): number {
     const state = this.state;
     const result = Math.imul(this.rotateLeft(Math.imul(state[1]!, 5), 7), 9) >>> 0;

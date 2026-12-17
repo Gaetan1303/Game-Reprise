@@ -188,6 +188,10 @@ export function normalizePlayer(value: PlayerResources): PlayerResources {
     refund += rank - retained;
   }
   const { customPortraitDataUrl: legacyPortrait, ...player } = value;
+  const legacyClass = (value as PlayerResources & { classId?: unknown }).classId;
+  if (typeof legacyClass === 'string') player.retiredClassId = legacyClass;
+  if (typeof value.portraitId === 'string' && !portraitById(value.portraitId)) player.retiredPortraitId = value.portraitId;
+  if (typeof value.equippedEquipmentId === 'string' && !equipmentById(value.equippedEquipmentId)) player.retiredEquipmentId = value.equippedEquipmentId;
   delete (player as Record<string, unknown>).classId;
   const customPortraitUrl = value.customPortraitUrl ?? legacyPortrait ?? null;
   if (

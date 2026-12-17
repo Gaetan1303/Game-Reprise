@@ -170,6 +170,11 @@ export const MONSTER_COSTS: Record<string, bigint> = {
   incubus: 1_200n,
 };
 
+// Enough to choose any initial defense pair while retaining 650 gold for the campaign.
+export const TUTORIAL_START_GOLD = 650n +
+  Object.values(TRAP_COSTS).reduce((max, cost) => cost > max ? cost : max, 0n) +
+  Object.values(MONSTER_COSTS).reduce((max, cost) => cost > max ? cost : max, 0n);
+
 export const SPELL_COSTS: Record<string, bigint> = {
   'siren-call': 350n,
   spank: 450n,

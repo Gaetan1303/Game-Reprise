@@ -7,10 +7,11 @@ import {
   SLAVE_ROOM_NAMES,
   SLAVE_ROOM_COSTS,
   FLOOR_SLOT_DEFINITIONS,
+  TUTORIAL_START_GOLD,
   AMENITY_DEFINITIONS,
 } from './definitions.js';
 import { createOccupantPolicies } from '../../../../../packages/domain/src/occupants.js';
-import { monsters, BUILDING_DEFINITIONS, defaultSinState } from '../../../../../packages/content/src/index.js';
+import { traps, monsters, BUILDING_DEFINITIONS, defaultSinState } from '../../../../../packages/content/src/index.js';
 import {
   RoomPlacementService,
   LedgerService,
@@ -43,7 +44,7 @@ export function createRoom(id: string, title: string, dungeonId: string, kind: R
   };
 }
 
-export function createGameState(): GameState {
+export function createGameState(prologueV04 = false): GameState {
   const dungeonId = 'demo';
   const slaveRooms: RoomSlot[] = SLAVE_ROOM_NAMES.map((title, index) => ({
     id: `cell-${index + 1}`,
@@ -56,7 +57,7 @@ export function createGameState(): GameState {
     id: slot.id,
     title: slot.title,
     roomId: slot.id,
-    built: slot.builtAtStart,
+    built: slot.builtAtStart && (!prologueV04 || slot.id !== 'floor-3'),
     cost: slot.cost,
     requiredRank: slot.requiredRank,
   }));
@@ -73,6 +74,12 @@ export function createGameState(): GameState {
       ),
     ),
   ];
+  if (prologueV04) {
+    const room = roomEntities.find(item => item.id === 'floor-1')!;
+    const trap = traps.find(item => item.id === 'snare')!;
+    room.kind = 'trap_room';
+    room.occupants.push({ kind: 'trap', id: 'ancient-snare', trapId: trap.id, armed: false, damage: 6, trigger: trap.trigger, delayTicks: trap.delayTicks, cooldownTicks: trap.cooldownTicks, cooldownUntilTick: 0, effect: trap.effect, magnitude: trap.magnitude, durationTicks: trap.durationTicks, lastTriggeredRaiderId: null });
+  }
   const slaves: Slave[] = [
     {
       id: 'slave-1',
@@ -175,8 +182,8 @@ export function createGameState(): GameState {
       history: [{ id: 'sera-arrival', day: 1, type: 'encounter', description: 'Known resident of the dungeon.' }],
     },
   ];
-  const dungeon = createDungeon(dungeonId, 'Helliyard', 1_000n, roomEntities, slaves, [
-    ...characters,
+  const dungeon = createDungeon(dungeonId, 'Helliyard', prologueV04 ? TUTORIAL_START_GOLD : 1_000n, roomEntities, prologueV04 ? [] : slaves, [
+    ...(prologueV04 ? [] : characters),
     ...catalogCharacters(1),
   ]);
   // Stock de départ : de quoi construire l'atelier et amorcer la boucle de craft.
@@ -210,8 +217,9 @@ export function createGameState(): GameState {
   return {
     dungeon,
     player: {
-      name: 'Loki',
+      name: prologueV04 ? 'Inconnu' : 'Loki',
       originId: null,
+      heritageBonusOrigin: null,
       appearance: { hair: 'white', eyes: 'violet', complexion: 'pale', style: 'marches', scarVisible: true },
       soul: newSoul(),
       sin: defaultSinState(),
@@ -258,7 +266,7 @@ export function createGameState(): GameState {
     activeAmenityId: null,
     setupComplete: false,
     onboardingStage: 'main-menu',
-    storyFlags: {},
+    storyFlags: prologueV04 ? { PROLOGUE_V04: true, V04_EXTENDED_DEFENSES: true } : {},
     storyClues: 0,
     narrativeStepId: null,
     activeRaid: null,

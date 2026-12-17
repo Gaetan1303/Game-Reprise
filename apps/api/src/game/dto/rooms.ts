@@ -231,6 +231,27 @@ function monsterSummary(monster: MonsterDef): string {
 
 function floorRoomActions(state: GameState, room: Room): RoomAction[] {
   const starter = !state.setupComplete;
+  if (state.storyFlags.PROLOGUE_V04 && starter) {
+    if (state.onboardingStage !== 'learning') return [];
+    const oldTrap = room.occupants.find(occupant => occupant.kind === 'trap' && !occupant.armed);
+    if (room.id === 'floor-1' && (oldTrap || room.occupants.length === 0)) {
+      return traps.map(trap => {
+        const cost = TRAP_COSTS[trap.id]!;
+        return makeAction(oldTrap?.kind === 'trap' && oldTrap.trapId === trap.id ? 'arm-trap' : 'place-trap',
+          'R\u00e9parer ' + trap.title + ' - ' + cost + ' or', state.dungeon.gold >= cost, 'Or insuffisant.',
+          { occupantId: trap.id, image: trap.image, description: trapSummary(trap) });
+      });
+    }
+    if (room.occupants.length > 0) return [makeAction('remove-occupant', 'Annuler cette d\u00e9fense', true, '')];
+    if (room.id === 'floor-2') {
+      return monsters.map(monster => {
+        const cost = MONSTER_COSTS[monster.id]!;
+        return makeAction('place-monster', 'Invoquer ' + monster.title + ' - ' + cost + ' or', state.dungeon.gold >= cost, 'Or insuffisant.',
+          { occupantId: monster.id, image: monster.image, description: monsterSummary(monster) });
+      });
+    }
+    return [];
+  }
   const occupied = room.occupants.length > 0;
   if (starter && occupied) {
     return [makeAction('remove-occupant', 'Choose Another Room', true, '')];

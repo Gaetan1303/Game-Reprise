@@ -22,6 +22,8 @@ export interface BreakOptions {
 
 export interface BreakResult {
   readonly outcome: BreakOutcome;
+  readonly success: boolean;
+  readonly chance: number;
   readonly yandere: boolean;
   readonly line: string;
   /** denounce : faction exposée. */
@@ -62,6 +64,16 @@ export function breakYandere(
   if (!stage.yandere) {
     throw new Error('Le break exige le palier « yandere ».');
   }
+  const hypnoActive = state.hypnoUntilTick > ctx.tick;
+  const chance = Math.min(tuning.maxChance, tuning.baseChance + (hypnoActive ? tuning.activeHypnosisBonus : 0));
+  if (options.roll * 100 >= chance) {
+    return {
+      outcome: options.outcome, success: false, chance, yandere: true,
+      line: 'La cible résiste au break malgré son état de vulnérabilité.',
+      factionExposed: null, defenseCutPercent: 0, killed: false, reputationPenalty: 0,
+      damageBonusPercent: 0,
+    };
+  }
   if (state.brokenAtDay !== null) {
     throw new Error(`« ${npc.name} » a déjà vécu son break.`);
   }
@@ -71,6 +83,8 @@ export function breakYandere(
   if (options.outcome === 'denounce') {
     return {
       outcome: options.outcome,
+      success: true,
+      chance,
       yandere: true,
       line: pickLine(BREAK_OUTCOME_LINES.denounce, options.roll),
       factionExposed: npc.factionId,
@@ -83,6 +97,8 @@ export function breakYandere(
   if (options.outcome === 'sabotage') {
     return {
       outcome: options.outcome,
+      success: true,
+      chance,
       yandere: true,
       line: pickLine(BREAK_OUTCOME_LINES.sabotage, options.roll),
       factionExposed: null,
@@ -103,6 +119,8 @@ export function breakYandere(
   }
   return {
     outcome: options.outcome,
+    success: true,
+    chance,
     yandere: true,
     line: pickLine(BREAK_OUTCOME_LINES.kill, options.roll),
     factionExposed: null,

@@ -43,13 +43,6 @@ const {
   }),
   getCharacterCommitPayload: () => ({
     name: globalThis.document.querySelector('#hero-name')?.value || undefined,
-    appearance: {
-      hair: globalThis.document.querySelector('#hero-hair')?.value,
-      eyes: globalThis.document.querySelector('#hero-eyes')?.value,
-      complexion: globalThis.document.querySelector('#hero-complexion')?.value,
-      style: globalThis.document.querySelector('#hero-style')?.value,
-      scarVisible: globalThis.document.querySelector('#hero-scar')?.checked ?? true,
-    },
   }),
   setSelectedDungeonRoomId: (roomId) => {
     roomSelection.id = roomId;
@@ -101,8 +94,15 @@ const { renderRaiderProfileSheet } = createRaiderProfileRenderer({
 const { createRoomCard, showRoomDialog, renderRoomGrid } = createRoomsView({ createRoomAction, roomDialog, roomDetail });
 const { renderDashboard } = createDashboardView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
 const { renderHeroPage, disposeHeroPage } = createHeroView({ createDungeonAction, post, request, showToast, refresh });
-const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, refresh });
-const { renderStarterSetup } = createStarterView({
+const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, refresh, onLoaded: dialogueController.dismiss });
+const settingsButton = globalThis.document.querySelector('#settings-button');
+const settingsDialog = globalThis.document.querySelector('#settings-dialog');
+const settingsContent = globalThis.document.querySelector('#settings-content');
+settingsContent.append(renderSaveLoadPage());
+settingsButton.hidden = false;
+settingsButton.addEventListener('click', () => settingsDialog.showModal());
+globalThis.document.querySelector('#close-settings-dialog').addEventListener('click', () => settingsDialog.close());
+const { renderStarterSetup, disposeStarterView } = createStarterView({
   createActionButton,
   ROOM_ACTION_HANDLERS,
   onOnboardingAction: async (actionId) => {
@@ -176,12 +176,13 @@ function renderNavigation(actions, view) {
 
 function renderScreen(dungeon, data) {
   disposeHeroPage();
+  disposeStarterView();
   screen.replaceChildren();
   if (dungeon.view !== 'dungeon-manager') {
     roomSelection.id = null;
   }
   if (dungeon.view === 'starter-setup') {
-    screen.append(renderStarterSetup(data.floors, dungeon.hero, dungeon.onboardingStage));
+    screen.append(renderStarterSetup(data.floors, dungeon.hero, dungeon.onboardingStage, dungeon));
   } else if (dungeon.view === 'raid') {
     if (dungeon.raid === null) {
       throw new Error('The active raid view is missing its raid state.');
@@ -201,9 +202,9 @@ function renderScreen(dungeon, data) {
     }
   } else if (dungeon.view === 'quick-menu') {
     const menu = createElement('section', 'jrpg-page');
-    menu.append(createHeading('Système', dungeon.world.location));
+    menu.append(createHeading('Options du domaine', dungeon.world.location));
     const actions = createElement('div', 'jrpg-actions');
-    actions.append(...dungeon.actions.map(createDungeonAction), createDungeonAction({
+    actions.append(...dungeon.actions.filter(action => action.id !== 'save-load').map(createDungeonAction), createDungeonAction({
       id: 'npc-setting', enabled: true,
       label: dungeon.npcs.ntrEnabled ? 'Désactiver la chaîne de vol de PNJ' : 'Activer la chaîne de vol de PNJ',
       payload: { ntr: !dungeon.npcs.ntrEnabled },
@@ -352,6 +353,7 @@ async function refresh() {
   const topbar = globalThis.document.querySelector('.topbar');
   if (topbar) topbar.hidden = dungeon.view === 'starter-setup' || tacticalEncounter;
   renderNavigation(dungeon.navigation ?? [], dungeon.view);
+  screen.dataset.version = String(dungeon.version);
   renderScreen(dungeon, { rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopedia: encyclopediaData === null ? null : encyclopediaData.encyclopedia });
   bindEncyclopediaRerender(() => renderScreen(dungeon, { rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopedia: encyclopediaData === null ? null : encyclopediaData.encyclopedia }));
   renderScreenActions(
@@ -371,20 +373,22 @@ async function refresh() {
   ) {
     const cityOverlay = renderCityEventOverlay(town.city);
     if (cityOverlay !== null) {
-      cityOverlay.querySelector('.narrative-card').append(createDungeonAction({ id: 'save-load', label: 'Sauvegarder / Charger', enabled: true }));
       screen.append(cityOverlay);
       cityOverlay.querySelector('button:not(:disabled)')?.focus();
     }
   }
   if (dungeon.narrative !== null && dungeon.narrative !== undefined) {
-    screen.append(
-      renderNarrativeOverlay(dungeon.narrative, {
-        onContinue: () => runDungeonAction({ id: 'narrative-continue' }),
+    const narrative = dungeon.narrative;
+    const revision = { stepId: narrative.stepId, revision: narrative.revision };
+    const overlay = renderNarrativeOverlay(narrative, {
+        onContinue: () => runDungeonAction({ id: 'narrative-continue', payload: revision }),
         onChoice: (choiceId) =>
-          runDungeonAction({ id: 'narrative-choice', payload: { choice: choiceId } }),
-        onSkip: () => runDungeonAction({ id: 'skip-tutorial' }),
-      }),
-    );
+          runDungeonAction({ id: 'narrative-choice', payload: { ...revision, choice: choiceId } }),
+        onSkip: () => runDungeonAction({ id: narrative.skipAction ?? 'skip-tutorial' }),
+      });
+    if (narrative.mode === 'contextual') screen.prepend(overlay);
+    else screen.append(overlay);
+    overlay.querySelector('button:not(:disabled)')?.focus();
   }
 }
 

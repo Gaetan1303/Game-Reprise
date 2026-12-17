@@ -16,11 +16,12 @@ import { BRUTAL_ACTS, pickLine, STAGE_LINES } from './catalogue.js';
 import { assertNtrEnabled } from './seduce.js';
 
 /** Chance d'hypnose pure : clamp(15, 95, 55 + (MENT − MENT_cible) × 3 + bonus attachement). */
-export function hypnosisChance(npc: NpcEntity, attachment: number, heroMent: number): number {
+export function hypnosisChance(npc: NpcEntity, attachment: number, heroMent: number, hypnoActive = false): number {
   const tuning = NTR_TUNING.hypnosis;
   const raw = tuning.baseChance
     + (heroMent - npc.ment) * tuning.mentWeight
-    + (attachment >= tuning.highAttachmentAt ? tuning.highAttachmentBonus : 0);
+    + (attachment >= tuning.highAttachmentAt ? tuning.highAttachmentBonus : 0)
+    + (hypnoActive ? tuning.activeHypnosisBonus : 0);
   return clampChance(raw, tuning.minChance, tuning.maxChance);
 }
 
@@ -37,15 +38,15 @@ export interface HypnosisResult {
   readonly success: boolean;
   readonly chance: number;
   readonly hypnoUntilTick: number;
-  /** Les actes LUST restent refusés en neutral/curious, même sous hypnose réussie. */
+  /** Les actes LUST sont possibles sous emprise active ou au stade attiré et au-delà. */
   readonly lustAllowed: boolean;
   readonly line: string;
 }
 
 /**
  * Hypnose : chance = clamp(15, 95, 55 + (MENT_hero − MENT_cible) × 3 + (attachement ≥ 75 ? 15 : 0)).
- * Succès → emprise 2 ticks. La porte des actes LUST reste conditionnée au palier :
- * un stade sans `allowsLust` ne l'ouvre jamais.
+ * Succès → emprise 2 ticks. Une emprise active ouvre aussi les actes LUST
+ * avant le palier attiré.
  */
 export function hypnotize(
   ctx: NpcChainContext,
@@ -57,7 +58,7 @@ export function hypnotize(
   assertNtrEnabled(ctx);
   requireField(options.heroMent, npc, 'heroMent');
   const tuning = NTR_TUNING.hypnosis;
-  const chance = hypnosisChance(npc, state.attachment, options.heroMent);
+  const chance = hypnosisChance(npc, state.attachment, options.heroMent, state.hypnoUntilTick > options.tick);
   const stage = stageFor(state.attachment);
   if (options.roll * 100 >= chance) {
     return {
@@ -75,7 +76,7 @@ export function hypnotize(
     success: true,
     chance,
     hypnoUntilTick: state.hypnoUntilTick,
-    lustAllowed: stage.allowsLust,
+    lustAllowed: true,
     line: pickLine(STAGE_LINES[stage.id], options.roll),
   };
 }
@@ -83,7 +84,7 @@ export function hypnotize(
 export interface NpcLustActOptions {
   /** Acte LUST joué (tag d'acte Luxure existant). */
   readonly act: string;
-  /** Tick courant : l'emprise doit être active. */
+  /** Tick courant : utilisé pour vérifier une éventuelle emprise active. */
   readonly tick: number;
   /** Machine de lust de la cible : l'acte la pousse, sans capture automatique. */
   readonly machine?: LustMachine;
@@ -105,7 +106,7 @@ export interface NpcLustActResult {
 
 /**
  * Acte LUST sous emprise : convoitise +2 à 6 selon l'acte, plafond quotidien 12.
- * Refus explicite hors stade amoureux ou emprise expirée. Un acte brutal ajoute
+ * Refus explicite hors stade attiré et sans emprise active. Un acte brutal ajoute
  * une blessure `deep` à la machine (wounds.ts), le gore reste optionnel.
  */
 export function npcLustAct(
@@ -123,11 +124,8 @@ export function npcLustAct(
   const hypnoActive = state.hypnoUntilTick > options.tick;
   if (!stage.allowsLust && !hypnoActive) {
     throw new Error(
-      `Le palier « ${stage.id} » n'autorise pas les actes LUST, même sous hypnose réussie.`,
+      `Le palier « ${stage.id} » exige une emprise active pour les actes LUST.`,
     );
-  }
-  if (state.hypnoUntilTick <= options.tick) {
-    throw new Error(`L'emprise hypnotice sur « ${npc.name} » a expiré.`);
   }
   const gain = NTR_TUNING.convoitisePerAct[options.act];
   if (gain === undefined) {

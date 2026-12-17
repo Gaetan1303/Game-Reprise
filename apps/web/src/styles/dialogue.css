@@ -29,6 +29,7 @@
 }
 
 .dialogue-header {
+  padding-left: 7.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -61,7 +62,9 @@
   min-height: 0;
   overflow: hidden;
   display: grid;
-  grid-template-columns: 28% 44% 28%;
+  grid-template-columns: minmax(0, 25fr) minmax(0, 35fr) minmax(0, 40fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0.75rem;
   align-items: stretch;
   border: 1px solid #553d63;
   background: radial-gradient(circle at 50% 30%, rgb(116 78 151 / 0.24), transparent 45%), linear-gradient(180deg, #211d38 0%, #171321 72%, #0e0b13 100%);
@@ -73,7 +76,9 @@
   flex-direction: column;
   gap: 0.35rem;
   width: auto;
-  align-self: end;
+  align-self: stretch;
+  min-width: 0;
+  min-height: 0;
   padding: 0.5rem;
   border: 0;
   background: linear-gradient(180deg, transparent, rgb(9 7 14 / 0.88));
@@ -84,8 +89,13 @@
 .dialogue-side-npc { grid-column: 3; align-items: flex-end; text-align: right; }
 
 .dialogue-side h4 { margin: 0; }
+.dialogue-side-details { display: flex; flex-direction: column; gap: .3rem; max-width: 100%; }
+.dialogue-side-npc .dialogue-side-details { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .25rem .75rem; width: 100%; }
+.dialogue-side-npc .dialogue-gauges { flex: 0 1 11rem; }
+.dialogue-side-npc { background: radial-gradient(ellipse at 50% 40%, rgb(116 78 151 / 0.21), transparent 70%), linear-gradient(180deg, transparent, rgb(9 7 14 / 0.88)); }
+.dialogue-side-npc .portrait { filter: drop-shadow(0 0 1.1rem rgb(0 0 0 / 0.8)); }
 .dialogue-side .portrait,
-.dialogue-side img { width: 100%; height: min(72vh, 42rem); object-fit: contain; object-position: bottom; border-radius: 0; filter: drop-shadow(0 0 0.8rem rgb(0 0 0 / 0.7)); }
+.dialogue-side img { width: 100%; flex: 1 1 0; min-height: 0; height: 0; object-fit: contain; object-position: center bottom; border-radius: 0; filter: drop-shadow(0 0 0.8rem rgb(0 0 0 / 0.7)); }
 
 .dialogue-gauges { display: flex; flex-direction: column; gap: 0.3rem; }
 .dialogue-meter { display: flex; flex-direction: column; gap: 0.1rem; }
@@ -93,12 +103,12 @@
 .dialogue-status { color: #efb4ff; text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.68rem; }
 
 .dialogue-main {
-  position: absolute;
-  left: 22%;
-  right: 22%;
-  bottom: 1.25rem;
+  position: relative;
+  margin: 0.5rem 0;
   grid-column: 2;
-  align-self: auto;
+  align-self: end;
+  max-height: calc(100% - 1rem);
+  overflow: auto;
   z-index: 3;
   display: flex;
   flex-direction: column;
@@ -196,10 +206,14 @@
 
 @media (max-width: 48rem) {
   .dialogue-card-vn { padding: 0.6rem; }
-  .dialogue-stage { min-height: 0; grid-template-columns: 1fr; }
-  .dialogue-side { width: 38%; }
-  .dialogue-side .portrait,
-  .dialogue-side img { height: 15rem; }
+  .dialogue-header { padding-left: 6.6rem; }
+  .dialogue-side-npc .dialogue-side-details { flex-direction: column; align-items: flex-end; gap: .1rem; }
+  .dialogue-stage { grid-template-columns: minmax(0, 35fr) minmax(0, 65fr); grid-template-rows: minmax(10rem, 1fr) auto; gap: .35rem; overflow: auto; }
+  .dialogue-side { width: auto; padding: .3rem; }
+  .dialogue-side-hero { grid-column: 1; grid-row: 1; }
+  .dialogue-side-npc { grid-column: 2; grid-row: 1; }
+  .dialogue-side .portrait, .dialogue-side img { height: min(36vh, 20rem); flex: 1 1 auto; }
   .dialogue-gauges { display: none; }
-  .dialogue-main { left: 0.6rem; right: 0.6rem; grid-column: 1; }
+  .dialogue-main { grid-column: 1 / -1; grid-row: 2; max-height: 32vh; margin: 0; }
+  .dialogue-actions { flex-shrink: 0; }
 }

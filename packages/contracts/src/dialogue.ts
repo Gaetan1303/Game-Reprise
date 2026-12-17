@@ -43,9 +43,14 @@ export interface DialogueHistoryEntryDto {
   minute: number;
 }
 
-export interface DialogueDto {
-  dialogueId: string;
+export interface DialoguePresentationDto {
   revision: number;
+  speaker: string;
+  text: string;
+}
+
+export interface DialogueDto extends DialoguePresentationDto {
+  dialogueId: string;
   status: DialogueStatus;
   locationId: string;
   locationName: string;
@@ -53,8 +58,6 @@ export interface DialogueDto {
   you: DialoguePortraitDto;
   target: DialoguePortraitDto;
   relation: DialogueRelationViewDto;
-  speaker: string;
-  text: string;
   history: DialogueHistoryEntryDto[];
   actions: DialogueActionDto[];
   line: string;

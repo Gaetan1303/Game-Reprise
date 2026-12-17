@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.mjs';
+import { expect, test, startCampaign } from './fixtures.mjs';
 
 const api = 'http://127.0.0.1:3001';
 const dungeon = `${api}/dungeons/demo`;
@@ -30,10 +30,7 @@ test('Skills et Talents avec l’API de production et une sauvegarde isolée', a
   page.on('response', response => {
     if (response.url().startsWith(dungeon) && !response.ok()) failedApi.push(`${response.status()} ${response.url()}`);
   });
-  await post('/rooms/floor-1/actions/place-trap', { occupantId: 'snare' });
-  await post('/rooms/floor-2/actions/place-monster', { occupantId: 'goblin-guard' });
-  await action('start-game', { signatureId: 'blood.vital-trace' });
-  await action('skip-tutorial');
+  await startCampaign(action);
   const saved = await (await request.get(`${dungeon}/save`)).json();
   const fixture = JSON.parse(saved.save);
   fixture.player.level = 2;

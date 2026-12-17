@@ -31,15 +31,17 @@ function sidePanel(portrait, gauges, role) {
     className: 'portrait',
     placeholder: 'Portrait indisponible',
   }));
-  aside.append(createElement('h4', undefined, portrait.name));
-  aside.append(createElement('small', 'muted', portrait.title || '—'));
+  const details = createElement('div', 'dialogue-side-details');
+  details.append(createElement('h4', undefined, portrait.name));
+  details.append(createElement('small', 'muted', portrait.title || '—'));
   if (portrait.status) {
     const stateLabel = portrait.status.hypnoActive ? 'Sous hypnose · break' : portrait.status.stage.replace('_', ' ');
-    aside.append(createElement('small', 'dialogue-status', stateLabel));
+    details.append(createElement('small', 'dialogue-status', stateLabel));
   }
   const gaugeList = createElement('div', 'dialogue-gauges');
   for (const [label, value] of gauges) gaugeList.append(meter(label, value));
-  aside.append(gaugeList);
+  details.append(gaugeList);
+  aside.append(details);
   return aside;
 }
 
@@ -194,5 +196,5 @@ export function createDialogueController({ post, dungeonId, showToast, refresh }
     await refresh();
   }
 
-  return { openDialogue: open };
+  return { openDialogue: open, dismiss: unmount };
 }

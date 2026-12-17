@@ -122,6 +122,28 @@ describe('sessions de dialogue', () => {
     expect(result.line.length).toBeGreaterThan(0);
   });
 
+  it('une hypnose réussie ouvre les actions LUST dans le dialogue', () => {
+    const state = readyState();
+    state.player.level = 6;
+    state.player.stats.magic = 100;
+    state.day += 1;
+    grantTaint(state, 'envy', 12, 'test:lust-gaze-1');
+    state.day += 1;
+    grantTaint(state, 'envy', 12, 'test:lust-gaze-2');
+    learnSinTalent(state, 'envy.trunk.gaze');
+    state.player.mana = 5;
+    const dto = openOnVillageoise(state);
+    expect(dto.actions.some((action) => action.id === 'lust-oral')).toBe(false);
+
+    const result = dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'hypnotize' });
+    expect(result.actionScene?.animation).toBe('geass');
+    expect(result.dialogue.context.type).toBe('PRIVATE');
+    expect(result.dialogue.actions.find((action) => action.id === 'lust-oral')?.enabled).toBe(true);
+
+    const act = dialogueActionCommand(state, { dialogueId: result.dialogue.dialogueId, revision: result.dialogue.revision, actionId: 'lust-oral' });
+    expect(act.line.length).toBeGreaterThan(0);
+  });
+
   it('tête-à-tête : la réponse du métier décide du changement de contexte', () => {
     const state = readyState();
     const dto = openOnVillageoise(state);

@@ -103,7 +103,7 @@ function createMutationLock() {
 }
 
 export function createHttpServer({
-  initialState = createGameState(),
+  initialState = createGameState(true),
   portraitDir = fileURLToPath(new globalThis.URL('../data/portraits/', import.meta.url)),
   playMode = false,
 } = {}) {
@@ -288,11 +288,11 @@ export function createHttpServer({
       ) {
         return await withMutationLock(async () => {
         const actionId = segments[3];
-        const payload = await readJson(request, actionId === 'set-hero' ? 1_050_000 : 5_000_000);
-        const previousPortraitUrl = state.player.customPortraitUrl;
+        const payload = await readJson(request, ['set-hero', 'commit-character'].includes(actionId) ? 1_050_000 : 5_000_000);
+        const previousPortraitUrl = actionId === 'commit-character' ? state.reconstructionDraft?.customPortraitUrl ?? null : state.player.customPortraitUrl;
         let actionPayload = payload;
         let storedPortrait;
-        if (actionId === 'set-hero' && Object.hasOwn(payload, 'portraitDataUrl')) {
+        if (['set-hero', 'commit-character'].includes(actionId) && Object.hasOwn(payload, 'portraitDataUrl')) {
           const { portraitDataUrl, ...otherPayload } = payload;
           if (portraitDataUrl === null) {
             actionPayload = { ...otherPayload, portraitUrl: null };
@@ -300,7 +300,7 @@ export function createHttpServer({
             storedPortrait = await portraitStorage.store(portraitDataUrl);
             actionPayload = { ...otherPayload, portraitUrl: storedPortrait.url };
           }
-        } else if (actionId === 'set-hero' && Object.hasOwn(payload, 'portraitUrl')) {
+        } else if (['set-hero', 'commit-character'].includes(actionId) && Object.hasOwn(payload, 'portraitUrl')) {
           throw new TypeError('Portraits must be uploaded through the normalization pipeline.');
         }
         let result;
@@ -318,7 +318,7 @@ export function createHttpServer({
         }
         if (
           previousPortraitUrl !== null &&
-          previousPortraitUrl !== state.player.customPortraitUrl
+          previousPortraitUrl !== (actionId === 'commit-character' ? state.reconstructionDraft?.customPortraitUrl : state.player.customPortraitUrl)
         ) {
           await portraitStorage.remove(previousPortraitUrl);
         }
@@ -408,6 +408,8 @@ async function normalizePortraitInSave(serialized, portraitStorage) {
   }
   const snapshot = JSON.parse(serialized);
   const player = snapshot?.player;
+  const draftPortrait = snapshot?.reconstructionDraft?.customPortraitUrl;
+  if (typeof draftPortrait === 'string') await portraitStorage.read(draftPortrait);
   if (typeof player !== 'object' || player === null || Array.isArray(player)) {
     return { save: serialized, storedPortrait: undefined };
   }

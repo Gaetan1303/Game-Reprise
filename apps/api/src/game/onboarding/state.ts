@@ -2,6 +2,12 @@ import { soulPaths } from '../../../../../packages/content/src/soul.js';
 
 export const ONBOARDING_STAGES = [
   'main-menu',
+  'intro',
+  'learning',
+  'first-raid',
+  'report',
+  'reconstruction',
+  'confirmation',
   'awakening',
   'identity',
   'origin',

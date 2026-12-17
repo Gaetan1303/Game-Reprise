@@ -167,6 +167,7 @@ export function createActionControls({
   function createActionButton(action, handler, className = 'action-button') {
     const wrapper = createElement('div', 'action-wrap');
     const button = createElement('button', className, actionLabel(action));
+    button.dataset.actionId = action.id;
     button.disabled = !action.enabled;
     if (!action.enabled && action.disabledReason) button.title = action.disabledReason;
     if (action.confirm !== undefined) {

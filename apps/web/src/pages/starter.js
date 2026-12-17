@@ -1,3 +1,4 @@
+import { createSpiritualWound } from '../ui/spiritual-wound.js';
 import { awakeningFields } from '../ui/soul-sheet.js';
 import { createElement, createArtwork, createHeading } from '../ui/dom.js';
 
@@ -162,20 +163,60 @@ export function renderDestinySlide(dungeon, onChooseDifficulty) {
 
 export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, onOnboardingAction }) {
   const draft = {name:null, signature:null, allocations:{}};
-  function renderStarterSetup(floors, hero, onboardingStage = 'identity') {
+  let disposeWound = () => {};
+  function disposeStarterView() { disposeWound(); disposeWound = () => {}; }
+  function renderStarterSetup(floors, hero, onboardingStage = 'identity', dungeon) {
     const section = createElement('section', 'game-section starter-setup');
+    if (onboardingStage === 'identity') onboardingStage = 'origin';
     if (onboardingStage === 'main-menu') {
       section.append(createHeading('Royaume Déchu', 'Chronique du Sang, de la Cendre et du Vide'));
       section.append(createElement(
         'p',
         'setup-instructions',
-        'La Brèche-Sèche n’est plus qu’un champ de cendres. Reconstruisez l’héritier de la Maison des Marches, éveillez la Cicatrice de Sang et défendez ce qui reste du foyer.',
+        'Un royaume en cendres. Une histoire oubliée. Il reste un avenir à construire.',
       ));
       const begin = createElement('button', 'primary-button', 'Commencer l’aventure');
       begin.type = 'button';
       begin.addEventListener('click', () => onOnboardingAction?.('begin-onboarding'));
       section.append(begin);
       return section;
+    }
+    if (['intro', 'reconstruction'].includes(onboardingStage) || (onboardingStage === 'awakening' && dungeon?.narrative)) return section;
+    if (onboardingStage === 'identity') {
+      section.append(createHeading('Reconstruire son identité', 'Royaume Déchu'));
+      const form = createElement('section', 'onboarding-panel');
+      const name = createElement('input', 'text-input');
+      name.id = 'hero-name'; name.maxLength = 24; name.placeholder = 'Nom'; name.setAttribute('aria-label', 'Nom');
+      name.value = hero.name === 'Inconnu' ? '' : hero.name;
+      form.append(name);
+      const portrait = createElement('select', 'text-input'); portrait.id = 'hero-portrait'; portrait.setAttribute('aria-label', 'Portrait');
+      portrait.append(createElement('option', undefined, 'Portrait facultatif')); portrait.firstChild.value = '';
+      const preview = createElement('img', 'hero-portrait-preview'); preview.alt = 'Portrait choisi'; preview.hidden = true;
+      for (const item of hero.portraits ?? []) { const option = createElement('option', undefined, item.title); option.value = item.id; portrait.append(option); }
+      portrait.addEventListener('change', () => { const selected = hero.portraits?.find(item => item.id === portrait.value); preview.hidden = !selected; if (selected) preview.src = selected.url; });
+      if (hero.portrait?.id) portrait.value = hero.portrait.id;
+      if (hero.portrait?.url) { preview.src = hero.portrait.url; preview.hidden = false; }
+      form.append(portrait, preview);
+      const uploadLabel = createElement('label', 'field-label', 'Importer un portrait');
+      const upload = createElement('input', 'text-input'); upload.type = 'file'; upload.id = 'hero-portrait-file'; upload.accept = 'image/png,image/jpeg,image/webp';
+      const uploadStatus = createElement('span', 'field-help', 'PNG, JPEG, WebP - 750 Ko maximum');
+      uploadLabel.append(upload, uploadStatus);
+      upload.addEventListener('change', () => {
+        delete upload.dataset.dataUrl;
+        const file = upload.files?.[0];
+        if (!file) return;
+        if (file.size > 750 * 1024 || !['image/png','image/jpeg','image/webp'].includes(file.type)) { upload.value=''; uploadStatus.textContent='Format ou taille invalide.'; return; }
+        const reader = new globalThis.FileReader();
+        reader.addEventListener('load', () => {
+          if (typeof reader.result !== 'string') return;
+          upload.dataset.dataUrl=reader.result; portrait.value=''; preview.src=reader.result; preview.hidden=false; uploadStatus.textContent='Portrait choisi.';
+        });
+        reader.readAsDataURL(file);
+      });
+      portrait.addEventListener('change', () => { upload.value=''; delete upload.dataset.dataUrl; });
+      form.append(uploadLabel);
+      const next = createElement('button', 'primary-button', 'Valider cette identité'); next.type = 'button'; next.addEventListener('click', () => onOnboardingAction?.('commit-character'));
+      form.append(next); section.append(form); return section;
     }
     if (onboardingStage === 'awakening') {
       section.append(createHeading('Le réveil des cendres', 'Royaume Déchu · Prologue'));
@@ -191,10 +232,12 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       next.type = 'button';
       next.addEventListener('click', () => onOnboardingAction?.('continue-onboarding'));
       section.append(next);
-      const previous = createElement('button', 'action-button', 'Précédent');
-      previous.type = 'button';
-      previous.addEventListener('click', () => onOnboardingAction?.('back-onboarding'));
-      section.append(previous);
+      if (!dungeon?.storyFlags?.PROLOGUE_V04) {
+        const previous = createElement('button', 'action-button', 'Précédent');
+        previous.type = 'button';
+        previous.addEventListener('click', () => onOnboardingAction?.('back-onboarding'));
+        section.append(previous);
+      }
       return section;
     }
     const onboardingHeadings = {
@@ -205,6 +248,12 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
     section.append(createHeading(onboardingTitle, onboardingSubtitle));
     if (onboardingStage === 'origin') {
       section.append(createElement('p', 'setup-instructions', 'Les origines sont les classes de personnages. Chaque classe appartient à une voie fondamentale : Essence, Esprit ou Transfuge. Explorez-les toutes : la Cicatrice permettra plus tard d’en assimiler d’autres.'));
+      const identity = createElement('label', 'field-label', 'Nom du personnage');
+      const name = createElement('input', 'text-input');
+      name.id = 'hero-name'; name.maxLength = 24; name.placeholder = 'Nom'; name.setAttribute('aria-label', 'Nom du personnage');
+      name.value = hero.name === 'Inconnu' ? '' : hero.name;
+      identity.append(name);
+      section.append(identity);
       const origin = createElement('select', 'text-input');
       origin.id = 'hero-origin';
       origin.hidden = true;
@@ -360,7 +409,12 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       artwork.alt = `${hero.soul.paths.find(path => path.id === hero.originId)?.title ?? 'Héros'} lançant un sort`;
       layout.append(awakening.panel, artwork);
       section.append(layout);
-      const next = createElement('button', 'primary-button', 'Préparer la première nuit');
+      if (dungeon?.storyFlags?.PROLOGUE_V04) {
+        const wound = createSpiritualWound(hero.soul.architecture);
+        section.append(wound.panel);
+        disposeWound = wound.destroy;
+      }
+      const next = createElement('button', 'primary-button', dungeon?.storyFlags?.PROLOGUE_V04 ? 'Choisir la difficulté' : 'Préparer la première nuit');
       next.type = 'button';
       next.onclick = () => onOnboardingAction?.('commit-awakening');
       section.append(next);
@@ -371,13 +425,21 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       return section;
     }
 
-    if (onboardingStage !== 'first-night') return section;
+    const learning = onboardingStage === 'learning';
+    if (onboardingStage !== 'first-night' && !learning) return section;
     section.append(createElement(
       'p',
       'setup-instructions',
-      'Choisissez une créature et un piège pour vos deux premiers étages. Vos premières défenses sont gratuites.',
+      learning ? `Or : ${dungeon.gold} | Matériaux : ${dungeon.materials} | Mana : ${dungeon.mana} | Énergie : ${dungeon.energy}` : 'Choisissez vos premières défenses.',
     ));
 
+    if (learning && dungeon.narrative?.stepId === 'T08') {
+      const powers = createElement('section', 'onboarding-panel');
+      for (const spell of dungeon.tutorialSpells ?? []) {
+        powers.append(createElement('p', 'field-help', spell.title + ' - Mana : ' + spell.manaCost + ' | Recharge : ' + spell.cooldownTicks));
+      }
+      section.append(powers);
+    }
     const choicesById = new Map();
     const selectedByKind = new Map();
     for (const room of floors) {
@@ -385,13 +447,13 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
         continue;
       }
       for (const occupant of room.occupants ?? []) {
-        if (occupant.kind === 'monster' || occupant.kind === 'trap') {
+        if (occupant.kind === 'monster' || (occupant.kind === 'trap' && (!learning || occupant.armed))) {
           selectedByKind.set(occupant.kind, { room, occupant });
         }
       }
       for (const action of room.actions) {
         if (
-          (action.id !== 'place-monster' && action.id !== 'place-trap') ||
+          (action.id !== 'place-monster' && action.id !== 'place-trap' && action.id !== 'arm-trap') ||
           typeof action.payload?.occupantId !== 'string' ||
           typeof action.payload.image !== 'string'
         ) {
@@ -409,10 +471,10 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
 
     for (const [actionId, title] of [
       ['place-monster', 'Créatures'],
-      ['place-trap', 'Pièges'],
+      ['place-trap', 'Salles de pièges'],
     ]) {
       const kind = actionId === 'place-monster' ? 'monster' : 'trap';
-      const choices = [...choicesById.values()].filter((choice) => choice.action.id === actionId);
+      const choices = [...choicesById.values()].filter((choice) => choice.action.id === actionId || (kind === 'trap' && choice.action.id === 'arm-trap'));
       const group = createElement('section', 'setup-choice-section');
       group.append(createElement('h3', 'setup-choice-title', title));
       const grid = createElement('div', 'setup-choice-grid');
@@ -431,6 +493,8 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
           'setup-choice-assignment',
           `Affecté à ${selected.room.title}`,
         ));
+        const repairAction = selected.room.actions.find(action => action.id === 'arm-trap');
+        if (repairAction) card.append(createActionButton(repairAction, () => ROOM_ACTION_HANDLERS[repairAction.id](selected.room.id, repairAction), 'primary-button'));
         const removeAction = selected.room.actions.find((action) => action.id === 'remove-occupant');
         if (removeAction !== undefined) {
           card.append(createActionButton(
@@ -451,7 +515,7 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
           card.append(createElement('h4', undefined, name));
           const targets = createElement('div', 'setup-choice-targets');
           for (const target of choice.targets) {
-            const label = choice.targets.length === 1 ? 'Libre' : `Libre · ${target.room.title}`;
+            const label = learning ? target.action.label : choice.targets.length === 1 ? 'Libre' : `Libre · ${target.room.title}`;
             targets.append(createActionButton(
               { ...target.action, label },
               () => ROOM_ACTION_HANDLERS[target.action.id](target.room.id, target.action),
@@ -472,17 +536,17 @@ export function createStarterView({ createActionButton, ROOM_ACTION_HANDLERS, on
       section.append(createElement(
         'p',
         'setup-ready',
-        'Votre créature et votre piège sont prêts. Choisissez une difficulté et commencez la partie.',
+        learning ? 'Vos défenses sont prêtes.' : 'Vos défenses sont prêtes. Commencez la partie.',
       ));
     }
-    if (selectedByKind.has('monster') && selectedByKind.has('trap')) {
-      const start = createElement('button', 'primary-button setup-start-button', 'Commencer la partie');
+    if (selectedByKind.has('monster') && selectedByKind.has('trap') && (!learning || dungeon.narrative?.stepId === 'T10')) {
+      const start = createElement('button', 'primary-button setup-start-button', learning ? 'Terminer la journée' : 'Commencer la partie');
       start.type = 'button';
-      start.addEventListener('click', () => onOnboardingAction?.('start-game'));
+      start.addEventListener('click', () => onOnboardingAction?.(learning ? 'end-day' : 'start-game'));
       section.append(start);
     }
     return section;
   }
 
-  return { renderStarterSetup };
+  return { renderStarterSetup, disposeStarterView };
 }

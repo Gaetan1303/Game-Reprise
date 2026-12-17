@@ -7,6 +7,9 @@ import type {
   MarketSlaveOffer,
 } from '../state/types.js';
 import type { DayEventDef } from '../../../../../packages/content/src/index.js';
+import type { ActiveRaid } from '../state/types.js';
+import type { WorldSnapshot } from '../../../../../packages/sim/src/world.js';
+import type { Domination } from '../../../../../packages/lust/src/domination.js';
 import type { DomainEvent } from '../../../../../packages/sim/src/world.js';
 import type { RaidReportDto } from '../../../../../packages/contracts/src/rooms.js';
 import type { DemonAlly } from '../../../../../packages/sim/src/raidSim.js';
@@ -18,11 +21,19 @@ import { validateSoul, architectureLoad } from '../soul/architecture.js';
 import { spiritualCapacity } from '../soul/charge.js';
 import { validateWorldProgress } from '../world/save.js';
 import type { WorldProgress } from '../../../../../packages/domain/src/worldProgress.js';
-import type { OnboardingStage } from '../onboarding/state.js';
+import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
+import { isOnboardingStage, type OnboardingStage } from '../onboarding/state.js';
+
+export type ActiveRaidSnapshot = Omit<ActiveRaid, 'world' | 'sim' | 'rng' | 'domination'> & {
+  world: WorldSnapshot;
+  rng: number[];
+  domination: ReturnType<Domination['snapshot']> | null;
+};
 
 export interface SaveSnapshot {
   format: 'game-reprise-save';
-  version: 1 | 2;
+  version: 1 | 2 | 3;
+  activeRaid?: ActiveRaidSnapshot;
   dungeon: Dungeon;
   player: PlayerResources;
   day: number;
@@ -44,6 +55,8 @@ export interface SaveSnapshot {
   layoutEditing: boolean;
   setupComplete: boolean;
   onboardingStage?: OnboardingStage;
+  reconstructionDraft?: PlayerResources;
+  reconstructionDifficulty?: GameState['difficulty'];
   storyFlags?: Record<string, boolean>;
   storyClues?: number;
   narrativeStepId?: string | null;
@@ -153,7 +166,7 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     isInteger(player.mana) && player.mana >= 0 && Number(player.energy) >= 0 && Number(player.le) >= 0;
   if (
     value.format !== 'game-reprise-save' ||
-    (value.version !== 1 && value.version !== 2) ||
+    (value.version !== 1 && value.version !== 2 && value.version !== 3) ||
     !validDungeon ||
     !validPlayer ||
     !isInteger(value.day) ||
@@ -170,7 +183,7 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     (value.buildings !== undefined && !(value.buildings instanceof Map)) ||
     (value.itemStock !== undefined && !isRecord(value.itemStock)) ||
     typeof value.layoutEditing !== 'boolean' ||
-    value.setupComplete !== true ||
+    typeof value.setupComplete !== 'boolean' ||
     !Array.isArray(value.marketStock) ||
     !(value.raidEvents instanceof Map) ||
     !(value.raidReports instanceof Map) ||
@@ -183,6 +196,18 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     throw new TypeError('Save data has an unsupported format or invalid game state.');
   }
 
+  if (value.version === 3 && (!isOnboardingStage(value.onboardingStage) || (value.narrativeStepId != null && (typeof value.narrativeStepId !== 'string' || !Object.hasOwn(PROLOGUE_STEPS, value.narrativeStepId))))) throw new TypeError('Invalid prologue state.');
+  if (value.activeRaid !== undefined) {
+    const raid = value.activeRaid;
+    if (value.version !== 3 || !isRecord(raid) || !isRecord(raid.world) || !Array.isArray(raid.rng) || !isRecord(raid.raid) ||
+      !Array.isArray(raid.raid.roomIds) || !(raid.raid.lastSpellAt instanceof Map) || !isRecord(raid.raid.raider) ||
+      !Array.isArray(raid.world.events) || !isInteger(raid.raiderIndex) || !isInteger(raid.raiderCount) ||
+      typeof raid.complete !== 'boolean') throw new TypeError('Invalid active raid save.');
+  }
+  if (value.reconstructionDraft !== undefined) {
+    if (!isRecord(value.reconstructionDraft) || !validateSoul(value.reconstructionDraft.soul) || typeof value.reconstructionDraft.name !== 'string') throw new TypeError('Invalid reconstruction draft.');
+  }
+  if (value.reconstructionDifficulty !== undefined && !['casual', 'normal', 'brutal'].includes(String(value.reconstructionDifficulty))) throw new TypeError('Invalid reconstruction difficulty.');
   if (value.world !== undefined) value.world = validateWorldProgress(value.world);
   if (value.city !== undefined) {
     try {

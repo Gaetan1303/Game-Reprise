@@ -183,6 +183,10 @@ export function executeDialogueAction(
     const result = npcHypnotizeCommand(state, npcPayload);
     success = result.success === true;
     line = result.line ?? '';
+    if (success && session.contextType === 'PUBLIC') {
+      session.contextType = 'PRIVATE';
+      appendLine(state, session, 'narration', 'Sous votre emprise, vous vous éloignez ensemble des regards : la conversation devient privée.');
+    }
     recordInteraction(state, relation, 'power', `Hypnose tentée : ${result.line ?? ''}`, () => state.nextId());
   } else if (action.delegate === 'npc-lust-act') {
     consumeCityMinutes(state.city, action.minutes, 0);

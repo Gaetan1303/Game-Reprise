@@ -127,6 +127,7 @@ export const NTR_TUNING = Object.freeze({
     maxChance: 95,
     highAttachmentAt: 75,
     highAttachmentBonus: 15,
+    activeHypnosisBonus: 15,
     durationTicks: 2,
   }),
   lustAct: Object.freeze({
@@ -163,6 +164,10 @@ export const NTR_TUNING = Object.freeze({
     purificationDays: 3,
   }),
   break: Object.freeze({
+    baseChance: 60,
+    activeHypnosisBonus: 25,
+    minChance: 15,
+    maxChance: 95,
     attachmentRequired: 100,
     convoitiseRequired: 100,
     sabotageDefenseCutPercent: 25,

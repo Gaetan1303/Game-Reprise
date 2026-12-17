@@ -169,6 +169,7 @@ export function heroDto(state: GameState) {
   return {
     name: state.player.name,
     originId: state.player.originId,
+    appearance: state.player.appearance,
     classId: primary?.id ?? 'architect',
     classTitle: (hybrid?.title ?? primary?.title) ?? "Architecte d’Âme",
     passiveTitle: 'Cicatrice de Sang',

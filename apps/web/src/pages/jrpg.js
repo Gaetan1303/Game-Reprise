@@ -222,8 +222,7 @@ export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction,
     if (!world.travel) return section;
     section.append(createHeading(world.travel.title, 'Rencontre sur la route'),
       createElement('p', undefined, world.travel.text),
-      actionGroup('Votre décision', world.travel.choices, (action) => surfaceControl(world, action)),
-      createDungeonAction({ id: 'save-load', label: 'Sauvegarder / Charger', enabled: true }));
+      actionGroup('Votre décision', world.travel.choices, (action) => surfaceControl(world, action)));
     return section;
   }
 

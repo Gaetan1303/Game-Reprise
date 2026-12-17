@@ -425,7 +425,7 @@ export class NpcBondChain {
       why: dead ? 'Elle est morte.' : this.#settings.ntrEnabled ? '' : 'Vol de PNJ désactivé : recrutement par dette.',
     }));
     views.push(this.#actionView('hypnotize', 'Hypnotiser', base, {
-      chance: this.#hero === null ? null : hypnosisChance(npc, state.attachment, this.#hero.ment),
+      chance: this.#hero === null ? null : hypnosisChance(npc, state.attachment, this.#hero.ment, state.hypnoUntilTick > this.#tick),
       cost: '1 action',
       enabled: !dead && this.#settings.ntrEnabled,
       why: dead ? 'Elle est morte.' : this.#settings.ntrEnabled ? '' : 'Vol de PNJ désactivé : recrutement par dette.',

@@ -7,6 +7,11 @@
     <link rel="stylesheet" href="./src/app.css" />
   </head>
   <body>
+    <button id="settings-button" class="settings-button" type="button" aria-label="Paramètres" aria-haspopup="dialog" hidden><span aria-hidden="true">&#9881;</span> Paramètres</button>
+    <dialog id="settings-dialog" aria-labelledby="settings-title">
+      <header class="settings-header"><h2 id="settings-title">Paramètres</h2><button id="close-settings-dialog" class="dialogue-close" type="button" aria-label="Fermer les paramètres">&#215;</button></header>
+      <div id="settings-content"></div>
+    </dialog>
     <main class="app-shell">
       <header class="topbar">
         <div>

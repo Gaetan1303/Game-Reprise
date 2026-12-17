@@ -4033,3 +4033,26 @@ body { padding-bottom: 92px; }
   font-size: 0.9rem;
   color: #d8d2de;
 }
+
+.narrative-overlay.narrative-contextual { position: relative; inset: auto; padding: 10px 0; background: none; backdrop-filter: none; z-index: 1; }
+.narrative-contextual .narrative-card { max-width: 100%; }
+.narrative-cinematic { background: #08070a; backdrop-filter: none; }
+.narrative-cinematic .narrative-card { animation: narrative-enter .35s ease-out; }
+@keyframes narrative-enter { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .narrative-cinematic .narrative-card { animation: none; } }
+
+.narrative-dialogue { background-size: cover; background-position: center; }
+.narrative-card { max-height: 90vh; overflow-y: auto; }
+
+/* Settings remain reachable while the game displays a full-screen scene. */
+.settings-button { position: fixed; top: max(.6rem, env(safe-area-inset-top)); left: max(.6rem, env(safe-area-inset-left)); z-index: 110; display: flex; align-items: center; gap: .4rem; border: 1px solid var(--border-strong, #695576); border-radius: .5rem; padding: .5rem .75rem; background: #211a2d; color: #f0e6f5; font: inherit; cursor: pointer; }
+.settings-button[hidden] { display: none; }
+.settings-button span { font-size: 1.25rem; line-height: 1; }
+#settings-dialog { width: min(34rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); padding: 1rem; }
+.settings-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.settings-header h2 { margin: 0; }
+#settings-content .game-section { padding: .75rem 0 0; margin: 0; background: transparent; border: 0; }
+#settings-content .save-load-controls { display: flex; flex-wrap: wrap; gap: .65rem; }
+.save-load-status { min-height: 1.3em; margin: .75rem 0 0; }
+.topbar > div:first-child { padding-left: 8rem; }
+@media (max-width: 48rem) { .settings-button { font-size: .75rem; padding: .4rem .55rem; } .topbar > div:first-child { padding-left: 0; padding-top: 2.5rem; } }

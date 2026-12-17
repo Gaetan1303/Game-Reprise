@@ -87,6 +87,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
       postDungeonAction({ ...action, payload: getCharacterCommitPayload() }),
     'commit-origin': (action) =>
       postDungeonAction({ ...action, payload: {
+        name: globalThis.document.querySelector('#hero-name')?.value || undefined,
         originId: globalThis.document.querySelector('#hero-origin')?.value,
         allocation: Object.fromEntries([...globalThis.document.querySelectorAll('[data-creation-stat]')].map(input => [input.dataset.creationStat, Number(input.value)])),
       } }),
