@@ -19,3 +19,4 @@ export * from './city/index.js';
 export * from './npcs.js';
 export * from './dialogue/actions.js';
 export * from './dialogue/lines.js';
+export * from './craftingCatalog.js';

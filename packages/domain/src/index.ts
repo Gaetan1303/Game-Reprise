@@ -8,3 +8,4 @@ export * from './worldProgress.js';
 export * from './invasion.js';
 export * from './characterCore.js';
 export * from './equipment.js';
+export * from './crafting.js';
