@@ -1,5 +1,5 @@
 import { executeDialogueAction, openDialogueSession } from '../dialogue/engine.js';
-import { currentDialogue, closeDialogue, appendLine } from '../dialogue/state.js';
+import { currentDialogue, closeDialogue } from '../dialogue/state.js';
 import { dialogueDto, dialogueDtoOrThrow } from '../dialogue/dto.js';
 import type { GameState } from '../state/types.js';
 
@@ -10,7 +10,6 @@ import type { GameState } from '../state/types.js';
 
 export function startDialogueCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const session = openDialogueSession(state, payload.npcId);
-  appendLine(state, session, 'you', '…');
   return { dialogue: dialogueDto(state, session) };
 }
 

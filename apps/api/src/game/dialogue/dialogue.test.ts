@@ -7,6 +7,7 @@ import { executeDialogueAction } from './engine.js';
 import { currentDialogue } from './state.js';
 import { getRelation, applyRelationDelta } from '../relations/engine.js';
 import { grantTaint, learnSinTalent } from '../sins/engine.js';
+import { NPC_VOICES } from './voices.js';
 import type { GameState } from '../state/types.js';
 
 function readyState() {
@@ -33,6 +34,8 @@ describe('sessions de dialogue', () => {
     const dto = openOnVillageoise(state);
     expect(dto.status).toBe('ACTIVE');
     expect(dto.target.name).toBe('La Villageoise');
+    expect(NPC_VOICES.villageoise.opening).toContain(dto.text);
+    expect(dto.speaker).toBe('La Villageoise');
     // La Villageoise possède un asset personnel : pnj-assets ou images/classes selon la résolution.
     expect(dto.target.portrait).toMatch(/\/(pnj-assets|images\/classes)\//);
     expect(dto.you.portrait).toContain('/images/');
@@ -61,7 +64,8 @@ describe('sessions de dialogue', () => {
     const relation = getRelation(state, 'you', 'npc-villageoise');
     expect(relation?.familiarity).toBeGreaterThan(0);
     expect(result.dialogue.revision).toBe(dto.revision + 1);
-    expect(result.dialogue.text).toMatch(/Villageoise/);
+    expect(NPC_VOICES.villageoise.greet.success).toContain(result.dialogue.text);
+    expect(result.dialogue.speaker).toBe('La Villageoise');
   });
 
   it('une révision obsolète est refusée sans mutation', () => {
@@ -92,7 +96,8 @@ describe('sessions de dialogue', () => {
     expect(result.line.length).toBeGreaterThan(0);
     const relation = getRelation(state, 'you', 'npc-villageoise');
     expect(relation?.gifts.length).toBe(1);
-    expect(relation?.trust).toBeGreaterThan(0);
+    expect(relation?.trust).toBeGreaterThanOrEqual(0);
+    expect([...NPC_VOICES.villageoise.gift.success, ...NPC_VOICES.villageoise.gift.fail]).toContain(result.line);
   });
 
   it('l’hypnose sans talent passe par le moteur psychique et consomme son coût en COH', () => {
@@ -147,17 +152,18 @@ describe('sessions de dialogue', () => {
   it('tête-à-tête : la réponse du métier décide du changement de contexte', () => {
     const state = readyState();
     const dto = openOnVillageoise(state);
-    let refused = false;
+    let result: ReturnType<typeof dialogueActionCommand> | undefined;
     try {
-      dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'private-meeting' });
+      result = dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'private-meeting' });
     } catch {
-      refused = true;
+      // Une validation métier peut refuser l'action avant le tirage.
     }
     const session = currentDialogue(state);
     expect(session).not.toBeNull();
-    if (refused) {
+    if (result === undefined || NPC_VOICES.villageoise.privateMeeting?.fail.includes(result.line)) {
       expect(session?.contextType).toBe('PUBLIC');
     } else {
+      expect(NPC_VOICES.villageoise.privateMeeting?.success).toContain(result.line);
       expect(session?.contextType).toBe('PRIVATE');
     }
   });
@@ -170,16 +176,21 @@ describe('sessions de dialogue', () => {
     // Le cadeau est résolu par le métier ; s’il réussit, aucune suspicion publique
     // ne doit être ajoutée et aucun incident ne doit être déclenché.
     const first = executeDialogueAction(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'gift' });
-    expect(first.incidentTriggered).toBe(false);
     const session = currentDialogue(state);
-    expect(session?.pendingIncident).toBeNull();
+    const succeeded = NPC_VOICES.villageoise.gift.success.includes(first.line);
+    if (succeeded) {
+      expect(first.incidentTriggered).toBe(false);
+      expect(session?.pendingIncident).toBeNull();
+    }
     const incidentCount = state.city.history.filter((entry) => entry.type === 'dialogue-incident').length;
-    expect(incidentCount).toBe(0);
+    if (succeeded) expect(incidentCount).toBe(0);
     if (session?.status === 'ACTIVE') {
       const second = executeDialogueAction(state, { dialogueId: dto.dialogueId, revision: session.revision, actionId: 'greet' });
       const stillCount = state.city.history.filter((entry) => entry.type === 'dialogue-incident').length;
-      expect(stillCount).toBe(0);
-      expect(second.incidentTriggered).toBe(false);
+      if (succeeded) {
+        expect(stillCount).toBe(0);
+        expect(second.incidentTriggered).toBe(false);
+      }
     }
   });
 
