@@ -5,6 +5,8 @@
  * Tous les seuils sont regroupés dans `NTR_TUNING` (tuning).
  */
 
+import type { ActTag } from './domination.js';
+
 export type BetrayalOutcome = 'denounce' | 'sabotage' | 'kill';
 export type SatisfyRoute = 'love' | 'yandere';
 
@@ -165,7 +167,7 @@ export const NTR_TUNING = Object.freeze({
   lustAct: Object.freeze({
     dailyCap: 12,
   }),
-  /** Convoitise gagnée par acte LUST joué sous emprise. */
+  /** Convoitise gagnée par acte LUST joué sous emprise (clés = tags d'acte). */
   convoitisePerAct: Object.freeze({
     oral: 2,
     breast: 3,
@@ -173,7 +175,7 @@ export const NTR_TUNING = Object.freeze({
     anal: 5,
     bondage: 5,
     cum: 6,
-  }) as Readonly<Record<string, number>>,
+  }) as Readonly<Record<ActTag, number>>,
   infiltration: Object.freeze({
     attachmentMin: 75,
     discretionCost: {
@@ -213,8 +215,13 @@ export const NTR_TUNING = Object.freeze({
     yandereDamageBonusPercent: 15,
   }),
   satisfy: Object.freeze({
+    /** La voie love reste incertaine. */
     loveChance: 85,
-    yandereChance: 100,
+    /**
+     * La voie yandere est plus fiable que la love (la soumission obsédonne est
+     * la plus docile) mais jamais certaine : 92, pas 100.
+     */
+    yandereChance: 92,
     devotionGain: 10,
     coherenceGain: 2,
   }),
@@ -333,6 +340,20 @@ export function requireAdult(npc: NpcEntity): void {
 /** PNJ essential volable seulement si une quête l'autorise (hors quête : jamais). */
 export function canSteal(npc: NpcEntity): boolean {
   return !npc.essential || npc.questActive;
+}
+
+/**
+ * Seule écriture d'allégeance : porte l'invariant de la chaîne. Un geass actif
+ * verrouille l'allégeance ; toute transition interdite lève explicitement.
+ */
+export function setAllegiance(state: NpcBondState, next: Allegiance): void {
+  if (state.allegiance === next) return;
+  if (state.geassed && next !== 'geass') {
+    throw new Error(
+      `Allégeance « ${next} » refusée : « ${state.npcId} » porte un geass actif.`,
+    );
+  }
+  state.allegiance = next;
 }
 
 /** Refus explicite quand un champ requis manque ou est invalide. */

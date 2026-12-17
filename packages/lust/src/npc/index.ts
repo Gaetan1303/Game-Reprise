@@ -3,6 +3,7 @@ import {
   defaultNpcBondState,
   NTR_TUNING,
   requireAdult,
+  setAllegiance,
   stageFor,
   type Allegiance,
   type BondStageId,
@@ -125,37 +126,48 @@ function optionalDay(value: unknown): number | null {
 export function normalizeNpcChainSnapshot(raw: unknown, day: number): NpcChainSnapshot {
   const ALLEGIANCES: readonly string[] = ['holder', 'contested', 'hero', 'geass'];
   const source = (raw !== null && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const stringList = (value: unknown): string[] =>
+    Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+  const deadIds = new Set(stringList(source.deadIds));
   const statesRaw = Array.isArray(source.states) ? source.states : [];
   const states = statesRaw
     .filter((entry): entry is Record<string, unknown> => entry !== null && typeof entry === 'object')
-    .map((entry) => ({
-      npcId: typeof entry.npcId === 'string' ? entry.npcId : '',
-      attachment: clampHundred(entry.attachment),
-      convoitise: clampHundred(entry.convoitise),
-      allegiance: (ALLEGIANCES.includes(entry.allegiance as string) ? entry.allegiance : 'contested') as Allegiance,
-      holderId: typeof entry.holderId === 'string' ? entry.holderId : null,
-      hypnoUntilTick: optionalDay(entry.hypnoUntilTick) ?? 0,
-      hypnosisSuccesses: optionalDay(entry.hypnosisSuccesses) ?? (Array.isArray(source.everHypnotized) && source.everHypnotized.includes(entry.npcId) ? 1 : 0),
-      infiltrated: entry.infiltrated === true,
-      discretion: clampHundred(entry.discretion ?? 100),
-      suspicion: clampHundred(entry.suspicion),
-      geassed: entry.geassed === true,
-      geassEverApplied: entry.geassEverApplied === true || entry.geassed === true,
-      brokenAtDay: optionalDay(entry.brokenAtDay),
-      betrayalOutcome: normalizeBetrayal(entry),
-      holderKilledAtDay: optionalDay(entry.brokenAtDay) !== null && entry.betrayalOutcome === 'kill'
-        ? optionalDay(entry.holderKilledAtDay) : null,
-      devotion: clampHundred(entry.devotion),
-      satisfyCount: optionalDay(entry.satisfyCount) ?? 0,
-      stolenAtDay: optionalDay(entry.stolenAtDay),
-      psyche: clampHundred(entry.psyche ?? 0),
-      psycheBrokenAtDay: optionalDay(entry.psycheBrokenAtDay),
-      corrupted: entry.corrupted === true,
-      corruptedAtDay: optionalDay(entry.corruptedAtDay),
-    }))
+    .map((entry) => {
+      const npcId = typeof entry.npcId === 'string' ? entry.npcId : '';
+      const holderId = typeof entry.holderId === 'string' ? entry.holderId : null;
+      const allegiance = (ALLEGIANCES.includes(entry.allegiance as string) ? entry.allegiance : 'contested') as Allegiance;
+      const psycheBrokenAtDay = optionalDay(entry.psycheBrokenAtDay);
+      return {
+        npcId,
+        attachment: clampHundred(entry.attachment),
+        convoitise: clampHundred(entry.convoitise),
+        // Un holder mort ou absent ne peut pas détenir l'allégeance.
+        allegiance: allegiance === 'holder' && (holderId === null || deadIds.has(holderId))
+          ? 'contested' as Allegiance
+          : allegiance,
+        holderId,
+        hypnoUntilTick: optionalDay(entry.hypnoUntilTick) ?? 0,
+        hypnosisSuccesses: optionalDay(entry.hypnosisSuccesses) ?? (Array.isArray(source.everHypnotized) && source.everHypnotized.includes(entry.npcId) ? 1 : 0),
+        infiltrated: entry.infiltrated === true,
+        discretion: clampHundred(entry.discretion ?? 100),
+        suspicion: clampHundred(entry.suspicion),
+        geassed: entry.geassed === true,
+        geassEverApplied: entry.geassEverApplied === true || entry.geassed === true,
+        brokenAtDay: optionalDay(entry.brokenAtDay),
+        betrayalOutcome: normalizeBetrayal(entry),
+        holderKilledAtDay: optionalDay(entry.brokenAtDay) !== null && entry.betrayalOutcome === 'kill'
+          ? optionalDay(entry.holderKilledAtDay) : null,
+        devotion: clampHundred(entry.devotion),
+        satisfyCount: optionalDay(entry.satisfyCount) ?? 0,
+        stolenAtDay: optionalDay(entry.stolenAtDay),
+        psyche: clampHundred(entry.psyche ?? 0),
+        // Une rupture psychique ne peut pas avoir eu lieu dans le futur.
+        psycheBrokenAtDay: psycheBrokenAtDay === null ? null : Math.min(psycheBrokenAtDay, day),
+        corrupted: entry.corrupted === true,
+        corruptedAtDay: optionalDay(entry.corruptedAtDay),
+      };
+    })
     .filter((entry) => entry.npcId !== '');
-  const stringList = (value: unknown): string[] =>
-    Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
   const counterRecord = (value: unknown): Record<string, number> => {
     if (value === null || typeof value !== 'object') return {};
     const entries = Object.entries(value as Record<string, unknown>)
@@ -397,7 +409,7 @@ export class NpcBondChain {
       throw new Error(`« ${npc.name} » est morte : aucune action NTR.`);
     }
     const state = this.state(npcId);
-    state.allegiance = 'hero';
+    setAllegiance(state, 'hero');
     this.#metIds.add(npc.id);
     return { npcId: npc.id, allegiance: state.allegiance, tag: 'dette' };
   }
@@ -546,6 +558,15 @@ export class NpcBondChain {
       cost: 'action',
       enabled: !dead && this.#settings.ntrEnabled && state.brokenAtDay !== null,
       why: dead ? 'Elle est morte.' : state.brokenAtDay === null ? 'Break requis.' : '',
+    }));
+    const humiliateFloor = stageFor(state.attachment).attachmentMin;
+    views.push(this.#actionView('humiliate', 'Humilier', base, {
+      chance: null,
+      cost: '1 action',
+      enabled: !dead && this.#settings.ntrEnabled && state.attachment > humiliateFloor,
+      why: dead ? 'Elle est morte.'
+        : !this.#settings.ntrEnabled ? 'Vol de PNJ désactivé : recrutement par dette.'
+        : state.attachment <= humiliateFloor ? 'Plancher du palier atteint : humiliation refusée.' : '',
     }));
     return views;
   }

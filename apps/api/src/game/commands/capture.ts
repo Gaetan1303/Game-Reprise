@@ -10,7 +10,7 @@ import { DEFEAT_IMAGE } from '../state/definitions.js';
 import { emitRaidEvent } from '../raid/events.js';
 import { advanceRaider } from '../raid/raiders.js';
 import { dungeonDto } from '../dto/dungeon.js';
-import type { DominationTag } from '../../../../../packages/lust/src/domination.js';
+import type { ActTag } from '../../../../../packages/lust/src/domination.js';
 import { SIN_TAINT_GAINS } from '../../../../../packages/content/src/index.js';
 import { grantTaint } from '../sins/engine.js';
 
@@ -139,7 +139,7 @@ export function performDomination(state: GameState, payload: Readonly<Record<str
   const act = payload.act;
   if (
     typeof act !== 'string' ||
-    !MASTER_DOMINATION_ACTS.includes(act as DominationTag)
+    !MASTER_DOMINATION_ACTS.includes(act as ActTag)
   ) {
     throw new Error('Choose a valid domination act.');
   }
@@ -150,7 +150,7 @@ export function performDomination(state: GameState, payload: Readonly<Record<str
       kind: 'master',
     },
     outcome: 'raider-captured',
-    act: act as DominationTag,
+    act: act as ActTag,
     roll: active.rng.next(),
   });
   const record = active.domination.records.at(-1);

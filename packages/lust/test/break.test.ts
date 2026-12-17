@@ -111,6 +111,19 @@ describe('break yandere', () => {
     const chain = makeChain();
     expect(() => chain.satisfy('miri', { roll: 0 })).toThrow(/broken/i);
   });
+
+  it('laisse la voie yandere pouvoir échouer : chance sous 100', () => {
+    expect(NTR_TUNING.satisfy.yandereChance).toBeLessThan(100);
+    const chain = makeChain();
+    prepare(chain);
+    chain.break('miri', { outcome: 'kill', roll: 0 });
+    const missed = chain.satisfy('miri', { roll: 0.95 });
+    expect(missed.route).toBe('yandere');
+    expect(missed.success).toBe(false);
+    expect(missed.chance).toBe(NTR_TUNING.satisfy.yandereChance);
+    const hit = chain.satisfy('miri', { roll: 0.9 });
+    expect(hit.success).toBe(true);
+  });
 });
 
 describe('break : gates et chance', () => {

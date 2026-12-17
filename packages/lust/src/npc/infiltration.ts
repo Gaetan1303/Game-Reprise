@@ -3,6 +3,7 @@ import {
   NTR_TUNING,
   requireAdult,
   requireField,
+  setAllegiance,
   stageFor,
   type InfiltrationAction,
   type NpcBondState,
@@ -93,7 +94,7 @@ export function infiltrate(
   }
 
   state.infiltrated = true;
-  state.allegiance = 'contested';
+  setAllegiance(state, 'contested');
   emitNpcEvent(ctx, 'NPC_INFILTRATED', npc.id, state.holderId, -cost);
   return {
     action: options.action,

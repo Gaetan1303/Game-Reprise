@@ -131,3 +131,23 @@ describe('farm de psyché par geass / purification', () => {
     expect(chain.state('lys').geassed).toBe(true);
   });
 });
+
+describe('débit des ressources (source de vérité : contexte)', () => {
+  it('des callbacks jetants laissent la chaîne intacte : geassed reste false', () => {
+    const chain = makeChain({
+      settings: { envyGazeOwned: true },
+      spendCoherence: () => {
+        throw new Error('Pas assez de cohérence.');
+      },
+      spendMana: () => {
+        throw new Error('Pas assez de mana.');
+      },
+    });
+    chain.state('lys').convoitise = 100;
+    expect(() => chain.geass('lys', FULL)).toThrow(/cohérence/);
+    expect(chain.state('lys').geassed).toBe(false);
+    expect(chain.state('lys').allegiance).not.toBe('geass');
+    expect(chain.state('lys').psyche ?? 0).toBe(0);
+    expect(chain.journal.filter((event) => event.type === 'NPC_GEASSED')).toHaveLength(0);
+  });
+});

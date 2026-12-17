@@ -12,7 +12,7 @@ import {
 } from '../bond.js';
 import type { WoundSeverity } from '../wounds.js';
 import { LustMachine } from '../machine.js';
-import type { Domination, Dominator } from '../domination.js';
+import type { ActTag, Domination, Dominator } from '../domination.js';
 import { BRUTAL_ACTS, pickLine, STAGE_LINES } from './catalogue.js';
 import { assertNtrEnabled } from './seduce.js';
 
@@ -87,8 +87,8 @@ export function hypnotize(
 }
 
 export interface NpcLustActOptions {
-  /** Acte LUST joué (tag d'acte Luxure existant). */
-  readonly act: string;
+  /** Acte LUST joué (tag d'acte, pool `convoitisePerAct`). */
+  readonly act: ActTag;
   /** Tick courant : utilisé pour vérifier une éventuelle emprise active. */
   readonly tick: number;
   /** Machine de lust de la cible : l'acte la pousse, sans capture automatique. */
@@ -101,7 +101,7 @@ export interface NpcLustActOptions {
 }
 
 export interface NpcLustActResult {
-  readonly act: string;
+  readonly act: ActTag;
   readonly convoitise: number;
   readonly gain: number;
   readonly lustApplied: number;
@@ -175,7 +175,7 @@ export function npcLustAct(
       const result = options.domination.open({
         dominator: options.dominator,
         outcome: 'raider-down',
-        act: options.act as never,
+        act: options.act,
         roll: options.roll,
       });
       line = result.beat ?? line;

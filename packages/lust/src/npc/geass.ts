@@ -4,6 +4,7 @@ import {
   emitNpcEvent,
   NTR_TUNING,
   requireAdult,
+  setAllegiance,
   stageFor,
   type NpcBondState,
   type NpcChainContext,
@@ -15,10 +16,11 @@ import { assertNtrEnabled } from './seduce.js';
 export interface GeassOptions {
   /**
    * Ressources courantes de You : contrôlées seulement quand le contexte ne
-   * fournit pas de callbacks de débit (sinon ce sont eux la source de vérité).
+   * fournit pas de callbacks de débit (sinon ce sont eux la source de vérité
+   * et ces champs peuvent être omis).
    */
-  readonly coherence: number;
-  readonly mana: number;
+  readonly coherence?: number;
+  readonly mana?: number;
   /** Tirage ∈ [0,1[ injecté, utilisé pour la prose uniquement (jamais un chance). */
   readonly roll: number;
 }
@@ -68,16 +70,16 @@ export function geass(
   // de contrat et l'appelant reste responsable du débit.
   if (ctx.spendCoherence !== undefined) {
     ctx.spendCoherence(tuning.coherenceCost);
-  } else if (options.coherence < tuning.coherenceCost) {
+  } else if ((options.coherence ?? 0) < tuning.coherenceCost) {
     throw new Error(`Coût du geass : ${tuning.coherenceCost} de cohérence.`);
   }
   if (ctx.spendMana !== undefined) {
     ctx.spendMana(tuning.manaCost);
-  } else if (options.mana < tuning.manaCost) {
+  } else if ((options.mana ?? 0) < tuning.manaCost) {
     throw new Error(`Coût du geass : ${tuning.manaCost} de mana.`);
   }
   state.geassed = true;
-  state.allegiance = 'geass';
+  setAllegiance(state, 'geass');
   state.stolenAtDay = ctx.day;
   emitNpcEvent(ctx, 'NPC_GEASSED', npc.id, state.holderId, 1);
   // L'emprise magique est la plus destructrice pour la psyché : le choc n'est
@@ -127,7 +129,7 @@ export function purifyGeass(
   }
   ctx.spendCoherence?.(NTR_TUNING.geass.purifyCoherenceCost);
   state.geassed = false;
-  state.allegiance = npc.holderId === null || ctx.deadIds.has(npc.holderId) ? 'contested' : 'holder';
+  setAllegiance(state, npc.holderId === null || ctx.deadIds.has(npc.holderId) ? 'contested' : 'holder');
   state.stolenAtDay = null;
   return { purified: true, allegiance: state.allegiance };
 }

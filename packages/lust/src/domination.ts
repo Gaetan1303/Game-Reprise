@@ -9,17 +9,13 @@ export function isVictory(outcome: string): outcome is DominanceOutcome {
 
 /**
  * Un tag identifie à la fois une ligne (pool de la créature) et un asset.
- * Les tags d'acte et les tags de créature cohabitent : un monstre utilise
- * les siens, le maître utilise les actes.
+ * Deux familles disjointes : les actes du maître (ActTag) et les créatures
+ * (CreatureTag). Un monstre utilise les siens, le maître utilise les actes.
  */
-export type DominationTag =
-  | 'anal'
-  | 'vaginal'
-  | 'oral'
-  | 'breast'
+export type ActTag = 'anal' | 'vaginal' | 'oral' | 'breast' | 'bondage' | 'cum';
+
+export type CreatureTag =
   | 'tentacle'
-  | 'bondage'
-  | 'cum'
   | 'slime'
   | 'goblin'
   | 'construct'
@@ -29,6 +25,8 @@ export type DominationTag =
   | 'guard'
   | 'lust'
   | 'control';
+
+export type DominationTag = ActTag | CreatureTag;
 
 export const ACT_LABELS: Readonly<Partial<Record<DominationTag, string>>> = {
   anal: 'Anal',
@@ -62,6 +60,10 @@ export interface Raider {
 }
 
 export interface DominationAct {
+  /**
+   * Tag de l'acte joué : ActTag pour le maître, CreatureTag pour un monstre —
+   * un record de créature porte ses propres tags, d'où l'union.
+   */
   readonly tag: DominationTag;
   readonly text: string;
   readonly asset: string;
@@ -80,7 +82,7 @@ export interface DominationRecord {
   readonly acts: readonly DominationAct[];
 }
 
-export const DOMINATION_LINES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+export const DOMINATION_LINES: Readonly<Partial<Record<DominationTag, readonly string[]>>> = Object.freeze({
   slime: Object.freeze([
     'Le slime étale sa masse sur {raider} et l’enrobe jusqu’aux épaules, gelée tiède qui pulse doucement autour d’elle.',
     '{raider} disparaît sous la gelée ; chaque ondulation la malaxe, patiente, jusqu’à l’abandon complet.',
@@ -179,14 +181,14 @@ export interface DominateOptions {
   readonly dominator: Dominator;
   readonly raider: Raider;
   readonly outcome: DominanceOutcome;
-  readonly act?: DominationTag;
+  readonly act?: ActTag;
   readonly roll?: number;
 }
 
 export interface OpenOptions {
   readonly dominator: Dominator;
   readonly outcome: DominanceOutcome;
-  readonly act?: DominationTag;
+  readonly act?: ActTag;
   readonly roll?: number;
 }
 
@@ -210,7 +212,7 @@ function clamp01(value: number): number {
   return value < 0 ? 0 : value > 1 ? 1 : value;
 }
 
-function lineFor(tag: string, dominatorName: string, raiderName: string, roll: number): string {
+function lineFor(tag: DominationTag, dominatorName: string, raiderName: string, roll: number): string {
   const pool = DOMINATION_LINES[tag] ?? DEFAULT_DOMINATION_LINES;
   const index = Math.min(pool.length - 1, Math.max(0, Math.floor(roll * pool.length)));
   return pool[index]!

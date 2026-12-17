@@ -74,6 +74,18 @@ describe('acts', () => {
     expect(record.acts[0]!.asset).toContain('/tentacle/');
     expect(record.acts[1]!.asset).toContain('/slime/');
   });
+
+  it('open refuse un tag de créature comme acte explicite (typage)', () => {
+    // Refus au typecheck (`@ts-expect-error`) : à l'exécution, `open` ignore
+    // l'acte explicite non conforme et retombe sur les tags déclarés.
+    const record = Domination.forRaider(cassandra(100)).open({
+      dominator: spider,
+      outcome: 'raider-captured',
+      // @ts-expect-error — `slime` est un CreatureTag, `act` exige un ActTag
+      act: 'slime',
+    });
+    expect(record.tag).toBe('spider');
+  });
 });
 
 describe('assets', () => {
