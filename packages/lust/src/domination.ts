@@ -52,6 +52,8 @@ export interface Raider {
   readonly id: string;
   readonly name: string;
   readonly classId?: string;
+  /** Variante de portrait dans l'arborescence classes (dossier `0`, `1`, `2`…). */
+  readonly variantId?: string;
   readonly lust: number;
   readonly maxLust: number;
   readonly tags?: readonly string[];
@@ -126,11 +128,7 @@ export const DEFAULT_DOMINATION_LINES: readonly string[] = Object.freeze([
   '{monster} prend son temps sur {raider} brisée ; elle n’oppose plus aucune résistance.',
 ]);
 
-/** Nombre de variantes attendues par la convention de chemin. */
-export const CONVENTION_VARIANTS = 6;
-
-/**
- * Dossier d'assets par stade de lust : une raider calme affiche son profil,
+/** Dossier d'assets par stade de lust : une raider calme affiche son profil,
  * puis ses assets du dossier correspondant à son état (horny, edging, broken).
  */
 export const STAGE_FOLDERS: Readonly<Record<LustStage, string>> = Object.freeze({
@@ -359,9 +357,11 @@ export class Domination {
       const index = Math.min(authored.length - 1, Math.floor(roll * authored.length));
       return { url: authored[index]!, source: 'authored' };
     }
-    const index = Math.min(CONVENTION_VARIANTS - 1, Math.floor(roll * CONVENTION_VARIANTS));
+    // Convention réelle de l'arborescence : images/classes/{classe}/{variante}/acts/{tag}/scene_00001_.webp
+    const base = raider.classId ?? raider.id;
+    const variant = raider.variantId ?? '0';
     return {
-      url: `/images/raiders/${raider.id}/${tag}/${index}.webp`,
+      url: `/images/classes/${base}/${variant}/acts/${tag}/scene_00001_.webp`,
       source: 'convention',
     };
   }

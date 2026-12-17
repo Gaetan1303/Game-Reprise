@@ -116,8 +116,9 @@ export function humiliate(npc: NpcEntity, state: NpcBondState): number {
   return loss;
 }
 
-/** Décroissance quotidienne : −1 par jour sans visite. */
+/** Décroissance quotidienne : −1 par jour sans visite, jamais sur une PNJ brisée. */
 export function decayAttachment(ctx: NpcChainContext, state: NpcBondState): number {
+  if (state.brokenAtDay !== null) return 0;
   if (ctx.visitedToday.has(state.npcId)) return 0;
   const loss = Math.min(NTR_TUNING.seduce.decayPerDay, state.attachment);
   state.attachment -= loss;

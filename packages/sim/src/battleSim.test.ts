@@ -671,3 +671,29 @@ it('keeps a two-turn soul effect through intervening monster activations',()=>{
   sim.endTurn(battle);
   expect(target.statuses.some(s=>s.id==='marked')).toBe(false);
 });
+
+describe('allié ressuscité partageant l\u2019id de la raider', () => {
+  it('commande l\u2019allié côté donjon, pas la raider du même id', () => {
+    const { sim, battle } = setup([
+      raiderSeed({ id: 'r-7' }),
+      monsterSeed(),
+      allySeed({ id: 'r-7' }),
+    ]);
+    sim.command(battle, 'r-7', 'r-7');
+    const ally = battle.actors.find((actor) => actor.kind === 'ally');
+    const raider = battle.actors.find((actor) => actor.kind === 'raider');
+    expect(ally?.commandedTargetId).toBe('r-7');
+    expect(raider?.commandedTargetId).toBeNull();
+  });
+
+  it('commandAct passe par le monstre, pas par la raider du même id', () => {
+    const { sim, battle } = setup([
+      raiderSeed({ id: 'm-3' }),
+      monsterSeed({ id: 'm-3' }),
+    ]);
+    sim.begin(battle);
+    sim.commandAct(battle, 'm-3', 'm-3', 'attack');
+    expect(battle.playerActionUsed).toBe(true);
+  });
+
+});

@@ -55,8 +55,10 @@ export function resolveCapture(state: GameState, choice: unknown) {
     }
   } else if (choice === 'resurrect') {
     const raider = active.raid.raider;
+    const originId = raider.id ?? pending.id ?? 'raider';
     active.allies.push({
       ...raider,
+      id: `ally-${originId}`,
       hp: raider.maxHp,
       lust: 0,
       statuses: [],

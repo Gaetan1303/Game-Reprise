@@ -77,18 +77,18 @@ describe('acts', () => {
 });
 
 describe('assets', () => {
-  it('la convention pointe sur l’id et le tag', () => {
+  it('la convention pointe sur la classe, la variante et le tag', () => {
     const result = Domination.forRaider(cassandra()).open({ dominator: master, outcome: 'raider-down' });
-    expect(result.asset).toBe('/images/raiders/cassandra/anal/0.webp');
+    expect(result.asset).toBe('/images/classes/knight/0/acts/anal/scene_00001_.webp');
     expect(result.assetSource).toBe('convention');
   });
 
-  it('borne l’index', () => {
+  it('retombe sur l’id sans classId', () => {
     expect(
-      Domination.forRaider(cassandra()).open({
-        dominator: master, outcome: 'raider-down', roll: 0.999,
+      Domination.forRaider({ id: 'cassandra', name: 'Cassandra', lust: 0, maxLust: 100 }).open({
+        dominator: master, outcome: 'raider-down',
       }).asset,
-    ).toBe('/images/raiders/cassandra/anal/5.webp');
+    ).toBe('/images/classes/cassandra/0/acts/anal/scene_00001_.webp');
   });
 
   it('un asset épinglé gagne', () => {
@@ -146,5 +146,32 @@ describe('suivi', () => {
     scene.open({ dominator: master, outcome: 'raider-down' });
     expect(scene.records).toHaveLength(1);
     expect(scene.dominatedIds).toEqual(['cassandra']);
+  });
+});
+describe('assets conventionnels', () => {
+  it('sans assets, le chemin cible l\u2019arborescence réelle des classes', () => {
+    const result = Domination.forRaider({ ...cassandra(100), classId: 'knight', variantId: '2' }).open({
+      dominator: spider,
+      outcome: 'raider-captured',
+    });
+    expect(result.asset).toBe('/images/classes/knight/2/acts/spider/scene_00001_.webp');
+    expect(result.assetSource).toBe('convention');
+  });
+
+  it('sans classId ni variante, retombe sur la variante 0', () => {
+    const result = Domination.forRaider({ id: 'cassandra', name: 'Cassandra', lust: 100, maxLust: 100 }).open({
+      dominator: spider,
+      outcome: 'raider-captured',
+    });
+    expect(result.asset.startsWith('/images/classes/cassandra/0/acts/spider/')).toBe(true);
+  });
+
+  it('les actes du maître suivent la même convention', () => {
+    const result = Domination.forRaider({ ...cassandra(), classId: 'knight', variantId: '2' }).open({
+      dominator: master,
+      outcome: 'raider-down',
+      act: 'oral',
+    });
+    expect(result.asset).toBe('/images/classes/knight/2/acts/oral/scene_00001_.webp');
   });
 });

@@ -1562,9 +1562,19 @@ describe('turn-based invasion battles', () => {
     applyGlobalAction(state, 'advance-raid');
     applyGlobalAction(state, 'end-battle-turn');
     applyGlobalAction(state, 'advance-raid');
+    const battle = state.activeRaid?.raid.battle;
+    expect(battle?.actors.some((actor) => actor.kind === 'ally')).toBe(true);
+    const ally = requireValue(battle?.actors.find((actor) => actor.kind === 'ally'));
+    const raider = requireValue(battle?.actors.find((actor) => actor.kind === 'raider'));
+    expect(ally.id.startsWith('ally-')).toBe(true);
+    expect(ally.id).not.toBe(raider.id);
+    expect(battle?.actors.filter((actor) => actor.id === ally.id)).toHaveLength(1);
+
+    applyGlobalAction(state, 'battle-command', { actorId: ally.id, targetId: raider.id });
+    expect(ally.commandedTargetId).toBe(raider.id);
     expect(
-      state.activeRaid?.raid.battle?.actors.some((actor) => actor.kind === 'ally'),
-    ).toBe(true);
+      battle?.actors.find((actor) => actor.kind === 'raider')?.commandedTargetId,
+    ).toBeNull();
   });
 
   it('persists monster maxHp on placement and heals monsters at the end of the evening', () => {

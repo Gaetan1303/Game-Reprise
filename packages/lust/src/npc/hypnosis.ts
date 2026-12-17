@@ -164,13 +164,22 @@ export function npcLustAct(
 
   let line = pickLine(STAGE_LINES[stage.id], options.roll);
   if (options.domination !== undefined && options.dominator !== undefined && options.machine !== undefined) {
-    const result = options.domination.open({
-      dominator: options.dominator,
-      outcome: 'raider-down',
-      act: options.act as never,
-      roll: options.roll,
-    });
-    line = result.beat ?? line;
+    const existing = options.domination.records
+      .filter((record) => record.raiderId === npc.id)
+      .at(-1);
+    if (existing !== undefined) {
+      // La scène de domination n'est jouée qu'une fois : les actes suivants
+      // réutilisent la prose du dernier record, sans muter quoi que ce soit.
+      line = existing.acts[0]?.text ?? line;
+    } else {
+      const result = options.domination.open({
+        dominator: options.dominator,
+        outcome: 'raider-down',
+        act: options.act as never,
+        roll: options.roll,
+      });
+      line = result.beat ?? line;
+    }
   }
   return { act: options.act, convoitise: state.convoitise, gain: applied, lustApplied, wound, line };
 }
