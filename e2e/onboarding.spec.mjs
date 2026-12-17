@@ -33,9 +33,9 @@ test('Prologue V0.4 : introduction, questions, passage et reconstruction', async
   await advance('A12'); await advance('F01');
   await overlay.getByRole('button', { name: /repartir de/ }).click();
   await advance('F04');
+  await advance('F05');
   await expect(page.locator('#hero-hair')).toHaveCount(0);
   await page.locator('#hero-name').fill('Aiden');
-  await page.getByRole('button', { name: /Valider cette identit/ }).click();
   await expect(page.getByRole('navigation', { name: 'Classes de personnage' }).getByRole('button')).toHaveCount(8);
   await page.getByRole('button', { name: /Marionnettiste/ }).click();
   await page.getByRole('button', { name: 'Choisir cette origine' }).click();
@@ -87,9 +87,9 @@ test('Prologue V0.4 : apprentissage, raid et reconstruction', async ({ page }) =
   await advance('F01');
   await overlay.getByRole('button', { name: /repartir de/ }).click();
   await advance('F04');
+  await advance('F05');
   await expect(page.locator('#hero-hair')).toHaveCount(0);
   await page.locator('#hero-name').fill('Aiden');
-  await page.getByRole('button', { name: /Valider cette identit/ }).click();
   await expect(page.getByRole('navigation', { name: 'Classes de personnage' }).getByRole('button')).toHaveCount(8);
   await page.getByRole('button', { name: /Marionnettiste/ }).click();
   await page.getByRole('button', { name: 'Choisir cette origine' }).click();

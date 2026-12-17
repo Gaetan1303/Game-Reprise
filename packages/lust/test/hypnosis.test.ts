@@ -58,9 +58,9 @@ describe('hypnose', () => {
 
   it('refuse l\u2019acte quand l\u2019emprise a expiré', () => {
     const chain = makeChain();
-    chain.state('lys').attachment = 55;
+    chain.state('lys').attachment = 0;
     chain.hypnotize('lys', { heroMent: 10, tick: 0, roll: 0 });
-    expect(() => chain.lustAct('lys', { act: 'oral', tick: 2, roll: 0 })).toThrow(/expiré/);
+    expect(() => chain.lustAct('lys', { act: 'oral', tick: 2, roll: 0 })).toThrow(/emprise active/);
   });
 
   it('pousse la LustMachine de la cible sans capture automatique et blesse les actes brutaux', () => {

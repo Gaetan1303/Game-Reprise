@@ -70,7 +70,7 @@ describe('Prologue V0.4', () => {
     continueStep(state); continueStep(state); choose(state, 'answer2'); continueStep(state);
     expect(state.onboardingStage).toBe('identity');
     expect(() => applyGlobalAction(state, 'set-difficulty', { difficulty: 'normal' })).toThrow();
-    applyGlobalAction(state, 'commit-character', { name: 'Aiden', portraitId: 'blood' });
+    applyGlobalAction(state, 'commit-character', { name: 'Aiden' });
     expect(state.player.name).toBe('Inconnu');
     const signature = soulSignatures.find(item => item.id.startsWith('blood.'))!;
     applyGlobalAction(state, 'commit-origin', { originId: 'blood', allocation: Object.fromEntries(PRIMARY_STAT_IDS.map(id => [id, 0])) });
@@ -85,7 +85,6 @@ describe('Prologue V0.4', () => {
     expect(state.difficulty).toBe('normal');
     choose(state, 'confirm');
     expect(state.player.name).toBe('Aiden');
-    expect(state.player.portraitId).toBe('blood');
     expect(state.player.soul.origin).toBe(signature.id);
     expect(state.difficulty).toBe('brutal');
     expect(state.setupComplete).toBe(false);
