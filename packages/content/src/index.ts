@@ -17,3 +17,5 @@ export * from './crafting.js';
 export * from './encyclopedia.js';
 export * from './city/index.js';
 export * from './npcs.js';
+export * from './dialogue/actions.js';
+export * from './dialogue/lines.js';
