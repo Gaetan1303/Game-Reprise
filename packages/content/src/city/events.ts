@@ -1,6 +1,7 @@
 /** Declarative city events: weighted exploration tables and scripted resolutions. */
 
-import type { CityEffect } from '../../../domain/src/city.js';
+import type { CityEffect, CityEventOrigin, CorruptionPhase } from '../../../domain/src/city.js';
+import { ACTION_EVENT_DEFINITIONS } from './actionEvents.js';
 
 export type CityEventCategory =
   | 'nothing'
@@ -8,7 +9,9 @@ export type CityEventCategory =
   | 'theft'
   | 'enemy-lead'
   | 'guard'
-  | 'rare';
+  | 'rare'
+  /** Spawned by a player action (see `origin`), never by the exploration draw. */
+  | 'action';
 
 export interface CityEventChoiceDef {
   id: string;
@@ -27,12 +30,19 @@ export interface CityEventDef {
   portrait?: string;
   districts?: readonly string[];
   undiscovered?: string;
+  /** Player action that can spawn this event. Defaults to `explore`. */
+  origin?: CityEventOrigin;
+  /** Corruption phases (0..3) in which the event can occur. Omitted = any phase. */
+  phases?: readonly CorruptionPhase[];
+  /** Minimum number of active chaos seeds. */
+  minActiveSeeds?: number;
   /** Unique events are consumed at their terminal resolution. */
   unique: boolean;
   choices: readonly CityEventChoiceDef[];
 }
 
 const baseWeights: Record<Exclude<CityEventCategory, 'nothing'>, number> = {
+  action: 0,
   npc: 25,
   theft: 15,
   'enemy-lead': 10,
@@ -329,6 +339,7 @@ export const CITY_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<Cit
       },
     ],
   },
+  ...ACTION_EVENT_DEFINITIONS,
 ]);
 
 export function cityEventById(id: string): CityEventDef | undefined {
@@ -344,4 +355,9 @@ export function cityEventsInCategory(category: CityEventCategory): readonly City
 
 export function cityBaseCategoryWeights(): Record<CityEventCategory, number> {
   return { nothing: 35, ...baseWeights };
+}
+
+/** Events an action can spawn, in a stable order. */
+export function cityEventsForOrigin(origin: CityEventOrigin): readonly CityEventDef[] {
+  return CITY_EVENT_DEFINITIONS.filter((event) => (event.origin ?? 'explore') === origin);
 }

@@ -1,6 +1,7 @@
 /** Pure exploration math: category weights, draws and abstract resolution rolls. */
 
 import type { CityEventCategory, CityEventDef } from '../../../content/src/city/events.js';
+import type { CorruptionPhase } from '../../../domain/src/city.js';
 import { cityBaseCategoryWeights } from '../../../content/src/city/events.js';
 import { CITY_INFAMY_THEFT_SUCCESS, CITY_INFAMY_THEFT_FAILURE } from '../../../content/src/city/balance.js';
 
@@ -18,6 +19,8 @@ export function exploreCategoryWeights(context: Omit<ExplorationContext, 'rng'>)
   const weights = cityBaseCategoryWeights();
   weights.guard = 10 + Math.floor(context.infamy / 5) + Math.floor(context.defense / 10);
   weights.rare = 5 + Math.floor(context.chaosPoints / 20);
+  // Phase 1: people start asking questions, so patrols and checkpoints become likelier.
+  if (context.chaosPoints >= 20 && context.chaosPoints < 40) weights.guard += 5;
   return weights;
 }
 
@@ -48,12 +51,26 @@ export interface EligibilityContext {
   day: number;
   /** Set of effect targets that can still be discovered through this event. */
   discoverableTargetIds: ReadonlySet<string>;
+  /** Current corruption phase; when omitted, phase gating is skipped. */
+  phase?: CorruptionPhase;
+  /** Active chaos seeds; when omitted, `minActiveSeeds` gating is skipped. */
+  activeSeeds?: number;
 }
 
 export function isEventEligible(event: CityEventDef, context: EligibilityContext): boolean {
   if (event.unique && context.consumedEventIds.has(event.id)) return false;
   const lastDay = context.lastEventDay[event.id];
   if (lastDay !== undefined && context.day - lastDay < 1) return false;
+  if (event.phases !== undefined && context.phase !== undefined && !event.phases.includes(context.phase)) {
+    return false;
+  }
+  if (
+    event.minActiveSeeds !== undefined &&
+    context.activeSeeds !== undefined &&
+    context.activeSeeds < event.minActiveSeeds
+  ) {
+    return false;
+  }
   return hasEligibleOutcome(event, context);
 }
 

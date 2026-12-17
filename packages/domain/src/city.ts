@@ -116,6 +116,8 @@ export type CityEffect =
   | { type: 'gold'; amount: bigint }
   | { type: 'materials'; amount: number }
   | { type: 'infamy'; delta: number }
+  /** Chaos in basis points (100 bp = 1 %); clamped to 0..CITY_CHAOS_MAX_BP when applied. */
+  | { type: 'chaos'; deltaBp: number }
   | { type: 'discover'; targetId: string; kind: 'character' | 'enemy' }
   | { type: 'relationship'; characterId: string; stat: CityRelationshipStat; delta: number }
   | { type: 'relationshipStatus'; characterId: string; status: CityRelationshipStatus }
@@ -166,6 +168,31 @@ export function cityStageOf(chaosBp: number): CityStage {
   if (chaos >= 2_000) return 'whispers';
   return 'healthy';
 }
+
+/**
+ * Narrative corruption phase, coarser than CityStage.
+ * 0 calm · 1 early corruption (people investigate, drift from their faith)
+ * 2 intermediate (people carry out the hero's seeds and Sin) · 3 the city has fallen.
+ */
+export type CorruptionPhase = 0 | 1 | 2 | 3;
+
+/** Single tuning table: which fine-grained stages belong to which phase. */
+export const CORRUPTION_PHASE_BY_STAGE: Readonly<Record<CityStage, CorruptionPhase>> = Object.freeze({
+  healthy: 0,
+  whispers: 1,
+  influence: 2,
+  unstable: 2,
+  collapse: 3,
+  ready: 3,
+});
+
+export function corruptionPhaseOf(chaosBp: number, mode?: CityMode): CorruptionPhase {
+  if (mode === 'governed' || mode === 'contested' || mode === 'conquest-ready') return 3;
+  return CORRUPTION_PHASE_BY_STAGE[cityStageOf(chaosBp)];
+}
+
+/** The player action that may spawn a city event. `explore` is the walk itself. */
+export type CityEventOrigin = 'explore' | 'diplomacy' | 'infiltration' | 'dungeon' | 'corruption' | 'other';
 
 export function clampIndicator(value: number, max = 100): number {
   return Math.max(0, Math.min(max, Math.round(value)));
