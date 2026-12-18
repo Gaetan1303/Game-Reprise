@@ -201,6 +201,24 @@ function applyGlobalActionInternal(
   payload: Readonly<Record<string, unknown>> = {},
 ) {
   assertSurfaceCommand(state, actionId, payload);
+
+  // A strict replay is already authoritative: validate its receipt before the
+  // optimistic version guard, so a response lost after the purchase can be
+  // safely retried with the version that was sent originally.
+  if (RECEIPTED_ACTIONS.has(actionId)) {
+    const commandId = payload.commandId;
+    if (typeof commandId === 'string' && commandId.length > 0 && commandId.length <= 100) {
+      const fingerprint = JSON.stringify([
+        actionId,
+        Object.entries(payload).filter(([key]) => key !== 'commandId').sort(([a], [b]) => a.localeCompare(b)),
+      ]);
+      const previous = state.player.soul.receipts.find(entry => entry.id === `${actionId}:${commandId}`);
+      if (previous) {
+        if (previous.fingerprint !== fingerprint) throw new Error('Identifiant de commande déjà utilisé.');
+        return { dungeon: dungeonDto(state) };
+      }
+    }
+  }
   if (VERSIONED_PROGRESSION_ACTIONS.has(actionId) && Object.hasOwn(payload, 'version') && payload.version !== state.dungeon.version) {
     throw new Error('Actualisez la fiche avant de confirmer.');
   }

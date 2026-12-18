@@ -56,10 +56,16 @@ export function normalizeProgressionLedger(raw: unknown): ProgressionLedger {
   ledger.recent.sort((a, b) => b.day - a.day);
   if (ledger.recent.length > RECENT_LIMIT) ledger.recent.length = RECENT_LIMIT;
 
-  for (const record of ledger.recent) {
-    ledger.totalGeneral += record.generalPoints;
-    ledger.totalSpecialization += record.specializationPoints;
-  }
+  const recentGeneral = ledger.recent.reduce((total, record) => total + record.generalPoints, 0);
+  const recentSpecialization = ledger.recent.reduce((total, record) => total + record.specializationPoints, 0);
+  // Totals are cumulative and therefore cannot be rebuilt from the bounded
+  // display journal once it has discarded older receipts.
+  ledger.totalGeneral = isFiniteInt(source.totalGeneral) && source.totalGeneral >= recentGeneral
+    ? source.totalGeneral
+    : recentGeneral;
+  ledger.totalSpecialization = isFiniteInt(source.totalSpecialization) && source.totalSpecialization >= recentSpecialization
+    ? source.totalSpecialization
+    : recentSpecialization;
 
   // Compteurs et idempotence : on garde l'ordre de la sauvegarde quand il est valide
   // (l'export doit rester identique après un aller-retour), sinon on recalcule.

@@ -36,6 +36,26 @@ describe('idempotence des achats de talents (PROG-04)', () => {
     expect(exportSave(state)).toBe(snapshot);
   });
 
+  it('rejoue une requête versionnée déjà payée sans redébit ni contrôle de version', () => {
+    const state = campaign();
+    state.player.skillPoints = 10;
+    const version = state.dungeon.version;
+    const payload = { skillId: logistics, commandId: 'versioned-replay', version };
+
+    applyGlobalAction(state, 'unlock-skill', payload);
+    const pointsAfterPurchase = state.player.skillPoints;
+    const versionAfterPurchase = state.dungeon.version;
+
+    expect(() => applyGlobalAction(state, 'unlock-skill', payload)).not.toThrow();
+    expect(state.player.skillPoints).toBe(pointsAfterPurchase);
+    expect(state.dungeon.version).toBe(versionAfterPurchase);
+    expect(state.player.skills[logistics]).toBe(1);
+
+    expect(() => applyGlobalAction(state, 'unlock-skill', {
+      skillId: 'general.management.bulk-orders', commandId: 'stale-new-purchase', version,
+    })).toThrow(/Actualisez/);
+  });
+
   it('réutiliser un commandId avec une autre charge est refusé sans mutation', () => {
     const state = campaign();
     state.player.skillPoints = 10;

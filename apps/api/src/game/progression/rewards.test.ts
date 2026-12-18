@@ -113,6 +113,29 @@ describe('moteur de récompenses de progression (PROG-02)', () => {
     expect(hasReward(state, 'niveau-0')).toBe(true);
   });
 
+  it('conserve les totaux cumulés après 51 attributions et un aller-retour de sauvegarde', () => {
+    const state = createGameState();
+    const skillPointsBefore = state.player.skillPoints;
+    for (let i = 0; i < 51; i += 1) {
+      expect(grantProgressionReward(state, baseReward({ id: `cumul-${i}`, generalPoints: 1 })).granted).toBe(true);
+    }
+
+    const before = progressionLedgerOf(state);
+    expect(before.recent).toHaveLength(50);
+    expect(before.totalGeneral).toBe(51);
+    expect(before.totalSpecialization).toBe(0);
+    expect(before.budgetSpent['hero.levels']).toBe(51);
+
+    const restored = restoreSave(createGameState(), exportSave(state));
+    const after = progressionLedgerOf(restored);
+    expect(restored.player.skillPoints).toBe(skillPointsBefore + 51);
+    expect(after.totalGeneral).toBe(51);
+    expect(after.totalSpecialization).toBe(0);
+    expect(after.budgetSpent['hero.levels']).toBe(51);
+    expect(after.recent).toHaveLength(50);
+    expect(Object.keys(after.granted)).toHaveLength(51);
+  });
+
   it('persiste le registre dans la sauvegarde et le restaure à l\'identique', () => {
     const state = createGameState();
     state.day = 7;
