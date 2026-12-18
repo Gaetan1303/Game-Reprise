@@ -1,5 +1,5 @@
 import { executeDialogueAction, openDialogueSession } from '../dialogue/engine.js';
-import { currentDialogue, closeDialogue, advanceDialogue } from '../dialogue/state.js';
+import { currentDialogue, closeDialogue } from '../dialogue/state.js';
 import { dialogueDto, dialogueDtoOrThrow } from '../dialogue/dto.js';
 import type { GameState } from '../state/types.js';
 
@@ -33,8 +33,10 @@ export function endDialogueCommand(state: GameState, payload: Readonly<Record<st
   if (typeof payload.dialogueId === 'string' && payload.dialogueId !== session.dialogueId) {
     throw new Error('Session de dialogue inconnue.');
   }
-  closeDialogue(session);
-  // Une remise en attente dans la file redevient la conversation courante (en pause).
-  advanceDialogue(state);
-  return { dialogue: dialogueDto(state, session), line: 'Conversation terminée.' };
+  closeDialogue(state, session);
+  const presented = currentDialogue(state);
+  return {
+    dialogue: presented === null ? null : dialogueDto(state, presented),
+    line: 'Conversation terminée.',
+  };
 }

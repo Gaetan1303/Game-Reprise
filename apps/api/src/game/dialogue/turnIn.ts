@@ -4,11 +4,14 @@ import type { DialogueActionDto } from '../../../../../packages/contracts/src/di
 import { applyRelationDelta, recordInteraction } from '../relations/engine.js';
 import type { RelationDimension } from '../relations/types.js';
 import type { GameState } from '../state/types.js';
+import { runInTransaction } from '../state/rollback.js';
 import {
   appendLine,
+  activateDialogue,
   closeDialogue,
-  openDialogue,
+  createDialogueSession,
   sessionRelation,
+  suspendDialogue,
   touchDialogue,
   type DialogueSession,
   type DialogueTurnInLine,
@@ -40,7 +43,7 @@ function speakerName(state: GameState, speaker: DialogueTurnInLine['speaker']): 
   );
 }
 
-/** Ouvre (en pause) la conversation de remise ; `null` si une conversation est déjà active. */
+/** Ouvre (en pause) la conversation de remise, en file si une conversation est active. */
 export function openTurnInDialogue(
   state: GameState,
   contractId: string,
@@ -48,11 +51,10 @@ export function openTurnInDialogue(
   locationId: string,
   roll: number,
 ): DialogueSession | null {
-  if (state.dialogue?.status === 'ACTIVE') return null;
   const scene = buildTurnIn(contractId, context, roll);
   const [first, ...rest] = scene.lines;
   if (first === undefined) return null;
-  const session = openDialogue(state, TURN_IN_NPC_ID, locationId, first.text);
+  const session = createDialogueSession(state, TURN_IN_NPC_ID, locationId, first.text);
   session.history[0]!.speaker = speakerName(state, first.speaker);
   for (const line of rest) appendLine(state, session, speakerName(state, line.speaker), line.text);
   session.currentNodeId = 'turn-in';
@@ -67,41 +69,41 @@ export function openTurnInDialogue(
     // Les adieux ne sont pas dans la scène d'ouverture : ils suivent le choix.
     farewell: scene.farewell.map((line) => ({ speaker: line.speaker, text: line.text })),
   };
-  session.status = 'SUSPENDED';
+  suspendDialogue(state, session);
   return session;
 }
 
 /** Une remise attend d'être jouée avec la Réceptionniste. */
 export function pendingTurnIn(state: GameState): boolean {
-  const session = state.dialogue;
-  return session !== undefined && session !== null && session.status === 'SUSPENDED' &&
-    session.targetNpcId === TURN_IN_NPC_ID && (session.turnIn?.choices.length ?? 0) > 0;
+  const current = state.dialogue;
+  const currentPending = current !== undefined && current !== null && current.status === 'SUSPENDED' &&
+    current.targetNpcId === TURN_IN_NPC_ID && (current.turnIn?.choices.length ?? 0) > 0;
+  return currentPending || (state.dialogueQueue ?? []).some((session) =>
+    session.targetNpcId === TURN_IN_NPC_ID && (session.turnIn?.choices.length ?? 0) > 0);
 }
 
 /** Reprend la conversation de remise en attente (courante ou dans la file). */
 export function resumeTurnIn(state: GameState): DialogueSession | null {
-  if (pendingTurnIn(state)) {
-    const session = state.dialogue!;
-    session.status = 'ACTIVE';
-    return session;
-  }
   const current = state.dialogue ?? null;
   if (current !== null && current.status === 'ACTIVE') return null;
   const queue = state.dialogueQueue ?? [];
   const index = queue.findIndex((queued) =>
     queued.targetNpcId === TURN_IN_NPC_ID && (queued.turnIn?.choices.length ?? 0) > 0);
-  if (index === -1) return null;
-  const [session] = queue.splice(index, 1);
-  // La session suspendue écartée retourne dans la file : rien n'est écrasé.
-  if (current !== null && current.status === 'SUSPENDED') {
-    state.dialogueQueue ??= [];
-    if (!state.dialogueQueue.some((queued) => queued.dialogueId === current.dialogueId)) {
-      state.dialogueQueue.push(current);
-    }
+  if (index !== -1) {
+    const [session] = queue.splice(index, 1);
+    activateDialogue(state, session);
+    return session;
   }
-  session.status = 'ACTIVE';
-  state.dialogue = session;
-  return session;
+  if (
+    current !== null &&
+    current.status === 'SUSPENDED' &&
+    current.targetNpcId === TURN_IN_NPC_ID &&
+    (current.turnIn?.choices.length ?? 0) > 0
+  ) {
+    activateDialogue(state, current);
+    return current;
+  }
+  return null;
 }
 
 export function turnInActions(session: DialogueSession): DialogueActionDto[] {
@@ -119,6 +121,10 @@ export function turnInActions(session: DialogueSession): DialogueActionDto[] {
 }
 
 export function applyTurnInChoice(state: GameState, session: DialogueSession, actionId: string): { line: string; incidentTriggered: boolean } {
+  return runInTransaction(state, () => applyTurnInChoiceUnsafe(state, session, actionId));
+}
+
+function applyTurnInChoiceUnsafe(state: GameState, session: DialogueSession, actionId: string): { line: string; incidentTriggered: boolean } {
   const choiceId = actionId.slice(TURN_IN_PREFIX.length);
   const choice = session.turnIn?.choices.find((entry) => entry.id === choiceId);
   if (choice === undefined) throw new Error('Ce choix n’est plus disponible.');
@@ -134,6 +140,6 @@ export function applyTurnInChoice(state: GameState, session: DialogueSession, ac
   const reply = [...choice.lines].reverse().find((line) => line.speaker === 'receptionist') ?? choice.lines.at(-1);
   session.turnIn = null;
   touchDialogue(state, session);
-  closeDialogue(session);
+  closeDialogue(state, session);
   return { line: reply?.text ?? '', incidentTriggered: false };
 }

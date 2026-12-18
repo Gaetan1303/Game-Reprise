@@ -211,6 +211,28 @@ describe('BattleSim', () => {
     expect(battle.actors.find((actor) => actor.kind === 'raider')?.hp).toBe(50 - 6);
   });
 
+  it('refuses defeated defenders and revalidates a commanded target at execution', () => {
+    const { sim, battle } = setup([
+      raiderSeed(),
+      raiderSeed({ id: 'raider-2', name: 'Raider 2' }),
+      allySeed(),
+    ]);
+    const ally = battle.actors.find((actor) => actor.id === 'ally-1')!;
+    const raiderOne = battle.actors.find((actor) => actor.id === 'raider-1')!;
+    const raiderTwo = battle.actors.find((actor) => actor.id === 'raider-2')!;
+
+    ally.hp = 0;
+    expect(() => sim.command(battle, ally.id, raiderOne.id)).toThrow('defeated defender');
+
+    ally.hp = ally.maxHp;
+    sim.command(battle, ally.id, raiderOne.id);
+    raiderOne.side = 'dungeon';
+    sim.resolveDefenderTurn(battle, ally);
+
+    expect(raiderOne.hp).toBe(100);
+    expect(raiderTwo.hp).toBe(94);
+  });
+
   it('targets wounded defenders with healing spells', () => {
     const { sim, battle } = setup([
       raiderSeed(),

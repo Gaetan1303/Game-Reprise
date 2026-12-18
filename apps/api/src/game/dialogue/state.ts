@@ -83,14 +83,20 @@ export function openDialogue(
   if (existing !== null && existing.status === 'ACTIVE') {
     throw new Error('Une conversation est déjà en cours. Terminez-la avant d’en ouvrir une autre.');
   }
-  // Une session suspendue (remise de contrat en attente…) n'est jamais écrasée :
-  // elle part dans la file persistante des remises narratives.
   if (existing !== null && existing.status === 'SUSPENDED') {
-    state.dialogueQueue ??= [];
-    if (!state.dialogueQueue.some((queued) => queued.dialogueId === existing.dialogueId)) {
-      state.dialogueQueue.push(existing);
-    }
+    queueDialogue(state, existing);
   }
+  const session = createDialogueSession(state, targetNpcId, locationId, openingText);
+  activateDialogue(state, session);
+  return session;
+}
+
+export function createDialogueSession(
+  state: GameState,
+  targetNpcId: string,
+  locationId: string,
+  openingText: string,
+): DialogueSession {
   const context = contextForLocation(locationId);
   const session: DialogueSession = {
     dialogueId: state.nextId(),
@@ -119,7 +125,6 @@ export function openDialogue(
     day: state.day,
     minute: state.city?.minuteOfDay ?? 0,
   });
-  state.dialogue = session;
   ensureRelation(state, 'you', session.targetCharacterId);
   recordEncounter(state, 'you', session.targetCharacterId, `Rencontre dans ${locationId}.`, () => state.nextId());
   return session;
@@ -156,8 +161,9 @@ export function appendLine(state: GameState, session: DialogueSession, speaker: 
   }
 }
 
-export function closeDialogue(session: DialogueSession): void {
+export function closeDialogue(state: GameState, session: DialogueSession): void {
   session.status = 'CLOSED';
+  if (state.dialogue === session) advanceDialogue(state);
 }
 
 /**
@@ -178,8 +184,32 @@ export function advanceDialogue(state: GameState): DialogueSession | null {
   return current;
 }
 
-export function suspendDialogue(session: DialogueSession): void {
+export function suspendDialogue(state: GameState, session: DialogueSession): void {
   session.status = 'SUSPENDED';
+  const current = state.dialogue ?? null;
+  if (current === session) return;
+  if (current?.status === 'ACTIVE') {
+    queueDialogue(state, session);
+    return;
+  }
+  if (current?.status === 'SUSPENDED') queueDialogue(state, current);
+  state.dialogue = session;
+}
+
+function queueDialogue(state: GameState, session: DialogueSession): void {
+  state.dialogueQueue ??= [];
+  if (!state.dialogueQueue.some((queued) => queued.dialogueId === session.dialogueId)) {
+    state.dialogueQueue.push(session);
+  }
+}
+
+export function activateDialogue(state: GameState, session: DialogueSession): void {
+  const current = state.dialogue ?? null;
+  if (current !== null && current !== session && current.status === 'SUSPENDED') {
+    queueDialogue(state, current);
+  }
+  session.status = 'ACTIVE';
+  state.dialogue = session;
 }
 
 export function contextOf(session: DialogueSession) {
@@ -195,10 +225,10 @@ export function sessionRelation(state: GameState, session: DialogueSession) {
 /** Suspension quand le personnage devient indisponible (mort, raid, absence). */
 export function ensureSessionAvailability(state: GameState, session: DialogueSession): void {
   if (state.npcs?.deadIds.includes(session.targetNpcId)) {
-    suspendDialogue(session);
+    suspendDialogue(state, session);
   }
   if (state.activeRaid !== null) {
-    suspendDialogue(session);
+    suspendDialogue(state, session);
   }
 }
 

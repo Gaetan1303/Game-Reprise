@@ -2,7 +2,7 @@
 
 ## Rangs et renommée
 
-`GUILD_RANKS` (`packages/content/src/city/guildMissions.ts`) : Aspirant (0), Éclaireur (1), Pisteur (3), Vétéran (6), Maître des Marches (10). Chaque remise rapporte `SURFACE_BALANCE.contractStanding` (1) de renommée. Le DTO montre les contrats du rang courant et du prochain rang, jamais les 18 d'un coup.
+`GUILD_RANKS` (`packages/content/src/city/guildMissions.ts`) : Aspirant (0), Éclaireur (1), Pisteur (3), Vétéran (6), Maître des Marches (10). Chaque remise rapporte `SURFACE_BALANCE.contractStanding` (1) de renommée. Le DTO montre les contrats du rang courant et du prochain rang, jamais tout le catalogue d'un coup. `GUILD_CONTRACT_COUNTS` (`worldMap.ts`) recompute les compteurs historique, supplémentaire, jouable, verrouillé et prévu.
 
 ## Cycle d'un contrat
 
@@ -12,7 +12,7 @@
 
 ## Verrou combat
 
-Les catégories `Extermination`, `Purge`, `Chasse`, `Traque` (7 contrats sur 18) sont affichées mais explicitement refusées (`COMBAT_LOCK_REASON`) tant que le moteur de combat de surface n'est pas relié aux contrats — jamais de passage à « prêt » par consommation de temps, y compris pour un contrat accepté dans une ancienne sauvegarde.
+Les catégories `Extermination`, `Purge`, `Chasse`, `Traque` sont affichées mais explicitement refusées (`COMBAT_LOCK_REASON`) tant que le moteur de combat de surface n'est pas relié aux contrats. Un contrat accepté dans une ancienne sauvegarde ne passe jamais à `ready` par consommation de temps. Un contrat déjà `ready` reste visible mais ne peut pas être remis tant que le moteur de combat n'est pas relié.
 
 ## Contrats prévus
 
@@ -20,4 +20,4 @@ Les catégories `Extermination`, `Purge`, `Chasse`, `Traque` (7 contrats sur 18)
 
 ## Transactions et audit
 
-Chaque étape passe par la transaction globale de `applyWorldActivity` (voir `docs/COMMAND_SYSTEM.md`). Le test « chaque contrat jouable se résout de bout en bout » (`world.test.ts`) parcourt les 11 contrats non-combat : textes de mission présents, briefing journalisé, or et renommée exacts, remise narrative ouverte avec la bonne scène.
+Chaque étape passe par la transaction globale de `applyWorldActivity` (voir `docs/COMMAND_SYSTEM.md`). Le test « chaque contrat jouable se résout de bout en bout » (`world.test.ts`) parcourt automatiquement le compteur `playable` : textes de mission présents, briefing journalisé, or et renommée exacts, remise narrative ouverte avec la bonne scène.

@@ -12,7 +12,6 @@ import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn } from 
 
 import type { GameState } from '../state/types.js';
 import {
-  advanceDialogue,
   appendLine,
   closeDialogue,
   contextOf,
@@ -85,7 +84,7 @@ function gainPublicSuspicion(state: GameState, session: DialogueSession, publicS
     appendLine(state, session, npcNameOf(session.targetNpcId), resolution.line);
     recordInteraction(state, relation, 'incident', `Incident : ${resolution.reaction}.`, () => state.nextId());
     session.pendingIncident = { line: resolution.line, closesDialogue: resolution.closesDialogue };
-    if (resolution.closesDialogue) closeDialogue(session);
+    if (resolution.closesDialogue) closeDialogue(state, session);
   }
 }
 
@@ -106,7 +105,11 @@ export function executeDialogueAction(
 ): DialogueActionOutcome {
   const session = requireActiveSession(state, payload.dialogueId, payload.revision);
   const actionId = typeof payload.actionId === 'string' ? payload.actionId : '';
-  if (actionId.startsWith(TURN_IN_PREFIX)) return applyTurnInChoice(state, session, actionId);
+  if (actionId.startsWith(TURN_IN_PREFIX)) {
+    const blocked = npcAccessReason(state, session.targetNpcId, 0);
+    if (blocked) throw new Error(blocked);
+    return applyTurnInChoice(state, session, actionId);
+  }
   const action = socialActionById(actionId);
   if (action === undefined) {
     throw new Error(`Action sociale inconnue : « ${actionId} ».`);
@@ -124,8 +127,7 @@ export function executeDialogueAction(
   if (action.id === 'end') {
     appendLine(state, session, npcName, pickNpcLine(session.targetNpcId, 'farewell', true, voiceRoll(state, session)));
     touchDialogue(state, session);
-    closeDialogue(session);
-    advanceDialogue(state);
+    closeDialogue(state, session);
     return { line: 'Conversation terminée.', incidentTriggered: false };
   }
 

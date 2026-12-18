@@ -13,8 +13,13 @@ import { dungeonDto } from '../dto/dungeon.js';
 import type { ActTag } from '../../../../../packages/lust/src/domination.js';
 import { SIN_TAINT_GAINS } from '../../../../../packages/content/src/index.js';
 import { grantTaint } from '../sins/engine.js';
+import { runInTransaction } from '../state/rollback.js';
 
 export function resolveCapture(state: GameState, choice: unknown) {
+  return runInTransaction(state, () => resolveCaptureUnsafe(state, choice));
+}
+
+function resolveCaptureUnsafe(state: GameState, choice: unknown) {
   const active = state.activeRaid;
   const pending = active?.pendingCapture;
   if (

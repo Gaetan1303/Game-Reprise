@@ -1,4 +1,9 @@
-import { EXTRA_GUILD_CONTRACTS, type GuildContractDef } from './city/guildMissions.js';
+import {
+  COMBAT_GUILD_CATEGORIES,
+  EXTRA_GUILD_CONTRACTS,
+  PLANNED_GUILD_CONTRACTS,
+  type GuildContractDef,
+} from './city/guildMissions.js';
 export type PlaceKind = 'dungeon' | 'city' | 'village' | 'forest' | 'ruins' | 'road' | 'camp' | 'cave' | 'quest' | 'danger' | 'secret';
 
 interface Route {
@@ -98,7 +103,7 @@ export const INVESTIGATION_STEPS = [
   'Atteindre Pierre-Muette.',
 ] as const;
 
-const GUILD_CONTRACTS_BASE = [
+export const HISTORICAL_GUILD_CONTRACTS: readonly GuildContractDef[] = [
   { id: 'reconnaissance-des-passeurs', category: 'Reconnaissance', title: 'Reconnaissance des Passeurs',
     objective: 'Relever les marques de passage au Hameau des Passeurs.', action: 'Relever les marques des Passeurs',
     place: FERRY, minutes: 40, gold: 40n, renown: 0 },
@@ -114,4 +119,17 @@ const GUILD_CONTRACTS_BASE = [
 ] as const;
 
 /** Contrats d’origine + contrats par rang de city/guildMissions.ts. */
-export const GUILD_CONTRACTS: readonly GuildContractDef[] = [...GUILD_CONTRACTS_BASE, ...EXTRA_GUILD_CONTRACTS];
+export const GUILD_CONTRACTS: readonly GuildContractDef[] = [
+  ...HISTORICAL_GUILD_CONTRACTS,
+  ...EXTRA_GUILD_CONTRACTS,
+];
+
+export const GUILD_CONTRACT_COUNTS = Object.freeze({
+  historical: HISTORICAL_GUILD_CONTRACTS.length,
+  additional: EXTRA_GUILD_CONTRACTS.length,
+  playable: GUILD_CONTRACTS.filter((contract) =>
+    !COMBAT_GUILD_CATEGORIES.includes(contract.category as (typeof COMBAT_GUILD_CATEGORIES)[number])).length,
+  locked: GUILD_CONTRACTS.filter((contract) =>
+    COMBAT_GUILD_CATEGORIES.includes(contract.category as (typeof COMBAT_GUILD_CATEGORIES)[number])).length,
+  planned: PLANNED_GUILD_CONTRACTS.length,
+});

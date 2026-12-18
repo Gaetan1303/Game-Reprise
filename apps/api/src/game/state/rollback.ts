@@ -1,4 +1,15 @@
-import type { GameState } from './types.js';
+import { scenes } from '../../../../../packages/content/src/index.js';
+import { Domination } from '../../../../../packages/lust/src/domination.js';
+import { RaidSim, SeededRandom, World } from '../../../../../packages/sim/src/index.js';
+import type { ActiveRaid, GameState } from './types.js';
+
+type ActiveRaidRollback = {
+  readonly fields: Omit<ActiveRaid, 'world' | 'rng' | 'sim' | 'raid' | 'domination'>;
+  readonly raid: ActiveRaid['raid'];
+  readonly world: ReturnType<World['snapshot']>;
+  readonly rng: ReturnType<SeededRandom['snapshot']>;
+  readonly domination: ReturnType<Domination['snapshot']> | null;
+};
 
 /**
  * Instantané de restauration utilisé par les transactions de commandes (PNJ, ville)
@@ -15,10 +26,37 @@ export interface StateRollback {
   readonly npcs: GameState['npcs'];
   readonly relations: GameState['relations'];
   readonly dialogue: GameState['dialogue'];
+  readonly dialogueQueue: GameState['dialogueQueue'];
   readonly day: number;
+  readonly reputationGoal: number;
+  readonly threat: number;
+  readonly researchLevel: number;
+  readonly rank: number;
+  readonly difficulty: GameState['difficulty'];
+  readonly dayEvent: GameState['dayEvent'];
+  readonly knownSpellIds: Set<string>;
+  readonly preparedSpellIds: Set<string>;
   readonly slaveRooms: GameState['slaveRooms'];
+  readonly floorSlots: GameState['floorSlots'];
+  readonly floorRoomIds: string[];
+  readonly builtAmenities: Set<string>;
+  readonly buildings: Map<string, number>;
+  readonly itemStock: Record<string, number>;
   readonly domainInventory: GameState['domainInventory'];
   readonly craftingHistory: GameState['craftingHistory'];
+  readonly layoutEditing: boolean;
+  readonly activeAmenityId: string | null;
+  readonly setupComplete: boolean;
+  readonly reconstructionDraft: GameState['reconstructionDraft'];
+  readonly reconstructionDifficulty: GameState['reconstructionDifficulty'];
+  readonly onboardingStage: GameState['onboardingStage'];
+  readonly narrativeStepId: string | null;
+  readonly activeRaid: ActiveRaidRollback | null;
+  readonly pendingDemon: GameState['pendingDemon'];
+  readonly marketStock: GameState['marketStock'];
+  readonly raidEvents: GameState['raidEvents'];
+  readonly raidReports: GameState['raidReports'];
+  readonly missions: GameState['missions'];
   readonly encyclopedia: GameState['encyclopedia'];
   readonly storyFlags: GameState['storyFlags'];
   readonly storyClues: number;
@@ -30,6 +68,33 @@ export interface StateRollback {
   readonly clockTick: number;
 }
 
+function captureActiveRaid(state: GameState): ActiveRaidRollback | null {
+  const active = state.activeRaid;
+  if (active === null) return null;
+  const { world, rng, sim: _sim, raid, domination, ...fields } = active;
+  void _sim;
+  return {
+    fields: structuredClone(fields),
+    raid: structuredClone(raid),
+    world: world.snapshot(),
+    rng: rng.snapshot(),
+    domination: domination?.snapshot() ?? null,
+  };
+}
+
+function restoreActiveRaid(state: GameState, snapshot: ActiveRaidRollback): ActiveRaid {
+  const world = World.restore({ next: state.nextId }, snapshot.world);
+  const rng = SeededRandom.restore(snapshot.rng);
+  return {
+    ...snapshot.fields,
+    raid: structuredClone(snapshot.raid),
+    world,
+    rng,
+    sim: new RaidSim(world, state.services.policies, rng, scenes),
+    domination: snapshot.domination === null ? null : Domination.restore(snapshot.domination),
+  };
+}
+
 export function captureRollback(state: GameState): StateRollback {
   return {
     dungeon: structuredClone(state.dungeon),
@@ -38,10 +103,39 @@ export function captureRollback(state: GameState): StateRollback {
     npcs: state.npcs === undefined ? undefined : structuredClone(state.npcs),
     relations: state.relations === undefined ? undefined : structuredClone(state.relations),
     dialogue: state.dialogue === undefined ? undefined : structuredClone(state.dialogue),
+    dialogueQueue: state.dialogueQueue === undefined ? undefined : structuredClone(state.dialogueQueue),
     day: state.day,
+    reputationGoal: state.reputationGoal,
+    threat: state.threat,
+    researchLevel: state.researchLevel,
+    rank: state.rank,
+    difficulty: state.difficulty,
+    dayEvent: state.dayEvent === null ? null : structuredClone(state.dayEvent),
+    knownSpellIds: structuredClone(state.knownSpellIds),
+    preparedSpellIds: structuredClone(state.preparedSpellIds),
     slaveRooms: structuredClone(state.slaveRooms),
+    floorSlots: structuredClone(state.floorSlots),
+    floorRoomIds: structuredClone(state.floorRoomIds),
+    builtAmenities: structuredClone(state.builtAmenities),
+    buildings: structuredClone(state.buildings),
+    itemStock: structuredClone(state.itemStock),
     domainInventory: structuredClone(state.domainInventory),
     craftingHistory: structuredClone(state.craftingHistory),
+    layoutEditing: state.layoutEditing,
+    activeAmenityId: state.activeAmenityId,
+    setupComplete: state.setupComplete,
+    reconstructionDraft: state.reconstructionDraft === undefined
+      ? undefined
+      : structuredClone(state.reconstructionDraft),
+    reconstructionDifficulty: state.reconstructionDifficulty,
+    onboardingStage: state.onboardingStage,
+    narrativeStepId: state.narrativeStepId,
+    activeRaid: captureActiveRaid(state),
+    pendingDemon: state.pendingDemon === null ? null : structuredClone(state.pendingDemon),
+    marketStock: structuredClone(state.marketStock),
+    raidEvents: structuredClone(state.raidEvents),
+    raidReports: structuredClone(state.raidReports),
+    missions: state.missions === undefined ? undefined : structuredClone(state.missions),
     encyclopedia: state.encyclopedia === undefined ? undefined : structuredClone(state.encyclopedia),
     storyFlags: structuredClone(state.storyFlags),
     storyClues: state.storyClues,
@@ -55,16 +149,43 @@ export function captureRollback(state: GameState): StateRollback {
 }
 
 export function restoreRollback(state: GameState, snapshot: StateRollback): void {
-  Object.assign(state.dungeon, snapshot.dungeon);
-  Object.assign(state.player, snapshot.player);
-  Object.assign(state.city, snapshot.city);
+  replaceRoot(state.dungeon, snapshot.dungeon);
+  replaceRoot(state.player, snapshot.player);
+  replaceRoot(state.city, snapshot.city);
   state.npcs = snapshot.npcs;
   state.relations = snapshot.relations;
   state.dialogue = snapshot.dialogue;
+  state.dialogueQueue = snapshot.dialogueQueue;
   state.day = snapshot.day;
+  state.reputationGoal = snapshot.reputationGoal;
+  state.threat = snapshot.threat;
+  state.researchLevel = snapshot.researchLevel;
+  state.rank = snapshot.rank;
+  state.difficulty = snapshot.difficulty;
+  state.dayEvent = snapshot.dayEvent;
+  state.knownSpellIds = snapshot.knownSpellIds;
+  state.preparedSpellIds = snapshot.preparedSpellIds;
   state.slaveRooms = snapshot.slaveRooms;
+  state.floorSlots = snapshot.floorSlots;
+  state.floorRoomIds = snapshot.floorRoomIds;
+  state.builtAmenities = snapshot.builtAmenities;
+  state.buildings = snapshot.buildings;
+  state.itemStock = snapshot.itemStock;
   state.domainInventory = snapshot.domainInventory;
   state.craftingHistory = snapshot.craftingHistory;
+  state.layoutEditing = snapshot.layoutEditing;
+  state.activeAmenityId = snapshot.activeAmenityId;
+  state.setupComplete = snapshot.setupComplete;
+  state.reconstructionDraft = snapshot.reconstructionDraft;
+  state.reconstructionDifficulty = snapshot.reconstructionDifficulty;
+  state.onboardingStage = snapshot.onboardingStage;
+  state.narrativeStepId = snapshot.narrativeStepId;
+  state.activeRaid = snapshot.activeRaid === null ? null : restoreActiveRaid(state, snapshot.activeRaid);
+  state.pendingDemon = snapshot.pendingDemon;
+  state.marketStock = snapshot.marketStock;
+  state.raidEvents = snapshot.raidEvents;
+  state.raidReports = snapshot.raidReports;
+  state.missions = snapshot.missions;
   state.encyclopedia = snapshot.encyclopedia;
   state.storyFlags = snapshot.storyFlags;
   state.storyClues = snapshot.storyClues;
@@ -73,6 +194,13 @@ export function restoreRollback(state: GameState, snapshot: StateRollback): void
   state.activeView = snapshot.activeView;
   state.activeTownLocationId = snapshot.activeTownLocationId;
   state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
+}
+
+function replaceRoot<T extends object>(target: T, snapshot: T): void {
+  for (const key of Object.keys(target)) {
+    Reflect.deleteProperty(target, key);
+  }
+  Object.assign(target, snapshot);
 }
 
 /** Enveloppe une opération dite « unsafe » : toute exception restaure l'état complet. */

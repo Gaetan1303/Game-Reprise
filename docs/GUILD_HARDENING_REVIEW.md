@@ -33,5 +33,5 @@ Référence : mission « GUILD & TRANSACTION HARDENING V0.2 », branche `vibe/gu
 
 - **Moteur de combat de surface** : requis pour les 7 contrats verrouillés (Extermination/Purge/Chasse/Traque) ; aucun moteur concurrent créé.
 - **Contrats planned** (`ruines-de-yozakura`, `val-putride`, `crocs-brises`) : lieux `locked` dans `worldMap.ts` ; textes de mission et scènes de remise à écrire quand les routes s'ouvriront (le test d'audit les couvrira automatiquement).
-- Le compteur de la mission annonçait 22 contrats ; le contenu réel en compte 18 (4 de base + 11 par rang + 3 planned).
+- Les compteurs documentaires étaient figés ; `GUILD_CONTRACT_COUNTS` les recompute désormais depuis les contrats historiques, supplémentaires, jouables, verrouillés et prévus.
 

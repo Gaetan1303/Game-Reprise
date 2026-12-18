@@ -691,19 +691,14 @@ export class BattleSim {
     if (actor === undefined) {
       throw new Error('Only your dungeon troops can be commanded.');
     }
+    if (actor.hp <= 0) {
+      throw new Error('A defeated defender cannot be commanded.');
+    }
     if (targetId === battle.lord.id) {
       throw new Error('The Dungeon Lord can never be a target.');
     }
-    const target = battle.actors.find(
-      (candidate) => candidate.id === targetId && candidate.side === 'invader',
-    );
-    if (
-      target === undefined ||
-      target.side !== 'invader' ||
-      target.hp <= 0 ||
-      target.lust >= target.maxLust ||
-      target.dominated
-    ) {
+    const target = this.commandTarget(battle, targetId, true);
+    if (target === undefined) {
       throw new Error('Commands must target a living invader.');
     }
     actor.commandedTargetId = targetId;
@@ -743,13 +738,8 @@ export class BattleSim {
     if (actor.hp <= 0) {
       throw new Error('A defeated monster cannot act.');
     }
-    const target = battle.actors.find((candidate) => candidate.id === targetId);
-    if (
-      target === undefined ||
-      target.side !== 'invader' ||
-      target.hp <= 0 ||
-      target.dominated
-    ) {
+    const target = this.commandTarget(battle, targetId);
+    if (target === undefined) {
       throw new Error('Commanded acts must target a living invader.');
     }    if (act !== 'attack' && act !== 'magic' && act !== 'special' && act !== 'lust' && act !== 'limit') {
       throw new TypeError('Unknown commanded act.');
@@ -1069,15 +1059,9 @@ export class BattleSim {
       this.evaluate(battle);
       return;
     }
-    const target =
-      defender.commandedTargetId !== null
-        ? battle.actors.find(
-            (candidate) =>
-              candidate.id === defender.commandedTargetId &&
-              candidate.side === 'invader' &&
-              candidate.hp > 0,
-          )
-        : undefined;
+    const target = defender.commandedTargetId !== null
+      ? this.commandTarget(battle, defender.commandedTargetId, true)
+      : undefined;
     const invader = target ?? this.livingInvader(battle);
     if (invader === undefined) {
       battle.outcome = { type: 'room-cleared', raiderId: null };
@@ -1090,6 +1074,24 @@ export class BattleSim {
       this.combatStyleContext(),
     );
     this.evaluate(battle);
+  }
+
+  private commandTarget(
+    battle: BattleState,
+    targetId: string,
+    requireAvailableForLust = false,
+  ): BattleActor | undefined {
+    const target = battle.actors.find((candidate) => candidate.id === targetId);
+    if (
+      target === undefined ||
+      target.side !== 'invader' ||
+      target.hp <= 0 ||
+      target.dominated ||
+      (requireAvailableForLust && target.lust >= target.maxLust)
+    ) {
+      return undefined;
+    }
+    return target;
   }
 
   private combatStyleContext(): CombatStyleContext {

@@ -4,6 +4,8 @@ import { ensureCityState } from '../city/state.js';
 import { applyCityEffects } from '../city/lifecycle.js';
 import { addPlayerExperience } from '../systems/hero.js';
 import { withNpcTransaction } from '../commands/npc.js';
+import { openDialogue, suspendDialogue } from '../dialogue/state.js';
+import { exportSave } from '../persistence/save.js';
 
 function readyState() {
   const state = createGameState();
@@ -90,5 +92,23 @@ describe('transactions de commandes (rollback complet)', () => {
 
     expect(state.dungeon.gold).toBe(gold);
     expect(state.dungeon.ledger.length).toBe(ledgerLength);
+  });
+
+  it('restaure intégralement une file de dialogue après une insertion suivie d’une exception', () => {
+    const state = readyState();
+    state.surface.knownNpcs.villageoise = 'city-streets';
+    const session = openDialogue(state, 'villageoise', 'city-streets', 'Bonjour.');
+    suspendDialogue(state, session);
+    state.dialogueQueue = [session];
+    const before = exportSave(state);
+
+    expect(() => withNpcTransaction(state, () => {
+      state.dialogueQueue!.push(structuredClone(session));
+      throw new Error('exception après insertion effective');
+    })).toThrow('exception après insertion effective');
+
+    expect(exportSave(state)).toBe(before);
+    expect(state.dialogueQueue).toHaveLength(1);
+    expect(state.dialogueQueue![0]!.dialogueId).toBe(session.dialogueId);
   });
 });

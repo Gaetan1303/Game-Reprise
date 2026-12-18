@@ -20,6 +20,13 @@ const CITY = 'city';
 const FERRY = 'hameau-des-passeurs';
 const STONE = 'pierre-muette';
 
+export const COMBAT_GUILD_CATEGORIES = Object.freeze([
+  'Extermination',
+  'Purge',
+  'Chasse',
+  'Traque',
+] as const);
+
 export interface GuildContractDef {
   readonly id: string;
   readonly category: string;

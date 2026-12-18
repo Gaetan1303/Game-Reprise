@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { CITY, DISTRICTS, FERRY, GUILD_CONTRACTS, STONE, WORLD_PLACES } from '../worldMap.js';
+import {
+  CITY,
+  DISTRICTS,
+  FERRY,
+  GUILD_CONTRACT_COUNTS,
+  GUILD_CONTRACTS,
+  HISTORICAL_GUILD_CONTRACTS,
+  STONE,
+  WORLD_PLACES,
+} from '../worldMap.js';
 import { npcDefinitionById } from '../npcs.js';
 import {
   EXTRA_GUILD_CONTRACTS,
@@ -11,12 +20,18 @@ import {
 } from './guildMissions.js';
 import { buildTurnIn } from './receptionistTurnIn.js';
 
-const BASE_COUNT = GUILD_CONTRACTS.length - EXTRA_GUILD_CONTRACTS.length;
-
 describe('contrats de guilde — données', () => {
   it('les contrats supplémentaires sont fusionnés après ceux d’origine', () => {
-    expect(BASE_COUNT).toBe(4);
-    expect(GUILD_CONTRACTS.slice(BASE_COUNT)).toEqual(EXTRA_GUILD_CONTRACTS);
+    expect(GUILD_CONTRACTS.slice(GUILD_CONTRACT_COUNTS.historical)).toEqual(EXTRA_GUILD_CONTRACTS);
+    expect(GUILD_CONTRACT_COUNTS).toEqual({
+      historical: HISTORICAL_GUILD_CONTRACTS.length,
+      additional: EXTRA_GUILD_CONTRACTS.length,
+      playable: GUILD_CONTRACTS.filter((contract) =>
+        !['Extermination', 'Purge', 'Chasse', 'Traque'].includes(contract.category)).length,
+      locked: GUILD_CONTRACTS.filter((contract) =>
+        ['Extermination', 'Purge', 'Chasse', 'Traque'].includes(contract.category)).length,
+      planned: PLANNED_GUILD_CONTRACTS.length,
+    });
   });
 
   it('les ids de lieux dupliqués (sans import circulaire) restent synchronisés avec worldMap', () => {
@@ -50,7 +65,7 @@ describe('contrats de guilde — données', () => {
   it('les contrats de ville imposent un quartier valide, les autres non', () => {
     const districts = new Set<string>(DISTRICTS.map((district) => district.id));
     for (const contract of GUILD_CONTRACTS) {
-      if (contract.place === CITY && BASE_COUNT <= GUILD_CONTRACTS.indexOf(contract)) {
+      if (contract.place === CITY && GUILD_CONTRACT_COUNTS.historical <= GUILD_CONTRACTS.indexOf(contract)) {
         expect(districts.has(contract.district ?? ''), contract.id).toBe(true);
       } else if (contract.place !== CITY) {
         expect(contract.district, contract.id).toBeUndefined();

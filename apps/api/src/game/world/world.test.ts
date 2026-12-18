@@ -260,6 +260,21 @@ describe('contrats de guilde par rang', () => {
     expect(accept(state, 'cultistes-sous-l-eglise')).toMatchObject({ enabled: false, disabledReason: 'Rang Vétéran requis.' });
   });
 
+  it('ne paie pas un contrat de combat déjà ready dans une ancienne sauvegarde', () => {
+    const state = memberAtGuild();
+    state.surface.guild.contracts['cave-de-la-taverne'] = 'ready';
+    const gold = state.dungeon.gold;
+    const claim = guildActionsOf(state).find((action) =>
+      action.payload?.step === 'claim' && action.payload?.contractId === 'cave-de-la-taverne');
+    expect(claim).toMatchObject({ enabled: false, disabledReason: expect.stringMatching(/combat/) });
+    expect(() => command(state, 'world-guild', {
+      step: 'claim',
+      contractId: 'cave-de-la-taverne',
+    })).toThrow(/combat/);
+    expect(state.surface.guild.contracts['cave-de-la-taverne']).toBe('ready');
+    expect(state.dungeon.gold).toBe(gold);
+  });
+
   it('un contrat de ville ne se joue que dans son quartier, puis la remise est payée et mise en attente', () => {
     const state = memberAtGuild();
     const id = 'registre-egare';
@@ -304,15 +319,70 @@ describe('contrats de guilde par rang', () => {
     expect(dungeonDto(restored).world.guild.pendingTurnIn).toBe(true);
   });
 
+  it('annule les conséquences relationnelles si une remise échoue après le premier effet', () => {
+    const { state } = claimedRegistreContract();
+    applyGlobalAction(state, 'start-dialogue', { npcId: 'receptionist' });
+    const session = state.dialogue!;
+    const before = exportSave(state);
+    const nextId = state.nextId;
+    state.nextId = () => { throw new Error('panne de remise'); };
+
+    expect(() => command(state, 'dialogue-action', {
+      dialogueId: session.dialogueId,
+      revision: session.revision,
+      actionId: 'turnin:joke',
+    })).toThrow(/panne/);
+
+    state.nextId = nextId;
+    expect(exportSave(state)).toBe(before);
+    expect(state.dialogue?.status).toBe('ACTIVE');
+    expect(state.dialogue?.turnIn?.choices.length).toBeGreaterThan(0);
+  });
+
+  it('revalide la disponibilité de la Réceptionniste avant un choix de remise', () => {
+    const { state } = claimedRegistreContract();
+    applyGlobalAction(state, 'start-dialogue', { npcId: 'receptionist' });
+    const session = state.dialogue!;
+    state.npcs = { deadIds: ['receptionist'] } as never;
+
+    expect(() => command(state, 'dialogue-action', {
+      dialogueId: session.dialogueId,
+      revision: session.revision,
+      actionId: 'turnin:joke',
+    })).toThrow(/décédé/);
+
+    expect(state.dialogue?.status).toBe('ACTIVE');
+    expect(state.dialogue?.turnIn?.choices.length).toBeGreaterThan(0);
+  });
+
   it('ne bloque pas une autre conversation ; la remise attend dans la file puis reprend', () => {
     const { state } = claimedRegistreContract();
     applyGlobalAction(state, 'start-dialogue', { npcId: 'harsk' });
     expect(state.dialogue).toMatchObject({ status: 'ACTIVE', targetNpcId: 'harsk' });
     // La remise écartée reste en file, jamais écrasée, et reprend après la clôture.
     expect(state.dialogueQueue?.map((queued) => queued.targetNpcId)).toEqual(['receptionist']);
+    const ended = endDialogueCommand(state, { dialogueId: state.dialogue!.dialogueId });
+    expect(state.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
+    expect(ended.dialogue?.dialogueId).toBe(state.dialogue!.dialogueId);
+    expect(dungeonDto(state).world.guild.pendingTurnIn).toBe(true);
+  });
+
+  it('ne perd pas une remise quand une autre conversation est active', () => {
+    const state = memberAtGuild();
+    command(state, 'world-guild', { step: 'accept', contractId: 'registre-egare' });
+    visit(state, 'city-streets');
+    command(state, 'world-guild', { step: 'survey', contractId: 'registre-egare' });
+    applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
+    applyGlobalAction(state, 'start-dialogue', { npcId: 'harsk' });
+    expect(state.dialogue).toMatchObject({ status: 'ACTIVE', targetNpcId: 'harsk' });
+
+    command(state, 'world-guild', { step: 'claim', contractId: 'registre-egare' });
+
+    expect(state.dialogue).toMatchObject({ status: 'ACTIVE', targetNpcId: 'harsk' });
+    expect(state.dialogueQueue?.map((queued) => queued.turnIn?.contractId)).toEqual(['registre-egare']);
+    expect(dungeonDto(state).world.guild.pendingTurnIn).toBe(true);
     endDialogueCommand(state, { dialogueId: state.dialogue!.dialogueId });
     expect(state.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
-    expect(dungeonDto(state).world.guild.pendingTurnIn).toBe(true);
   });
 
   it('plusieurs remises successives : or exact et une seule conversation à la fois', () => {
@@ -341,6 +411,24 @@ describe('contrats de guilde par rang', () => {
     expect(state.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
     expect(state.dialogue!.turnIn?.contractId).toBe('ronde-de-nuit');
     expect(state.dialogueQueue?.map((queued) => queued.turnIn?.contractId)).toEqual(['registre-egare']);
+
+    command(state, 'world-guild', { step: 'accept', contractId: 'pli-du-comptoir' });
+    journey(state, 'comptoir-des-invoques');
+    command(state, 'world-guild', { step: 'survey', contractId: 'pli-du-comptoir' });
+    journey(state, CITY);
+    applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
+    beforeClaim = state.dungeon.gold;
+    command(state, 'world-guild', { step: 'claim', contractId: 'pli-du-comptoir' });
+    expect(state.dungeon.gold - beforeClaim).toBe(40n);
+    expect(state.surface.guild.renown).toBe(5);
+    expect(state.dialogue!.turnIn?.contractId).toBe('pli-du-comptoir');
+    expect(state.dialogueQueue?.map((queued) => queued.turnIn?.contractId))
+      .toEqual(['registre-egare', 'ronde-de-nuit']);
+
+    applyGlobalAction(state, 'start-dialogue', { npcId: 'receptionist' });
+    expect(state.dialogue!.turnIn?.contractId).toBe('registre-egare');
+    expect(state.dialogueQueue?.map((queued) => queued.turnIn?.contractId))
+      .toEqual(['ronde-de-nuit', 'pli-du-comptoir']);
   });
 
   it('une file de remises en attente survit à la sauvegarde', () => {
