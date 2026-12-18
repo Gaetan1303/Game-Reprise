@@ -1,5 +1,5 @@
 import { restoreMissionRegistry } from '../missions/persistence.js';
-import { SeededRandom, World, RaidSim } from '../../../../../packages/sim/src/index.js';
+import { SeededRandom, World, RaidSim, type RaidState } from '../../../../../packages/sim/src/index.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
 import { scenes } from '../../../../../packages/content/src/index.js';
 import { restoreWorld } from '../world/save.js';
@@ -24,6 +24,33 @@ import {
   syncEncyclopediaKnowledge,
   normalizeEncyclopediaKnowledge,
 } from '../encyclopedia/knowledge.js';
+
+/**
+ * Les sauvegardes produites avant le rework n'avaient pas de trapPhase :
+ * trapEncounter signifiait alors « le piège est le prochain choix du tour ».
+ * Si l'ancien moteur l'avait déjà consommé, son occupant ou son journal le
+ * prouve ; on reprend alors directement sur l'écran de résultat.
+ */
+function migrateLegacyTrapPhase(state: GameState, raid: RaidState, events: readonly import('../../../../../packages/sim/src/world.js').DomainEvent[]): void {
+  if (raid.trapEncounter === null || Object.hasOwn(raid, 'trapPhase')) return;
+  const room = state.dungeon.rooms.get(raid.trapEncounter);
+  const traps = room?.occupants.filter((item): item is Extract<typeof item, { kind: 'trap' }> => item.kind === 'trap' && item.armed) ?? [];
+  const consumedEventTrapIds = new Set(events.flatMap(event => {
+    if (event.type !== 'TRAP_TRIGGERED' || !isRecord(event.payload) || event.payload.roomId !== raid.trapEncounter || typeof event.payload.trapId !== 'string') return [];
+    return [event.payload.trapId];
+  }));
+  const consumedTrap = traps.find(trap => trap.lastTriggeredRaiderId === raid.raider.id || consumedEventTrapIds.has(trap.trapId));
+  const trap = consumedTrap ?? traps[0];
+  const consumed = consumedTrap !== undefined;
+  if (trap === undefined) {
+    raid.trapEncounter = null;
+    raid.trapPhase = undefined;
+    raid.inCorridor = true;
+    return;
+  }
+  raid.selectedTrapId = consumed ? trap.id : null;
+  raid.trapPhase = consumed ? 'result' : 'selection';
+}
 
 export function exportSave(state: GameState): string {
   syncEncyclopediaKnowledge(state);
@@ -211,6 +238,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
     const world = World.restore({ next: state.nextId }, worldSnapshot);
     const rng = SeededRandom.restore(rngSnapshot);
     state.activeRaid = { ...raid, world, rng, sim: new RaidSim(world, state.services.policies, rng, scenes), domination: domination ? Domination.restore(domination) : null };
+    migrateLegacyTrapPhase(state, state.activeRaid.raid, world.events);
     state.activeView = raid.complete ? 'raid-result' : raid.pendingCapture ? 'capture-resolution' : 'raid';
   }
   state.restoreCounters(snapshot.idSequence, snapshot.clockTick);

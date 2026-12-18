@@ -328,6 +328,9 @@ export class RaidSim {
       throw new Error('Continue the paused raid before ending the turn.');
     }
     if (raid.trapEncounter !== null) {
+      if (raid.trapPhase === 'trap') {
+        throw new Error('Continue the trap turn before ending the battle turn.');
+      }
       if (raid.trapPhase === 'selection' || raid.trapPhase === undefined) {
         throw new Error('Choisissez et déclenchez un piège avant de terminer le tour.');
       }

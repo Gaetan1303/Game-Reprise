@@ -10,6 +10,8 @@ export type Occupant =
       id: string;
       trapId: string;
       family?: import('./traps.js').TrapFamily;
+      /** Provenance utile aux annulations du tutoriel ; absente des anciennes sauvegardes. */
+      acquisition?: 'reserve' | 'direct';
       armed: boolean;
       damage: number;
       trigger: 'room_entry' | 'enemy_action';

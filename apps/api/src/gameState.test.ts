@@ -24,6 +24,7 @@ import { sumLedger } from '../../../packages/domain/src/services.js';
 import { ensureSinState } from './game/sins/engine.js';
 import { SIN_TAINT_GAINS } from '../../../packages/content/src/index.js';
 import { invasionThreatBudget, raiderThreatCost } from '../../../packages/domain/src/invasion.js';
+import { TRAP_COSTS } from './game/state/definitions.js';
 import type { DomainEvent } from '../../../packages/sim/src/world.js';
 
 function eventIsForRoom(event: DomainEvent, type: string, roomId: string): boolean {
@@ -123,12 +124,69 @@ it('saves and restores every trap encounter phase without another trigger', () =
   applyGlobalAction(state, 'trigger-trap', { trapId });
   expect(restore().activeRaid?.raid.trapPhase).toBe('trap');
   expect(() => applyGlobalAction(state, 'trigger-trap', { trapId })).toThrow();
+  const blockedTurn = {
+    gold: state.dungeon.gold,
+    mana: state.player.mana,
+    energy: state.player.energy,
+    version: state.dungeon.version,
+    events: state.activeRaid?.world.events.length,
+  };
+  expect(() => applyGlobalAction(state, 'end-battle-turn')).toThrow('Continue the trap turn');
+  expect(state.dungeon.gold).toBe(blockedTurn.gold);
+  expect(state.player.mana).toBe(blockedTurn.mana);
+  expect(state.player.energy).toBe(blockedTurn.energy);
+  expect(state.dungeon.version).toBe(blockedTurn.version);
+  expect(state.activeRaid?.world.events.length).toBe(blockedTurn.events);
   applyGlobalAction(state, 'continue-trap');
   expect(restore().activeRaid?.raid.trapPhase).toBe('hero');
   applyGlobalAction(state, 'end-battle-turn');
   const resumed = restore();
   expect(resumed.activeRaid?.raid.trapPhase).toBe('result');
   expect(resumed.activeRaid?.world.events.filter(item => item.type === 'TRAP_TRIGGERED')).toHaveLength(1);
+});
+it('migrates a pre-rework trap save from selection and from an already consumed trap', () => {
+  const state = createGameState();
+  startReadyGame(state);
+  resolveEndDay(state);
+  applyGlobalAction(state, 'advance-raid');
+  const legacySelection = exportSave(state).replace('"trapPhase":"selection",', '');
+  const restoredSelection = restoreSave(createGameState(), legacySelection);
+  expect(restoredSelection.activeRaid?.raid.trapPhase).toBe('selection');
+  const trapId = state.dungeon.rooms.get('floor-1')?.occupants.find(item => item.kind === 'trap')?.id;
+  expect(trapId).toBeTruthy();
+  applyGlobalAction(state, 'trigger-trap', { trapId });
+  const legacyConsumed = exportSave(state).replace('"trapPhase":"trap",', '');
+  const restoredConsumed = restoreSave(createGameState(), legacyConsumed);
+  expect(restoredConsumed.activeRaid?.raid.trapPhase).toBe('result');
+  expect(restoredConsumed.activeRaid?.raid.selectedTrapId).toBe(trapId);
+  expect(restoredConsumed.activeRaid?.world.events.filter(event => event.type === 'TRAP_TRIGGERED')).toHaveLength(1);
+  applyGlobalAction(restoredConsumed, 'end-battle-turn');
+  expect(restoredConsumed.activeRaid?.world.events.filter(event => event.type === 'TRAP_TRIGGERED')).toHaveLength(1);
+});
+
+it('cancelling tutorial defenses refunds direct purchases and returns reserve units', () => {
+  const state = createGameState(true);
+  applyGlobalAction(state, 'begin-onboarding');
+  while (state.narrativeStepId !== 'Q01') applyGlobalAction(state, 'narrative-continue', { stepId: state.narrativeStepId, revision: state.dungeon.version });
+  applyGlobalAction(state, 'narrative-choice', { stepId: 'Q01', revision: state.dungeon.version, choice: 'identity' });
+  applyGlobalAction(state, 'narrative-continue', { stepId: state.narrativeStepId, revision: state.dungeon.version });
+  applyGlobalAction(state, 'narrative-choice', { stepId: 'Q01', revision: state.dungeon.version, choice: 'proceed' });
+  applyGlobalAction(state, 'narrative-continue', { stepId: 'A10', revision: state.dungeon.version });
+  applyGlobalAction(state, 'narrative-choice', { stepId: 'Q02', revision: state.dungeon.version, choice: 'learn' });
+  const room = state.dungeon.rooms.get('floor-1')!;
+  const initialGold = state.dungeon.gold;
+  applyRoomAction(state, 'floor-1', 'place-trap', { occupantId: 'dart' });
+  expect(state.dungeon.gold).toBe(initialGold - TRAP_COSTS.dart!);
+  applyRoomAction(state, 'floor-1', 'remove-occupant');
+  expect(state.dungeon.gold).toBe(initialGold);
+  expect(state.domainInventory.stacks.find(item => item.definitionId === 'trap:dart')).toBeUndefined();
+  state.domainInventory.stacks.push({ definitionId: 'trap:dart', quantity: 1 });
+  const reserveGold = state.dungeon.gold;
+  applyRoomAction(state, 'floor-1', 'place-trap', { occupantId: 'dart' });
+  applyRoomAction(state, 'floor-1', 'remove-occupant');
+  expect(state.dungeon.gold).toBe(reserveGold);
+  expect(state.domainInventory.stacks.find(item => item.definitionId === 'trap:dart')?.quantity).toBe(1);
+  expect(room.occupants).toHaveLength(0);
 });
 it('buys a historical trap into Helliyard stock and installs the owned unit', () => {
   const state = createGameState();

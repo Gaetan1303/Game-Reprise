@@ -127,6 +127,10 @@ export function executeDialogueAction(
   if (action.id === 'end') {
     appendLine(state, session, npcName, pickNpcLine(session.targetNpcId, 'farewell', true, voiceRoll(state, session)));
     touchDialogue(state, session);
+    if ((session.turnIn?.choices.length ?? 0) > 0) {
+      session.status = 'SUSPENDED';
+      return { line: 'Remise du rapport mise en attente.', incidentTriggered: false };
+    }
     closeDialogue(state, session);
     return { line: 'Conversation terminée.', incidentTriggered: false };
   }

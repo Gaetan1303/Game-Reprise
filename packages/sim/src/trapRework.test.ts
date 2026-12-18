@@ -27,6 +27,12 @@ describe('tactical trap encounter', () => {
     sim.triggerTrap(dungeon, raid, 'second');
     expect(raid.trapPhase).toBe('trap');
     expect(raid.raider.hp).toBe(80);
+    const eventCount = world.events.length;
+    const phaseBefore = raid.trapPhase;
+    expect(() => sim.endTurn(dungeon, raid)).toThrow('Continue the trap turn');
+    expect(raid.trapPhase).toBe(phaseBefore);
+    expect(raid.raider.hp).toBe(80);
+    expect(world.events).toHaveLength(eventCount);
     expect(() => sim.triggerTrap(dungeon, raid, 'first')).toThrow('terminée');
     sim.continueTrapTurn(raid);
     expect(raid.trapPhase).toBe('hero');

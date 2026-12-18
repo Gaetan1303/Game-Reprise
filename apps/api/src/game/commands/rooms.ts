@@ -193,7 +193,8 @@ function applyRoomActionUnsafe(
     if (definition === undefined) {
       throw new Error('Unknown trap.');
     }
-    if (!takeTrapStock(state, definition.id) && (state.setupComplete || state.storyFlags.PROLOGUE_V04)) {
+    const fromReserve = takeTrapStock(state, definition.id);
+    if (!fromReserve && (state.setupComplete || state.storyFlags.PROLOGUE_V04)) {
       state.services.ledger.apply(
         state.dungeon,
         -TRAP_COSTS[definition.id]!,
@@ -205,6 +206,7 @@ function applyRoomActionUnsafe(
       id: state.nextId(),
       trapId: definition.id,
       family: definition.family,
+      acquisition: fromReserve ? 'reserve' : 'direct',
       armed: true,
       damage: definition.effect === 'damage' ? Math.round(definition.magnitude) : 6,
       trigger: definition.trigger,
@@ -254,12 +256,17 @@ function applyRoomActionUnsafe(
     }
   } else if (actionId === 'remove-occupant') {
     const removed = state.services.placement.remove(state.dungeon, roomId);
-    for (const occupant of removed) if (occupant.kind === 'trap') addTrapStock(state, occupant.trapId);
     if (state.storyFlags.PROLOGUE_V04 && state.onboardingStage === 'learning') {
       for (const occupant of removed) {
-        const refund = occupant.kind === 'trap' && occupant.armed ? TRAP_COSTS[occupant.trapId] : occupant.kind === 'monster' ? monsterCreationCost(state, occupant.monsterId) : undefined;
-        if (refund) state.services.ledger.apply(state.dungeon, refund, 'tutorial-defense-refund');
+        if (occupant.kind === 'trap') {
+          if (occupant.acquisition === 'reserve') addTrapStock(state, occupant.trapId);
+          else state.services.ledger.apply(state.dungeon, TRAP_COSTS[occupant.trapId]!, 'tutorial-defense-refund');
+        } else if (occupant.kind === 'monster') {
+          state.services.ledger.apply(state.dungeon, monsterCreationCost(state, occupant.monsterId), 'tutorial-defense-refund');
+        }
       }
+    } else {
+      for (const occupant of removed) if (occupant.kind === 'trap') addTrapStock(state, occupant.trapId);
     }
     if (room.kind !== 'slave_room') {
       room.kind = 'standard';
