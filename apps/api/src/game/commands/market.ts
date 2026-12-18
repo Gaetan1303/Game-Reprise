@@ -5,6 +5,7 @@ import { BLACK_MARKET_SPELL_IDS, SPELL_COSTS, MANA_PHIAL_COST, MANA_PHIAL_ID, MA
 import { spells } from '../../../../../packages/content/src/index.js';
 import { createCharacterForSlave, registerCharacter } from '../systems/characterRegistry.js';
 import { dungeonDto } from '../dto/dungeon.js';
+import { runInTransaction } from '../state/rollback.js';
 
 /** Valeur de reprise volontairement inférieure au prix d'achat du marché. */
 export function slaveSalePrice(slave: Pick<Slave, 'charm' | 'obedience' | 'corruption'>): bigint {
@@ -12,6 +13,10 @@ export function slaveSalePrice(slave: Pick<Slave, 'charm' | 'obedience' | 'corru
 }
 
 export function sellSlaveCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  return runInTransaction(state, () => sellSlaveCommandUnsafe(state, payload));
+}
+
+function sellSlaveCommandUnsafe(state: GameState, payload: Readonly<Record<string, unknown>>) {
   if (state.surface.position !== 'city' || state.surface.service !== 'slave-market') {
     throw new Error('The Slave Market is not open.');
   }

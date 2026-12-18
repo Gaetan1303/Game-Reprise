@@ -38,7 +38,36 @@ describe('sellSlaveCommand — registre Character', () => {
 
     expect(() => sellSlaveCommand(state, { slaveId: slave.id })).toThrow(/essential character/i);
     expect(state.dungeon.slaves.has(slave.id)).toBe(true);
-    expect(state.dungeon.characters.get(character.id)).toBe(character);
+    expect(state.dungeon.characters.get(character.id)).toMatchObject({ status: 'resident' });
     expect(state.dungeon.gold).toBe(goldBefore);
+  });
+
+  it('annule toute la vente si le retrait de l’affectation échoue, puis crédite une seule fois au retry', () => {
+    const state = createGameState();
+    state.surface.position = 'city';
+    state.surface.service = 'slave-market';
+    const slave = state.dungeon.slaves.get('slave-1')!;
+    const character = state.dungeon.characters.get(slave.characterId!)!;
+    const goldBefore = state.dungeon.gold;
+    const historyBefore = [...character.history];
+    const ledgerBefore = [...state.dungeon.ledger];
+    const assignment = state.services.assignment.unassign.bind(state.services.assignment);
+    let fail = true;
+    state.services.assignment.unassign = ((dungeon, slaveId) => {
+      if (fail) throw new Error('injected unassign failure');
+      return assignment(dungeon, slaveId);
+    }) as typeof state.services.assignment.unassign;
+
+    expect(() => sellSlaveCommand(state, { slaveId: slave.id })).toThrow(/injected/);
+    expect(state.dungeon.gold).toBe(goldBefore);
+    expect(state.dungeon.slaves.has(slave.id)).toBe(true);
+    expect(character.status).not.toBe('disappeared');
+    expect(character.history).toEqual(historyBefore);
+    expect(state.dungeon.ledger).toEqual(ledgerBefore);
+
+    fail = false;
+    const result = sellSlaveCommand(state, { slaveId: slave.id });
+    expect(state.dungeon.gold).toBe(goldBefore + BigInt(result.goldEarned));
+    expect(state.dungeon.ledger.filter((entry) => entry.reason === `market-sale:${slave.id}`)).toHaveLength(1);
   });
 });

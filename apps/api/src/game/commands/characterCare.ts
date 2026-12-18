@@ -37,8 +37,13 @@ export function toggleSlaveRaidCommand(state: GameState, payload: Readonly<Recor
   }
   slave.raidEquipped = slave.raidEquipped !== true;
   if (slave.raidEquipped) {
-    slave.raidMaxHp = slaveMaxHp(slave);
-    slave.raidHp = slave.raidMaxHp;
+    const previousMaxHp = slave.raidMaxHp;
+    const previousHp = slave.raidHp;
+    const nextMaxHp = slaveMaxHp(slave);
+    slave.raidMaxHp = nextMaxHp;
+    slave.raidHp = previousHp === undefined || previousMaxHp === undefined || previousMaxHp <= 0
+      ? nextMaxHp
+      : Math.max(0, Math.min(nextMaxHp, Math.round(previousHp / previousMaxHp * nextMaxHp)));
   }
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state) };
