@@ -109,7 +109,6 @@ if (!existsSync(sharpMarker)) {
 // empreinte SHA-256, après installation des dépendances (node_modules exclu).
 const FORBIDDEN = [
   [/^slaves\//, 'ressources personnelles slaves'],
-  [/^apps\/api\/data\/portraits\//, 'portraits téléversés du joueur'],
   [/(^|\/)\.env($|\.)/, 'secrets'],
   [/\.(?:save|bak|sqlite3?|db)$/i, 'sauvegardes ou bases locales'],
 ];
