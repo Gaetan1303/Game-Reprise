@@ -25,3 +25,4 @@ export * from './craftingCatalog.js';
 export * from './materials.js';
 export * from './components.js';
 export * from './consumables.js';
+export * from './corruptionSins.js';

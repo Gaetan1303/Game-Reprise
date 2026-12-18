@@ -118,6 +118,8 @@ export type CityEffect =
   | { type: 'infamy'; delta: number }
   /** Chaos in basis points (100 bp = 1 %); clamped to 0..CITY_CHAOS_MAX_BP when applied. */
   | { type: 'chaos'; deltaBp: number }
+  /** Souillure d'un péché (`sinId` valide au sens de SIN_IDS, vérifié à l'application). */
+  | { type: 'taint'; sinId: string; amount: number }
   | { type: 'discover'; targetId: string; kind: 'character' | 'enemy' }
   | { type: 'relationship'; characterId: string; stat: CityRelationshipStat; delta: number }
   | { type: 'relationshipStatus'; characterId: string; status: CityRelationshipStatus }

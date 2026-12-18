@@ -1,3 +1,4 @@
+import { grantCorruptionTaint, isSinId } from '../sins/corruption.js';
 import type { GameState } from '../state/types.js';
 import type { CityEffect, CityState } from '../../../../../packages/domain/src/city.js';
 import { CITY_CHAOS_MAX_BP, clampIndicator } from '../../../../../packages/domain/src/city.js';
@@ -195,6 +196,13 @@ export function applyCityEffects(
         }
         case 'chaos': {
           applyChaosDelta(state, city, effect.deltaBp);
+          break;
+        }
+        case 'taint': {
+          if (!isSinId(effect.sinId)) {
+            throw new CityError('CITY_INVALID_EFFECT', `Unknown sin "${effect.sinId}".`);
+          }
+          grantCorruptionTaint(state, effect.sinId, effect.amount, `${label}:${state.day}`, 'choix de corruption');
           break;
         }
         case 'discover': {

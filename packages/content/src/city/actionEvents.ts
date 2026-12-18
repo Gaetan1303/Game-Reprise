@@ -9,6 +9,7 @@
  *   3 · chute : la ville est sous l’emprise du héros
  */
 
+import { CORRUPTION_TAINT } from '../corruptionSins.js';
 import type { CityEventDef } from './events.js';
 
 export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<CityEventDef[]>([
@@ -36,6 +37,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'chaos', deltaBp: 150 },
           { type: 'infamy', delta: 2 },
+          { type: 'taint', sinId: 'pride', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Votre silence nourrit les soupçons de l’émissaire.' },
         ],
       },
@@ -58,6 +60,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'chaos', deltaBp: 200 },
           { type: 'infamy', delta: 2 },
+          { type: 'taint', sinId: 'pride', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Vous creusez la foi d’un desservant.' },
         ],
       },
@@ -90,6 +93,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'chaos', deltaBp: 300 },
           { type: 'infamy', delta: 4 },
+          { type: 'taint', sinId: 'wrath', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Des notables acquis préparent un sabotage en votre nom.' },
         ],
       },
@@ -100,6 +104,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'gold', amount: 40n },
           { type: 'infamy', delta: 3 },
+          { type: 'taint', sinId: 'greed', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Une délégation vous verse un tribut.' },
         ],
       },
@@ -181,6 +186,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'chaos', deltaBp: 200 },
           { type: 'infamy', delta: 5 },
+          { type: 'taint', sinId: 'wrath', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Vous intimidez un enquêteur ; la peur se propage.' },
         ],
       },
@@ -213,6 +219,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'gold', amount: -15n },
           { type: 'chaos', deltaBp: 300 },
+          { type: 'taint', sinId: 'wrath', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Vous financez le zèle de vos complices.' },
         ],
       },
@@ -223,6 +230,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'gold', amount: 25n },
           { type: 'infamy', delta: 3 },
+          { type: 'taint', sinId: 'greed', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Vos complices vous reversent leur butin.' },
         ],
       },
@@ -245,6 +253,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'materials', amount: 2 },
           { type: 'gold', amount: 30n },
+          { type: 'taint', sinId: 'greed', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Vous videz les entrepôts d’une ville soumise.' },
         ],
       },
@@ -305,6 +314,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'chaos', deltaBp: 200 },
           { type: 'infamy', delta: 5 },
+          { type: 'taint', sinId: 'wrath', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Vous menacez un témoin ; la rue l’a vu.' },
         ],
       },
@@ -337,6 +347,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'chaos', deltaBp: 400 },
           { type: 'infamy', delta: 3 },
+          { type: 'taint', sinId: 'pride', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Des habitants nourrissent votre graine de leur propre initiative.' },
         ],
       },
@@ -380,6 +391,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'chaos', deltaBp: 150 },
           { type: 'infamy', delta: 2 },
+          { type: 'taint', sinId: 'pride', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Les rumeurs sur votre donjon se répandent.' },
         ],
       },
@@ -402,6 +414,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'materials', amount: 3 },
           { type: 'gold', amount: 20n },
+          { type: 'taint', sinId: 'greed', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Des habitants déposent des offrandes à votre porte.' },
         ],
       },
@@ -457,6 +470,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         outcome: 'Vous l’écoutez longtemps. Il repart plus léger, et moins fidèle.',
         effects: [
           { type: 'chaos', deltaBp: 150 },
+          { type: 'taint', sinId: 'pride', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Vous entendez un fidèle perdre sa foi.' },
         ],
       },
@@ -489,6 +503,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         effects: [
           { type: 'chaos', deltaBp: 300 },
           { type: 'infamy', delta: 2 },
+          { type: 'taint', sinId: 'pride', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Vous guidez des habitants dans leur imitation.' },
         ],
       },
@@ -516,6 +531,7 @@ export const ACTION_EVENT_DEFINITIONS: readonly CityEventDef[] = Object.freeze<C
         outcome: 'Des mains tendues déposent des pièces dans les vôtres.',
         effects: [
           { type: 'gold', amount: 20n },
+          { type: 'taint', sinId: 'greed', amount: CORRUPTION_TAINT.event },
           { type: 'log', message: 'Les habitants vous offrent leurs présents.' },
         ],
       },

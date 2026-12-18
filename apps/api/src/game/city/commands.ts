@@ -1,3 +1,5 @@
+import { CORRUPTION_TAINT } from '../../../../../packages/content/src/index.js';
+import { grantCorruptionTaint } from '../sins/corruption.js';
 import { guardsFriendly } from '../npc/perks.js';
 import { applyWorldActivity, exploreDistrict, resolveTravel, startTravel } from '../world/activities.js';
 import { audienceFactions, citySoulOutcome, explorationMinutes } from '../soul/context.js';
@@ -547,6 +549,7 @@ function cityPlantSeedCommand(state: GameState, city: CityState): void {
     { type: 'log', message: `You plant a chaos seed (${id}). It will wake tomorrow.` },
   ], 'plant-seed');
   city.rngCounter += 1;
+  grantCorruptionTaint(state, CORRUPTION_TAINT.plantSeed.sinId, CORRUPTION_TAINT.plantSeed.amount, `seed:${id}`, 'graine de chaos');
   maybeSpawnActionEvent(state, city, 'corruption');
 }
 

@@ -1,3 +1,5 @@
+import { CORRUPTION_TAINT } from '../../../../../packages/content/src/index.js';
+import { grantCorruptionTaint } from '../sins/corruption.js';
 import type { Slave } from '../../../../../packages/domain/src/models.js';
 import type { GameState } from '../state/types.js';
 import { dungeonDto } from '../dto/dungeon.js';
@@ -446,6 +448,7 @@ function npcCorruptCommandUnsafe(state: GameState, payload: NpcPayload) {
   if (result.success) {
     const city = ensureCityState(state);
     pushCityLog(city, state.day, 'npc-corruption', `« ${npc.name} » (clergé) bascule dans la corruption : la messe noire commence.`, state.nextId);
+    grantCorruptionTaint(state, CORRUPTION_TAINT.corruptClergy.sinId, CORRUPTION_TAINT.corruptClergy.amount, `clergy:${npcId}:${state.day}`, `corruption de ${npc.name}`);
     const character = state.dungeon.characters.get(`npc-${npcId}`);
     if (character !== undefined) {
       character.history.push({

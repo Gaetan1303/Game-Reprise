@@ -1,6 +1,8 @@
 import type { NpcBondDto, NpcBondChain } from '../../../../../packages/lust/src/index.js';
 import { clampIndicator } from '../../../../../packages/domain/src/city.js';
+import { grantCorruptionTaint } from '../sins/corruption.js';
 import {
+  CORRUPTION_TAINT,
   GUARD_IDS,
   GUILD_RECEPTIONIST_ID,
   NPC_PERK_TUNING,
@@ -191,6 +193,7 @@ export function runPerkService(state: GameState, npcId: string, service: NpcServ
       bond.attachment = clampIndicator(bond.attachment + tuning.sleep.slipInAttachment);
       commitNpcChain(state, chain);
       line += ` Au cœur de la nuit, ${name} se glisse dans la chambre ; vous vous réveillez pleinement reposé.`;
+      grantCorruptionTaint(state, CORRUPTION_TAINT.slipIn.sinId, CORRUPTION_TAINT.slipIn.amount, `slip-in:${npcId}:${state.day}`, `nuit avec ${name}`);
     }
   } else if (service === 'guard-training') {
     const key = mood === 'broken' ? 'broken' : 'love';
@@ -204,6 +207,7 @@ export function runPerkService(state: GameState, npcId: string, service: NpcServ
   } else if (service === 'influence-surroundings') {
     city.defense = clampIndicator(city.defense - tuning.guards.influenceDefenseCut);
     applyChaosDelta(state, city, tuning.guards.influenceChaosBp);
+    grantCorruptionTaint(state, CORRUPTION_TAINT.influenceSurroundings.sinId, CORRUPTION_TAINT.influenceSurroundings.amount, `influence:${npcId}:${state.day}`, `influence sur la garde de ${name}`);
     line = `${name} déplace les patrouilles et fait taire les avant-postes : les alentours de la ville s’ouvrent à votre influence.`;
   } else {
     const amount = tuning.guild.officeMaterials[mood === 'broken' ? 'broken' : 'love'];
