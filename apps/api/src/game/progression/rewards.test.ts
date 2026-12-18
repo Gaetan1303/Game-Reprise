@@ -11,6 +11,7 @@ import {
 } from './rewards.js';
 import { BUDGET_ENVELOPES, budgetEnvelopeById } from './budgets.js';
 import { normalizeProgressionLedger } from './normalize.js';
+import { grantTaint } from '../sins/engine.js';
 
 function baseReward(overrides: Partial<Parameters<typeof grantProgressionReward>[1]> = {}) {
   return {
@@ -178,5 +179,18 @@ describe('moteur de récompenses de progression (PROG-02)', () => {
     grantProgressionReward(state, baseReward({ id: 'b' }));
     expect(rewardHistory(state).map((record) => record.id)).toEqual(['b', 'a']);
     expect(rewardHistory(createGameState())).toEqual([]);
+  });
+
+  it('raccord gameloop : les paliers de Souillure laissent des reçus dans l\'enveloppe dédiée (PROG-07)', () => {
+    const state = createGameState();
+    state.player.level = 10;
+    const before = state.player.skillPoints;
+    grantTaint(state, 'lust', 40, 'acte-palier-1');
+    expect(state.player.skillPoints).toBe(before + 2);
+    expect(hasReward(state, 'sin-palier-lust-1')).toBe(true);
+    expect(budgetSpentOf(state, 'sins.taint-paliers')).toBe(2);
+    expect(rewardHistory(state)[0]).toMatchObject({ sourceType: 'souveraineté', budgetId: 'sins.taint-paliers', generalPoints: 2 });
+    grantTaint(state, 'lust', 40, 'acte-replay');
+    expect(budgetSpentOf(state, 'sins.taint-paliers')).toBe(2);
   });
 });

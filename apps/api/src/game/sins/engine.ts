@@ -24,6 +24,7 @@ import {
   sinTrunkOf,
 } from '../../../../../packages/content/src/index.js';
 import { consumeDayMinutes } from '../city/state.js';
+import { grantProgressionReward } from '../progression/rewards.js';
 
 export function ensureSinState(player: { sin?: SinState }): SinState {
   if (player.sin === undefined) {
@@ -137,7 +138,15 @@ export function grantTaint(state: GameState, sinId: SinId, amount: number, actKe
   const reached = sinTierOf(sin.taint[sinId], state.player.level);
   if (reached !== 0 && reached > sin.palierReached[sinId]) {
     sin.palierReached[sinId] = reached;
-    state.player.skillPoints += SIN_TIER_PG_REWARDS[reached];
+    // PROG-07 : la récompense passe par le moteur commun (reçu idempotent, enveloppe sins.taint-paliers).
+    grantProgressionReward(state, {
+      id: `sin-palier-${sinId}-${reached}`,
+      sourceId: `${sinId}-palier-${reached}`,
+      sourceType: 'souveraineté',
+      budgetId: 'sins.taint-paliers',
+      generalPoints: SIN_TIER_PG_REWARDS[reached],
+      specializationPoints: 0,
+    });
   }
   return granted;
 }

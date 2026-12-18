@@ -12,7 +12,7 @@ import type { GrantOutcome, ProgressionLedger, ProgressionReward, RewardRecord }
 const RECENT_LIMIT = 50;
 const MAX_GRANTED_ENTRIES = 2_000;
 
-const PATH_IDS = new Set(soulPaths.map((path) => path.id));
+const PATH_IDS = new Set<string>(soulPaths.map((path) => path.id));
 
 /** Registre paresseux : les vieilles sauvegardes démarrent avec un registre vide. */
 export function progressionLedgerOf(state: Pick<GameState, 'progression'>): ProgressionLedger {
@@ -93,8 +93,8 @@ export function grantProgressionReward(state: GameState, reward: ProgressionRewa
 
   state.player.skillPoints += generalPoints;
   if (specializationPoints > 0 && targetPathId) {
-    const soul = state.player.soul;
-    soul.specialization[targetPathId] = (soul.specialization[targetPathId] ?? 0) + specializationPoints;
+    const paths = state.player.soul.specialization as Record<string, number | undefined>;
+    paths[targetPathId] = (paths[targetPathId] ?? 0) + specializationPoints;
   }
 
   ledger.granted[id] = state.day;
