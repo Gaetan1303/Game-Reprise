@@ -311,6 +311,38 @@ describe('contrats de guilde par rang', () => {
     expect(dungeonDto(state).world.guild.pendingTurnIn).toBe(false);
   });
 
+  it('suspend la même remise par la croix ou par adieux, puis la reprend sans second paiement', () => {
+    const { state, paid } = claimedRegistreContract();
+    const first = state.dialogue!;
+    const goldAfterClaim = state.dungeon.gold;
+    const closedByCross = endDialogueCommand(state, { dialogueId: first.dialogueId });
+    expect(closedByCross.dialogue).toMatchObject({ status: 'SUSPENDED', dialogueId: first.dialogueId });
+    expect(state.dungeon.gold).toBe(goldAfterClaim);
+
+    applyGlobalAction(state, 'start-dialogue', { npcId: 'receptionist' });
+    expect(state.dialogue).toMatchObject({ status: 'ACTIVE', dialogueId: first.dialogueId });
+    const active = state.dialogue!;
+    command(state, 'dialogue-action', {
+      dialogueId: active.dialogueId,
+      revision: active.revision,
+      actionId: 'end',
+    });
+    expect(state.dialogue).toMatchObject({ status: 'SUSPENDED', dialogueId: first.dialogueId });
+    expect(state.dungeon.gold).toBe(goldAfterClaim);
+
+    applyGlobalAction(state, 'start-dialogue', { npcId: 'receptionist' });
+    const resumed = state.dialogue!;
+    expect(resumed.dialogueId).toBe(first.dialogueId);
+    command(state, 'dialogue-action', {
+      dialogueId: resumed.dialogueId,
+      revision: resumed.revision,
+      actionId: `turnin:${resumed.turnIn!.choices[0]!.id}`,
+    });
+    expect(state.dungeon.gold).toBe(goldAfterClaim);
+    expect(paid).toBeGreaterThan(0n);
+    expect(state.dialogue!.turnIn).toBeNull();
+  });
+
   it('une remise en attente survit à la sauvegarde', () => {
     const { state } = claimedRegistreContract();
     const restored = restoreSave(campaign(), exportSave(state));

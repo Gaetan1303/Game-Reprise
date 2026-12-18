@@ -91,6 +91,13 @@ export function pendingTurnIn(state: GameState): boolean {
     session.targetNpcId === TURN_IN_NPC_ID && (session.turnIn?.choices.length ?? 0) > 0);
 }
 
+/** Ferme visuellement la conversation tout en conservant une remise ouverte. */
+export function suspendOpenTurnIn(state: GameState, session: DialogueSession): boolean {
+  if ((session.turnIn?.choices.length ?? 0) === 0) return false;
+  suspendDialogue(state, session);
+  return true;
+}
+
 /** Reprend la conversation de remise en attente (courante ou dans la file). */
 export function resumeTurnIn(state: GameState): DialogueSession | null {
   const current = state.dialogue ?? null;

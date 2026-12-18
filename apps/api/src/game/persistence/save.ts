@@ -37,6 +37,10 @@ function migrateLegacyTrapPhase(state: GameState, raid: RaidState, events: reado
   const traps = room?.occupants.filter((item): item is Extract<typeof item, { kind: 'trap' }> => item.kind === 'trap' && item.armed) ?? [];
   const consumedEventTrapIds = new Set(events.flatMap(event => {
     if (event.type !== 'TRAP_TRIGGERED' || !isRecord(event.payload) || event.payload.roomId !== raid.trapEncounter || typeof event.payload.trapId !== 'string') return [];
+    // Les événements récents portent l'identité du Raider. Un autre Raider ne
+    // peut jamais justifier la consommation dans cette rencontre.
+    if (typeof event.payload.raiderId === 'string' && event.payload.raiderId !== raid.raider.id) return [];
+    // Repli explicite pour les journaux antérieurs à l'identité des Raiders.
     return [event.payload.trapId];
   }));
   const consumedTrap = traps.find(trap => trap.lastTriggeredRaiderId === raid.raider.id || consumedEventTrapIds.has(trap.trapId));

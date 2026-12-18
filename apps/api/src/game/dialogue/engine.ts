@@ -8,7 +8,7 @@ import { detectSuspicionTierCrossing } from '../relations/suspicion.js';
 import { resolveIncident } from '../relations/incidents.js';
 import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
 import { pickNpcLine, pickServiceLine } from './voices.js';
-import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn } from './turnIn.js';
+import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn, suspendOpenTurnIn } from './turnIn.js';
 
 import type { GameState } from '../state/types.js';
 import {
@@ -127,8 +127,7 @@ export function executeDialogueAction(
   if (action.id === 'end') {
     appendLine(state, session, npcName, pickNpcLine(session.targetNpcId, 'farewell', true, voiceRoll(state, session)));
     touchDialogue(state, session);
-    if ((session.turnIn?.choices.length ?? 0) > 0) {
-      session.status = 'SUSPENDED';
+    if (suspendOpenTurnIn(state, session)) {
       return { line: 'Remise du rapport mise en attente.', incidentTriggered: false };
     }
     closeDialogue(state, session);

@@ -163,6 +163,27 @@ it('migrates a pre-rework trap save from selection and from an already consumed 
   applyGlobalAction(restoredConsumed, 'end-battle-turn');
   expect(restoredConsumed.activeRaid?.world.events.filter(event => event.type === 'TRAP_TRIGGERED')).toHaveLength(1);
 });
+it('does not use another Raider event as evidence for a legacy trap save', () => {
+  const state = createGameState();
+  startReadyGame(state);
+  resolveEndDay(state);
+  applyGlobalAction(state, 'advance-raid');
+  state.activeRaid!.world.dispatch({
+    type: 'EMIT_EVENT',
+    eventType: 'TRAP_TRIGGERED',
+    payload: { roomId: 'floor-1', trapId: 'snare', raiderId: 'raider-2' },
+  });
+  const restored = restoreSave(createGameState(), exportSave(state).replace('"trapPhase":"selection",', ''));
+  expect(restored.activeRaid?.raid.trapPhase).toBe('selection');
+
+  state.activeRaid!.world.dispatch({
+    type: 'EMIT_EVENT',
+    eventType: 'TRAP_TRIGGERED',
+    payload: { roomId: 'floor-1', trapId: 'snare' },
+  });
+  const legacyFallback = restoreSave(createGameState(), exportSave(state).replace('"trapPhase":"selection",', ''));
+  expect(legacyFallback.activeRaid?.raid.trapPhase).toBe('result');
+});
 
 it('cancelling tutorial defenses refunds direct purchases and returns reserve units', () => {
   const state = createGameState(true);

@@ -1,5 +1,6 @@
 import { executeDialogueAction, openDialogueSession } from '../dialogue/engine.js';
 import { currentDialogue, closeDialogue } from '../dialogue/state.js';
+import { suspendOpenTurnIn } from '../dialogue/turnIn.js';
 import { dialogueDto, dialogueDtoOrThrow } from '../dialogue/dto.js';
 import type { GameState } from '../state/types.js';
 
@@ -33,7 +34,7 @@ export function endDialogueCommand(state: GameState, payload: Readonly<Record<st
   if (typeof payload.dialogueId === 'string' && payload.dialogueId !== session.dialogueId) {
     throw new Error('Session de dialogue inconnue.');
   }
-  closeDialogue(state, session);
+  if (!suspendOpenTurnIn(state, session)) closeDialogue(state, session);
   const presented = currentDialogue(state);
   return {
     dialogue: presented === null ? null : dialogueDto(state, presented),
