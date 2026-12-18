@@ -47,3 +47,11 @@
 ## Travaux restants
 
 - Formaliser Parler/Consulter/Demander une quête sur `PROLOGUE_STEPS` ou un registre de dialogues PNJ équivalent, lorsque le contenu narratif PNJ sera spécifié (décision de game design).
+
+## Cycle de session durci (guild hardening)
+
+- **Disponibilité avant tout** : `openDialogueSession` valide `npcAccessReason` (lieu, horaires, capture, décès, mission) **avant** de reprendre une remise en attente ; chaque action sociale (hors adieux) revalide à son tour.
+- **Une seule conversation ACTIVE** : ouvrir une autre conversation alors qu'une remise est suspendue pousse celle-ci dans `state.dialogueQueue` (jamais écrasée, persistée dans les sauvegardes). `end-dialogue` / le choix de remise ferment la session courante, puis `advanceDialogue` re-promeut la première remise de la file (statut `SUSPENDED`).
+- **Adieux après le choix** : `buildTurnIn` expose `farewell` séparément ; `applyTurnInChoice` joue le choix, puis les adieux, puis clôt (`CLOSED`) — un second choix est impossible (`Aucune conversation active.`).
+- **Vrai nom du héros** : les répliques `you` portent `state.player.name` via `turnInSpeakerName` (jamais le marqueur interne).
+- **Chargement** : une session `ACTIVE` sauvegardée repart en `SUSPENDED` (jamais réactivée au chargement) ; la file est restaurée dans l'ordre.

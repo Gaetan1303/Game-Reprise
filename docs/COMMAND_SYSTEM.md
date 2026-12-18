@@ -63,3 +63,7 @@ UI (pages/, ui/)                         — présentation uniquement
 ## Règle d'extension
 
 Ajouter une commande = 1) l'id dans l'union du contrat, 2) un resolveur métier, 3) une entrée dans le registre serveur concerné, 4) un handler dans `game-api.js`, 5) l'émission dans la DTO concernée, 6) un test. Aucune de ces étapes ne nécessite de toucher au runner ou aux pages.
+
+## Transactions des activités du monde
+
+`applyWorldActivity` (`apps/api/src/game/world/activities.ts`) enveloppe chaque activité (`world-guild` accept/survey/claim, `world-investigate`, `world-rest`) dans `runInTransaction` : temps consommé, or, renommée, contrats, dialogues, relations, journaux, RNG et compteurs (`idSequence`, `clockTick`) sont restaurés intégralement si une étape échoue — par exemple une exception après le versement de la récompense. Un échec métier normal (action refusée) lève avant toute mutation ; aucun coût partiel n'est possible.
