@@ -357,10 +357,7 @@ export class BattleSim {
       machines.set(invader.id, machine);
     }
     if (machine.value !== invader.lust) {
-      machine.reset();
-      if (invader.lust > 0) {
-        machine.add(invader.lust);
-      }
+      machine.resync(invader.lust);
     }
     return machine;
   }
@@ -372,7 +369,7 @@ export class BattleSim {
     magnitude: number,
   ): LustApplication {
     const machine = this.lustMachineOf(battle, invader);
-    const change = machine.add(Math.max(0, magnitude), 0, this.rng.next());
+    const change = machine.add(Math.max(0, magnitude), this.rng.next());
     invader.lust = machine.value;
     if (defender !== null && change.applied > 0) {
       const strikers = this.#lastLustStriker.get(battle) ?? new Map<string, string>();
@@ -484,12 +481,15 @@ export class BattleSim {
   private performDomination(
     battle: BattleState,
     raider: BattleActor,
-    dominator: BattleActor,
+    dominator: Pick<BattleActor, 'id' | 'name' | 'tags'>,
   ): void {
     if (raider.dominated || raider.lust < raider.maxLust) {
       return;
     }
     raider.dominated = true;
+    // La variante de portrait pilote la convention d'assets
+    // /images/classes/{classe}/{variante}/acts/{tag}/scene_00001_.webp.
+    const portrait = /^\/images\/classes\/([^/]+)\/([^/]+)\//.exec(raider.image ?? '');
     const record = this.dominationOf(battle).dominate({
       dominator: {
         id: dominator.id,
@@ -500,6 +500,7 @@ export class BattleSim {
       raider: {
         id: raider.id,
         name: raider.name,
+        ...(portrait === null ? {} : { classId: portrait[1], variantId: portrait[2] }),
         lust: raider.lust,
         maxLust: raider.maxLust,
         tags: raider.tags,
@@ -684,14 +685,18 @@ export class BattleSim {
     if (actorId === battle.lord.id) {
       throw new Error('The Dungeon Lord cannot be commanded.');
     }
-    const actor = battle.actors.find((candidate) => candidate.id === actorId);
-    if (actor === undefined || actor.side !== 'dungeon') {
+    const actor = battle.actors.find(
+      (candidate) => candidate.id === actorId && candidate.side === 'dungeon',
+    );
+    if (actor === undefined) {
       throw new Error('Only your dungeon troops can be commanded.');
     }
     if (targetId === battle.lord.id) {
       throw new Error('The Dungeon Lord can never be a target.');
     }
-    const target = battle.actors.find((candidate) => candidate.id === targetId);
+    const target = battle.actors.find(
+      (candidate) => candidate.id === targetId && candidate.side === 'invader',
+    );
     if (
       target === undefined ||
       target.side !== 'invader' ||
@@ -729,8 +734,10 @@ export class BattleSim {
     if (battle.playerActionUsed) {
       throw new Error('You have already taken an action this turn.');
     }
-    const actor = battle.actors.find((candidate) => candidate.id === actorId);
-    if (actor === undefined || actor.side !== 'dungeon' || actor.kind !== 'monster') {
+    const actor = battle.actors.find(
+      (candidate) => candidate.id === actorId && candidate.side === 'dungeon' && candidate.kind === 'monster',
+    );
+    if (actor === undefined) {
       throw new Error('Only your monsters can perform commanded acts.');
     }
     if (actor.hp <= 0) {
@@ -744,8 +751,7 @@ export class BattleSim {
       target.dominated
     ) {
       throw new Error('Commanded acts must target a living invader.');
-    }
-    if (act !== 'attack' && act !== 'magic' && act !== 'special' && act !== 'lust' && act !== 'limit') {
+    }    if (act !== 'attack' && act !== 'magic' && act !== 'special' && act !== 'lust' && act !== 'limit') {
       throw new TypeError('Unknown commanded act.');
     }
     if (act === 'limit' && battle.limitBreak < MONSTER_LIMIT_BREAK_MAX) {
@@ -949,10 +955,15 @@ export class BattleSim {
         if (raider.dominated) {
           continue;
         }
-        const dominator = this.dominatorFor(battle, raider);
-        if (dominator !== undefined) {
-          this.performDomination(battle, raider, dominator);
-        }
+        // Fallback explicite vers le Lord : une capture sans DominationRecord
+        // n'existe pas, même quand tous les défenseurs sont à terre.
+        const dominator = this.dominatorFor(battle, raider) ?? {
+          id: battle.lord.id,
+          name: battle.lord.name,
+          kind: 'monster' as const,
+          tags: [] as readonly string[],
+        };
+        this.performDomination(battle, raider, dominator);
       }
       this.#pendingDomination.set(battle, []);
       const defeated =
@@ -964,7 +975,7 @@ export class BattleSim {
       return;
     }
     for (const raider of captured) {
-      if (raider.dominated) {
+      if (raider.dominated || raider.hp <= 0) {
         continue;
       }
       const pending = this.#pendingDomination.get(battle) ?? [];
@@ -1030,6 +1041,18 @@ export class BattleSim {
       return;
     }
     const pending = this.#pendingDomination.get(battle);
+    if (pending !== undefined) {
+      // Purge des orphelins : une raider morte ou déjà dominée ne consomme pas
+      // le tour du monstre.
+      for (let index = pending.length - 1; index >= 0; index -= 1) {
+        const waiting = battle.actors.find(
+          (candidate) => candidate.id === pending[index] && candidate.kind === 'raider',
+        );
+        if (waiting === undefined || waiting.hp <= 0 || waiting.dominated) {
+          pending.splice(index, 1);
+        }
+      }
+    }
     if (
       pending !== undefined &&
       pending.length > 0 &&
@@ -1037,7 +1060,9 @@ export class BattleSim {
       defender.hp > 0
     ) {
       const raiderId = pending.shift()!;
-      const raider = battle.actors.find((candidate) => candidate.id === raiderId);
+      const raider = battle.actors.find(
+        (candidate) => candidate.id === raiderId && candidate.kind === 'raider',
+      );
       if (raider !== undefined) {
         this.performDomination(battle, raider, defender);
       }

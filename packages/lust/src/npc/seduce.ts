@@ -108,16 +108,26 @@ export function seduce(
   };
 }
 
-/** Humiliation publique : −5 d'attachement. */
+/**
+ * Humiliation publique : −5 d'attachement, jamais sous le plancher du palier
+ * courant (déjà au plancher : refus explicite).
+ */
 export function humiliate(npc: NpcEntity, state: NpcBondState): number {
   requireAdult(npc);
-  const loss = Math.min(NTR_TUNING.seduce.humiliationLoss, state.attachment);
+  const floor = stageFor(state.attachment).attachmentMin;
+  const loss = Math.min(NTR_TUNING.seduce.humiliationLoss, state.attachment - floor);
+  if (loss <= 0) {
+    throw new Error(
+      `« ${npc.name} » est au plancher du palier « ${stageFor(state.attachment).id} » : humiliation refusée.`,
+    );
+  }
   state.attachment -= loss;
   return loss;
 }
 
-/** Décroissance quotidienne : −1 par jour sans visite. */
+/** Décroissance quotidienne : −1 par jour sans visite, jamais sur une PNJ brisée. */
 export function decayAttachment(ctx: NpcChainContext, state: NpcBondState): number {
+  if (state.brokenAtDay !== null) return 0;
   if (ctx.visitedToday.has(state.npcId)) return 0;
   const loss = Math.min(NTR_TUNING.seduce.decayPerDay, state.attachment);
   state.attachment -= loss;

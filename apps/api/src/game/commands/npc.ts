@@ -4,6 +4,7 @@ import { dungeonDto } from '../dto/dungeon.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
 import { sinSpendCoherence } from '../sins/engine.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
+import type { ActTag } from '../../../../../packages/lust/src/domination.js';
 import { NTR_DISABLED_FLAG, buildNpcChain, commitNpcChain, ensureNpcSnapshot } from '../npc/chain.js';
 import { npcDefinitionById, npcServiceMinutes } from '../../../../../packages/content/src/index.js';
 import type { NpcServiceId } from '../../../../../packages/content/src/index.js';
@@ -55,12 +56,13 @@ function requireInfiltrationAction(payload: NpcPayload): 'trap' | 'charm-guard' 
   return action;
 }
 
-function requireLustAct(payload: NpcPayload): string {
+function requireLustAct(payload: NpcPayload): ActTag {
   const act = payload.act;
   if (typeof act !== 'string' || !(act in NTR_TUNING.convoitisePerAct)) {
     throw new Error('Choisis un acte LUST connu.');
   }
-  return act;
+  // Toutes les clés de `convoitisePerAct` sont des tags d'acte.
+  return act as ActTag;
 }
 
 const NPC_SERVICE_LINES: Readonly<Record<NpcServiceId, string>> = Object.freeze({
@@ -246,14 +248,7 @@ function npcGeassCommandUnsafe(state: GameState, payload: NpcPayload) {
   if (!character) throw new Error(`NPC ${npcId} has no registered Character identity.`);
   const chain = buildNpcChain(state);
   const npc = chain.entity(npcId);
-  const tuning = NTR_TUNING.geass;
-  const result = chain.geass(npcId, {
-    coherence: state.player.soul.coherence,
-    mana: state.player.mana,
-    roll: npcRoll(state),
-  });
-  sinSpendCoherence(state, tuning.coherenceCost);
-  state.player.mana -= tuning.manaCost;
+  const result = chain.geass(npcId, { roll: npcRoll(state) });
   commitNpcChain(state, chain);
   const slave = createGeassedSlave(state, npc.id, npc.name);
   slave.characterId = characterId;
@@ -299,7 +294,7 @@ function npcPurifyCommandUnsafe(state: GameState, payload: NpcPayload) {
     });
   }
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), purified: result.purified, line: `« ${npc.name} » est libérée du geass par la purification de l’Église.` };
+  return { dungeon: dungeonDto(state), purified: true, allegiance: result.allegiance, line: `« ${npc.name} » est libérée du geass par la purification de l’Église.` };
 }
 
 function npcBreakCommandUnsafe(state: GameState, payload: NpcPayload) {

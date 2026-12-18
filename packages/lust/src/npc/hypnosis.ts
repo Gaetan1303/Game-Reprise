@@ -12,7 +12,7 @@ import {
 } from '../bond.js';
 import type { WoundSeverity } from '../wounds.js';
 import { LustMachine } from '../machine.js';
-import type { Domination, Dominator } from '../domination.js';
+import type { ActTag, Domination, Dominator } from '../domination.js';
 import { BRUTAL_ACTS, pickLine, STAGE_LINES } from './catalogue.js';
 import { assertNtrEnabled } from './seduce.js';
 
@@ -87,8 +87,8 @@ export function hypnotize(
 }
 
 export interface NpcLustActOptions {
-  /** Acte LUST joué (tag d'acte Luxure existant). */
-  readonly act: string;
+  /** Acte LUST joué (tag d'acte, pool `convoitisePerAct`). */
+  readonly act: ActTag;
   /** Tick courant : utilisé pour vérifier une éventuelle emprise active. */
   readonly tick: number;
   /** Machine de lust de la cible : l'acte la pousse, sans capture automatique. */
@@ -101,7 +101,7 @@ export interface NpcLustActOptions {
 }
 
 export interface NpcLustActResult {
-  readonly act: string;
+  readonly act: ActTag;
   readonly convoitise: number;
   readonly gain: number;
   readonly lustApplied: number;
@@ -164,13 +164,22 @@ export function npcLustAct(
 
   let line = pickLine(STAGE_LINES[stage.id], options.roll);
   if (options.domination !== undefined && options.dominator !== undefined && options.machine !== undefined) {
-    const result = options.domination.open({
-      dominator: options.dominator,
-      outcome: 'raider-down',
-      act: options.act as never,
-      roll: options.roll,
-    });
-    line = result.beat ?? line;
+    const existing = options.domination.records
+      .filter((record) => record.raiderId === npc.id)
+      .at(-1);
+    if (existing !== undefined) {
+      // La scène de domination n'est jouée qu'une fois : les actes suivants
+      // réutilisent la prose du dernier record, sans muter quoi que ce soit.
+      line = existing.acts[0]?.text ?? line;
+    } else {
+      const result = options.domination.open({
+        dominator: options.dominator,
+        outcome: 'raider-down',
+        act: options.act,
+        roll: options.roll,
+      });
+      line = result.beat ?? line;
+    }
   }
   return { act: options.act, convoitise: state.convoitise, gain: applied, lustApplied, wound, line };
 }

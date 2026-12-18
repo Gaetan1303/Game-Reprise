@@ -21,6 +21,8 @@ import {
   townLocationDto,
 } from './gameState.js';
 import { sumLedger } from '../../../packages/domain/src/services.js';
+import { ensureSinState } from './game/sins/engine.js';
+import { SIN_TAINT_GAINS } from '../../../packages/content/src/index.js';
 import { invasionThreatBudget, raiderThreatCost } from '../../../packages/domain/src/invasion.js';
 import type { DomainEvent } from '../../../packages/sim/src/world.js';
 
@@ -1562,9 +1564,122 @@ describe('turn-based invasion battles', () => {
     applyGlobalAction(state, 'advance-raid');
     applyGlobalAction(state, 'end-battle-turn');
     applyGlobalAction(state, 'advance-raid');
+    const battle = state.activeRaid?.raid.battle;
+    expect(battle?.actors.some((actor) => actor.kind === 'ally')).toBe(true);
+    const ally = requireValue(battle?.actors.find((actor) => actor.kind === 'ally'));
+    const raider = requireValue(battle?.actors.find((actor) => actor.kind === 'raider'));
+    expect(ally.id.startsWith('ally-')).toBe(true);
+    expect(ally.id).not.toBe(raider.id);
+    expect(battle?.actors.filter((actor) => actor.id === ally.id)).toHaveLength(1);
+
+    applyGlobalAction(state, 'battle-command', { actorId: ally.id, targetId: raider.id });
+    expect(ally.commandedTargetId).toBe(raider.id);
     expect(
-      state.activeRaid?.raid.battle?.actors.some((actor) => actor.kind === 'ally'),
-    ).toBe(true);
+      battle?.actors.find((actor) => actor.kind === 'raider')?.commandedTargetId,
+    ).toBeNull();
+  });
+
+  it('grants the Lust Sin taint once per lust capture, whatever the resolution choice', () => {
+    for (const choice of ['kiss', 'enslave', 'resurrect'] as const) {
+      const state = createGameState();
+      startReadyGame(state);
+      applyRoomAction(state, 'floor-3', 'place-monster', { occupantId: 'spider' });
+      resolveEndDay(state);
+      applyGlobalAction(state, 'advance-raid');
+      applyGlobalAction(state, 'end-battle-turn');
+      applyGlobalAction(state, 'advance-raid');
+      const seducer = requireValue(
+        state.activeRaid?.raid.battle?.actors.find((actor) => actor.kind === 'monster'),
+      );
+      seducer.combatStyle = 'lust';
+      seducer.lustAttack = 40;
+      resolveEncounter(state);
+      expect(state.activeRaid?.raid.captureCause).toBe('lust');
+      const pending = requireValue(state.activeRaid?.pendingCapture);
+      const actKey = `capture:${state.activeRaid?.id}:${pending.id}`;
+      const before = ensureSinState(state.player).taint.lust;
+
+      applyGlobalAction(state, 'resolve-capture', { choice });
+
+      const sin = ensureSinState(state.player);
+      expect(sin.taint.lust).toBe(Math.min(100, before + SIN_TAINT_GAINS.captureService));
+      expect(sin.grantedActs.filter((key) => key === actKey)).toHaveLength(1);
+    }
+  });
+
+  it('refuses to overwrite an existing character on enslavement and creates nothing', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.reputation = 100;
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+    const downed = requireValue(
+      state.activeRaid?.raid.battle?.actors.find((actor) => actor.kind === 'raider'),
+    );
+    downed.hp = 1;
+    applyGlobalAction(state, 'end-battle-turn');
+    const pending = requireValue(state.activeRaid?.pendingCapture);
+    state.dungeon.characters.set(`raider-${pending.id}`, {
+      id: `raider-${pending.id}`,
+      type: 'raider',
+      essential: false,
+      adult: true,
+      identity: { name: 'Existing', portrait: '', appearance: { portrait: '', traits: [] } },
+      factionId: null,
+      affiliations: [],
+      personality: {
+        temperament: 'determined', traits: [], qualities: [], flaws: [], fears: [], ambitions: [],
+      },
+      beliefs: { politics: [], factions: {}, player: 'unknown', freedom: 'unknown', values: [] },
+      preferences: { liked: [], disliked: [], social: [], relationships: [], intimate: true },
+      relationships: [],
+      status: 'enslaved',
+      history: [],
+      seed: 1,
+      originRaiderId: pending.id,
+    });
+    const slavesBefore = state.dungeon.slaves.size;
+    const charactersBefore = state.dungeon.characters.size;
+
+    expect(() => applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' })).toThrow(
+      /already exists/,
+    );
+    expect(state.dungeon.slaves.size).toBe(slavesBefore);
+    expect(state.dungeon.characters.size).toBe(charactersBefore);
+    expect(state.activeRaid?.enslaved ?? 0).toBe(0);
+  });
+
+  it('reports an unassigned slave when no slave room is free', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.dungeon.reputation = 100;
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    applyGlobalAction(state, 'end-battle-turn');
+    applyGlobalAction(state, 'advance-raid');
+    const downed = requireValue(
+      state.activeRaid?.raid.battle?.actors.find((actor) => actor.kind === 'raider'),
+    );
+    downed.hp = 1;
+    applyGlobalAction(state, 'end-battle-turn');
+    for (const slot of state.slaveRooms) {
+      const room = state.dungeon.rooms.get(slot.roomId);
+      if (room === undefined) continue;
+      room.occupants.push({
+        kind: 'slave',
+        id: 'blocker',
+        slaveId: 'blocker',
+      });
+    }
+
+    const result = applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
+    expect(result.warnings).toEqual(['no-free-room']);
+    const enslaved = requireValue(
+      [...state.dungeon.slaves.values()].find((slave) => slave.originRaiderId !== null),
+    );
+    expect(enslaved.roomId).toBeNull();
   });
 
   it('persists monster maxHp on placement and heals monsters at the end of the evening', () => {

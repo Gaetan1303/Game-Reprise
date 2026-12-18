@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NTR_TUNING } from '../src/bond.js';
 import { LustMachine } from '../src/machine.js';
+import { Domination } from '../src/domination.js';
 import { makeChain } from './fixtures/npcs.js';
 
 describe('hypnose', () => {
@@ -94,5 +95,57 @@ describe('hypnose', () => {
     chain.hypnotize('lys', { heroMent: 10, tick: 0, roll: 0 });
     expect(() => chain.lustAct('lys', { act: 'tentacule-abominable', tick: 1, roll: 0 }))
       .toThrow(/inconnu/);
+  });
+});
+
+describe('actes LUST répétés avec la même instance Domination', () => {
+  const dominator = { id: 'slime-1', name: 'Gluant', kind: 'monster', tags: ['slime'] } as const;
+
+  function prepare(options: { attachment: number }) {
+    const chain = makeChain();
+    const machine = new LustMachine('lys');
+    machine.add(100);
+    const domination = Domination.forRaider({ id: 'lys', name: 'Lys', lust: 100, maxLust: 100 });
+    chain.state('lys').attachment = options.attachment;
+    chain.hypnotize('lys', { heroMent: 10, tick: 0, roll: 0 });
+    return { chain, machine, domination };
+  }
+
+  it('deux actes consécutifs ne lèvent plus et cumulent la convoitise', () => {
+    const { chain, machine, domination } = prepare({ attachment: 55 });
+    const first = chain.lustAct('lys', { act: 'oral', tick: 1, roll: 0, machine, domination, dominator });
+    const second = chain.lustAct('lys', { act: 'vaginal', tick: 1, roll: 0, machine, domination, dominator });
+    expect(first.gain).toBe(2);
+    expect(second.gain).toBe(4);
+    expect(chain.state('lys').convoitise).toBe(6);
+  });
+
+  it('le deuxième et le troisième acte réutilisent la prose du record existant', () => {
+    const { chain, machine, domination } = prepare({ attachment: 55 });
+    const first = chain.lustAct('lys', { act: 'oral', tick: 1, roll: 0, machine, domination, dominator });
+    const second = chain.lustAct('lys', { act: 'vaginal', tick: 1, roll: 0, machine, domination, dominator });
+    const third = chain.lustAct('lys', { act: 'breast', tick: 1, roll: 0, machine, domination, dominator });
+    expect(second.line).toBe(first.line);
+    expect(third.line).toBe(first.line);
+    expect(domination.records).toHaveLength(1);
+  });
+});
+
+describe('gate DTO de l\u2019action lust-act', () => {
+  it('active l\u2019acte LUST au palier in_love sans emprise, et le module l\u2019exécute', () => {
+    const chain = makeChain();
+    chain.state('lys').attachment = 80;
+    const action = chain.dto('lys').actions.find((entry) => entry.id === 'lust-act');
+    expect(action?.enabled).toBe(true);
+    expect(action?.why).toBe('');
+    expect(chain.lustAct('lys', { act: 'oral', tick: 1, roll: 0 }).gain).toBe(2);
+  });
+
+  it('désactive à palier bas sans emprise, avec un why explicite', () => {
+    const chain = makeChain();
+    chain.state('lys').attachment = 10;
+    const action = chain.dto('lys').actions.find((entry) => entry.id === 'lust-act');
+    expect(action?.enabled).toBe(false);
+    expect(action?.why).toBe('Palier trop bas et aucune hypnose active.');
   });
 });

@@ -22,7 +22,7 @@ function winOver(state: GameState, npcId: string): void {
       ...base.states.filter((entry) => entry.npcId !== npcId),
       {
         npcId, attachment: 80, convoitise: 0, allegiance: 'holder', holderId: null, hypnoUntilTick: 0,
-        infiltrated: false, discretion: 100, suspicion: 0, geassed: false, brokenAtDay: null, stolenAtDay: null,
+        infiltrated: false, discretion: 100, suspicion: 0, geassed: false, brokenAtDay: null, geassAtDay: null,
       },
     ],
   };

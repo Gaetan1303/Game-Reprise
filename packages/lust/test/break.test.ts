@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NTR_TUNING } from '../src/bond.js';
-import { HOLDER_ID, makeChain } from './fixtures/npcs.js';
+import { HOLDER_ID, makeChain, MIRI } from './fixtures/npcs.js';
 
 function prepare(chain: ReturnType<typeof makeChain>): void {
   chain.state('miri').attachment = 100;
@@ -56,7 +56,7 @@ describe('break yandere', () => {
 
     expect(killed.killed).toBe(false);
     expect(killed.holderKilled).toBe(HOLDER_ID);
-    expect(killed.reputationPenalty).toBe(-NTR_TUNING.break.killReputationPenalty);
+    expect(killed.reputationDelta).toBe(-NTR_TUNING.break.killReputationPenalty);
     expect(killed.damageBonusPercent).toBe(NTR_TUNING.break.yandereDamageBonusPercent);
     expect(chain.deadIds).toEqual([HOLDER_ID]);
     expect(chain.state('miri').brokenAtDay).toBe(1);
@@ -110,5 +110,41 @@ describe('break yandere', () => {
   it('refuse la soumission avant un break', () => {
     const chain = makeChain();
     expect(() => chain.satisfy('miri', { roll: 0 })).toThrow(/broken/i);
+  });
+
+  it('laisse la voie yandere pouvoir échouer : chance sous 100', () => {
+    expect(NTR_TUNING.satisfy.yandereChance).toBeLessThan(100);
+    const chain = makeChain();
+    prepare(chain);
+    chain.break('miri', { outcome: 'kill', roll: 0 });
+    const missed = chain.satisfy('miri', { roll: 0.95 });
+    expect(missed.route).toBe('yandere');
+    expect(missed.success).toBe(false);
+    expect(missed.chance).toBe(NTR_TUNING.satisfy.yandereChance);
+    const hit = chain.satisfy('miri', { roll: 0.9 });
+    expect(hit.success).toBe(true);
+  });
+});
+
+describe('break : gates et chance', () => {
+  it('un détenteur identique au PNJ : kill absent des options, dénoncer et saboter restent possibles', () => {
+    const chain = makeChain();
+    chain.register({ ...MIRI, id: 'selene', name: 'Séléné', holderId: 'selene', essential: false });
+    chain.state('selene').attachment = 100;
+    chain.state('selene').convoitise = 100;
+    expect(chain.dto('selene').breakOptions).toEqual(['denounce', 'sabotage']);
+    expect(() => chain.break('selene', { outcome: 'kill', roll: 0 }))
+      .toThrow(/Aucun ancien partenaire vivant/);
+    const result = chain.break('selene', { outcome: 'sabotage', roll: 0 });
+    expect(result.success).toBe(true);
+  });
+
+  it('l\u2019emprise active donne le bonus de chance, plafonné à 100', () => {
+    const chain = makeChain();
+    prepare(chain);
+    chain.hypnotize('miri', { heroMent: 10, tick: 0, roll: 0 });
+    const result = chain.break('miri', { outcome: 'sabotage', roll: 0 });
+    expect(result.chance).toBe(NTR_TUNING.break.baseChance + NTR_TUNING.break.activeHypnosisBonus);
+    expect(result.chance).toBeLessThanOrEqual(NTR_TUNING.break.maxChance);
   });
 });

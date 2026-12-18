@@ -145,8 +145,19 @@ export const SATISFY_FAIL_LINES: Readonly<Record<'love' | 'yandere', readonly st
   yandere: Object.freeze(['Elle serre les dents : son obsession vacille, mais elle reviendra.']),
 });
 
-/** Actes LUST jugés brutaux : une blessure `deep` (wounds.ts) accompagne la scène. */
+/**
+ * Actes LUST jugés brutaux : une blessure accompagne la scène (wounds.ts).
+ * La sévérité est déterministe : `Math.floor(max × 0,25)` d'overkill donne
+ * systématiquement `deep`. À `MAX_WOUNDS` déjà atteint, `LustMachine.inflict`
+ * renvoie null et l'acte reste silencieux (pas de gore, pas d'erreur).
+ */
 export const BRUTAL_ACTS: readonly string[] = Object.freeze(['bondage', 'anal']);
+
+/** Lignes du geass : l'instant où l'emprise mentale remplace la volonté. */
+export const GEASS_LINES: readonly string[] = Object.freeze([
+  'Ton regard se vide, puis se remplit d’une obéissance qui n’a jamais été la tienne.',
+  'Tes mots restent les tiens ; l’ordre qui les guide, lui, ne l’est plus.',
+]);
 
 /** Remplit les pools `lines` des stades gelés : mutation du tableau, jamais de l'objet. */
 export function applyBondLines(): void {

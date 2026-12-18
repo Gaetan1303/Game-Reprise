@@ -101,3 +101,22 @@ describe('réglage NTR désactivé', () => {
     expect(canSteal(LYS)).toBe(true);
   });
 });
+
+describe('décroissance quotidienne', () => {
+  it('ne décroît pas l\u2019attachement d\u2019une PNJ brisée : le stade yandere tient', () => {
+    const chain = makeChain();
+    chain.state('miri').attachment = 100;
+    chain.state('miri').brokenAtDay = 1;
+    for (let day = 2; day <= 31; day += 1) chain.rollDay(day);
+    expect(chain.state('miri').attachment).toBe(100);
+    expect(chain.dto('miri').stage).toBe('yandere');
+    expect(chain.dto('miri').satisfyRoute).toBe('love');
+  });
+
+  it('décroît toujours d\u2019un point par jour pour une PNJ non brisée non visitée', () => {
+    const chain = makeChain();
+    chain.state('lys').attachment = 60;
+    chain.rollDay(2);
+    expect(chain.state('lys').attachment).toBe(59);
+  });
+});

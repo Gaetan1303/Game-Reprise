@@ -75,3 +75,25 @@ describe('séduction', () => {
     expect(hypnosisAction.chance).toBe(55);
   });
 });
+
+describe('humiliation publique', () => {
+  it('ne descend pas sous le plancher du palier courant et le dit explicitement', () => {
+    const chain = makeChain();
+    chain.state('lys').attachment = 27; // palier curious : plancher 25
+    expect(chain.humiliate('lys')).toBe(2);
+    expect(chain.state('lys').attachment).toBe(25);
+    expect(() => chain.humiliate('lys')).toThrow(/plancher/i);
+    const view = chain.dto('lys').actions.find((action) => action.id === 'humiliate');
+    expect(view?.enabled).toBe(false);
+    expect(view?.why).toMatch(/plancher/i);
+  });
+
+  it('reste disponible au-dessus du plancher et expose l\u2019action sur la fiche', () => {
+    const chain = makeChain();
+    chain.state('lys').attachment = 40;
+    const view = chain.dto('lys').actions.find((action) => action.id === 'humiliate');
+    expect(view?.enabled).toBe(true);
+    expect(chain.humiliate('lys')).toBe(NTR_TUNING.seduce.humiliationLoss);
+    expect(chain.state('lys').attachment).toBe(35);
+  });
+});

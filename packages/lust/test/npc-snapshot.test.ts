@@ -48,3 +48,32 @@ describe('persistance de la chaîne NTR', () => {
     expect(revived.state('lys').convoitise).toBe(51);
   });
 });
+
+describe('normalisation défensive des états', () => {
+  it('recoupe l\u2019allégeance avec le détenteur et borne la rupture psychique au jour courant', () => {
+    const snapshot = normalizeNpcChainSnapshot(
+      {
+        day: 6,
+        deadIds: ['joran'],
+        states: [
+          { npcId: 'mira', allegiance: 'holder', holderId: 'joran' },
+          { npcId: 'lys', allegiance: 'holder', holderId: null },
+          { npcId: 'kael', psycheBrokenAtDay: 9 },
+        ],
+      },
+      6,
+    );
+    expect(snapshot.states[0]?.allegiance).toBe('contested');
+    expect(snapshot.states[1]?.allegiance).toBe('contested');
+    expect(snapshot.states[2]?.psycheBrokenAtDay).toBe(6);
+  });
+
+  it('dérive geassEverApplied des anciennes sauvegardes déjà sous geass', () => {
+    const snapshot = normalizeNpcChainSnapshot(
+      { day: 3, states: [{ npcId: 'lys', geassed: true }, { npcId: 'kael' }] },
+      3,
+    );
+    expect(snapshot.states[0]?.geassEverApplied).toBe(true);
+    expect(snapshot.states[1]?.geassEverApplied).toBe(false);
+  });
+});

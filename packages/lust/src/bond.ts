@@ -5,6 +5,8 @@
  * Tous les seuils sont regroupés dans `NTR_TUNING` (tuning).
  */
 
+import type { ActTag } from './domination.js';
+
 export type BetrayalOutcome = 'denounce' | 'sabotage' | 'kill';
 export type SatisfyRoute = 'love' | 'yandere';
 
@@ -45,14 +47,18 @@ export interface NpcBondState {
   discretion: number;
   suspicion: number;
   geassed: boolean;
+  /** Le choc psychique du geass n'est infligé qu'au premier geass du PNJ. */
+  geassEverApplied?: boolean;
   brokenAtDay: number | null;
   /** Issue historique, inconnue pour les anciennes sauvegardes. */
   betrayalOutcome?: BetrayalOutcome | null;
   holderKilledAtDay?: number | null;
-  /** Dévotion gagnée par les scènes de soumission après le break. */
+  /** Dévotion gagnée par les scènes de soumission après le break (affichage seul : aucun gate ne la lit). */
   devotion?: number;
+  /** Nombre de soumissions (affichage seul : aucun gate ne le lit). */
   satisfyCount?: number;
-  stolenAtDay: number | null;
+  /** Jour du geass (anciennement `stolenAtDay`) : seule la chaîne geass écrit ce champ. */
+  geassAtDay: number | null;
   /** Jauge de rupture psychique [0,100] : hypnose, actes et geass l'accumulent. */
   psyche?: number;
   /** Jour où la psyché a cédé (100) : graines plus faciles, corruption cléricale ouverte. */
@@ -114,6 +120,14 @@ export interface NpcChainContext {
   readonly dailyAttachment: Map<string, number>;
   readonly dailyConvoitise: Map<string, number>;
   readonly visitedToday: Set<string>;
+  /**
+   * Débit des ressources de You, fourni par l'appelant : les callbacks jettent
+   * eux-mêmes en cas d'insuffisance. Sans callback, le coût est contrôlé sur
+   * les options de l'action mais n'est pas débité ici (l'appelant reste
+   * responsable du débit).
+   */
+  readonly spendCoherence?: (amount: number) => void;
+  readonly spendMana?: (amount: number) => void;
 }
 
 /**
@@ -155,7 +169,12 @@ export const NTR_TUNING = Object.freeze({
   lustAct: Object.freeze({
     dailyCap: 12,
   }),
-  /** Convoitise gagnée par acte LUST joué sous emprise. */
+  /**
+   * Convoitise gagnée par acte LUST joué sous emprise (clés = tags d'acte).
+   * Échelle volontairement basse (2–6) : l'acte LUST est un cycle lent de
+   * palier, à comparer aux 18–28 de convoitise des sorts de combat, qui
+   * consomment une vraie ressource de raid.
+   */
   convoitisePerAct: Object.freeze({
     oral: 2,
     breast: 3,
@@ -163,7 +182,7 @@ export const NTR_TUNING = Object.freeze({
     anal: 5,
     bondage: 5,
     cum: 6,
-  }) as Readonly<Record<string, number>>,
+  }) as Readonly<Record<ActTag, number>>,
   infiltration: Object.freeze({
     attachmentMin: 75,
     discretionCost: {
@@ -183,7 +202,13 @@ export const NTR_TUNING = Object.freeze({
     convoitiseMin: 10,
     coherenceCost: 6,
     manaCost: 2,
-    purificationDays: 3,
+    /** Coût en cohérence du rite de purification de l'Église. */
+    purifyCoherenceCost: 3,
+    /**
+     * Fenêtre de purification en jours, borne inclusive : le vol au jour D
+     * reste purifiable jusqu'au jour D + purificationWindowDays compris.
+     */
+    purificationWindowDays: 3,
   }),
   break: Object.freeze({
     baseChance: 60,
@@ -197,8 +222,13 @@ export const NTR_TUNING = Object.freeze({
     yandereDamageBonusPercent: 15,
   }),
   satisfy: Object.freeze({
+    /** La voie love reste incertaine. */
     loveChance: 85,
-    yandereChance: 100,
+    /**
+     * La voie yandere est plus fiable que la love (la soumission obsédonne est
+     * la plus docile) mais jamais certaine : 92, pas 100.
+     */
+    yandereChance: 92,
     devotionGain: 10,
     coherenceGain: 2,
   }),
@@ -319,6 +349,20 @@ export function canSteal(npc: NpcEntity): boolean {
   return !npc.essential || npc.questActive;
 }
 
+/**
+ * Seule écriture d'allégeance : porte l'invariant de la chaîne. Un geass actif
+ * verrouille l'allégeance ; toute transition interdite lève explicitement.
+ */
+export function setAllegiance(state: NpcBondState, next: Allegiance): void {
+  if (state.allegiance === next) return;
+  if (state.geassed && next !== 'geass') {
+    throw new Error(
+      `Allégeance « ${next} » refusée : « ${state.npcId} » porte un geass actif.`,
+    );
+  }
+  state.allegiance = next;
+}
+
 /** Refus explicite quand un champ requis manque ou est invalide. */
 export function requireField(value: unknown, npc: NpcEntity, field: string): void {
   if (value === undefined || value === null || value === '') {
@@ -358,12 +402,13 @@ export function defaultNpcBondState(npc: NpcEntity): NpcBondState {
     discretion: 100,
     suspicion: 0,
     geassed: false,
+    geassEverApplied: false,
     brokenAtDay: null,
     betrayalOutcome: null,
     holderKilledAtDay: null,
     devotion: 0,
     satisfyCount: 0,
-    stolenAtDay: null,
+    geassAtDay: null,
     psyche: 0,
     psycheBrokenAtDay: null,
     corrupted: false,

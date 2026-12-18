@@ -5,6 +5,8 @@ export type LustStage = 'calm' | 'horny' | 'edging' | 'broken';
 export const MAX_LUST = 100;
 export const HORNY_AT = 50;
 export const EDGING_AT = 75;
+/** Le stade brisé s'affiche avant la capture : la capture reste à ratio ≥ 1. */
+export const BROKEN_AT = 90;
 
 export interface ViolationContext {
   readonly raider: string;
@@ -25,14 +27,13 @@ export abstract class Lust {
   abstract readonly stage: LustStage;
   abstract readonly multiplier: number;
   abstract readonly intensity: 0 | 1 | 2 | 3;
-  abstract readonly captured: boolean;
 
   protected abstract readonly violations: readonly string[];
   protected abstract readonly gore: Readonly<Record<WoundSeverity, readonly string[]>>;
 
   static of(value: number, max: number = MAX_LUST): Lust {
     const ratio = max > 0 ? value / max : 0;
-    if (ratio >= 1) return BROKEN;
+    if (ratio >= BROKEN_AT / 100) return BROKEN;
     if (ratio >= EDGING_AT / 100) return EDGING;
     if (ratio >= HORNY_AT / 100) return HORNY;
     return CALM;
@@ -73,7 +74,6 @@ class Calm extends Lust {
   readonly stage = 'calm' as const;
   readonly multiplier = 1;
   readonly intensity = 0 as const;
-  readonly captured = false;
 
   protected readonly violations = [
     '{raider} encaisse en serrant les dents et repousse le contact d’un revers de main.',
@@ -101,7 +101,6 @@ class Horny extends Lust {
   readonly stage = 'horny' as const;
   readonly multiplier = 1.35;
   readonly intensity = 1 as const;
-  readonly captured = false;
 
   protected readonly violations = [
     '{raider} laisse échapper un soupir mal étouffé ; ses cuisses se serrent toutes seules.',
@@ -130,7 +129,6 @@ class Edging extends Lust {
   readonly stage = 'edging' as const;
   readonly multiplier = 1.6;
   readonly intensity = 2 as const;
-  readonly captured = false;
 
   protected readonly violations = [
     '{raider} ne résiste plus ; elle se laisse faire en gémissant, la bouche grande ouverte.',
@@ -159,7 +157,6 @@ class Broken extends Lust {
   readonly stage = 'broken' as const;
   readonly multiplier = 1;
   readonly intensity = 3 as const;
-  readonly captured = true;
 
   protected readonly violations = [
     '{raider} s’effondre, vidée ; elle ne résiste plus, elle tremble.',

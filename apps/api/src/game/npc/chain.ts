@@ -5,7 +5,7 @@ import {
   type NpcChainSnapshot,
 } from '../../../../../packages/lust/src/index.js';
 import { NPC_DEFINITIONS, type NpcServiceId } from '../../../../../packages/content/src/index.js';
-import { sinTalentActiveRank } from '../sins/engine.js';
+import { sinSpendCoherence, sinTalentActiveRank } from '../sins/engine.js';
 import type { GameState } from '../state/types.js';
 
 /** Réglage joueur : coupe la chaîne NTR, remplace par le recrutement par dette. */
@@ -24,11 +24,25 @@ export function ensureNpcSnapshot(state: GameState): NpcChainSnapshot {
  * déduits des talents d'Envie appris et actifs.
  */
 export function buildNpcChain(state: GameState): NpcBondChain {
+  // La chaîne est la source de vérité du débit : le geass et la purification
+  // passent par ces callbacks, qui jettent avant toute mutation.
   const chain = new NpcBondChain({
     day: state.day,
     hero: {
       cha: state.player.stats.diplomacy,
       ment: state.player.stats.magic,
+    },
+    settings: {
+      ntrEnabled: state.storyFlags[NTR_DISABLED_FLAG] !== true,
+      envyGazeOwned: sinTalentActiveRank(state, 'envy.trunk.gaze') > 0,
+      envyInfiltrationRank: sinTalentActiveRank(state, 'envy.mirror.infiltration'),
+    },
+    spendCoherence: (amount) => sinSpendCoherence(state, amount),
+    spendMana: (amount) => {
+      if (state.player.mana < amount) {
+        throw new Error(`Il manque ${amount} de mana pour cet acte.`);
+      }
+      state.player.mana -= amount;
     },
   });
   for (const def of NPC_DEFINITIONS) {
@@ -50,11 +64,6 @@ export function buildNpcChain(state: GameState): NpcBondChain {
   chain.restore(ensureNpcSnapshot(state));
   chain.setDay(state.day);
   chain.setTick(state.clockTick());
-  chain.setSettings({
-    ntrEnabled: state.storyFlags[NTR_DISABLED_FLAG] !== true,
-    envyGazeOwned: sinTalentActiveRank(state, 'envy.trunk.gaze') > 0,
-    envyInfiltrationRank: sinTalentActiveRank(state, 'envy.mirror.infiltration'),
-  });
   return chain;
 }
 

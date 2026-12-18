@@ -53,7 +53,7 @@ function stageNpc(state: ReturnType<typeof createGameState>, npcId: string, patc
     suspicion: 0,
     geassed: false,
     brokenAtDay: null,
-    stolenAtDay: null,
+    geassAtDay: null,
     ...patch,
   });
   state.npcs = { ...base, states, everHypnotized: ['neela'] };
