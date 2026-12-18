@@ -84,7 +84,7 @@ export function openDialogue(
     throw new Error('Une conversation est déjà en cours. Terminez-la avant d’en ouvrir une autre.');
   }
   if (existing !== null && existing.status === 'SUSPENDED') {
-    queueDialogue(state, existing);
+    queueDialogueFront(state, existing);
   }
   const session = createDialogueSession(state, targetNpcId, locationId, openingText);
   activateDialogue(state, session);
@@ -202,6 +202,14 @@ export function queueDialogue(state: GameState, session: DialogueSession): void 
   if (!state.dialogueQueue.some((queued) => queued.dialogueId === session.dialogueId)) {
     state.dialogueQueue.push(session);
   }
+}
+
+/** Remet une session suspendue devant les sessions déjà en attente. */
+function queueDialogueFront(state: GameState, session: DialogueSession): void {
+  session.status = 'SUSPENDED';
+  state.dialogueQueue ??= [];
+  const withoutSession = state.dialogueQueue.filter((queued) => queued.dialogueId !== session.dialogueId);
+  state.dialogueQueue = [session, ...withoutSession];
 }
 
 export function activateDialogue(state: GameState, session: DialogueSession): void {

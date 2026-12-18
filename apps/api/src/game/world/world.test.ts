@@ -456,6 +456,68 @@ describe('contrats de guilde par rang', () => {
     expect(state.dialogueQueue ?? []).toHaveLength(0);
   });
 
+  it('préserve A avant B et C quand Harsk ouvre puis ferme un autre dialogue', () => {
+    const state = memberAtGuild();
+    const goldBefore = state.dungeon.gold;
+
+    command(state, 'world-guild', { step: 'accept', contractId: 'registre-egare' });
+    visit(state, 'city-streets');
+    command(state, 'world-guild', { step: 'survey', contractId: 'registre-egare' });
+    applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
+    command(state, 'world-guild', { step: 'claim', contractId: 'registre-egare' });
+
+    state.surface.guild.renown = 3;
+    command(state, 'world-guild', { step: 'accept', contractId: 'ronde-de-nuit' });
+    visit(state, 'city-streets');
+    command(state, 'world-guild', { step: 'survey', contractId: 'ronde-de-nuit' });
+    applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
+    command(state, 'world-guild', { step: 'claim', contractId: 'ronde-de-nuit' });
+
+    command(state, 'world-guild', { step: 'accept', contractId: 'pli-du-comptoir' });
+    journey(state, 'comptoir-des-invoques');
+    command(state, 'world-guild', { step: 'survey', contractId: 'pli-du-comptoir' });
+    journey(state, CITY);
+    applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
+    command(state, 'world-guild', { step: 'claim', contractId: 'pli-du-comptoir' });
+
+    const goldAfterClaims = state.dungeon.gold;
+    expect(goldAfterClaims).toBeGreaterThan(goldBefore);
+    expect(state.dialogue?.turnIn?.contractId).toBe('registre-egare');
+    expect(state.dialogueQueue?.map((session) => session.turnIn?.contractId))
+      .toEqual(['ronde-de-nuit', 'pli-du-comptoir']);
+
+    applyGlobalAction(state, 'start-dialogue', { npcId: 'harsk' });
+    expect(state.dialogue).toMatchObject({ status: 'ACTIVE', targetNpcId: 'harsk' });
+    expect(state.dialogueQueue?.map((session) => session.turnIn?.contractId))
+      .toEqual(['registre-egare', 'ronde-de-nuit', 'pli-du-comptoir']);
+    endDialogueCommand(state, { dialogueId: state.dialogue!.dialogueId });
+    expect(state.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
+    expect(state.dialogue!.turnIn?.contractId).toBe('registre-egare');
+
+    const completed: string[] = [];
+    for (const expected of ['registre-egare', 'ronde-de-nuit', 'pli-du-comptoir']) {
+      applyGlobalAction(state, 'start-dialogue', { npcId: 'receptionist' });
+      const session = state.dialogue!;
+      expect(session.status).toBe('ACTIVE');
+      expect(session.turnIn?.contractId).toBe(expected);
+      expect([session, ...(state.dialogueQueue ?? [])].filter((entry) => entry.status === 'ACTIVE')).toHaveLength(1);
+      const choice = session.turnIn!.choices[0]!;
+      command(state, 'dialogue-action', {
+        dialogueId: session.dialogueId,
+        revision: session.revision,
+        actionId: `turnin:${choice.id}`,
+      });
+      completed.push(expected);
+      const pending = [state.dialogue, ...(state.dialogueQueue ?? [])]
+        .flatMap((entry) => entry?.turnIn?.contractId ?? []);
+      expect(new Set(pending).size).toBe(pending.length);
+    }
+
+    expect(completed).toEqual(['registre-egare', 'ronde-de-nuit', 'pli-du-comptoir']);
+    expect(state.dialogueQueue ?? []).toHaveLength(0);
+    expect(state.dungeon.gold).toBe(goldAfterClaims);
+  });
+
   it('une file de remises en attente survit à la sauvegarde', () => {
     const { state } = claimedRegistreContract();
     applyGlobalAction(state, 'start-dialogue', { npcId: 'harsk' });
