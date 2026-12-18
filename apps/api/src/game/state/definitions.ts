@@ -202,10 +202,10 @@ export const MANA_PHIAL_RECOVERY = 2;
 export const PLAYER_MANA_CAP = 10;
 
 export const SLAVE_JOB_LABELS: Record<SlaveJob, string> = {
-  idle: 'Rest',
-  courtesan: 'Courtesan',
-  caretaker: 'Caretaker',
-  maintenance: 'Maintenance',
+  idle: 'Repos',
+  courtesan: 'Accueil des visiteurs',
+  caretaker: 'Soins des créatures',
+  maintenance: 'Entretien et collecte',
 };
 
 export const SLAVE_JOBS: readonly SlaveJob[] = ['idle', 'courtesan', 'caretaker', 'maintenance'];

@@ -13,8 +13,12 @@ export function isCharacterOnMission(state: Pick<GameState, 'missions'>, id: str
 
 function residentAvailable(state: AvailabilityState, id: string): boolean {
   const character = state.dungeon.characters.get(id);
-  return character?.adult === true && character.status === 'resident' && !character.essential &&
-    ![...state.dungeon.slaves.values()].some(slave => slave.characterId === id) &&
+  const slave = [...state.dungeon.slaves.values()].find(entry => entry.characterId === id);
+  const eligibleStatus = character?.status === 'resident' ||
+    (character?.status === 'enslaved' && slave !== undefined);
+  const unassigned = slave === undefined ||
+    (slave.job === 'idle' && slave.roomId === null && slave.raidEquipped !== true);
+  return character?.adult === true && eligibleStatus && !character.essential && unassigned &&
     !(state.dialogue?.status === 'ACTIVE' && state.dialogue.targetCharacterId === id);
 }
 

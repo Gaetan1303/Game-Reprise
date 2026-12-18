@@ -52,7 +52,6 @@ const ACTION_LABELS_FR = {
   'enter-amenity': 'Entrer dans l’aménagement',
   'back-to-amenities': 'Retour aux aménagements',
   'purchase-market-slave': 'Acheter',
-  'assign-slave-job': 'Affecter le métier',
   'recall-slave': 'Rappeler l’esclave',
   'train-slave-stat': 'Entraîner',
   'train-slave-skill': 'Entraîner la compétence',
