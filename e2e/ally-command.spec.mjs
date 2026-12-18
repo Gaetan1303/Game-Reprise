@@ -67,6 +67,16 @@ test('Capture par santé, résurrection et commandement de l’alliée', async (
     }
 
     if (raid.battle !== null || raid.trapEncounter !== null) {
+      if (raid.trapEncounter !== null && raid.trapPhase === 'selection') {
+        const trap = raid.trapArsenal?.find(item => item.enabled);
+        expect(trap).toBeDefined();
+        await action('trigger-trap', { trapId: trap.id });
+        continue;
+      }
+      if (raid.trapEncounter !== null && raid.trapPhase === 'trap') {
+        await action('continue-trap');
+        continue;
+      }
       if (resolvedCaptures > 0) {
         const battleResponse = await request.get(`${api}/dungeons/demo/battle`);
         const battle = battleResponse.ok() ? await battleResponse.json() : null;

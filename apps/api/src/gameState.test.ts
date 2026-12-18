@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import { gamePhaseOf } from './game/lifecycle/gamePhase.js';
 import { applyCityCommand } from './game/city/commands.js';
 import { cityEventById } from '../../../packages/content/src/index.js';
@@ -70,7 +70,9 @@ function finishActiveRaid(state: ReturnType<typeof createGameState>): void {
     }
     if (active?.pendingCapture !== null && active?.pendingCapture !== undefined) {
       applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
-    } else if (active?.raid.battle !== null || active?.raid.trapEncounter !== null) {
+    } else if (active?.raid.trapEncounter !== null) {
+      finishTrapEncounter(state);
+    } else if (active?.raid.battle !== null) {
       applyGlobalAction(state, 'end-battle-turn');
     } else {
       applyGlobalAction(state, active?.world.blocked === null ? 'advance-raid' : 'continue-raid');
@@ -78,6 +80,86 @@ function finishActiveRaid(state: ReturnType<typeof createGameState>): void {
   }
   throw new Error('Raid did not finish within the test command bound.');
 }
+
+function finishTrapEncounter(state: ReturnType<typeof createGameState>): void {
+  const active = state.activeRaid;
+  if (!active || active.raid.trapEncounter === null) return;
+  if ((active.raid.trapPhase ?? 'selection') === 'selection') {
+    const room = state.dungeon.rooms.get(active.raid.trapEncounter);
+    const trap = room?.occupants.find(item => item.kind === 'trap' && item.armed);
+    if (!trap) throw new Error('Expected an armed trap in the test fixture.');
+    applyGlobalAction(state, 'trigger-trap', { trapId: trap.id });
+  }
+  if (state.activeRaid?.raid.trapPhase === 'trap') applyGlobalAction(state, 'continue-trap');
+  if (state.activeRaid?.raid.trapPhase === 'hero') applyGlobalAction(state, 'end-battle-turn');
+  if (state.activeRaid?.raid.trapPhase === 'result' && !state.activeRaid.complete) applyGlobalAction(state, 'end-battle-turn');
+}
+
+function finishTrapOrBattleTurn(state: ReturnType<typeof createGameState>): void {
+  if (state.activeRaid?.raid.trapEncounter !== null) finishTrapEncounter(state);
+  else applyGlobalAction(state, 'end-battle-turn');
+}
+
+function prepareHeroTrapTurn(state: ReturnType<typeof createGameState>): void {
+  const active = state.activeRaid;
+  if (!active || active.raid.trapEncounter === null) return;
+  if ((active.raid.trapPhase ?? 'selection') === 'selection') {
+    const trap = state.dungeon.rooms.get(active.raid.trapEncounter)?.occupants.find(item => item.kind === 'trap' && item.armed);
+    if (!trap) throw new Error('Expected an armed trap in the test fixture.');
+    applyGlobalAction(state, 'trigger-trap', { trapId: trap.id });
+  }
+  if (state.activeRaid?.raid.trapPhase === 'trap') applyGlobalAction(state, 'continue-trap');
+}
+
+it('saves and restores every trap encounter phase without another trigger', () => {
+  const state = createGameState();
+  startReadyGame(state);
+  resolveEndDay(state);
+  applyGlobalAction(state, 'advance-raid');
+  const restore = () => restoreSave(createGameState(), exportSave(state));
+  expect(restore().activeRaid?.raid.trapPhase).toBe('selection');
+  const trapId = state.dungeon.rooms.get('floor-1')?.occupants.find(item => item.kind === 'trap')?.id;
+  expect(trapId).toBeTruthy();
+  applyGlobalAction(state, 'trigger-trap', { trapId });
+  expect(restore().activeRaid?.raid.trapPhase).toBe('trap');
+  expect(() => applyGlobalAction(state, 'trigger-trap', { trapId })).toThrow();
+  applyGlobalAction(state, 'continue-trap');
+  expect(restore().activeRaid?.raid.trapPhase).toBe('hero');
+  applyGlobalAction(state, 'end-battle-turn');
+  const resumed = restore();
+  expect(resumed.activeRaid?.raid.trapPhase).toBe('result');
+  expect(resumed.activeRaid?.world.events.filter(item => item.type === 'TRAP_TRIGGERED')).toHaveLength(1);
+});
+it('buys a historical trap into Helliyard stock and installs the owned unit', () => {
+  const state = createGameState();
+  startReadyGame(state);
+  state.narrativeStepId = null;
+  state.city.minuteOfDay = 12 * 60;
+  state.surface.position = 'city';
+  state.surface.service = 'treasure-shop';
+  const before = state.dungeon.gold;
+  const version = state.dungeon.version;
+  applyGlobalAction(state, 'purchase-trap', { trapId: 'dart', version, commandId: 'buy-dart-once' });
+  applyGlobalAction(state, 'purchase-trap', { trapId: 'dart', version, commandId: 'buy-dart-once' });
+  expect(state.domainInventory.stacks.find(item => item.definitionId === 'trap:dart')?.quantity).toBe(1);
+  expect(state.dungeon.gold).toBeLessThan(before);
+  state.surface.position = 'helliyard';
+  state.surface.service = null;
+  applyRoomAction(state, 'floor-3', 'place-trap', { occupantId: 'dart' });
+  expect(state.domainInventory.stacks.find(item => item.definitionId === 'trap:dart')).toBeUndefined();
+  const room = state.dungeon.rooms.get('floor-3')!;
+  room.tier = 2;
+  applyRoomAction(state, 'floor-3', 'place-trap', { occupantId: 'snare' });
+  expect(room.occupants.filter(item => item.kind === 'trap')).toHaveLength(2);
+  const installed = room.occupants.find(item => item.kind === 'trap' && item.trapId === 'dart');
+  expect(installed?.kind === 'trap' && installed.trapId).toBe('dart');
+  applyRoomAction(state, 'floor-3', 'remove-trap', { occupantId: installed?.id });
+  expect(state.domainInventory.stacks.find(item => item.definitionId === 'trap:dart')?.quantity).toBe(1);
+  const old = room.occupants.find(item => item.kind === 'trap');
+  applyRoomAction(state, 'floor-3', 'replace-trap', { occupantId: 'dart', replaceId: old?.id });
+  expect(room.occupants.filter(item => item.kind === 'trap').map(item => item.trapId)).toEqual(['dart']);
+  expect(state.domainInventory.stacks.find(item => item.definitionId === 'trap:snare')?.quantity).toBe(1);
+});
 
 function requireValue<T>(value: T | undefined): T {
   if (value === undefined) {
@@ -248,14 +330,15 @@ describe('game state and room actions', () => {
 
     const result = resolveEndDay(state);
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     applyGlobalAction(state, 'advance-raid');
     while (state.activeRaid!.raid.battle !== null) {
-      applyGlobalAction(state, 'end-battle-turn');
+      finishTrapOrBattleTurn(state);
     }
     applyGlobalAction(state, 'advance-raid');
     const raiderName = state.activeRaid!.raid.raider.name;
     const damageResistance = state.activeRaid!.raid.raider.resistances.damage;
+    prepareHeroTrapTurn(state);
     const beforeSpell = state.activeRaid!.raid.raider.hp;
     expect(applyGlobalAction(state, 'cast-spell', { spellId: 'ember-bolt' })).toMatchObject({
       actionScene: { image: '/images/spells/ember-bolt.webp', label: 'Ember Bolt', animation: 'spell' },
@@ -294,6 +377,7 @@ describe('game state and room actions', () => {
 
     state.activeRaid!.raiderProfileId = 'knight';
     state.activeRaid!.raid.raider.image = '/images/classes/knight/0/calm/0_00001_.webp';
+    prepareHeroTrapTurn(state);
     expect(applyGlobalAction(state, 'cast-spell', { spellId: 'spank' })).toMatchObject({
       actionScene: { image: '/images/classes/knight/0/acts/spank/scene_00001_.webp' },
       spellResult: { manaStolen: 1, lustGained: 18 },
@@ -308,6 +392,7 @@ describe('game state and room actions', () => {
     const state = createGameState();
     startSpankRaid(state);
     state.activeRaid!.raid.raider.mana = 0;
+    prepareHeroTrapTurn(state);
 
     const action = dungeonDto(state).actions.find(
       (candidate) => candidate.payload?.spellId === 'spank',
@@ -611,14 +696,15 @@ it('applies equipped spell gear without a historical class bonus in combat', () 
   applyRoomAction(state, 'floor-3', 'place-trap', { occupantId: 'dart-wall' });
   resolveEndDay(state);
   applyGlobalAction(state, 'advance-raid');
-  applyGlobalAction(state, 'end-battle-turn');
+  finishTrapOrBattleTurn(state);
   applyGlobalAction(state, 'advance-raid');
   while (state.activeRaid!.raid.battle !== null) {
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
   }
   applyGlobalAction(state, 'advance-raid');
 
   const damageResistance = state.activeRaid!.raid.raider.resistances.damage;
+  prepareHeroTrapTurn(state);
   const beforeSpell = state.activeRaid!.raid.raider.hp;
   applyGlobalAction(state, 'cast-spell', { spellId: 'ember-bolt' });
   expect(state.activeRaid!.raid.raider.hp).toBe(
@@ -1271,7 +1357,7 @@ function resolveEncounter(state: ReturnType<typeof createGameState>): void {
     if (active.pendingCapture !== null || active.raid.battle === null) {
       return;
     }
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
   }
   throw new Error('Battle did not resolve within the test turn bound.');
 }
@@ -1282,7 +1368,7 @@ describe('turn-based invasion battles', () => {
     startReadyGame(state);
     const { raidId } = resolveEndDay(state);
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    if (state.activeRaid?.raid.trapEncounter !== null || state.activeRaid?.raid.battle !== null) finishTrapOrBattleTurn(state);
     applyGlobalAction(state, 'advance-raid');
 
     const view = requireValue(dungeonDto(state).raid);
@@ -1317,7 +1403,7 @@ describe('turn-based invasion battles', () => {
     applyRoomAction(state, 'floor-3', 'place-monster', { occupantId: 'spider' });
     resolveEndDay(state);
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     applyGlobalAction(state, 'advance-raid');
     resolveEncounter(state);
     applyGlobalAction(state, 'advance-raid');
@@ -1343,7 +1429,7 @@ describe('turn-based invasion battles', () => {
     applyRoomAction(state, 'floor-3', 'place-monster', { occupantId: 'spider' });
     resolveEndDay(state);
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     applyGlobalAction(state, 'advance-raid');
 
     const monster = requireValue(
@@ -1403,7 +1489,7 @@ describe('turn-based invasion battles', () => {
     state.dungeon.reputation = 100;
     resolveEndDay(state);
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     applyGlobalAction(state, 'advance-raid');
 
     const firstBattle = requireValue(state.activeRaid?.raid.battle);
@@ -1416,7 +1502,7 @@ describe('turn-based invasion battles', () => {
     firstBattle.turnOrder = [firstBattle.lord.id, raiderActor.id, monsterActor.id];
     firstBattle.turnIndex = 0;
     firstBattle.activeActorId = firstBattle.lord.id;
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
 
     expect(state.activeRaid?.pendingCapture).not.toBeNull();
     const occupant = requireValue(
@@ -1432,7 +1518,7 @@ describe('turn-based invasion battles', () => {
     expect(state.activeRaid?.raiderIndex).toBe(1);
 
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     applyGlobalAction(state, 'advance-raid');
     const secondBattle = requireValue(state.activeRaid?.raid.battle);
     const secondMonster = requireValue(
@@ -1443,7 +1529,7 @@ describe('turn-based invasion battles', () => {
     expect(secondMonster.maxHp).toBe(45);
 
     secondMonster.hp = 0;
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     expect(state.activeRaid?.raid.battle).toBeNull();
     expect(state.activeRaid?.raid.inCorridor).toBe(true);
     const deadOccupant = requireValue(
@@ -1462,7 +1548,7 @@ describe('turn-based invasion battles', () => {
     expect(listSlaveDtos(state).find((slave) => slave.id === 'slave-1')?.raidEquipped).toBe(true);
     resolveEndDay(state);
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     applyGlobalAction(state, 'advance-raid');
 
     const firstBattle = requireValue(state.activeRaid?.raid.battle);
@@ -1474,13 +1560,13 @@ describe('turn-based invasion battles', () => {
     ally.hp = 5;
     const raiderActor = requireValue(firstBattle.actors.find((actor) => actor.kind === 'raider'));
     raiderActor.hp = 1;
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     expect(state.dungeon.slaves.get('slave-1')?.raidHp).toBe(5);
     expect(state.activeRaid?.pendingCapture).not.toBeNull();
 
     applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     applyGlobalAction(state, 'advance-raid');
 
     const secondBattle = requireValue(state.activeRaid?.raid.battle);
@@ -1495,7 +1581,7 @@ describe('turn-based invasion battles', () => {
     startReadyGame(state);
     resolveEndDay(state);
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     applyGlobalAction(state, 'advance-raid');
 
     const view = requireValue(dungeonDto(state).raid);
@@ -1544,14 +1630,14 @@ describe('turn-based invasion battles', () => {
     state.dungeon.reputation = 100;
     resolveEndDay(state);
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     applyGlobalAction(state, 'advance-raid');
 
     const downed = requireValue(
       state.activeRaid?.raid.battle?.actors.find((actor) => actor.kind === 'raider'),
     );
     downed.hp = 1;
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
 
     expect(state.activeRaid?.pendingCapture).not.toBeNull();
     expect(
@@ -1562,7 +1648,7 @@ describe('turn-based invasion battles', () => {
     expect(state.activeRaid?.allies).toHaveLength(1);
 
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    if (state.activeRaid?.raid.trapEncounter !== null) finishTrapEncounter(state);
     applyGlobalAction(state, 'advance-raid');
     const battle = state.activeRaid?.raid.battle;
     expect(battle?.actors.some((actor) => actor.kind === 'ally')).toBe(true);
@@ -1586,7 +1672,7 @@ describe('turn-based invasion battles', () => {
       applyRoomAction(state, 'floor-3', 'place-monster', { occupantId: 'spider' });
       resolveEndDay(state);
       applyGlobalAction(state, 'advance-raid');
-      applyGlobalAction(state, 'end-battle-turn');
+      finishTrapOrBattleTurn(state);
       applyGlobalAction(state, 'advance-raid');
       const seducer = requireValue(
         state.activeRaid?.raid.battle?.actors.find((actor) => actor.kind === 'monster'),
@@ -1613,13 +1699,13 @@ describe('turn-based invasion battles', () => {
     state.dungeon.reputation = 100;
     resolveEndDay(state);
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     applyGlobalAction(state, 'advance-raid');
     const downed = requireValue(
       state.activeRaid?.raid.battle?.actors.find((actor) => actor.kind === 'raider'),
     );
     downed.hp = 1;
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     const pending = requireValue(state.activeRaid?.pendingCapture);
     state.dungeon.characters.set(`raider-${pending.id}`, {
       id: `raider-${pending.id}`,
@@ -1657,13 +1743,13 @@ describe('turn-based invasion battles', () => {
     state.dungeon.reputation = 100;
     resolveEndDay(state);
     applyGlobalAction(state, 'advance-raid');
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     applyGlobalAction(state, 'advance-raid');
     const downed = requireValue(
       state.activeRaid?.raid.battle?.actors.find((actor) => actor.kind === 'raider'),
     );
     downed.hp = 1;
-    applyGlobalAction(state, 'end-battle-turn');
+    finishTrapOrBattleTurn(state);
     for (const slot of state.slaveRooms) {
       const room = state.dungeon.rooms.get(slot.roomId);
       if (room === undefined) continue;
@@ -2427,7 +2513,7 @@ describe('buildings, crafting and management loops', () => {
     resolveEndDay(state);
     finishActiveRaid(state);
     expect(gamePhaseOf(state)).toBe('raid-result');
-    expect(() => exportSave(state)).toThrow('only available between raids');
+    expect(gamePhaseOf(restoreSave(createGameState(), exportSave(state)))).toBe('raid-result');
 
     applyGlobalAction(state, 'return-to-dungeon');
     expect(gamePhaseOf(state)).toBe('management');
@@ -2490,11 +2576,11 @@ describe('full non-regression playthrough', () => {
         if ((state.raidEvents.get(active.id) ?? []).some((event) => event.type === 'MONSTER_COMMAND')) {
           monsterCommandEvents += 1;
         }
-        applyGlobalAction(state, 'end-battle-turn');
+        finishTrapOrBattleTurn(state);
         continue;
       }
       if (active?.raid.trapEncounter !== null && active?.raid.trapEncounter !== undefined) {
-        applyGlobalAction(state, 'end-battle-turn');
+        finishTrapOrBattleTurn(state);
         continue;
       }
       if (active?.pendingCapture !== null && active?.pendingCapture !== undefined) {

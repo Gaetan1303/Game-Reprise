@@ -2,7 +2,7 @@ import type { InventoryState, ItemStack } from './equipment.js';
 
 /** First-lot crafting is deterministic and uses the existing Workshop building. */
 export type CraftingStationId = 'workshop';
-export type CraftingItemKind = 'material' | 'component' | 'consumable';
+export type CraftingItemKind = 'material' | 'component' | 'consumable' | 'trap';
 export type CraftingUser = 'hero' | 'resident';
 
 export interface CraftingItemDefinition {

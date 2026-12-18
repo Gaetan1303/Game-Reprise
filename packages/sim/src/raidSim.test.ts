@@ -74,6 +74,17 @@ function makeSim(rooms: Room[], sceneRules: readonly SceneRule[] = scenes) {
   return { dungeon, world, sim };
 }
 
+function prepareTrapHeroTurn(sim: RaidSim, dungeon: ReturnType<typeof createDungeon>, raid: ReturnType<typeof createRaidState>, trapId = 'trap1') {
+  sim.triggerTrap(dungeon, raid, trapId);
+  if (raid.trapPhase === 'trap') sim.continueTrapTurn(raid);
+}
+
+function finishTrapTurn(sim: RaidSim, dungeon: ReturnType<typeof createDungeon>, raid: ReturnType<typeof createRaidState>, trapId = 'trap1') {
+  if (raid.trapPhase === 'selection') prepareTrapHeroTurn(sim, dungeon, raid, trapId);
+  if (raid.trapPhase === 'hero') sim.endTurn(dungeon, raid);
+  if (raid.trapPhase === 'result' && !raid.complete) sim.endTurn(dungeon, raid);
+}
+
 describe('RaidSim', () => {
   it('stops on the single-turn trap encounter and logs identical events for the same seed', () => {
     const run = () => {
@@ -159,12 +170,14 @@ describe('RaidSim', () => {
     expect(raid.raider.hp).toBe(100);
     expect(raid.playerActionUsed).toBe(false);
 
+    prepareTrapHeroTurn(sim, dungeon, raid);
+    expect(raid.raider.hp).toBe(70);
     sim.castSpell(dungeon, raid, 'ember-bolt');
-    expect(raid.raider.hp).toBe(86);
+    expect(raid.raider.hp).toBe(56);
     expect(raid.playerActionUsed).toBe(true);
     expect(() => sim.castSpell(dungeon, raid, 'ember-bolt')).toThrow('cooldown');
 
-    sim.endTurn(dungeon, raid);
+    finishTrapTurn(sim, dungeon, raid);
 
     expect(raid.trapEncounter).toBeNull();
     expect(raid.inCorridor).toBe(true);
@@ -189,6 +202,7 @@ describe('RaidSim', () => {
     raid.raider.resistances.lust = 50;
 
     sim.step(dungeon, raid);
+    prepareTrapHeroTurn(sim, dungeon, raid);
     sim.castSpell(dungeon, raid, 'spank', { manaStealLimit: 1 });
 
     expect(raid.raider.mana).toBe(2);
@@ -210,7 +224,7 @@ describe('RaidSim', () => {
     sim.step(dungeon, raid);
     expect(raid.trapEncounter).toBe('first');
 
-    sim.endTurn(dungeon, raid);
+    finishTrapTurn(sim, dungeon, raid);
     expect(raid.inCorridor).toBe(true);
 
     sim.step(dungeon, raid);
@@ -409,7 +423,7 @@ describe('RaidSim', () => {
     expect(raid.raider.hp).toBe(100);
     expect(world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(false);
 
-    sim.endTurn(dungeon, raid);
+    finishTrapTurn(sim, dungeon, raid);
 
     expect(raid.trapEncounter).toBeNull();
     expect(raid.battle).not.toBeNull();
@@ -428,7 +442,7 @@ describe('RaidSim', () => {
     entry.sim.step(entry.dungeon, entryRaid);
     expect(entryRaid.trapEncounter).toBe('guard');
     expect(entryRaid.raider.hp).toBe(100);
-    entry.sim.endTurn(entry.dungeon,entryRaid);
+    finishTrapTurn(entry.sim, entry.dungeon, entryRaid);
     expect(entryRaid.raider.hp).toBe(70);
     expect(entry.world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(true);
 
@@ -439,7 +453,7 @@ describe('RaidSim', () => {
     const enemyRaid = createRaidState(['guard'], 100);
     enemy.sim.step(enemy.dungeon, enemyRaid);
     expect(enemyRaid.trapEncounter).toBe('guard');
-    enemy.sim.endTurn(enemy.dungeon,enemyRaid);
+    finishTrapTurn(enemy.sim, enemy.dungeon, enemyRaid);
     enemy.sim.step(enemy.dungeon,enemyRaid);
     expect(enemyRaid.battle).toBeNull();
     expect(enemyRaid.raider.hp).toBe(70);
@@ -454,8 +468,7 @@ describe('RaidSim', () => {
     );
     const coolingRaid = createRaidState(['guard'], 100);
     cooling.sim.step(cooling.dungeon, coolingRaid);
-    expect(coolingRaid.trapEncounter).toBe('guard');
-    cooling.sim.endTurn(cooling.dungeon,coolingRaid);
+    expect(coolingRaid.trapEncounter).toBeNull();
     expect(coolingRaid.raider.hp).toBe(100);
     expect(cooling.world.events.some((event) => event.type === 'TRAP_TRIGGERED')).toBe(false);
 

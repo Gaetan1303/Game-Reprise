@@ -70,6 +70,8 @@ export interface RaidState {
   demonAlly: DemonAlly | null;
   battle: BattleState | null;
   trapEncounter: string | null;
+  trapPhase?: 'selection' | 'trap' | 'hero' | 'result';
+  selectedTrapId?: string | null;
   inCorridor: boolean;
   allies: RaidActor[];
   lordName: string;
@@ -122,6 +124,8 @@ export function createRaidState(
     demonAlly: null,
     battle: null,
     trapEncounter: null,
+    trapPhase: undefined,
+    selectedTrapId: null,
     inCorridor: false,
     allies: [],
     lordName,
@@ -245,7 +249,8 @@ export class RaidSim {
 
     const trap = occupants.find(
       (occupant): occupant is Extract<Occupant, { kind: 'trap' }> =>
-        occupant.kind === 'trap' && occupant.armed,
+        occupant.kind === 'trap' && occupant.armed && occupant.cooldownUntilTick <= this.world.tick &&
+        occupant.lastTriggeredRaiderId !== raid.raider.id,
     );
 
     this.checkCapture(room, raid);
@@ -253,7 +258,9 @@ export class RaidSim {
     if (trap !== undefined) {
       if (!raid.lordAway) raid.lordTurn++;
       this.encounter(raid).enterTrap(room.id);
-      if (raid.lordAway) this.endTurn(dungeon,raid);
+      raid.trapPhase = 'selection';
+      raid.selectedTrapId = null;
+      if (raid.lordAway) this.triggerTrap(dungeon, raid, trap.id);
       return;
     }
 
@@ -314,22 +321,25 @@ export class RaidSim {
   }
 
   endTurn(dungeon: Dungeon, raid: RaidState): void {
-    if (raid.complete) {
+    if (raid.complete && !(raid.trapEncounter !== null && raid.trapPhase === 'result')) {
       throw new Error('The invasion is already over.');
     }
     if (this.world.blocked !== null) {
       throw new Error('Continue the paused raid before ending the turn.');
     }
     if (raid.trapEncounter !== null) {
+      if (raid.trapPhase === 'selection' || raid.trapPhase === undefined) {
+        throw new Error('Choisissez et déclenchez un piège avant de terminer le tour.');
+      }
+      if (raid.trapPhase === 'hero') {
+        raid.trapPhase = 'result';
+        return;
+      }
       const roomId = raid.trapEncounter;
       raid.trapEncounter = null;
+      raid.trapPhase = undefined;
       raid.playerActionUsed = false;
       const room = dungeon.rooms.get(roomId);
-      const trap = room?.occupants.find(o=>o.kind==='trap' && o.armed);
-      if (room && trap?.kind==='trap' && this.fireTrap(room,raid,trap,trap.trigger)) {
-        tryTrigger(this.world,this.triggerContext(raid,room,'trap_trigger'),this.rng,this.sceneRules);
-        this.checkCapture(room,raid);
-      }
       this.emit('TRAP_ENCOUNTER_RESOLVED', { roomId }, raid.raider);
       if (raid.complete) return;
       const monsterOccupants = (room?.occupants ?? []).filter(
@@ -353,6 +363,30 @@ export class RaidSim {
     if (raid.battle.outcome !== null) {
       this.applyOutcome(dungeon, raid);
     }
+  }
+
+  triggerTrap(dungeon: Dungeon, raid: RaidState, trapInstanceId: string): void {
+    if (raid.trapEncounter === null || raid.trapPhase !== 'selection') {
+      throw new Error('La sélection des pièges est terminée.');
+    }
+    const room = dungeon.rooms.get(raid.trapEncounter);
+    const trap = room?.occupants.find(o => o.kind === 'trap' && o.id === trapInstanceId);
+    if (!room || trap?.kind !== 'trap' || !trap.armed) {
+      throw new Error('Ce piège n’est pas installé et prêt dans cette salle.');
+    }
+    if (trap.cooldownUntilTick > this.world.tick || trap.lastTriggeredRaiderId === raid.raider.id) {
+      throw new Error('Ce piège doit être réarmé avant utilisation.');
+    }
+    raid.selectedTrapId = trap.id;
+    this.fireTrap(room, { ...raid, roomEnteredAtTick: this.world.tick - trap.delayTicks }, trap, trap.trigger);
+    tryTrigger(this.world, this.triggerContext(raid, room, 'trap_trigger'), this.rng, this.sceneRules);
+    this.checkCapture(room, raid);
+    raid.trapPhase = raid.complete || raid.lordAway ? 'result' : 'trap';
+  }
+
+  continueTrapTurn(raid: RaidState): void {
+    if (raid.trapEncounter === null || raid.trapPhase !== 'trap') throw new Error('Le tour du piège est déjà terminé.');
+    raid.trapPhase = 'hero';
   }
 
   command(dungeon: Dungeon, raid: RaidState, actorId: string, targetId: string): void {
@@ -495,6 +529,7 @@ export class RaidSim {
     }
 
     if (raid.trapEncounter !== null) {
+      if (raid.trapPhase !== 'hero') throw new Error('You ne peut intervenir qu’après le piège.');
       if (raid.playerActionUsed) {
         throw new Error('You have already taken an action this turn.');
       }
@@ -542,6 +577,7 @@ export class RaidSim {
       return;
     }
     if (raid.trapEncounter !== null) {
+      if (raid.trapPhase !== 'hero') throw new Error('You ne peut intervenir qu’après le piège.');
       if (raid.playerActionUsed) {
         throw new Error('You have already taken an action this turn.');
       }

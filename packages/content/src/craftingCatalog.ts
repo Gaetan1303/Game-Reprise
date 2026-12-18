@@ -7,6 +7,7 @@ import {
 import { MATERIAL_DEFINITIONS } from './materials.js';
 import { COMPONENT_DEFINITIONS } from './components.js';
 import { CONSUMABLE_DEFINITIONS } from './consumables.js';
+import { traps } from './traps.js';
 
 /**
  * First-lot catalogues intentionally start empty: the game-design values in the
@@ -16,6 +17,9 @@ export const CRAFTING_ITEM_DEFINITIONS: readonly CraftingItemDefinition[] = [
   ...MATERIAL_DEFINITIONS,
   ...COMPONENT_DEFINITIONS,
   ...CONSUMABLE_DEFINITIONS,
+  ...traps.map(trap => ({ id: `trap:${trap.id}`, name: trap.title, kind: 'trap' as const,
+    description: `Piège de la famille ${trap.family}.`, stackable: true as const,
+    inventoryCategory: 'material' as const })),
 ];
 export const CRAFTING_RECIPE_DEFINITIONS: readonly CraftingRecipeDefinition[] = [];
 

@@ -6,6 +6,27 @@ import { spells } from '../../../../../packages/content/src/index.js';
 import { createCharacterForSlave, registerCharacter } from '../systems/characterRegistry.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { runInTransaction } from '../state/rollback.js';
+import { traps } from '../../../../../packages/content/src/traps.js';
+import { TRAP_COSTS } from '../state/definitions.js';
+
+export function purchaseTrapCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  return runInTransaction(state, () => {
+    if (state.surface.position !== 'city' || state.surface.service !== 'treasure-shop') {
+      throw new Error('Le marchand de trésors est fermé.');
+    }
+    const trap = traps.find(item => item.id === payload.trapId);
+    if (!trap) throw new Error('Piège inconnu.');
+    const cost = TRAP_COSTS[trap.id];
+    if (cost === undefined) throw new Error('Ce piège n’est pas à vendre.');
+    state.services.ledger.apply(state.dungeon, -cost, `purchase-trap:${trap.id}`);
+    const key = `trap:${trap.id}`;
+    const stack = state.domainInventory.stacks.find(item => item.definitionId === key);
+    if (stack) stack.quantity += 1;
+    else state.domainInventory.stacks.push({ definitionId: key, quantity: 1 });
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state) };
+  });
+}
 
 /** Valeur de reprise volontairement inférieure au prix d'achat du marché. */
 export function slaveSalePrice(slave: Pick<Slave, 'charm' | 'obedience' | 'corruption'>): bigint {

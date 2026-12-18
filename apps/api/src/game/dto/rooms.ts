@@ -261,19 +261,21 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
   const hasMonster = room.occupants.some((occupant) => occupant.kind === 'monster');
   const availableTraps = starter
     ? (!hasTrap && !selected.trap ? traps : [])
-    : (!hasTrap ? traps : []);
+    : (room.occupants.filter(occupant => occupant.kind === 'trap').length < room.tier ? traps : []);
   const availableMonsters = starter
     ? (!hasMonster && !selected.monster ? monsters : [])
     : (!hasMonster ? monsters : []);
   const placementActions: RoomAction[] = availableTraps.map((trap) => {
     const cost = TRAP_COSTS[trap.id]!;
+    const stock = state.domainInventory.stacks.find(item => item.definitionId === `trap:${trap.id}`)?.quantity ?? 0;
     return makeAction(
       'place-trap',
-      starter ? `Free · ${trap.title}` : `${trap.title} · ${cost} Gold`,
-      starter || state.dungeon.gold >= cost,
-      starter ? '' : 'Not enough Gold.',
+      starter ? `Libre · ${trap.title}` : stock > 0 ? `Installer · ${trap.title} (${stock} en réserve)` : `${trap.title} · ${cost} or`,
+      starter || stock > 0 || state.dungeon.gold >= cost,
+      starter || stock > 0 ? '' : 'Or insuffisant.',
       {
         occupantId: trap.id,
+        version: state.dungeon.version,
         image: trap.image,
         description: trapSummary(trap),
       },
@@ -319,14 +321,31 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
       room.tier >= 3 ? 'Maximum tier reached.' : 'Not enough Gold.',
     ),
   ];
-  const trap = room.occupants.find((occupant) => occupant.kind === 'trap');
-  if (trap?.kind === 'trap') {
+  for (const definition of traps) {
+    const cost = TRAP_COSTS[definition.id]!;
+    actions.push(makeAction('buy-trap', `Acheter ${definition.title} · ${cost} or`, state.dungeon.gold >= cost,
+      'Or insuffisant.', { occupantId: definition.id, version: state.dungeon.version, image: definition.image, description: trapSummary(definition) }));
+  }
+  for (const installed of room.occupants.filter(occupant => occupant.kind === 'trap')) {
+    actions.push(makeAction('remove-trap', `Retirer ${traps.find(item => item.id === installed.trapId)?.title ?? installed.trapId}`,
+      true, '', { occupantId: installed.id, version: state.dungeon.version }));
+    for (const definition of traps.filter(item => item.id !== installed.trapId)) {
+      const stock = state.domainInventory.stacks.find(item => item.definitionId === `trap:${definition.id}`)?.quantity ?? 0;
+      const cost = TRAP_COSTS[definition.id]!;
+      actions.push(makeAction('replace-trap', `Remplacer par ${definition.title}${stock > 0 ? ' · Réserve' : ` · ${cost} or`}`,
+        stock > 0 || state.dungeon.gold >= cost, 'Or insuffisant.',
+        { occupantId: definition.id, replaceId: installed.id, version: state.dungeon.version, image: definition.image,
+          description: trapSummary(definition) }));
+    }
+  }
+  for (const trap of room.occupants.filter((occupant) => occupant.kind === 'trap')) {
     actions.push(
       makeAction(
         trap.armed ? 'disarm-trap' : 'arm-trap',
-        trap.armed ? 'Disarm Trap' : 'Arm Trap',
+        `${trap.armed ? 'Désarmer' : 'Armer'} ${traps.find(item => item.id === trap.trapId)?.title ?? trap.trapId}`,
         true,
         '',
+        { occupantId: trap.id },
       ),
     );
   }

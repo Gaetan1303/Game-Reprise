@@ -16,16 +16,17 @@ for (const folder of readdirSync(root, { withFileTypes: true })) {
   const files = readdirSync(join(root, folder.name), { recursive: true, encoding: 'utf8' }).sort();
   for (const file of files) {
     const relative = file.replaceAll('\\', '/');
-    const match = /^(?:([^/]+)\/)?(?:(calm|horny|edging|broken)\/0(?:_[\d_]+)?|acts\/([\w-]+)\/scene(?:_[\d_]*)?)\.(?:png|webp)$/i.exec(relative);
-    if (!match) continue;
-    const variant = match[1] ?? '0';
+    const status = /^(?:([^/]+)\/)?(calm|horny|edging|broken)\/0(?:_[\d_]+)?\.(?:png|webp)$/i.exec(relative);
+    const act = /^(?:([^/]+)\/)?acts\/([\w-]+)\/([^/]+)\.webp$/i.exec(relative);
+    if (!status && (!act || /^(?:thumb|profile)/i.test(act[3] ?? ''))) continue;
+    const variant = (status?.[1] ?? act?.[1]) ?? '0';
     const profileVariants = variants.get(folder.name) ?? [];
     if (!profileVariants.includes(variant)) {
       profileVariants.push(variant);
       profileVariants.sort((left, right) => left.localeCompare(right, undefined, { numeric: true }));
       variants.set(folder.name, profileVariants);
     }
-    const key = folder.name + '/' + variant + '/' + (match[2] ?? 'acts/' + match[3]);
+    const key = folder.name + '/' + variant + '/' + (status?.[2] ?? 'acts/' + act?.[2]);
     const pool = scenes.get(key) ?? [];
     pool.push('/images/classes/' + folder.name + '/' + relative);
     scenes.set(key, pool);
@@ -71,6 +72,19 @@ export function actImages(classId: string, act: string, variantId?: string) {
 export function raiderActImage(active: ActiveRaid, act: string) {
   return actImages(active.raiderProfileId, act, classVariantFromPortrait(active.raid.raider.image))[0] ??
     raiderStatusImage(active, active.raid.raider.lust, active.raid.raider.maxLust);
+}
+
+/** Stable visual lookup; missing art never changes the encounter outcome. */
+export function trapResultImage(active: ActiveRaid, tags: readonly string[]): string {
+  const classId = classProfileFolder(active.raiderProfileId);
+  const variant = classVariantFromPortrait(active.raid.raider.image) ?? preferredVariant(classId);
+  for (const tag of tags) {
+    if (!/^[\w-]+$/.test(tag)) continue;
+    const image = scenes.get(`${classId}/${variant}/acts/${tag}`)?.[0];
+    if (image) return image;
+  }
+  const stage = Lust.of(active.raid.raider.lust, active.raid.raider.maxLust).stage;
+  return scenes.get(`${classId}/${variant}/${stage}`)?.[0] ?? active.raid.raider.image ?? RAIDER_IMAGE;
 }
 
 export function raiderStatusImage(active: ActiveRaid, lust: number, maxLust: number) {

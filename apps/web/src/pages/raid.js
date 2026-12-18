@@ -4,7 +4,135 @@ import { renderStatGrid } from '../ui/stat-grid.js';
 import { createElement, createArtwork, createHeading, createOccupantIcon, renderChips } from '../ui/dom.js';
 import { renderRaidMeter, renderRaidStatuses } from '../ui/meters.js';
 
-export function createRaidView({ renderBattle }) {
+export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) {
+  function renderTrapEncounter(dungeon) {
+    const raid = dungeon.raid;
+    const arsenal = raid.trapArsenal ?? [];
+    const phase = raid.trapPhase ?? 'selection';
+    const heroName = dungeon.hero?.name || 'Héros';
+    const names = { selection: 'Choix du piège', trap: 'Tour du piège', hero: `Intervention de ${heroName}`, result: 'Résultat' };
+    const families = { mechanical: 'Mécanique', alchemy: 'Alchimie', monster: 'Monstres', physical: 'Physique', magic: 'Magie', lust: 'LUST' };
+    let selected = arsenal.find(item => item.id === raid.selectedTrapId) ?? arsenal.find(item => item.enabled) ?? arsenal[0];
+    const section = createElement('section', 'trap-tactical-screen');
+    const heading = createElement('header', 'trap-tactical-heading');
+    const saveButton = createElement('button', 'trap-filter', 'Sauvegarder');
+    saveButton.type = 'button';
+    saveButton.addEventListener('click', async () => {
+      saveButton.disabled = true;
+      try { await saveRaid(); } catch (error) { saveButton.title = error instanceof Error ? error.message : 'Sauvegarde impossible.'; }
+      finally { saveButton.disabled = false; }
+    });
+    heading.append(createElement('span', 'trap-kicker', `${raid.currentRoom?.title ?? 'Salle de pièges'} · Raider ${raid.raiderNumber}/${raid.raiderCount}`),
+      createElement('h2', undefined, names[phase]), createElement('span', 'trap-kicker', `Jour ${raid.day}`), saveButton);
+    section.append(heading);
+    const route = createElement('div', 'trap-route');
+    route.append(createElement('span', undefined, 'Entrée ✓'),
+      createElement('span', 'is-active', `Salle ${raid.roomNumber ?? 1}/${raid.roomCount ?? 1}`),
+      createElement('span', undefined, 'Couloir'), createElement('span', undefined, 'Cœur'));
+    const steps = createElement('div', 'trap-steps');
+    const currentStep = ['selection', 'trap', 'hero', 'result'].indexOf(phase);
+    for (const [index, label] of ['Sélection', 'Tour du piège', 'Tour du héros', 'Résultat', 'Fin'].entries()) {
+      steps.append(createElement('span', index === currentStep ? 'is-active' : '', `${index + 1}. ${label}`));
+    }
+    section.append(route, steps);
+    const arena = createElement('div', 'trap-tactical-arena');
+    const left = createElement('article', 'trap-tactical-panel');
+    const art = createArtwork(selected?.image ?? '/images/icons/trap_icon.webp', selected?.title ?? 'Piège', 'trap-main-art', '/images/icons/trap_icon.webp');
+    const trapName = createElement('h3', undefined, selected?.title ?? 'Aucun piège prêt');
+    const trapInfo = createElement('p', 'trap-kicker');
+    const updatePreview = () => {
+      art.src = selected?.image ?? '/images/icons/trap_icon.webp';
+      art.alt = selected?.title ?? 'Piège';
+      trapName.textContent = selected?.title ?? 'Aucun piège prêt';
+      trapInfo.textContent = selected ? `${families[selected.family] ?? selected.family} · ${selected.effect} ${selected.magnitude} · ${selected.armed ? 'Armé' : selected.disabledReason}` : '';
+      primary.replaceChildren();
+      const action = phase === 'selection' ? dungeon.actions.find(item => item.id === 'trigger-trap' && item.payload?.trapId === selected?.id)
+        : phase === 'trap' ? dungeon.actions.find(item => item.id === 'continue-trap')
+        : dungeon.actions.find(item => item.id === 'end-battle-turn');
+      if (action) primary.append(createDungeonAction(action));
+    };
+    left.append(art, trapName, trapInfo);
+    const hero = createElement('div', 'trap-hero');
+    hero.append(createArtwork(dungeon.hero?.portrait?.url ?? '/images/icons/hero_icon.webp', heroName, 'trap-hero-portrait', '/images/icons/hero_icon.webp'),
+      createElement('div', undefined, `${heroName} · ${dungeon.mana} Mana · ${dungeon.energy} Énergie`));
+    left.append(hero);
+    const center = createElement('article', 'trap-tactical-panel trap-tactical-center');
+    center.append(createElement('h3', undefined, names[phase]));
+    const explain = phase === 'selection' ? 'Choisissez un piège installé. Le choix ne consomme aucune ressource.'
+      : phase === 'trap' ? 'Le piège se déclenche. Ses effets sont appliqués au Raider.'
+      : phase === 'hero' ? `Le piège a agi. ${heroName} peut intervenir une fois ou passer.`
+      : 'Le tour est terminé. Consultez les effets avant de poursuivre.';
+    center.append(createElement('p', undefined, explain));
+    if (phase === 'selection') {
+      const filters = createElement('div', 'trap-filters');
+      const cards = createElement('div', 'trap-arsenal');
+      const show = family => {
+        cards.replaceChildren();
+        for (const trap of arsenal.filter(item => family === 'all' || item.family === family)) {
+          const button = createElement('button', `trap-card${selected?.id === trap.id ? ' is-selected' : ''}`);
+          button.type = 'button';
+          button.append(createArtwork(trap.image, trap.title, 'trap-card-art', '/images/icons/trap_icon.webp'),
+            createElement('span', undefined, trap.title), createElement('small', undefined, `${families[trap.family] ?? trap.family} · ${trap.effect} ${trap.magnitude}`));
+          if (!trap.enabled) button.append(createElement('small', 'disabled-reason', trap.disabledReason));
+          button.addEventListener('click', () => { selected = trap; for (const card of cards.children) card.classList.remove('is-selected'); button.classList.add('is-selected'); updatePreview(); });
+          cards.append(button);
+        }
+      };
+      for (const [family, label] of [['all', 'Tous'], ...Object.entries(families)]) {
+        const filter = createElement('button', 'trap-filter', label);
+        filter.type = 'button';
+        filter.addEventListener('click', () => show(family));
+        filters.append(filter);
+      }
+      show('all');
+      center.append(filters, cards);
+    } else if (phase === 'hero') {
+      center.append(createArtwork(selected?.image ?? '/images/icons/trap_icon.webp', 'Piège déclenché', 'trap-context-art', '/images/icons/trap_icon.webp'));
+      const categories = [['Attaques', action => action.id === 'shadow-strike'],
+        ['Magie', action => action.payload?.category === 'magic'],
+        ['Héritages', action => action.payload?.category === 'heritage'],
+        ['LUST', action => action.payload?.category === 'lust']];
+      for (const [label, matches] of categories) {
+        const available = dungeon.actions.filter(matches);
+        if (available.length === 0) continue;
+        const group = createElement('details', 'trap-action-category');
+        group.open = label === 'Attaques' || label === 'Magie';
+        group.append(createElement('summary', undefined, label));
+        const actions = createElement('div', 'trap-hero-actions');
+        actions.append(...available.map(createDungeonAction));
+        group.append(actions);
+        center.append(group);
+      }
+    } else if (phase === 'trap') {
+      center.append(createArtwork(selected?.image ?? '/images/icons/trap_icon.webp', 'Piège déclenché', 'trap-context-art', '/images/icons/trap_icon.webp'));
+    } else {
+      center.append(createArtwork(raid.currentRaider.image, raid.currentRaider.name, 'trap-result-art', '/images/descendant/mission/raider.webp'));
+      const recent = raid.events.filter(item => ['TRAP_TRIGGERED', 'SPELL_CAST', 'SHADOW_STRIKE'].includes(item.type)).slice(-4);
+      for (const item of recent) {
+        const payload = item.payload ?? {};
+        const text = item.type === 'TRAP_TRIGGERED' ? `Piège : ${payload.effect ?? 'effet'} ${payload.magnitude ?? 0} (résistance ${payload.resistance ?? 0} %)`
+          : item.type === 'SHADOW_STRIKE' ? `Frappe d’ombre : ${payload.damage ?? 0} dégâts`
+          : `Sort : ${payload.effect ?? 'effet'} ${payload.damage ?? payload.lust ?? ''}`;
+        center.append(createElement('p', 'trap-result-line', text));
+      }
+    }
+    const primary = createElement('div', 'trap-primary');
+    center.append(primary);
+    const right = createElement('article', 'trap-tactical-panel trap-raider');
+    right.append(createArtwork(raid.currentRaider.image, raid.currentRaider.name, 'trap-raider-portrait', '/images/descendant/mission/raider.webp'),
+      createElement('h3', undefined, `${raid.currentRaider.name} · Niv. ${raid.currentRaider.level}`));
+    for (const [label, value, max, kind] of [['Vitalité', raid.raiderHp, raid.maxRaiderHp, 'health'], ['Luxure', raid.raiderLust, raid.maxRaiderLust, 'lust'], ['Mana', raid.raiderMana, raid.maxRaiderMana, 'mana']]) {
+      right.append(renderRaidMeter({ label, value, max, kind }));
+    }
+    right.append(renderRaidStatuses(raid.raiderStatuses), renderRaiderSheet(raid.currentRaider));
+    arena.append(left, center, right);
+    section.append(arena);
+    const journal = createElement('details', 'trap-journal');
+    journal.append(createElement('summary', undefined, 'Journal de rencontre'), renderRaidJournal(raid.events, false));
+    section.append(journal);
+    updatePreview();
+    return section;
+  }
   function currentRaidScene(raid) {
     for (let index = raid.events.length - 1; index >= 0; index -= 1) {
       const event = raid.events[index];
@@ -81,6 +209,7 @@ export function createRaidView({ renderBattle }) {
 
   function renderRaid(dungeon, slaves) {
     const { raid, event } = dungeon;
+    if (raid.trapEncounter !== null && raid.blockedReason === null) return renderTrapEncounter(dungeon);
     const section = createElement('section', 'game-section raid-screen');
     const atEntrance = raid.currentRoom === null && raid.steps === 0;
     const scene = currentRaidScene(raid);

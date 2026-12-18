@@ -173,6 +173,12 @@ describe('Soul architecture',()=>{
     for(let i=0;i<512 && !raid.complete;i++){
       if (raid.pendingCapture) applyGlobalAction(s,'resolve-capture',{choice:'enslave'});
       else if (raid.world.blocked) applyGlobalAction(s,'continue-raid');
+      else if (raid.raid.trapPhase === 'selection') {
+        const trap = s.dungeon.rooms.get(raid.raid.trapEncounter!)?.occupants.find(item => item.kind === 'trap' && item.armed);
+        if (!trap) throw new Error('Missing prepared trap.');
+        applyGlobalAction(s,'trigger-trap',{trapId:trap.id});
+      }
+      else if (raid.raid.trapPhase === 'trap') applyGlobalAction(s,'continue-trap');
       else if (raid.raid.battle || raid.raid.trapEncounter) applyGlobalAction(s,'end-battle-turn');
       else applyGlobalAction(s,'advance-raid');
     }

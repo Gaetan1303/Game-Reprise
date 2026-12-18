@@ -70,6 +70,9 @@ export function actionIdFrom(value: string): RoomActionId {
     case 'move-room-up':
     case 'move-room-down':
     case 'place-trap':
+    case 'buy-trap':
+    case 'remove-trap':
+    case 'replace-trap':
     case 'place-monster':
     case 'train-slave':
     case 'train-slave-lust':

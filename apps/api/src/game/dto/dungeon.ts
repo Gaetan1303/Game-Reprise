@@ -126,7 +126,7 @@ export function dungeonDto(state: GameState) {
           'Choose one trap and one monster in two different rooms first.',
         )] : []),
       ]
-    : state.activeRaid !== null && (!state.activeRaid.complete || state.activeView === 'raid-result')
+    : state.activeRaid !== null && (!state.activeRaid.complete || state.activeView === 'raid-result' || state.activeView === 'raid')
       ? raidActions(state)
       : state.activeView === 'main-menu'
         ? state.onboardingStage === 'destiny'

@@ -11,7 +11,8 @@ import { makeDungeonAction } from './actions.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
 import { BLACK_MARKET_SPELL_IDS, MANA_PHIAL_COST, MANA_PHIAL_ID, MANA_PHIAL_RECOVERY, PLAYER_MANA_CAP, SPELL_COSTS, spellDescription } from '../state/definitions.js';
 import { slaveSalePrice } from '../commands/market.js';
-import { spells } from '../../../../../packages/content/src/index.js';
+import { spells, traps } from '../../../../../packages/content/src/index.js';
+import { TRAP_COSTS } from '../state/definitions.js';
 
 const TOWN_LOCATIONS = [
   { id: 'church', title: 'Église de l’Aube Blanche', description: 'Prière et purification auprès de la Prêtresse.', image: '/images/town/town.webp', enabled: true },
@@ -160,6 +161,14 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
       cost: MANA_PHIAL_COST.toString(),
       action: makeDungeonAction('purchase-treasure', 'Acheter et ranger', affordable, 'Or insuffisant.', { itemId: MANA_PHIAL_ID, store: true }),
     }];
+    offers.push(...traps.filter(trap => TRAP_COSTS[trap.id] !== undefined).map(trap => {
+      const cost = TRAP_COSTS[trap.id]!;
+      return { id: `trap:${trap.id}`, title: trap.title, image: trap.image,
+        description: `Piège ${trap.family} · ${trap.effect} ${trap.magnitude}. Rangement dans la réserve de Helliyard.`,
+        cost: cost.toString(),
+        action: makeDungeonAction('purchase-trap', `Acheter · ${cost} or`, state.dungeon.gold >= cost,
+          'Or insuffisant.', { trapId: trap.id, version: state.dungeon.version }) };
+    }));
   } else if (location.id === 'arcane-emporium') {
     const blackMarketOpen = state.storyFlags.NPC_SERVICE_OLGA_BLACK_MARKET_SPELLS === true;
     offers = spells

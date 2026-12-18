@@ -30,6 +30,18 @@ function request(overrides: Record<string, unknown> = {}): Record<string, unknow
   return { requestId: overrides.requestId ?? 'req-1', ...overrides };
 }
 
+function resolveEncounterTurn(state: GameState): void {
+  const active = state.activeRaid!;
+  if (active.raid.trapEncounter !== null) {
+    if (active.raid.trapPhase === 'selection') {
+      const trap = state.dungeon.rooms.get(active.raid.trapEncounter)?.occupants.find(item => item.kind === 'trap' && item.armed);
+      if (!trap) throw new Error('Missing prepared trap.');
+      applyGlobalAction(state, 'trigger-trap', { trapId: trap.id });
+    } else if (active.raid.trapPhase === 'trap') applyGlobalAction(state, 'continue-trap');
+    else applyGlobalAction(state, 'end-battle-turn');
+  } else applyGlobalAction(state, 'end-battle-turn');
+}
+
 function finishActiveRaid(state: GameState): void {
   for (let command = 0; command < 1_024; command += 1) {
     const active = state.activeRaid;
@@ -39,7 +51,7 @@ function finishActiveRaid(state: GameState): void {
     if (active?.pendingCapture !== null && active?.pendingCapture !== undefined) {
       applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
     } else if (active?.raid.battle !== null || active?.raid.trapEncounter !== null) {
-      applyGlobalAction(state, 'end-battle-turn');
+      resolveEncounterTurn(state);
     } else {
       applyGlobalAction(state, active?.world.blocked === null ? 'advance-raid' : 'continue-raid');
     }
@@ -465,7 +477,7 @@ describe('raid interplay', () => {
       if (raid.pendingCapture !== null) {
         applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
       } else if (raid.raid.battle !== null || raid.raid.trapEncounter !== null) {
-        applyGlobalAction(state, 'end-battle-turn');
+        resolveEncounterTurn(state);
       } else {
         applyGlobalAction(state, raid.world.blocked === null ? 'advance-raid' : 'continue-raid');
       }

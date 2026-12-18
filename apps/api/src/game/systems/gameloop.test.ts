@@ -24,7 +24,12 @@ function finishActiveRaid(state: GameState): void {
     if (active?.pendingCapture !== null && active?.pendingCapture !== undefined) {
       applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
     } else if (active?.raid.battle !== null || active?.raid.trapEncounter !== null) {
-      applyGlobalAction(state, 'end-battle-turn');
+      if (active?.raid.trapPhase === 'selection') {
+        const trap = state.dungeon.rooms.get(active.raid.trapEncounter!)?.occupants.find(item => item.kind === 'trap' && item.armed);
+        if (!trap) throw new Error('Missing prepared trap.');
+        applyGlobalAction(state, 'trigger-trap', { trapId: trap.id });
+      } else if (active?.raid.trapPhase === 'trap') applyGlobalAction(state, 'continue-trap');
+      else applyGlobalAction(state, 'end-battle-turn');
     } else {
       applyGlobalAction(state, active?.world.blocked === null ? 'advance-raid' : 'continue-raid');
     }

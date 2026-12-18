@@ -117,7 +117,11 @@ const { renderStarterSetup, disposeStarterView } = createStarterView({
   },
 });
 const { renderDungeonManager } = createDungeonManagerView({ createActionButton, createRoomAction, roomSelection, screen, refresh, ROOM_ACTION_HANDLERS, createRoomCard });
-const { renderRaid } = createRaidView({ renderBattle });
+const { renderRaid } = createRaidView({ renderBattle, createDungeonAction, saveRaid: async () => {
+  const result = await request(`/dungeons/${DUNGEON_ID}/save`);
+  globalThis.localStorage.setItem('game-reprise-save-v1', result.save);
+  showToast('Rencontre sauvegardée.');
+} });
 const { renderCityPanel, renderCityEventOverlay } = createCityView({
   createElement,
   createActionButton,
@@ -316,8 +320,8 @@ async function refresh() {
   const dungeon = await request(`/dungeons/${DUNGEON_ID}`);
   const tacticalEncounter =
     dungeon.view === 'raid' && dungeon.raid?.blockedReason === null &&
-    dungeon.raid?.battle !== null &&
-    dungeon.raid?.battle !== undefined;
+    (dungeon.raid?.trapEncounter != null || (dungeon.raid?.battle !== null &&
+    dungeon.raid?.battle !== undefined));
   globalThis.document.body.classList.toggle('tactical-encounter-active', tacticalEncounter);
   const [rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopediaData] = await Promise.all([
     request(`/dungeons/${DUNGEON_ID}/rooms`),

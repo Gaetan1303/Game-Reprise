@@ -1,11 +1,11 @@
 import {
-  resistanceAdjusted,
   type Dungeon,
   type Occupant,
   type OccupantKind,
   type RaidTickContext,
   type Room,
 } from './models.js';
+import { trapOf } from './traps.js';
 
 export interface OccupantPolicy {
   readonly kind: OccupantKind;
@@ -54,7 +54,7 @@ export function createOccupantPolicies(
     canPlace: (room, dungeon) =>
       room.dungeonId === dungeon.id &&
       room.kind !== 'slave_room' &&
-      !room.occupants.some((occupant) => occupant.kind === 'trap'),
+      room.occupants.filter((occupant) => occupant.kind === 'trap').length < room.tier,
     onRaidTick: (occupant, context) => {
       if (
         occupant.kind !== 'trap' ||
@@ -67,24 +67,9 @@ export function createOccupantPolicies(
         return;
       }
 
-      const resistance =
-        occupant.effect === 'damage'
-          ? context.raider.resistances.damage
-          : occupant.effect === 'lust'
-            ? context.raider.resistances.lust
-            : context.raider.resistances.control;
-      const magnitude = resistanceAdjusted(occupant.magnitude * (context.trapMultiplier ?? 1), resistance);
-      if (occupant.effect === 'damage') {
-        context.raider.hp = Math.max(0, context.raider.hp - magnitude);
-      } else if (occupant.effect === 'lust') {
-        context.raider.lust = Math.min(context.raider.maxLust, context.raider.lust + magnitude);
-      } else if (magnitude > 0) {
-        context.raider.statuses.push({
-          id: occupant.effect,
-          magnitude,
-          endsAt: context.tick + occupant.durationTicks,
-        });
-      }
+      const { magnitude, resistance } = trapOf({ id: occupant.trapId, family: occupant.family ?? 'physical',
+        tags: [], visualTags: [], effect: occupant.effect, magnitude: occupant.magnitude,
+        durationTicks: occupant.durationTicks }).resolve(context.raider, context.tick, context.trapMultiplier ?? 1);
 
       const index = context.room.occupants.findIndex((item) => item.id === occupant.id);
       if (index >= 0) {
@@ -99,6 +84,7 @@ export function createOccupantPolicies(
         trapId: occupant.trapId,
         effect: occupant.effect,
         magnitude,
+        resistance,
       });
     },
     describe: (occupant) =>

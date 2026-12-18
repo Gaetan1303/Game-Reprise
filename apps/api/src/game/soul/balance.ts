@@ -36,6 +36,16 @@ function runCampaign(state: GameState, signatureId: string, seed: number, days: 
       else if (raid.world.blocked) applyGlobalAction(state,'continue-raid');
       else if (raid.raid.battle || raid.raid.trapEncounter) {
         const actions = raidActions(state);
+        if (raid.raid.trapPhase === 'selection') {
+          const trigger = actions.find(a => a.id === 'trigger-trap' && a.enabled);
+          if (!trigger) throw new Error('No prepared trap available.');
+          applyGlobalAction(state, trigger.id, trigger.payload);
+          continue;
+        }
+        if (raid.raid.trapPhase === 'trap') {
+          applyGlobalAction(state, 'continue-trap');
+          continue;
+        }
         const hybridAction = strategy==='hybrid' ? actions.find(a=>a.enabled && a.id==='cast-spell' && String(a.payload?.spellId).startsWith('hybrid.')) : undefined;
         const action = hybridAction ?? actions.find(a=>a.enabled && a.id==='cast-spell' &&
           state.player.soul.prepared.includes(String(a.payload?.spellId))) ?? (strategy !== 'origin' ? actions.find(a=>a.enabled && (a.id==='cast-spell' || a.id==='shadow-strike')) : undefined);

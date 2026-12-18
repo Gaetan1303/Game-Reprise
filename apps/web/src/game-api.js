@@ -5,6 +5,7 @@ const RECEIPTED_ACTION_IDS = new Set([
   'unlock-skill',
   'upgrade-skill',
   'purchase-spell',
+  'purchase-trap',
   'upgrade-spell',
   'sin-learn',
   'allocate-stat',
@@ -62,8 +63,8 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
   }
 
   const roomActionHandlers = Object.freeze({
-    'arm-trap': (roomId) => post(`/rooms/${roomId}/actions/arm-trap`),
-    'disarm-trap': (roomId) => post(`/rooms/${roomId}/actions/disarm-trap`),
+    'arm-trap': (roomId, action) => post(`/rooms/${roomId}/actions/arm-trap`, action.payload),
+    'disarm-trap': (roomId, action) => post(`/rooms/${roomId}/actions/disarm-trap`, action.payload),
     'remove-occupant': (roomId) => post(`/rooms/${roomId}/actions/remove-occupant`),
     'upgrade-room': (roomId) => post(`/rooms/${roomId}/actions/upgrade-room`),
     'assign-slave': (roomId, action) =>
@@ -86,6 +87,9 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'move-room-down': (roomId) => post(`/rooms/${roomId}/actions/move-room-down`),
     'place-trap': (roomId, action) =>
       post(`/rooms/${roomId}/actions/place-trap`, action.payload),
+    'buy-trap': (roomId, action) => post(`/rooms/${roomId}/actions/buy-trap`, action.payload),
+    'remove-trap': (roomId, action) => post(`/rooms/${roomId}/actions/remove-trap`, action.payload),
+    'replace-trap': (roomId, action) => post(`/rooms/${roomId}/actions/replace-trap`, action.payload),
     'place-monster': (roomId, action) =>
       post(`/rooms/${roomId}/actions/place-monster`, action.payload),
     'train-slave': (roomId, action) =>
@@ -128,6 +132,9 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'cast-spell': (action) => postDungeonAction(action),
     'shadow-strike': (action) => postDungeonAction(action),
     'end-battle-turn': (action) => postDungeonAction(action),
+    'trigger-trap': (action) => postDungeonAction(action),
+    'continue-trap': (action) => postDungeonAction(action),
+    'purchase-trap': (action) => postDungeonAction(action),
     'battle-command': (action) => postDungeonAction(action),
     'continue-raid': (action) => postDungeonAction(action),
     'return-to-dungeon': (action) => postDungeonAction(action),

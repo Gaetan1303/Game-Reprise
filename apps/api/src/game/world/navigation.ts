@@ -24,6 +24,7 @@ const MARKET_SERVICES: Readonly<Record<string, string>> = {
   'sell-slave': 'slave-market',
   'purchase-spell': 'arcane-emporium',
   'purchase-treasure': 'treasure-shop',
+  'purchase-trap': 'treasure-shop',
 };
 
 export function npcAccessReason(state: GameState, id: unknown, minutes = 0): string | undefined {

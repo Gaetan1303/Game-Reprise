@@ -3,14 +3,14 @@ import { Lust } from '../../../../../packages/lust/src/stages.js';
 import { SHADOW_STRIKE_ENERGY_COST } from '../state/definitions.js';
 import type { GameState } from '../state/types.js';
 import type { RaidViewDto, DungeonAction } from '../../../../../packages/contracts/src/rooms.js';
-import { raiderStatusImage } from '../raid/images.js';
+import { raiderStatusImage, trapResultImage } from '../raid/images.js';
 import { raiderCharacterSheetDto } from './characters.js';
 import { battleDto } from './battle.js';
 import { roomOccupantDto } from './rooms.js';
 import { MASTER_DOMINATION_ACTS } from '../raid/dominationActs.js';
 import { makeDungeonAction } from './actions.js';
 import { ACT_LABELS } from '../../../../../packages/lust/src/domination.js';
-import { monsters } from '../../../../../packages/content/src/index.js';
+import { monsters, traps } from '../../../../../packages/content/src/index.js';
 
 export function raidView(state: GameState): RaidViewDto {
   const active = state.activeRaid;
@@ -24,10 +24,14 @@ export function raidView(state: GameState): RaidViewDto {
     day: active.day,
     raiderNumber: Math.min(active.raiderIndex + 1, active.raiderCount),
     raiderCount: active.raiderCount,
+    roomNumber: active.raid.roomIndex + 1,
+    roomCount: active.raid.roomIds.length,
     currentRaider: {
       id: active.raid.raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
       name: active.raid.raider.name ?? `Raider ${active.raiderIndex + 1}`,
-      image: raiderStatusImage(active, active.raid.raider.lust, active.raid.raider.maxLust),
+      image: active.raid.trapPhase === 'result'
+        ? trapResultImage(active, traps.find(item => item.id === (room?.occupants.find(occupant => occupant.id === active.raid.selectedTrapId && occupant.kind === 'trap') as Extract<NonNullable<typeof room>['occupants'][number], { kind: 'trap' }> | undefined)?.trapId)?.visualTags ?? [])
+        : raiderStatusImage(active, active.raid.raider.lust, active.raid.raider.maxLust),
       lustStage: Lust.of(active.raid.raider.lust, active.raid.raider.maxLust).stage,
       level: active.raiderLevel,
       damage: active.raid.raider.damage,
@@ -57,6 +61,20 @@ export function raidView(state: GameState): RaidViewDto {
       })),
     battle: battleDto(state),
     trapEncounter: active.raid.trapEncounter,
+    trapPhase: active.raid.trapEncounter === null ? null : active.raid.trapPhase ?? 'selection',
+    selectedTrapId: active.raid.selectedTrapId ?? null,
+    trapArsenal: active.raid.trapEncounter === null ? [] : (room?.occupants ?? [])
+      .filter((occupant) => occupant.kind === 'trap')
+      .map((occupant) => {
+        const definition = traps.find(item => item.id === occupant.trapId);
+        const reason = !occupant.armed ? 'Piège désarmé.'
+          : occupant.cooldownUntilTick > active.world.tick ? 'Piège en recharge.'
+          : occupant.lastTriggeredRaiderId === active.raid.raider.id ? 'Déjà déclenché contre ce Raider.' : '';
+        return { id: occupant.id, definitionId: occupant.trapId, title: definition?.title ?? occupant.trapId,
+          family: definition?.family ?? 'physical', image: definition?.image ?? '/images/icons/trap_icon.webp',
+          effect: occupant.effect, magnitude: occupant.magnitude, armed: occupant.armed,
+          enabled: reason === '', disabledReason: reason };
+      }),
     steps: active.raid.steps,
     currentRoom:
       room === undefined
@@ -99,6 +117,9 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
   const active = state.activeRaid;
   if (active === null) {
     return [];
+  }
+  if (active.raid.trapEncounter !== null && active.raid.trapPhase === 'result' && active.raid.complete) {
+    return [makeDungeonAction('end-battle-turn', 'Valider le résultat', true, '')];
   }
   if (active.pendingCapture !== null) {
     const scene = active.dominationResult;
@@ -161,7 +182,8 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
   const lordActive =
     active.raid.battle === null ||
     active.raid.battle.activeActorId === active.raid.battle.lord.id;
-  const canTakeBonusAction = !active.raid.lordAway && !active.raid.playerActionUsed && lordActive;
+  const canTakeBonusAction = !active.raid.lordAway && !active.raid.playerActionUsed && lordActive &&
+    (active.raid.trapEncounter === null || active.raid.trapPhase === 'hero');
   const hasRoom = room !== undefined;
   const encounterActive = active.raid.battle !== null || active.raid.trapEncounter !== null;
   const actions = [
@@ -234,12 +256,26 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
         `${spell.title} · ${spell.manaCost} Mana`,
         enabled,
         disabledReason,
-        { spellId: spell.id },
+        { spellId: spell.id, category: spell.tags.includes('soul') ? 'heritage' : spell.effect === 'lust' ? 'lust' : 'magic' },
       ),
     );
   }
-  if (encounterActive) {
-    actions.push(makeDungeonAction('end-battle-turn', 'End Turn', true, ''));
+  if (active.raid.trapEncounter !== null && (active.raid.trapPhase ?? 'selection') === 'selection') {
+    const trapRoom = state.dungeon.rooms.get(active.raid.trapEncounter);
+    for (const occupant of trapRoom?.occupants ?? []) {
+      if (occupant.kind !== 'trap') continue;
+      const definition = traps.find(item => item.id === occupant.trapId);
+      const reason = !occupant.armed ? 'Piège désarmé.'
+        : occupant.cooldownUntilTick > active.world.tick ? 'Piège en recharge.'
+        : occupant.lastTriggeredRaiderId === active.raid.raider.id ? 'Déjà déclenché.' : '';
+      actions.push(makeDungeonAction('trigger-trap', `Déclencher · ${definition?.title ?? occupant.trapId}`, !reason, reason, { trapId: occupant.id }));
+    }
+  } else if (active.raid.trapEncounter !== null && active.raid.trapPhase === 'trap') {
+    actions.push(makeDungeonAction('continue-trap', 'Intervention de You', true, ''));
+  } else if (encounterActive) {
+    actions.push(makeDungeonAction('end-battle-turn', active.raid.trapEncounter !== null
+      ? active.raid.trapPhase === 'result' ? 'Poursuivre' : 'Voir le résultat'
+      : 'End Turn', true, ''));
   }
   return actions;
 }

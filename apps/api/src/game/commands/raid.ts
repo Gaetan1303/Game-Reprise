@@ -17,6 +17,7 @@ import { spellMagnitudeBonusPercent, shadowStrikeDamage } from '../systems/hero.
 import { battleDto } from '../dto/battle.js';
 import { SIN_TAINT_GAINS, sinOfTrapEffect } from '../../../../../packages/content/src/index.js';
 import { grantTaint, sinLustMagnitudeBonusPercent } from '../sins/engine.js';
+import { runInTransaction } from '../state/rollback.js';
 
 function commandedMonsterOf(state: GameState, actorId: string): MonsterDef | undefined {
   for (const room of state.dungeon.rooms.values()) {
@@ -35,6 +36,7 @@ export function resolveCurrentRaidStep(state: GameState): void {
     active !== null &&
     active.pendingCapture === null &&
     active.raid.complete &&
+    !(active.raid.trapEncounter !== null && active.raid.trapPhase === 'result') &&
     active.world.blocked === null
   ) {
     finishCurrentRaider(state, active);
@@ -163,7 +165,7 @@ export function shadowStrike(state: GameState) {
 
 export function resolveBattleEndTurn(state: GameState) {
   const active = state.activeRaid;
-  if (active === null || active.complete) {
+  if (active === null || (active.complete && !(active.raid.trapEncounter !== null && active.raid.trapPhase === 'result'))) {
     throw new Error('There is no active invasion.');
   }
   const before = active.world.events.length;
@@ -175,6 +177,43 @@ export function resolveBattleEndTurn(state: GameState) {
   state.dungeon.version += 1;
   resolveCurrentRaidStep(state);
   return { battle: battleDto(state), dungeon: dungeonDto(state) };
+}
+
+export function triggerRaidTrap(state: GameState, rawTrapId: unknown) {
+  return runInTransaction(state, () => triggerRaidTrapUnsafe(state, rawTrapId));
+}
+
+function triggerRaidTrapUnsafe(state: GameState, rawTrapId: unknown) {
+  const active = state.activeRaid;
+  if (active === null || active.complete || active.pendingCapture !== null) {
+    throw new Error('Aucune rencontre de piège active.');
+  }
+  const trapId = requireString(rawTrapId, 'Choisissez un piège installé.');
+  const before = active.world.events.length;
+  active.sim.triggerTrap(state.dungeon, active.raid, trapId);
+  for (const event of active.world.events.slice(before)) {
+    if (event.type !== 'TRAP_TRIGGERED') continue;
+    const effect = (event.payload as { effect?: unknown }).effect;
+    const sinId = sinOfTrapEffect(typeof effect === 'string' ? effect : '');
+    if (sinId !== null && state.onboardingStage !== 'first-raid') {
+      grantTaint(state, sinId, SIN_TAINT_GAINS.trap, `trap:${active.id}:${event.id}`);
+    }
+  }
+  if ((active.raid.trapMultiplier ?? 1) > 1 && active.world.events.slice(before).some(e => e.type === 'TRAP_TRIGGERED')) {
+    gainMastery(state.player.soul, 'laws', 5);
+  }
+  state.raidEvents.set(active.id, [...active.world.events]);
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { dungeon: dungeonDto(state) };
+}
+
+export function continueRaidTrap(state: GameState) {
+  const active = state.activeRaid;
+  if (!active || active.complete) throw new Error('Aucune rencontre de piège active.');
+  active.sim.continueTrapTurn(active.raid);
+  state.dungeon.version += 1;
+  return { dungeon: dungeonDto(state) };
 }
 
 export function applyBattleCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {

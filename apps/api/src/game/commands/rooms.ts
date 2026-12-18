@@ -15,6 +15,25 @@ import {
   MAX_MONSTER_LEVEL,
 } from '../state/definitions.js';
 import type { Occupant } from '../../../../../packages/domain/src/models.js';
+import { runInTransaction } from '../state/rollback.js';
+
+function addTrapStock(state: GameState, trapId: string): void {
+  const key = `trap:${trapId}`;
+  const stack = state.domainInventory.stacks.find(item => item.definitionId === key);
+  if (stack) stack.quantity += 1;
+  else state.domainInventory.stacks.push({ definitionId: key, quantity: 1 });
+}
+
+function takeTrapStock(state: GameState, trapId: string): boolean {
+  const key = `trap:${trapId}`;
+  const index = state.domainInventory.stacks.findIndex(item => item.definitionId === key);
+  if (index < 0) return false;
+  const stack = state.domainInventory.stacks[index]!;
+  if (stack.quantity <= 0) return false;
+  stack.quantity -= 1;
+  if (stack.quantity === 0) state.domainInventory.stacks.splice(index, 1);
+  return true;
+}
 
 function ensureActionEnabled(actions: readonly RoomAction[], actionId: string, occupantId?: unknown): RoomAction {
   const action = actions.find(candidate => candidate.id === actionId &&
@@ -25,7 +44,7 @@ function ensureActionEnabled(actions: readonly RoomAction[], actionId: string, o
   return action;
 }
 
-export function applyRoomAction(
+function applyRoomActionUnsafe(
   state: GameState,
   roomId: string,
   actionId: string,
@@ -40,6 +59,9 @@ export function applyRoomAction(
   }
   if (state.activeRaid !== null && !state.activeRaid.complete) {
     throw new Error('Room defenses cannot be changed during a raid.');
+  }
+  if (payload.version !== undefined && payload.version !== state.dungeon.version) {
+    throw new Error('La salle a changé. Actualisez-la avant de confirmer.');
   }
   const slotIndex = state.slaveRooms.findIndex((slot) => slot.id === roomId);
   if (slotIndex >= 0) {
@@ -148,14 +170,30 @@ export function applyRoomAction(
     throw new Error(`Room ${roomId} was not found.`);
   }
   const action = ensureActionEnabled(roomDto.actions, actionId,
-    actionId === 'place-trap' || actionId === 'place-monster' ? payload.occupantId : undefined);
-  if (actionId === 'place-trap') {
+    ['place-trap', 'buy-trap', 'replace-trap', 'remove-trap', 'arm-trap', 'disarm-trap', 'place-monster'].includes(actionId) ? payload.occupantId : undefined);
+  if (actionId === 'replace-trap') {
+    const replaceId = payload.replaceId;
+    if (action.payload?.replaceId !== replaceId) throw new Error('Choix de remplacement périmé.');
+    const oldIndex = room.occupants.findIndex(item => item.kind === 'trap' && item.id === replaceId);
+    const old = room.occupants[oldIndex];
+    if (oldIndex < 0 || old?.kind !== 'trap' || old.trapId === payload.occupantId) throw new Error('Piège à remplacer invalide.');
+    room.occupants.splice(oldIndex, 1);
+    addTrapStock(state, old.trapId);
+    state.dungeon.version += 1;
+    return applyRoomActionUnsafe(state, roomId, 'place-trap', { occupantId: payload.occupantId });
+  } else if (actionId === 'buy-trap') {
+    const trapId = payload.occupantId;
+    const definition = traps.find(item => item.id === trapId);
+    if (!definition) throw new Error('Piège inconnu.');
+    state.services.ledger.apply(state.dungeon, -TRAP_COSTS[definition.id]!, `purchase-trap:${definition.id}`);
+    addTrapStock(state, definition.id);
+  } else if (actionId === 'place-trap') {
     const trapId = payload.occupantId ?? action.payload?.occupantId;
     const definition = traps.find((item) => item.id === trapId);
     if (definition === undefined) {
       throw new Error('Unknown trap.');
     }
-    if (state.setupComplete || state.storyFlags.PROLOGUE_V04) {
+    if (!takeTrapStock(state, definition.id) && (state.setupComplete || state.storyFlags.PROLOGUE_V04)) {
       state.services.ledger.apply(
         state.dungeon,
         -TRAP_COSTS[definition.id]!,
@@ -166,6 +204,7 @@ export function applyRoomAction(
       kind: 'trap',
       id: state.nextId(),
       trapId: definition.id,
+      family: definition.family,
       armed: true,
       damage: definition.effect === 'damage' ? Math.round(definition.magnitude) : 6,
       trigger: definition.trigger,
@@ -215,6 +254,7 @@ export function applyRoomAction(
     }
   } else if (actionId === 'remove-occupant') {
     const removed = state.services.placement.remove(state.dungeon, roomId);
+    for (const occupant of removed) if (occupant.kind === 'trap') addTrapStock(state, occupant.trapId);
     if (state.storyFlags.PROLOGUE_V04 && state.onboardingStage === 'learning') {
       for (const occupant of removed) {
         const refund = occupant.kind === 'trap' && occupant.armed ? TRAP_COSTS[occupant.trapId] : occupant.kind === 'monster' ? monsterCreationCost(state, occupant.monsterId) : undefined;
@@ -224,8 +264,17 @@ export function applyRoomAction(
     if (room.kind !== 'slave_room') {
       room.kind = 'standard';
     }
+  } else if (actionId === 'remove-trap') {
+    const index = room.occupants.findIndex(occupant => occupant.kind === 'trap' && occupant.id === payload.occupantId);
+    if (index < 0) throw new Error('Piège absent de cette salle.');
+    const [trap] = room.occupants.splice(index, 1);
+    if (trap?.kind !== 'trap') throw new Error('Piège absent de cette salle.');
+    addTrapStock(state, trap.trapId);
+    if (!room.occupants.some(item => item.kind === 'trap')) room.kind = room.occupants.some(item => item.kind === 'monster') ? 'monster_den' : 'standard';
+    state.dungeon.version += 1;
   } else if (actionId === 'arm-trap' || actionId === 'disarm-trap') {
-    const trap = room.occupants.find((occupant) => occupant.kind === 'trap');
+    const trap = room.occupants.find((occupant) => occupant.kind === 'trap' &&
+      (payload.occupantId === undefined || occupant.id === payload.occupantId || occupant.trapId === payload.occupantId));
     if (trap?.kind !== 'trap') {
       throw new Error('This room has no trap.');
     }
@@ -316,4 +365,9 @@ export function applyRoomAction(
     room: listDungeonRoomDtos(state).find((item) => item.id === roomId),
     dungeon: dungeonDto(state),
   };
+}
+
+export function applyRoomAction(state: GameState, roomId: string, actionId: string,
+  payload: Readonly<Record<string, unknown>> = {}): ReturnType<typeof applyRoomActionUnsafe> {
+  return runInTransaction(state, () => applyRoomActionUnsafe(state, roomId, actionId, payload));
 }

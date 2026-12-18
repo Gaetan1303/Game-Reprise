@@ -17,6 +17,8 @@ import {
   castRaidSpell,
   shadowStrike,
   applyBattleCommand,
+  triggerRaidTrap,
+  continueRaidTrap,
 } from './raid.js';
 import { continueDomination, resolveCapture, performDomination } from './capture.js';
 import { dungeonDto } from '../dto/dungeon.js';
@@ -49,7 +51,7 @@ import {
   mainMenuCommand,
   quickMenuCommand,
 } from './navigation.js';
-import { purchaseMarketSlaveCommand, sellSlaveCommand, purchaseSpellCommand, purchaseTreasureCommand, useConsumableCommand } from './market.js';
+import { purchaseMarketSlaveCommand, sellSlaveCommand, purchaseSpellCommand, purchaseTreasureCommand, purchaseTrapCommand, useConsumableCommand } from './market.js';
 import {
   togglePreparedSpellCommand,
   allocateStatCommand,
@@ -118,6 +120,8 @@ const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
   'cast-spell': (state, payload) => castRaidSpell(state, payload.spellId),
   'shadow-strike': (state) => shadowStrike(state),
   'end-battle-turn': (state) => resolveBattleEndTurn(state),
+  'trigger-trap': (state, payload) => triggerRaidTrap(state, payload.trapId),
+  'continue-trap': (state) => continueRaidTrap(state),
   'battle-command': (state, payload) => applyBattleCommand(state, payload),
   'sin-lust-act': (state, payload) => sinLustActCommand(state, payload),
   'resolve-capture': (state, payload) => resolveCapture(state, payload.choice),
@@ -138,7 +142,7 @@ const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
 });
 
 const VERSIONED_PROGRESSION_ACTIONS = new Set([
-  'unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill', 'purchase-spell', 'upgrade-spell', 'toggle-prepared-spell', 'sin-learn',
+  'unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill', 'purchase-spell', 'purchase-trap', 'upgrade-spell', 'toggle-prepared-spell', 'sin-learn',
 ]);
 
 /**
@@ -147,7 +151,7 @@ const VERSIONED_PROGRESSION_ACTIONS = new Set([
  * charge ne redépense rien ; un identifiant réutilisé avec une autre charge est refusé.
  */
 const RECEIPTED_ACTIONS = new Set([
-  'unlock-skill', 'upgrade-skill', 'purchase-spell', 'upgrade-spell', 'sin-learn', 'allocate-stat',
+  'unlock-skill', 'upgrade-skill', 'purchase-spell', 'purchase-trap', 'upgrade-spell', 'sin-learn', 'allocate-stat',
 ]);
 
 function skipLearning(state: GameState) {
@@ -645,6 +649,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['purchase-market-slave', purchaseMarketSlaveCommand],
   ['sell-slave', sellSlaveCommand],
   ['purchase-spell', purchaseSpellCommand],
+  ['purchase-trap', purchaseTrapCommand],
   ['purchase-treasure', purchaseTreasureCommand],
   ['use-consumable', useConsumableCommand],
   ['toggle-prepared-spell', togglePreparedSpellCommand],

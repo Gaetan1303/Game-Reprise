@@ -80,7 +80,7 @@ test('Prologue V0.4 : apprentissage, raid et reconstruction', async ({ page }) =
     await expect(page.locator('#screen')).toHaveAttribute('data-version', String(state.version));
     if (state.narrative) { await advance(state.narrative.stepId); continue; }
     if (state.onboardingStage === 'report') break;
-    const button = page.locator('button[data-action-id="resolve-capture"]:enabled, button[data-action-id="continue-raid"]:enabled, button[data-action-id="advance-raid"]:enabled, button[data-action-id="end-battle-turn"]:enabled').first();
+    const button = page.locator('button[data-action-id="resolve-capture"]:enabled, button[data-action-id="continue-raid"]:enabled, button[data-action-id="advance-raid"]:enabled, button[data-action-id="trigger-trap"]:enabled, button[data-action-id="continue-trap"]:enabled, button[data-action-id="end-battle-turn"]:enabled').first();
     await button.click();
     await expect.poll(async () => (await (await page.request.get('http://127.0.0.1:3001/dungeons/demo')).json()).version).not.toBe(state.version);
     await expect(page.locator('#screen')).not.toHaveAttribute('data-version', String(state.version));

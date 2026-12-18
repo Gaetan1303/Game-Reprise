@@ -9,6 +9,7 @@ export type Occupant =
       kind: 'trap';
       id: string;
       trapId: string;
+      family?: import('./traps.js').TrapFamily;
       armed: boolean;
       damage: number;
       trigger: 'room_entry' | 'enemy_action';

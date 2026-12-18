@@ -112,8 +112,8 @@ export function createDungeonManagerView({ createActionButton, createRoomAction,
         'p',
         'room-meta',
         empty
-          ? 'This floor is empty. A floor can hold one trap AND one monster.'
-          : 'This floor can host one trap AND one monster. Add the missing defense:',
+          ? `Cette salle peut accueillir ${room.tier ?? 1} piège(s) et une créature.`
+          : `Capacité : ${room.tier ?? 1} piège(s) et une créature. Ajoutez une défense :`,
       ));
       panel.append(createPlacementChoices(room, placementActions));
       section.append(panel);

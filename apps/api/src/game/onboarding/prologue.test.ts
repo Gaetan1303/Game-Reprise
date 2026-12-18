@@ -153,7 +153,7 @@ describe('Prologue V0.4', () => {
       const actions = dungeonDto(state).actions;
       const spell = actions.find(action => action.id === 'cast-spell' && action.enabled && action.payload?.spellId === 'tutorial-resonance');
       if (!usedPower && spell) { applyGlobalAction(state, spell.id, spell.payload); usedPower = true; continue; }
-      const action = actions.find(action => action.enabled && ['continue-raid','advance-raid','end-battle-turn'].includes(action.id));
+      const action = actions.find(action => action.enabled && ['continue-raid','advance-raid','trigger-trap','continue-trap','end-battle-turn'].includes(action.id));
       if (!action) throw new Error('Raid blocked');
       applyGlobalAction(state, action.id, action.payload);
     }

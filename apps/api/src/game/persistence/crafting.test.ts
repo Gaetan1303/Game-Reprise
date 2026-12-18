@@ -11,7 +11,8 @@ describe('domain crafting persistence and DTO', () => {
     expect(state.domainInventory.kind).toBe('domain');
     expect(state.domainInventory.stacks).toEqual([]);
     expect(state.craftingHistory).toEqual([]);
-    expect(dungeonDto(state).forge).toEqual({ items: [], recipes: [], history: [] });
+    expect(dungeonDto(state).forge).toMatchObject({ recipes: [], history: [] });
+    expect(dungeonDto(state).forge.items.some(item => item.id === 'trap:snare' && item.quantity === 0)).toBe(true);
   });
 
   it('routes domain crafting actions and rejects unknown recipes without mutating state', () => {

@@ -26,13 +26,10 @@ import {
 } from '../encyclopedia/knowledge.js';
 
 export function exportSave(state: GameState): string {
-  if (state.activeRaid !== null && !state.storyFlags.PROLOGUE_V04) {
-    throw new Error('Save and load are only available between raids.');
-  }
   syncEncyclopediaKnowledge(state);
   const snapshot: SaveSnapshot = {
     format: 'game-reprise-save',
-    version: state.storyFlags.PROLOGUE_V04 ? 3 : 2,
+    version: state.storyFlags.PROLOGUE_V04 || state.activeRaid !== null ? 3 : 2,
     dungeon: state.dungeon,
     player: state.player,
     day: state.day,
@@ -86,9 +83,6 @@ export function exportSave(state: GameState): string {
 }
 
 export function restoreSave(currentState: GameState, serialized: unknown): GameState {
-  if (currentState.activeRaid !== null && !currentState.storyFlags.PROLOGUE_V04) {
-    throw new Error('Finish the active raid before loading a save.');
-  }
   const snapshot = readSnapshot(serialized);
   const state = createGameState();
   state.missions = restoreMissionRegistry(snapshot.missions);

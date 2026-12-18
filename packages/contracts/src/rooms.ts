@@ -19,6 +19,9 @@ export type RoomActionId =
   | 'move-room-up'
   | 'move-room-down'
   | 'place-trap'
+  | 'buy-trap'
+  | 'remove-trap'
+  | 'replace-trap'
   | 'place-monster'
   | 'train-slave'
   | 'train-slave-lust'
@@ -480,6 +483,8 @@ export interface RaidViewDto {
   day: number;
   raiderNumber: number;
   raiderCount: number;
+  roomNumber?: number;
+  roomCount?: number;
   currentRaider: {
     lustStage?: NonNullable<SlaveDto['lustStage']>;
     id: string;
@@ -511,6 +516,10 @@ export interface RaidViewDto {
   raiderStatuses: RaidStatusDto[];
   battle: BattleDto | null;
   trapEncounter: string | null;
+  trapPhase?: 'selection' | 'trap' | 'hero' | 'result' | null;
+  selectedTrapId?: string | null;
+  trapArsenal?: Array<{ id: string; definitionId: string; title: string; family: string; image: string;
+    effect: string; magnitude: number; armed: boolean; enabled: boolean; disabledReason: string }>;
   steps: number;
   currentRoom: {
     id: string;
