@@ -57,6 +57,7 @@ export function enterTownLocationCommand(state: GameState, payload: Readonly<Rec
   for (const [npcId, place] of Object.entries(NPC_LOCATIONS)) {
     if (place === locationId) state.surface.knownNpcs[npcId] = locationId;
   }
+  if (locationId === 'dragonscale-forge') state.surface.knownNpcs.forgeronne = locationId;
   if (locationId === 'adventurers-guild' && state.surface.guild.status === 'unknown') {
     state.surface.guild.status = 'introduced';
   }

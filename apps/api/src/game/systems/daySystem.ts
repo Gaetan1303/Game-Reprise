@@ -174,6 +174,7 @@ export function resolveDaily(state: GameState) {
   resolveBuildings(state);
   resolveCityDay(state);
   resolveSinDayEnd(state);
+  state.player.soul.coherence = Math.min(100, state.player.soul.coherence + 30);
   // Vol de PNJ : décroissance d'attachement, repos de discrétion, reset des plafonds.
   const npcChain = buildNpcChain(state);
   npcChain.rollDay(state.day);

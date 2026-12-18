@@ -2,6 +2,7 @@ import type { GameState } from '../state/types.js';
 import { ensureRelations, getRelation, ensureRelation } from '../relations/engine.js';
 import { contextForLocation, SOCIAL_CONTEXTS, type SocialContextType } from '../relations/context.js';
 import { recordEncounter } from '../relations/engine.js';
+import { WORLD_PLACES } from '../../../../../packages/content/src/worldMap.js';
 
 /** Session de dialogue Visual Novel ; indépendante de la page affichée. */
 
@@ -222,7 +223,11 @@ export function activateDialogue(state: GameState, session: DialogueSession): vo
 }
 
 export function contextOf(session: DialogueSession) {
-  return SOCIAL_CONTEXTS[session.contextType];
+  const context = SOCIAL_CONTEXTS[session.contextType];
+  if (context.guardsPresent && WORLD_PLACES.some((place) => place.kind === 'village' && place.id === session.locationId)) {
+    return { ...context, id: 'VILLAGE', guardsPresent: false };
+  }
+  return context;
 }
 
 /** Relation You→cible de la session (jamais l'inverse). */

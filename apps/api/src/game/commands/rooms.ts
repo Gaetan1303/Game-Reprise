@@ -13,9 +13,12 @@ import {
   MONSTER_EXPERIENCE_PER_TRAINING,
   MONSTER_EXPERIENCE_TO_LEVEL,
   MAX_MONSTER_LEVEL,
+  SLAVE_TRAIN_COST,
+  SLAVE_TRAIN_XP,
 } from '../state/definitions.js';
 import type { Occupant } from '../../../../../packages/domain/src/models.js';
 import { runInTransaction } from '../state/rollback.js';
+import { addSlaveExperience } from '../systems/characters.js';
 
 function addTrapStock(state: GameState, trapId: string): void {
   const key = `trap:${trapId}`;
@@ -103,11 +106,10 @@ function applyRoomActionUnsafe(
       if (occupant?.kind !== 'slave') {
         throw new Error('Assign a slave before training.');
       }
-      const stat = payload.stat ?? action.payload?.stat;
-      if (stat !== 'charm' && stat !== 'obedience' && stat !== 'corruption') {
-        throw new TypeError('Unknown training stat.');
-      }
-      state.services.training.train(state.dungeon, occupant.slaveId, stat);
+      const slave = state.dungeon.slaves.get(occupant.slaveId);
+      if (slave === undefined) throw new Error('Assigned slave not found.');
+      state.services.ledger.apply(state.dungeon, -SLAVE_TRAIN_COST, `training-xp:${slave.id}`);
+      addSlaveExperience(slave, SLAVE_TRAIN_XP);
     } else if (actionId === 'recover-slave') {
       applyGlobalAction(state, 'recover-slave', {
         slaveId: payload.slaveId ?? action.payload?.slaveId,

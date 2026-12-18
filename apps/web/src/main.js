@@ -233,7 +233,7 @@ function renderScreen(dungeon, data) {
   } else if (dungeon.view === 'world-map' || dungeon.view === 'villages') {
     screen.append(dungeon.world.travel ? jrpg.renderTravel(dungeon.world) : jrpg.renderMap(dungeon.world));
   } else if (dungeon.view === 'settlement') {
-    screen.append(jrpg.renderSettlement(dungeon.world));
+    screen.append(jrpg.renderSettlement(dungeon.world, dungeon));
   } else if (dungeon.view === 'journal') {
     screen.append(jrpg.renderJournal(dungeon));
   } else if (dungeon.view === 'inventory') {

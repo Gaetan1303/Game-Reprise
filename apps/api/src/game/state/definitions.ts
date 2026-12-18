@@ -253,7 +253,10 @@ export const SLAVE_TASKS: Readonly<Record<SlaveJob, readonly SlaveTaskDef[]>> = 
   ],
 });
 
-export const SLAVE_LUST_TRAIN_COST = 250n;
+export const SLAVE_TRAIN_COST = 500n;
+
+/** Base XP matches the existing calm LUST-training session reward. */
+export const SLAVE_TRAIN_XP = 20;
 
 export const SLAVE_LUST_TRAIN_AMOUNT = 25;
 

@@ -79,6 +79,7 @@ export const CITY_SERVICE_DISTRICT: Readonly<Record<string, string>> = {
   'slave-market': 'market',
   'treasure-shop': 'market',
   'arcane-emporium': 'market',
+  'dragonscale-forge': 'city-streets',
   'adventurers-guild': 'adventurers-guild',
   church: 'church',
   tavern: 'tavern',
@@ -91,6 +92,7 @@ export const NPC_LOCATIONS: Readonly<Record<string, string>> = {
   receptionist: 'adventurers-guild', harsk: 'adventurers-guild',
   taverniere: 'tavern', tsunade: 'tavern', ysolt: 'tavern', joran: 'tavern',
   villageoise: 'city-streets', ino: 'city-streets', neela: 'city-streets',
+  maitreespion: 'city-streets', darknight: 'city-streets', forgeronne: 'dragonscale-forge',
 };
 
 export const INVESTIGATION_STEPS = [

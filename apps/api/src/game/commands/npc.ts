@@ -97,6 +97,16 @@ function requireService(payload: NpcPayload): NpcServiceId {
   return service as NpcServiceId;
 }
 
+function npcServiceLine(npcId: string, service: NpcServiceId): string {
+  if (service === 'espionage' && npcId === 'maitreespion') {
+    return 'Maître Espion mobilise le réseau de la Guilde des voleurs et détourne l’attention des autorités.';
+  }
+  if (service === 'chat' && npcId === 'forgeronne') return 'La Forgeronne vous parle de son travail et des équipements de la ville.';
+  if (service === 'chat' && npcId === 'darknight') return 'Darknight vous jauge et veille sur les accès des Bas-Fonds.';
+  if (service === 'chat' && npcId === 'villageoise') return 'La Villageoise raconte ce qu’elle a vu dans le village où vous vous trouvez.';
+  return NPC_SERVICE_LINES[service];
+}
+
 function npcServiceCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
   const service = requireService(payload);
@@ -127,9 +137,10 @@ function npcServiceCommandUnsafe(state: GameState, payload: NpcPayload) {
   }
   const flag = `NPC_SERVICE_${npcId.toUpperCase()}_${service.toUpperCase().replaceAll('-', '_')}`;
   state.storyFlags[flag] = true;
-  pushCityLog(state.city, state.day, 'npc-service', NPC_SERVICE_LINES[service], () => state.nextId());
+  const line = npcServiceLine(npcId, service);
+  pushCityLog(state.city, state.day, 'npc-service', line, () => state.nextId());
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), line: NPC_SERVICE_LINES[service], npcId, service };
+  return { dungeon: dungeonDto(state), line, npcId, service };
 }
 
 /** Crée l'esclave issue du geass : classe conservée, standing de faction perdu. */

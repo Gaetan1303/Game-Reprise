@@ -5,11 +5,11 @@ import { slaveMaxHp } from '../systems/allies.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import {
   SLAVE_CARE_COST,
-  SLAVE_LUST_TRAIN_COST,
   SLAVE_LUST_TRAIN_AMOUNT,
   SLAVE_LUST_TRAIN_XP,
   SLAVE_TASKS,
 } from '../state/definitions.js';
+import { SIN_ACT_COHERENCE_COST, sinSpendCoherence } from '../sins/engine.js';
 import {
   slaveLustStage,
   slaveEquipmentEffects,
@@ -87,13 +87,10 @@ export function trainSlaveLustCommand(state: GameState, payload: Readonly<Record
   if (slave.roomId === null) {
     throw new Error('Assign this slave to a room before training her.');
   }
-  if (state.dungeon.gold < SLAVE_LUST_TRAIN_COST) {
-    throw new Error('Not enough Gold.');
-  }
   if (slaveLustStage(slave).stage === 'broken') {
     throw new Error('She is completely overwhelmed — let her lust cool down first.');
   }
-  state.services.ledger.apply(state.dungeon, -SLAVE_LUST_TRAIN_COST, `train-slave-lust:${slave.id}`);
+  sinSpendCoherence(state, SIN_ACT_COHERENCE_COST);
   const stage = slaveLustStage(slave);
   const lustGainMultiplier = 1 + (slaveEquipmentEffects(slave).lustGainPercent ?? 0) / 100;
   const resistance = Math.min(60, slave.obedience * 2);

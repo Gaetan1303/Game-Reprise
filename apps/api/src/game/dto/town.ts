@@ -13,6 +13,7 @@ import { BLACK_MARKET_SPELL_IDS, MANA_PHIAL_COST, MANA_PHIAL_ID, MANA_PHIAL_RECO
 import { slaveSalePrice } from '../commands/market.js';
 import { spells, traps } from '../../../../../packages/content/src/index.js';
 import { TRAP_COSTS } from '../state/definitions.js';
+import { listForgeDto } from './workshop.js';
 
 const TOWN_LOCATIONS = [
   { id: 'church', title: 'Église de l’Aube Blanche', description: 'Prière et purification auprès de la Prêtresse.', image: '/images/town/town.webp', enabled: true },
@@ -83,7 +84,7 @@ export function townDto(state: GameState): TownDto {
       return {
         ...location,
         title,
-        characterId: `merchant-${location.id}`,
+        characterId: location.id === 'dragonscale-forge' ? 'npc-forgeronne' : `merchant-${location.id}`,
         enabled,
         ...(reason ? { disabledReason: reason } : {}),
         action: makeDungeonAction(
@@ -169,6 +170,14 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
         action: makeDungeonAction('purchase-trap', `Acheter · ${cost} or`, state.dungeon.gold >= cost,
           'Or insuffisant.', { trapId: trap.id, version: state.dungeon.version }) };
     }));
+  } else if (location.id === 'dragonscale-forge') {
+    offers = listForgeDto(state).recipes.map((recipe) => ({
+      id: recipe.id,
+      title: recipe.name,
+      description: `${recipe.description} Ingrédients : ${recipe.inputs.map((part) => `${part.quantity} ${part.itemName}`).join(', ')}. Résultat : ${recipe.output.quantity} ${recipe.output.itemName}.`,
+      cost: recipe.goldCost,
+      action: recipe.action,
+    }));
   } else if (location.id === 'arcane-emporium') {
     const blackMarketOpen = state.storyFlags.NPC_SERVICE_OLGA_BLACK_MARKET_SPELLS === true;
     offers = spells
@@ -200,7 +209,7 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
   }
   return {
     id: location.id,
-    characterId: `merchant-${location.id}`,
+    characterId: location.id === 'dragonscale-forge' ? 'npc-forgeronne' : `merchant-${location.id}`,
     title: location.title,
     description: location.description,
     image: location.image,
@@ -216,7 +225,9 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
             ? 'La réceptionniste accueille les voyageurs et tient le registre des contrats.'
             : location.id === 'treasure-shop'
               ? 'Purchase a Mana Phial to restore Mana before the next raid.'
-              : 'Explorez les services de la ville.',
+              : location.id === 'dragonscale-forge'
+                ? 'La Forgeronne travaille les recettes de forge existantes avec les matériaux et l’or de votre réserve.'
+                : 'Explorez les services de la ville.',
     ...(offers.length === 0 ? {} : { offers: offers.map((offer) => {
       const reason = serviceReason(state, location.id);
       return reason ? { ...offer, action: { ...offer.action, enabled: false, disabledReason: reason } } : offer;

@@ -30,7 +30,6 @@ import {
 import { ACT_LABELS } from '../../../../../packages/lust/src/domination.js';
 import { makeDungeonAction } from './actions.js';
 import {
-  SLAVE_LUST_TRAIN_COST,
   SLAVE_CARE_COST,
   SLAVE_TASKS,
   SLAVE_JOBS,
@@ -43,6 +42,7 @@ import {
 import { slaveMaxHp } from '../systems/allies.js';
 import type { Slave } from '../../../../../packages/domain/src/models.js';
 import { maxRaiderLevel } from '../../../../../packages/domain/src/invasion.js';
+import { SIN_ACT_COHERENCE_COST } from '../sins/engine.js';
 
 export function listSlaveDtos(state: GameState): SlaveDto[] {
   return [...state.dungeon.slaves.values()]
@@ -112,19 +112,19 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
         title,
         action: makeDungeonAction(
           'train-slave-lust',
-          `LUST · ${title}`,
+          `LUST · ${title} · ${SIN_ACT_COHERENCE_COST} COH`,
           !managementLocked &&
             slave.roomId !== null &&
             slaveLustStage(slave).stage !== 'broken' &&
-            state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
+            state.player.soul.coherence >= SIN_ACT_COHERENCE_COST,
           managementLocked
             ? 'Training is unavailable during an invasion.'
             : slave.roomId === null
               ? 'Assign her to a room first.'
               : slaveLustStage(slave).stage === 'broken'
                 ? 'She is completely overwhelmed — let her lust cool down first.'
-                : 'Not enough Gold.',
-          { slaveId: slave.id, act: id },
+              : 'Pas assez de cohérence.',
+          { slaveId: slave.id, act: id, coherenceCost: SIN_ACT_COHERENCE_COST },
         ),
       })),
       actions: [
@@ -155,18 +155,18 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
         ),
         makeDungeonAction(
           'train-slave-lust',
-          `Train Lust · ${SLAVE_LUST_TRAIN_COST} Gold`,
+          `Train Lust · ${SIN_ACT_COHERENCE_COST} COH`,
           !managementLocked &&
             slave.roomId !== null &&
             slaveLustStage(slave).stage !== 'broken' &&
-            state.dungeon.gold >= SLAVE_LUST_TRAIN_COST,
+            state.player.soul.coherence >= SIN_ACT_COHERENCE_COST,
           managementLocked
             ? 'Training is unavailable during an invasion.'
             : slave.roomId === null
               ? 'Assign her to a room first.'
               : slaveLustStage(slave).stage === 'broken'
                 ? 'She is completely overwhelmed — let her lust cool down first.'
-                : 'Not enough Gold.',
+              : 'Pas assez de cohérence.',
           { slaveId: slave.id },
         ),
         ...(postedInFloor

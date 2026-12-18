@@ -106,12 +106,14 @@ export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction,
     return section;
   }
 
-  function renderSettlement(world) {
+  function renderSettlement(world, dungeon) {
     const place = world.places.find((entry) => entry.id === world.position);
     const section = createElement('section', 'jrpg-page jrpg-settlement');
     section.append(createHeading(world.location, `Marches · ${world.hour}`), createElement('p', undefined, place.description));
     const actions = [...world.actions, ...world.guild.actions];
     if (actions.length) section.append(actionGroup('Activités', actions, (action) => surfaceControl(world, action)));
+    const localVillagers = dungeon.npcs.npcs.filter((npc) => npc.npcId === 'villageoise' && npc.lastLocation === world.position);
+    if (localVillagers.length) section.append(group('Rencontre au village', [renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: localVillagers } }, { runNpcAction, openDialogue })]));
     const log = recent(world);
     if (log) section.append(log);
     return section;

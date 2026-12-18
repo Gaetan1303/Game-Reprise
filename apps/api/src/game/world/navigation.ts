@@ -1,7 +1,7 @@
 import { isCharacterOnMission } from '../missions/runtime.js';
 import type { GameState } from '../state/types.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
-import { CITY, HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
+import { CITY, HOME, NPC_LOCATIONS, WORLD_PLACES } from '../../../../../packages/content/src/worldMap.js';
 import { cityAccessReason, serviceReason, timeReason } from './rules.js';
 import { npcServiceMinutes } from '../../../../../packages/content/src/index.js';
 
@@ -40,6 +40,9 @@ export function npcAccessReason(state: GameState, id: unknown, minutes = 0): str
   if (!location) return 'Découvrez ce personnage avant de le rencontrer.';
   if (state.npcs?.deadIds.includes(npc.id)) return 'Ce personnage est décédé.';
   if (location === HOME) return state.surface.position === HOME ? undefined : 'Ce personnage se trouve à Helliyard.';
+  if (WORLD_PLACES.some((place) => place.kind === 'village' && place.id === location)) {
+    return state.surface.position === location ? timeReason(state, minutes) : 'Rejoignez le village où se trouve ce personnage.';
+  }
   const block = cityAccessReason(state);
   if (block) return block;
   if (location !== state.surface.service && location !== state.surface.district) return 'Rejoignez le quartier ou le service de ce personnage.';

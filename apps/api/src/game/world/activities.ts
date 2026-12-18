@@ -48,9 +48,13 @@ export function exploreDistrict(state: GameState, district: unknown): void {
       state.surface.knownNpcs.selyne = found.id;
     }
   }
+  if (found.id === 'city-streets') {
+    state.surface.knownNpcs.ino = NPC_LOCATIONS.ino!;
+  }
   if (found.id === 'city-streets' && state.city.dossiers['enemy-veiled-hand']) {
     state.surface.knownNpcs.neela = NPC_LOCATIONS.neela!;
-    state.surface.knownNpcs.ino = NPC_LOCATIONS.ino!;
+    state.surface.knownNpcs.maitreespion = NPC_LOCATIONS.maitreespion!;
+    state.surface.knownNpcs.darknight = NPC_LOCATIONS.darknight!;
   }
 }
 
@@ -65,6 +69,9 @@ function arrive(state: GameState, to: string) {
   if (to === CITY) {
     world.knownNpcs.kaede = world.district;
     world.knownNpcs.olivier = world.district;
+  }
+  if (WORLD_PLACES.find((place) => place.id === to)?.kind === 'village') {
+    world.knownNpcs.villageoise = to;
   }
   state.activeTownLocationId = null;
   state.activeView = to === HOME ? 'main-menu' : to === CITY ? 'town' : 'settlement';

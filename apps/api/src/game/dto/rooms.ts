@@ -5,7 +5,8 @@ import type { Occupant, Room } from '../../../../../packages/domain/src/models.j
 import { traps, monsters, type TrapDef, type MonsterDef } from '../../../../../packages/content/src/index.js';
 import {
   MONSTER_EXPERIENCE_TO_LEVEL,
-  SLAVE_LUST_TRAIN_COST,
+  SLAVE_TRAIN_COST,
+  SLAVE_TRAIN_XP,
   SLAVE_CARE_COST,
   TRAP_COSTS,
   MONSTER_TRAINING_COST,
@@ -17,6 +18,7 @@ import { makeAction } from './actions.js';
 import { getRoom, getAvailableSlave, starterDefenses, getPostableSlave } from '../state/rooms.js';
 import { slaveLustStage } from '../systems/characters.js';
 import { slaveMaxHp } from '../systems/allies.js';
+import { SIN_ACT_COHERENCE_COST } from '../sins/engine.js';
 
 export function roomOccupantDto(state: Pick<GameState, 'dungeon'>, occupant: Occupant | null, roomTier = 1) {
   if (occupant === null) {
@@ -128,14 +130,13 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
     ),
     makeAction(
       'train-slave',
-      'Train Charm · 500 Gold',
-      room.occupants.some((occupant) => occupant.kind === 'slave') && state.dungeon.gold >= 500n,
+      `Train · +${SLAVE_TRAIN_XP} XP · ${SLAVE_TRAIN_COST} Gold`,
+      room.occupants.some((occupant) => occupant.kind === 'slave') && state.dungeon.gold >= SLAVE_TRAIN_COST,
       !room.occupants.some((occupant) => occupant.kind === 'slave') ? 'Assign a slave first.' : 'Not enough Gold.',
-      { stat: 'charm' },
     ),
     makeAction(
       'train-slave-lust',
-      `Train Lust · ${SLAVE_LUST_TRAIN_COST} Gold`,
+      `Train Lust · ${SIN_ACT_COHERENCE_COST} COH`,
       (() => {
         const occupant = room.occupants.find((item) => item.kind === 'slave');
         if (occupant?.kind !== 'slave') {
@@ -146,7 +147,7 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
           slave !== undefined &&
           slaveLustStage(slave).stage !== 'broken' &&
           state.activeRaid === null &&
-          state.dungeon.gold >= SLAVE_LUST_TRAIN_COST
+          state.player.soul.coherence >= SIN_ACT_COHERENCE_COST
         );
       })(),
       (() => {
@@ -161,7 +162,7 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
         if (state.activeRaid !== null) {
           return 'Training is unavailable during a raid.';
         }
-        return 'Not enough Gold.';
+        return state.player.soul.coherence < SIN_ACT_COHERENCE_COST ? 'Pas assez de cohérence.' : '';
       })(),
       (() => {
         const occupant = room.occupants.find((item) => item.kind === 'slave');

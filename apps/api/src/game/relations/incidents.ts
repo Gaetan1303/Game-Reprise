@@ -48,11 +48,12 @@ export function resolveIncident(state: GameState, relation: SocialRelation, cont
     pushCityLog(state.city, day, 'dialogue-incident', message, () => state.nextId());
   };
 
+  if (context.guardsPresent) {
+    record(`Kaede est appelée après l'incident de dialogue avec « ${npcName} ».`);
+    return { reaction: 'guard-call', line: `Kaede, la garde du Heaume Gris, est appelée. Vous devez quitter les lieux.`, closesDialogue: true };
+  }
+
   if (PROFILES.denouncers.some((tag) => normalized.includes(tag))) {
-    if (context.guardsPresent) {
-      record(`« ${npcName} » appelle les gardes après un incident de dialogue.`);
-      return { reaction: 'guard-call', line: `« ${npcName} » appelle la garde. Vous devez quitter les lieux.`, closesDialogue: true };
-    }
     state.searchHeat = Math.min(4, state.searchHeat + 1);
     record(`« ${npcName} » dénonce votre comportement : la pression sur vous augmente.`);
     return { reaction: 'denunciation', line: `« ${npcName} » dénonce votre comportement aux autorités.`, closesDialogue: true };
