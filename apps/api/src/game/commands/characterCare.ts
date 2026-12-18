@@ -16,13 +16,15 @@ import {
   slaveLust,
   addSlaveExperience,
 } from '../systems/characters.js';
+import { assertSlaveNotOnMission } from '../missions/runtime.js';
 
-export function assignSlaveJobCommand(state: Pick<GameState, 'services' | 'dungeon'>, payload: Readonly<Record<string, unknown>>) {
+export function assignSlaveJobCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const slaveId = requireString(payload.slaveId, 'A valid slave and duty are required.');
   const job = payload.job;
   if (job !== 'idle' && job !== 'courtesan' && job !== 'caretaker' && job !== 'maintenance') {
     throw new TypeError('A valid slave and duty are required.');
   }
+  assertSlaveNotOnMission(state, slaveId);
   state.services.jobs.assign(state.dungeon, slaveId, job);
 }
 
@@ -35,6 +37,7 @@ export function toggleSlaveRaidCommand(state: GameState, payload: Readonly<Recor
   if (slave === undefined) {
     throw new Error('Slave not found.');
   }
+  assertSlaveNotOnMission(state, slaveId);
   slave.raidEquipped = slave.raidEquipped !== true;
   if (slave.raidEquipped) {
     const previousMaxHp = slave.raidMaxHp;
@@ -58,6 +61,7 @@ export function recoverSlaveCommand(state: GameState, payload: Readonly<Record<s
   if (slave === undefined) {
     throw new Error('Slave not found.');
   }
+  assertSlaveNotOnMission(state, slaveId);
   const maxHp = slave.raidMaxHp ?? slaveMaxHp(slave);
   if (slave.raidEquipped !== true) {
     throw new Error('Equip this slave for defense before caring for her.');
@@ -87,6 +91,7 @@ export function trainSlaveLustCommand(state: GameState, payload: Readonly<Record
   if (slave.roomId === null) {
     throw new Error('Assign this slave to a room before training her.');
   }
+  assertSlaveNotOnMission(state, slaveId);
   if (slaveLustStage(slave).stage === 'broken') {
     throw new Error('She is completely overwhelmed — let her lust cool down first.');
   }
@@ -126,6 +131,7 @@ export function assignSlaveTaskCommand(state: GameState, payload: Readonly<Recor
   if (slave === undefined) {
     throw new Error('Slave not found.');
   }
+  assertSlaveNotOnMission(state, slaveId);
   const task = SLAVE_TASKS[slave.job].find((item) => item.id === taskId);
   if (task === undefined) {
     throw new Error('This task does not match her current duty.');

@@ -3,6 +3,7 @@ import { requireString } from './validation.js';
 import { itemFor, MAX_SLAVE_EQUIPPED } from '../../../../../packages/content/src/index.js';
 import { slaveMaxHp } from '../systems/allies.js';
 import { dungeonDto } from '../dto/dungeon.js';
+import { assertSlaveNotOnMission } from '../missions/runtime.js';
 
 export function giveSlaveItemCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const slaveId = requireString(payload.slaveId, 'A slave and an item are required.');
@@ -14,6 +15,7 @@ export function giveSlaveItemCommand(state: GameState, payload: Readonly<Record<
   if (slave === undefined) {
     throw new Error('Slave not found.');
   }
+  assertSlaveNotOnMission(state, slaveId);
   const item = itemFor(itemId);
   if (item === undefined) {
     throw new Error('Unknown item.');
@@ -56,6 +58,7 @@ export function removeSlaveItemCommand(state: GameState, payload: Readonly<Recor
   if (slave === undefined) {
     throw new Error('Slave not found.');
   }
+  assertSlaveNotOnMission(state, slaveId);
   const equipment = slave.equipment ?? [];
   if (!equipment.includes(itemId)) {
     throw new Error('This slave does not wear this item.');

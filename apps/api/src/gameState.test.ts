@@ -353,6 +353,30 @@ describe('game state and room actions', () => {
     )).toEqual(['trap', 'monster']);
   });
 
+  it('starts the room monster battle after the trap result when the Raider survives', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'floor-2', 'remove-occupant');
+    applyRoomAction(state, 'floor-1', 'place-monster', { occupantId: 'goblin-guard' });
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+
+    expect(state.activeRaid?.raid.trapEncounter).toBe('floor-1');
+    const trap = state.dungeon.rooms.get('floor-1')?.occupants.find((item) => item.kind === 'trap');
+    if (trap?.kind !== 'trap') throw new Error('Trap not found in shared room.');
+    applyGlobalAction(state, 'trigger-trap', { trapId: trap.id });
+    if (state.activeRaid?.raid.trapPhase === 'trap') applyGlobalAction(state, 'continue-trap');
+    applyGlobalAction(state, 'end-battle-turn');
+    expect(state.activeRaid?.raid.trapPhase).toBe('result');
+    expect(state.activeRaid!.raid.raider.hp).toBeGreaterThan(0);
+
+    applyGlobalAction(state, 'end-battle-turn');
+
+    expect(state.activeRaid?.raid.trapEncounter).toBeNull();
+    expect(state.activeRaid?.raid.battle?.roomId).toBe('floor-1');
+    expect(state.activeRaid?.raid.battle?.actors.some((actor) => actor.id !== 'lord' && actor.kind === 'monster')).toBe(true);
+  });
+
   it('assigns a slave, resolves day income, and records the night raid journal', () => {
     const state = createGameState();
     startReadyGame(state);
@@ -1995,6 +2019,13 @@ describe('turn-based invasion battles', () => {
     startReadyGame(state);
     applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
 
+    const before = state.dungeon.slaves.get('slave-1');
+    if (before === undefined) throw new Error('Slave not found.');
+    const goldBefore = state.dungeon.gold;
+    const coherenceBefore = state.player.soul.coherence;
+    const experienceBefore = before.experience;
+    const fatigueBefore = before.fatigue;
+
     applyGlobalAction(state, 'train-slave-lust', { slaveId: 'slave-1' });
     applyGlobalAction(state, 'train-slave-lust', { slaveId: 'slave-1' });
 
@@ -2004,9 +2035,29 @@ describe('turn-based invasion battles', () => {
     expect(slave?.lust).toBe(20);
     expect(slave?.lustStage).toBe('calm');
     // Experience: 40 + 2 sessions * 20 XP (calm multiplier 1).
-    expect(slave?.experience).toBe(80);
-    expect(slave?.fatigue).toBe(44);
-    expect(dungeonDto(state).gold).toBe('500');
+    expect(slave?.experience).toBe(experienceBefore + 40);
+    expect(slave?.fatigue).toBe(fatigueBefore + 20);
+    expect(state.dungeon.gold).toBe(goldBefore);
+    expect(state.player.soul.coherence).toBe(coherenceBefore - 4);
+  });
+
+  it('refuses LUST training at 1 COH without mutating resources or the slave', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    applyRoomAction(state, 'cell-1', 'assign-slave', { slaveId: 'slave-1' });
+    const slave = state.dungeon.slaves.get('slave-1');
+    if (slave === undefined) throw new Error('Slave not found.');
+    state.player.soul.coherence = 1;
+    const before = { ...slave };
+    const goldBefore = state.dungeon.gold;
+    const versionBefore = state.dungeon.version;
+
+    expect(() => applyGlobalAction(state, 'train-slave-lust', { slaveId: slave.id })).toThrow(/cohérence/i);
+
+    expect(state.dungeon.gold).toBe(goldBefore);
+    expect(state.player.soul.coherence).toBe(1);
+    expect(state.dungeon.version).toBe(versionBefore);
+    expect(slave).toEqual(before);
   });
 
   it('resolves the daily task of a courtesan into gold, lust and experience', () => {

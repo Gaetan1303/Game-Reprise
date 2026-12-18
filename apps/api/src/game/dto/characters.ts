@@ -43,6 +43,7 @@ import { slaveMaxHp } from '../systems/allies.js';
 import type { Slave } from '../../../../../packages/domain/src/models.js';
 import { maxRaiderLevel } from '../../../../../packages/domain/src/invasion.js';
 import { SIN_ACT_COHERENCE_COST } from '../sins/engine.js';
+import { isCharacterOnMission, isSlaveOnMission } from '../missions/runtime.js';
 
 export function listSlaveDtos(state: GameState): SlaveDto[] {
   return [...state.dungeon.slaves.values()]
@@ -54,6 +55,7 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       const character = slave.characterId
         ? state.dungeon.characters.get(slave.characterId)
         : undefined;
+      const missionLocked = isCharacterOnMission(state, character?.id ?? slave.characterId ?? slave.id);
       return {
       id: slave.id,
       characterId: character?.id ?? slave.characterId ?? slave.id,
@@ -113,11 +115,13 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
         action: makeDungeonAction(
           'train-slave-lust',
           `LUST · ${title} · ${SIN_ACT_COHERENCE_COST} COH`,
-          !managementLocked &&
+          !managementLocked && !missionLocked &&
             slave.roomId !== null &&
             slaveLustStage(slave).stage !== 'broken' &&
             state.player.soul.coherence >= SIN_ACT_COHERENCE_COST,
-          managementLocked
+          missionLocked
+            ? 'Ce personnage est actuellement en mission.'
+            : managementLocked
             ? 'Training is unavailable during an invasion.'
             : slave.roomId === null
               ? 'Assign her to a room first.'
@@ -235,7 +239,9 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
             { slaveId: slave.id, job },
           ),
         ),
-      ],
+      ].map((action) => missionLocked
+        ? { ...action, enabled: false, disabledReason: 'Ce personnage est actuellement en mission.' }
+        : action),
       };
     });
 }
@@ -268,13 +274,14 @@ function characterPreferenceDto(preferenceId: string, kind: PreferenceDef['kind'
   };
 }
 
-function characterSkillDtos(state: Pick<GameState, 'activeRaid' | 'dungeon'>, slave: Slave) {
+function characterSkillDtos(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'missions'>, slave: Slave) {
+  const missionLocked = isSlaveOnMission(state, slave.id);
   return characterSkills.map((definition) => {
     const rank = slave.skills?.[definition.id] ?? 0;
     const level = slaveLevel(slave);
     const nextRank = rank + 1;
     const trainable =
-      state.activeRaid === null &&
+      state.activeRaid === null && !missionLocked &&
       rank < definition.maxRank &&
       level >= definition.requiredLevel &&
       slaveTrainingPoints(slave) >= nextRank &&
@@ -300,7 +307,9 @@ function characterSkillDtos(state: Pick<GameState, 'activeRaid' | 'dungeon'>, sl
             'train-slave-skill',
             rank === 0 ? `Train · ${definition.title}` : `Upgrade · Rank ${nextRank}`,
             false,
-            state.activeRaid !== null
+            missionLocked
+              ? 'Ce personnage est actuellement en mission.'
+              : state.activeRaid !== null
               ? 'Training is unavailable during a raid.'
               : rank >= definition.maxRank
                 ? 'This skill is already mastered.'
@@ -315,10 +324,11 @@ function characterSkillDtos(state: Pick<GameState, 'activeRaid' | 'dungeon'>, sl
   });
 }
 
-function slaveSceneDtos(state: Pick<GameState, 'activeRaid'>, slave: Slave) {
+function slaveSceneDtos(state: Pick<GameState, 'activeRaid' | 'missions' | 'dungeon'>, slave: Slave) {
+  const missionLocked = isSlaveOnMission(state, slave.id);
   return characterScenes.map((scene) => {
     const enabled =
-      state.activeRaid === null && slave.fatigue + SCENE_FATIGUE_COST <= SCENE_MAX_FATIGUE;
+      state.activeRaid === null && !missionLocked && slave.fatigue + SCENE_FATIGUE_COST <= SCENE_MAX_FATIGUE;
     return {
       id: scene.id,
       title: scene.title,
@@ -329,7 +339,9 @@ function slaveSceneDtos(state: Pick<GameState, 'activeRaid'>, slave: Slave) {
         'hold-scene',
         `Hold · ${scene.title}`,
         enabled,
-        state.activeRaid !== null
+        missionLocked
+          ? 'Ce personnage est actuellement en mission.'
+          : state.activeRaid !== null
           ? 'Scenes cannot be held during a raid.'
           : 'She is too exhausted for a scene right now.',
         { slaveId: slave.id, sceneId: scene.id },
@@ -338,11 +350,12 @@ function slaveSceneDtos(state: Pick<GameState, 'activeRaid'>, slave: Slave) {
   });
 }
 
-function characterStatTrainingDtos(state: Pick<GameState, 'activeRaid'>, slave: Slave) {
+function characterStatTrainingDtos(state: Pick<GameState, 'activeRaid' | 'missions' | 'dungeon'>, slave: Slave) {
+  const missionLocked = isSlaveOnMission(state, slave.id);
   return characterStats.map((definition) => {
     const value = slave.stats[definition.id] ?? 0;
     const trainable =
-      state.activeRaid === null &&
+      state.activeRaid === null && !missionLocked &&
       value < MAX_CHARACTER_STAT &&
       slaveTrainingPoints(slave) >= 1;
     return {
@@ -364,7 +377,9 @@ function characterStatTrainingDtos(state: Pick<GameState, 'activeRaid'>, slave: 
             'train-slave-stat',
             `Train · ${definition.label} ${value + 1}`,
             false,
-            state.activeRaid !== null
+            missionLocked
+              ? 'Ce personnage est actuellement en mission.'
+              : state.activeRaid !== null
               ? 'Training is unavailable during a raid.'
               : value >= MAX_CHARACTER_STAT
                 ? 'This characteristic is already at its maximum.'

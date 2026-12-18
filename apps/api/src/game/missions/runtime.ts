@@ -2,13 +2,23 @@ import type { GameState } from '../state/types.js';
 import { missionMinute, resolveDueMissions, type MissionRegistry } from './engine.js';
 
 type AvailabilityState = Pick<GameState, 'missions' | 'dungeon' | 'dialogue'>;
+type MissionState = Pick<GameState, 'missions'>;
 
 export function missionRegistry(state: Pick<GameState, 'missions'>): MissionRegistry {
   return state.missions ??= { missions: [] };
 }
 
-export function isCharacterOnMission(state: Pick<GameState, 'missions'>, id: string): boolean {
+export function isCharacterOnMission(state: MissionState, id: string): boolean {
   return state.missions?.missions.some(m => (m.agentIds ?? [m.agentId]).includes(id) && m.result === null) ?? false;
+}
+
+export function isSlaveOnMission(state: Pick<GameState, 'missions' | 'dungeon'>, slaveId: string): boolean {
+  const slave = state.dungeon.slaves.get(slaveId);
+  return isCharacterOnMission(state, slave?.characterId ?? slaveId);
+}
+
+export function assertSlaveNotOnMission(state: Pick<GameState, 'missions' | 'dungeon'>, slaveId: string): void {
+  if (isSlaveOnMission(state, slaveId)) throw new Error('Ce personnage est actuellement en mission.');
 }
 
 function residentAvailable(state: AvailabilityState, id: string): boolean {

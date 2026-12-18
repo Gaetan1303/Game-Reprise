@@ -19,6 +19,7 @@ import { getRoom, getAvailableSlave, starterDefenses, getPostableSlave } from '.
 import { slaveLustStage } from '../systems/characters.js';
 import { slaveMaxHp } from '../systems/allies.js';
 import { SIN_ACT_COHERENCE_COST } from '../sins/engine.js';
+import { isSlaveOnMission } from '../missions/runtime.js';
 
 export function roomOccupantDto(state: Pick<GameState, 'dungeon'>, occupant: Occupant | null, roomTier = 1) {
   if (occupant === null) {
@@ -113,6 +114,9 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
 
   const room = getRoom(state, slot.roomId);
   const availableSlave = getAvailableSlave(state);
+  const assignedSlave = room.occupants.find((occupant) => occupant.kind === 'slave');
+  const assignedOnMission = assignedSlave?.kind === 'slave' && isSlaveOnMission(state, assignedSlave.slaveId);
+  const assignedMissionReason = assignedOnMission ? 'Ce personnage est actuellement en mission.' : '';
   const actions = [
     makeAction('open-room', 'Open Room', true, ''),
     makeAction(
@@ -125,14 +129,14 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
     makeAction(
       'unassign-slave',
       'Unassign',
-      room.occupants.some((occupant) => occupant.kind === 'slave'),
-      'This room has no assigned slave.',
+      assignedSlave?.kind === 'slave' && !assignedOnMission,
+      assignedSlave?.kind !== 'slave' ? 'This room has no assigned slave.' : assignedMissionReason,
     ),
     makeAction(
       'train-slave',
       `Train · +${SLAVE_TRAIN_XP} XP · ${SLAVE_TRAIN_COST} Gold`,
-      room.occupants.some((occupant) => occupant.kind === 'slave') && state.dungeon.gold >= SLAVE_TRAIN_COST,
-      !room.occupants.some((occupant) => occupant.kind === 'slave') ? 'Assign a slave first.' : 'Not enough Gold.',
+      assignedSlave?.kind === 'slave' && !assignedOnMission && state.dungeon.gold >= SLAVE_TRAIN_COST,
+      assignedSlave?.kind !== 'slave' ? 'Assign a slave first.' : assignedMissionReason || 'Not enough Gold.',
     ),
     makeAction(
       'train-slave-lust',
@@ -145,6 +149,7 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
         const slave = state.dungeon.slaves.get(occupant.slaveId);
         return (
           slave !== undefined &&
+          !isSlaveOnMission(state, slave.id) &&
           slaveLustStage(slave).stage !== 'broken' &&
           state.activeRaid === null &&
           state.player.soul.coherence >= SIN_ACT_COHERENCE_COST
@@ -156,6 +161,7 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
         if (slave === undefined) {
           return 'Assign a slave first.';
         }
+        if (isSlaveOnMission(state, slave.id)) return 'Ce personnage est actuellement en mission.';
         if (slaveLustStage(slave).stage === 'broken') {
           return 'She is completely overwhelmed — let her lust cool down first.';
         }
@@ -178,7 +184,7 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
           return false;
         }
         const slave = state.dungeon.slaves.get(occupant.slaveId);
-        if (slave === undefined || slave.raidEquipped !== true) {
+        if (slave === undefined || slave.raidEquipped !== true || isSlaveOnMission(state, slave.id)) {
           return false;
         }
         const maxHp = slave.raidMaxHp ?? slaveMaxHp(slave);
@@ -186,7 +192,7 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
       })(),
       !room.occupants.some((occupant) => occupant.kind === 'slave')
         ? 'Assign a slave first.'
-        : 'Only an equipped defense slave needs recovery.',
+        : assignedMissionReason || 'Only an equipped defense slave needs recovery.',
       (() => {
         const occupant = room.occupants.find((item) => item.kind === 'slave');
         return occupant?.kind === 'slave' ? { slaveId: occupant.slaveId } : undefined;
@@ -231,6 +237,9 @@ function monsterSummary(monster: MonsterDef): string {
 }
 
 function floorRoomActions(state: GameState, room: Room): RoomAction[] {
+  const postedSlave = room.occupants.find((occupant) => occupant.kind === 'slave');
+  const postedOnMission = postedSlave?.kind === 'slave' && isSlaveOnMission(state, postedSlave.slaveId);
+  const postedMissionReason = postedOnMission ? 'Ce personnage est actuellement en mission.' : '';
   const starter = !state.setupComplete;
   if (state.storyFlags.PROLOGUE_V04 && starter) {
     if (state.onboardingStage !== 'learning') return [];
@@ -309,8 +318,8 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
     makeAction(
       'remove-occupant',
       'Remove Occupant',
-      occupied,
-      'This room is empty.',
+      occupied && !postedOnMission,
+      postedMissionReason || 'This room is empty.',
       undefined,
       'Remove this occupant?',
     ),
@@ -351,14 +360,13 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
       ),
     );
   }
-  const postedSlave = room.occupants.find((occupant) => occupant.kind === 'slave');
   if (postedSlave?.kind === 'slave') {
     actions.push(
       makeAction(
         'recall-slave',
         'Recall Slave',
-        true,
-        '',
+        !postedOnMission,
+        postedMissionReason,
         { slaveId: postedSlave.slaveId },
       ),
     );

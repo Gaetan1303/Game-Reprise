@@ -19,6 +19,7 @@ import {
 import type { Occupant } from '../../../../../packages/domain/src/models.js';
 import { runInTransaction } from '../state/rollback.js';
 import { addSlaveExperience } from '../systems/characters.js';
+import { assertSlaveNotOnMission } from '../missions/runtime.js';
 
 function addTrapStock(state: GameState, trapId: string): void {
   const key = `trap:${trapId}`;
@@ -92,6 +93,7 @@ function applyRoomActionUnsafe(
       if (typeof slaveId !== 'string') {
         throw new TypeError('An available slave id is required.');
       }
+      assertSlaveNotOnMission(state, slaveId);
       state.services.assignment.assign(state.dungeon, slaveId, slot.roomId);
     } else if (actionId === 'unassign-slave') {
       const room = getRoom(state, slot.roomId);
@@ -99,6 +101,7 @@ function applyRoomActionUnsafe(
       if (occupant?.kind !== 'slave') {
         throw new Error('This room has no assigned slave.');
       }
+      assertSlaveNotOnMission(state, occupant.slaveId);
       state.services.assignment.unassign(state.dungeon, occupant.slaveId);
     } else if (actionId === 'train-slave') {
       const room = getRoom(state, slot.roomId);
@@ -108,6 +111,7 @@ function applyRoomActionUnsafe(
       }
       const slave = state.dungeon.slaves.get(occupant.slaveId);
       if (slave === undefined) throw new Error('Assigned slave not found.');
+      assertSlaveNotOnMission(state, slave.id);
       state.services.ledger.apply(state.dungeon, -SLAVE_TRAIN_COST, `training-xp:${slave.id}`);
       addSlaveExperience(slave, SLAVE_TRAIN_XP);
     } else if (actionId === 'recover-slave') {
@@ -262,6 +266,8 @@ function applyRoomActionUnsafe(
       room.kind = 'monster_den';
     }
   } else if (actionId === 'remove-occupant') {
+    const assigned = room.occupants.find((occupant) => occupant.kind === 'slave');
+    if (assigned?.kind === 'slave') assertSlaveNotOnMission(state, assigned.slaveId);
     const removed = state.services.placement.remove(state.dungeon, roomId);
     if (state.storyFlags.PROLOGUE_V04 && state.onboardingStage === 'learning') {
       for (const occupant of removed) {
@@ -345,6 +351,7 @@ function applyRoomActionUnsafe(
     if (slave === undefined) {
       throw new Error('Slave not found.');
     }
+    assertSlaveNotOnMission(state, slaveId);
     const currentRoom = slave.roomId === null ? undefined : state.dungeon.rooms.get(slave.roomId);
     if (currentRoom !== undefined && currentRoom.kind !== 'slave_room') {
       throw new Error('This slave is already posted in another dungeon floor.');
@@ -363,6 +370,7 @@ function applyRoomActionUnsafe(
       throw new Error('No slave is posted in this room.');
     }
     const slave = state.dungeon.slaves.get(occupant.slaveId);
+    if (slave !== undefined) assertSlaveNotOnMission(state, slave.id);
     room.occupants = room.occupants.filter((item) => item !== occupant);
     if (slave !== undefined) {
       slave.roomId = null;

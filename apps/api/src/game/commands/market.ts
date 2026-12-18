@@ -6,6 +6,7 @@ import { spells } from '../../../../../packages/content/src/index.js';
 import { createCharacterForSlave, registerCharacter } from '../systems/characterRegistry.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { runInTransaction } from '../state/rollback.js';
+import { assertSlaveNotOnMission } from '../missions/runtime.js';
 import { traps } from '../../../../../packages/content/src/traps.js';
 import { TRAP_COSTS } from '../state/definitions.js';
 
@@ -47,6 +48,7 @@ function sellSlaveCommandUnsafe(state: GameState, payload: Readonly<Record<strin
   }
   const slave = state.dungeon.slaves.get(slaveId);
   if (slave === undefined) throw new Error('Slave not found.');
+  assertSlaveNotOnMission(state, slaveId);
   const character = slave.characterId === undefined
     ? undefined
     : state.dungeon.characters.get(slave.characterId);

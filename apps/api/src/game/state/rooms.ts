@@ -2,6 +2,7 @@ import type { GameState, RoomSlot } from './types.js';
 import type { Room, Slave } from '../../../../../packages/domain/src/models.js';
 import type { RoomActionId } from '../../../../../packages/contracts/src/rooms.js';
 import { rooms as roomDefinitions } from '../../../../../packages/content/src/index.js';
+import { isSlaveOnMission } from '../missions/runtime.js';
 
 export function getRoom(state: Pick<GameState, 'dungeon'>, roomId: string): Room {
   const room = state.dungeon.rooms.get(roomId);
@@ -11,9 +12,9 @@ export function getRoom(state: Pick<GameState, 'dungeon'>, roomId: string): Room
   return room;
 }
 
-export function getAvailableSlave(state: Pick<GameState, 'dungeon'>): Slave | undefined {
+export function getAvailableSlave(state: Pick<GameState, 'dungeon' | 'missions'>): Slave | undefined {
   return [...state.dungeon.slaves.values()]
-    .filter((slave) => slave.roomId === null)
+    .filter((slave) => slave.roomId === null && !isSlaveOnMission(state, slave.id))
     .sort((left, right) => left.id.localeCompare(right.id))[0];
 }
 
@@ -21,9 +22,10 @@ export function getAvailableSlave(state: Pick<GameState, 'dungeon'>): Slave | un
  * Slave affectable à une salle de monstres : toute slave non déjà postée
  * dans une floor room (donc sans room, ou dans une slave room).
  */
-export function getPostableSlave(state: Pick<GameState, 'dungeon'>): Slave | undefined {
+export function getPostableSlave(state: Pick<GameState, 'dungeon' | 'missions'>): Slave | undefined {
   return [...state.dungeon.slaves.values()]
     .filter((slave) => {
+      if (isSlaveOnMission(state, slave.id)) return false;
       if (slave.roomId === null) {
         return true;
       }

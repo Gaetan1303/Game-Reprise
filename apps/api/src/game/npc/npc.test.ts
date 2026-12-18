@@ -75,7 +75,12 @@ describe('pont NTR api', () => {
   it('expose les nouveaux PNJ et branche les services de ville', () => {
     const state = readyState();
     const dto = npcsDto(state);
-    expect(dto.npcs.find((npc) => npc.npcId === 'kaede')).toMatchObject({ role: 'Cheffe de la garde du Heaume Gris', locationId: 'city-gate' });
+    const kaede = dto.npcs.find((npc) => npc.npcId === 'kaede');
+    expect(kaede?.role).toBe('Garde de la ville, connue pour sa brutalité');
+    expect(kaede?.locationId).toBe('city-gate');
+    expect(kaede?.services).toEqual(expect.arrayContaining([
+      'guard-duty', 'guard-training', 'alter-reports', 'influence-surroundings',
+    ]));
     expect(dto.npcs.find((npc) => npc.npcId === 'olga')?.services).toEqual(expect.arrayContaining(['arcane-consultation', 'black-market-spells']));
     expect(dto.npcs.find((npc) => npc.npcId === 'tsunade')?.services).toContain('debt-quest');
 

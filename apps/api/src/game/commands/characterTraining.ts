@@ -26,6 +26,7 @@ import { refreshSlaveRaidVitals } from '../systems/allies.js';
 import { requireString } from './validation.js';
 import { SIN_TAINT_GAINS, sinOfSceneTags } from '../../../../../packages/content/src/index.js';
 import { grantTaint } from '../sins/engine.js';
+import { assertSlaveNotOnMission } from '../missions/runtime.js';
 
 export function recallSlaveCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const slaveId = requireString(payload.slaveId, 'A slave id is required.');
@@ -36,6 +37,7 @@ export function recallSlaveCommand(state: GameState, payload: Readonly<Record<st
   if (slave === undefined) {
     throw new Error('Slave not found.');
   }
+  assertSlaveNotOnMission(state, slaveId);
   const postedRoom = slave.roomId === null ? undefined : state.dungeon.rooms.get(slave.roomId);
   if (postedRoom === undefined || postedRoom.kind === 'slave_room') {
     throw new Error('This slave is not posted in a dungeon floor.');
@@ -58,6 +60,7 @@ export function holdSceneCommand(state: GameState, payload: Readonly<Record<stri
   if (slave === undefined) {
     throw new Error('Slave not found.');
   }
+  assertSlaveNotOnMission(state, slaveId);
   const scene = characterScenes.find((item) => item.id === sceneId);
   if (scene === undefined) {
     throw new Error('Scene not found.');
@@ -116,6 +119,7 @@ export function trainSlaveSkillCommand(state: GameState, payload: Readonly<Recor
   if (slave === undefined) {
     throw new Error('Slave not found.');
   }
+  assertSlaveNotOnMission(state, slaveId);
   const definition = characterSkillFor(skillId);
   if (definition === undefined) {
     throw new Error('Skill not found.');
@@ -155,6 +159,7 @@ export function trainSlaveStatCommand(state: GameState, payload: Readonly<Record
   if (slave === undefined) {
     throw new Error('Slave not found.');
   }
+  assertSlaveNotOnMission(state, slaveId);
   const value = slave.stats[stat] ?? 0;
   if (value >= MAX_CHARACTER_STAT) {
     throw new Error('This characteristic is already at its maximum.');
