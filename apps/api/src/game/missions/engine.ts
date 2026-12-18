@@ -20,6 +20,7 @@ export interface MissionResult {
   outcome: 'success' | 'failure';
   eventId: 'local-discovery' | null;
   archived: boolean;
+  loot?: { materials: number; manaPhials: number };
 }
 export interface MissionParameters { minutes: number; success: number; event: number }
 export interface Mission {

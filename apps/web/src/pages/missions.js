@@ -5,7 +5,7 @@ const LABELS = {
   'road-watch': 'Surveillance des routes', survivors: 'Recherche de survivants', 'deep-recon': 'Reconnaissance profonde',
 };
 
-function worldDate(minute) {
+export function missionDate(minute) {
   const day = Math.floor(minute / 1440) + 1;
   const hour = String(Math.floor(minute % 1440 / 60)).padStart(2, '0');
   const min = String(minute % 60).padStart(2, '0');
@@ -22,15 +22,6 @@ export function renderMissions(dungeon, runDungeonAction) {
   }
   section.append(createElement('p', 'room-meta', `${data.activeCount} missions actives · ${data.agents.length} résidents disponibles`));
   const form = createElement('div', 'character-toolbar');
-  const agent = createElement('select', 'character-filter');
-  agent.setAttribute('aria-label', 'Résidents disponibles');
-  agent.multiple = true;
-  agent.size = Math.min(5, Math.max(2, data.agents.length));
-  for (const entry of data.agents) {
-    const option = createElement('option', undefined, entry.name);
-    option.value = entry.id;
-    agent.append(option);
-  }
   const kind = createElement('select', 'character-filter');
   kind.setAttribute('aria-label', 'Type de mission');
   for (const entry of data.catalogue) {
@@ -39,26 +30,60 @@ export function renderMissions(dungeon, runDungeonAction) {
     kind.append(option);
   }
   const detail = createElement('p', 'room-meta');
-  function updateDetail() {
-    const def = data.catalogue.find(entry => entry.kind === kind.value);
-    detail.textContent = def ? `${def.minutes} min · Réussite : ${def.success}% · Événement : ${def.event}%` : 'Aucune mission disponible.';
-  }
-  kind.addEventListener('change', updateDetail);
-  updateDetail();
+  const dialog = createElement('dialog', 'battle-action-dialog');
+  dialog.setAttribute('aria-label', 'Composer l’équipe');
+  const open = createElement('button', 'action-button', 'Composer l’équipe');
+  open.type = 'button';
+  open.addEventListener('click', () => dialog.showModal());
+  const close = createElement('button', 'action-button', 'Fermer');
+  close.type = 'button';
+  close.addEventListener('click', () => dialog.close());
+  const choices = createElement('div', 'battle-action-dialog-choices');
+  const selected = new Set();
   const start = createElement('button', 'action-button', 'Envoyer en mission');
   start.type = 'button';
-  const selected = () => [...agent.selectedOptions].map(option => option.value);
-  const refresh = () => { start.disabled = !selected().length || !data.catalogue.length; };
-  agent.addEventListener('change', refresh);
-  refresh();
+  let submitting = false;
+  function refresh() {
+    const def = data.catalogue.find(entry => entry.kind === kind.value);
+    const affordable = def !== undefined && BigInt(dungeon.gold) >= BigInt(def.cost);
+    open.disabled = !data.agents.length || !def;
+    open.textContent = selected.size ? `Équipe · ${selected.size} sélectionné(s)` : 'Composer l’équipe';
+    detail.textContent = def ? [
+      `${def.minutes} min · ${def.cost} or · Réussite : ${def.success}%`,
+      `En cas de réussite : ${def.reward} or · 10 XP par résident`,
+      def.loot?.materials ? `+${def.loot.materials} matériau(x), selon la place en réserve` : '',
+      def.loot?.manaPhials ? `Bonus si réussite et découverte (${def.event}% pour la découverte) : ${def.loot.manaPhials} fiole de mana` : `Événement : ${def.event}%`,
+      affordable ? '' : 'Or insuffisant.',
+    ].filter(Boolean).join(' · ') : 'Aucune mission disponible.';
+    start.disabled = submitting || selected.size === 0 || !affordable;
+  }
+  for (const entry of data.agents) {
+    const label = createElement('label', 'room-meta');
+    const box = createElement('input');
+    box.type = 'checkbox';
+    box.addEventListener('change', () => {
+      if (box.checked) selected.add(entry.id);
+      else selected.delete(entry.id);
+      refresh();
+    });
+    label.append(box, createElement('span', undefined, entry.name));
+    choices.append(label);
+  }
+  dialog.append(createElement('h3', undefined, 'Résidents disponibles'), choices, close);
+  kind.addEventListener('change', refresh);
   start.addEventListener('click', async () => {
-    start.disabled = true;
+    submitting = true;
+    refresh();
     try {
-      await runDungeonAction({ id: 'mission-start', payload: { agentIds: selected(), kind: kind.value, version: dungeon.version } });
-    } finally { refresh(); }
+      await runDungeonAction({ id: 'mission-start', payload: { agentIds: [...selected], kind: kind.value, version: dungeon.version } });
+    } finally {
+      submitting = false;
+      refresh();
+    }
   });
-  form.append(agent, kind, start);
-  section.append(form, detail);
+  form.append(kind, open, start);
+  section.append(form, detail, dialog);
+  refresh();
   if (!data.agents.length) section.append(createElement('p', 'room-meta', 'Aucun résident disponible.'));
   for (const [heading, entries] of [
     ['En cours', data.missions.filter(m => !m.result)],
@@ -71,11 +96,13 @@ export function renderMissions(dungeon, runDungeonAction) {
       const card = createElement('article', 'slave-card');
       card.append(createElement('h4', undefined, LABELS[mission.kind] ?? mission.kind));
       card.append(createElement('p', 'room-meta', `Équipe : ${(mission.agentNames ?? [mission.agentId]).join(', ')}`));
-      card.append(createElement('p', 'room-meta', `Échéance : ${worldDate(mission.dueAt)}`));
+      card.append(createElement('p', 'room-meta', `Échéance : ${missionDate(mission.dueAt)}`));
       if (mission.result) {
         card.append(createElement('p', 'room-meta', mission.result.outcome === 'success' ? 'Réussite' : 'Échec'));
         if (mission.result.outcome === 'success') card.append(createElement('p', 'room-meta', `Récompense : ${mission.goldReward ?? 0} or · 10 XP par résident`));
         else card.append(createElement('p', 'room-meta', '2 XP par résident'));
+        if (mission.result.loot?.materials) card.append(createElement('p', 'room-meta', `Matériaux versés en réserve : ${mission.result.loot.materials}`));
+        if (mission.result.loot?.manaPhials) card.append(createElement('p', 'room-meta', `Fioles de mana versées en inventaire : ${mission.result.loot.manaPhials}`));
         if (mission.result.eventId) card.append(createElement('p', 'room-meta', data.events?.find(e => e.missionId === mission.id)?.summary ?? 'Découverte locale signalée.'));
         if (!mission.result.archived) {
           const archive = createElement('button', 'action-button', 'Archiver');

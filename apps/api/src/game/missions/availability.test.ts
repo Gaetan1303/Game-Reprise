@@ -105,6 +105,39 @@ describe('disponibilité des membres d’expédition', () => {
     ]));
   });
 
+  it('verse une seule fois les matériaux et objets aux stocks existants et conserve le rapport', () => {
+    const state = stateWithAgents();
+    const beforeMaterials = state.dungeon.materials ?? 0;
+    const beforePhials = state.itemStock['mana-phial'] ?? 0;
+    const gather = startTeamMission(state);
+    gather.parameters.success = 100;
+    const advanceTo = (minute: number) => {
+      state.day = Math.floor(minute / 1440) + 1;
+      state.city.minuteOfDay = minute % 1440;
+      return syncMissions(state);
+    };
+    expect(advanceTo(gather.dueAt)[0]?.loot).toEqual({ materials: 1, manaPhials: 0 });
+    expect(state.dungeon.materials).toBe(beforeMaterials + 1);
+    expect(syncMissions(state)).toEqual([]);
+
+    applyGlobalAction(state, 'mission-start', {
+      kind: 'ruins', agentIds: ['agent-a', 'agent-b'], version: state.dungeon.version,
+    });
+    const ruins = state.missions!.missions[1]!;
+    ruins.parameters.success = 100;
+    ruins.parameters.event = 100;
+    expect(advanceTo(ruins.dueAt)[0]?.loot).toEqual({ materials: 0, manaPhials: 1 });
+    expect(state.itemStock['mana-phial']).toBe(beforePhials + 1);
+    applyGlobalAction(state, 'mission-archive', { missionId: ruins.id, version: state.dungeon.version });
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(missionsDto(restored).missions[1]?.result).toMatchObject({
+      archived: true, loot: { materials: 0, manaPhials: 1 },
+    });
+    expect(syncMissions(restored)).toEqual([]);
+    expect(restored.itemStock['mana-phial']).toBe(beforePhials + 1);
+    expect(restored.dungeon.materials).toBe(beforeMaterials + 1);
+  });
+
   it('restaure les anciennes missions solo avec leur seul agent verrouillé', () => {
     const state = stateWithAgents();
     applyGlobalAction(state, 'mission-start', {

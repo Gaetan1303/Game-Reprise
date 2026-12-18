@@ -1,8 +1,12 @@
 import { createElement, createHeading } from '../ui/dom.js';
 import { isEquipmentAction } from '../ui/raider-profile.js';
+import { missionDate } from './missions.js';
 
 export function createResidentsView({ createDungeonAction, renderRaiderProfileSheet }) {
-  function renderSlaves(slaves) {
+  function renderSlaves(slaves, missions) {
+    const assignments = new Map((missions?.missions ?? []).filter(mission => !mission.result)
+      .flatMap(mission => (mission.agentIds ?? [mission.agentId]).map(id => [id, mission])));
+    const available = new Set((missions?.agents ?? []).map(agent => agent.id));
     const section = createElement('section', 'game-section');
     section.append(createHeading('Character Roster', 'Residents, captives and assignments'));
     const toolbar = createElement('div', 'character-toolbar');
@@ -16,6 +20,8 @@ export function createResidentsView({ createDungeonAction, renderRaiderProfileSh
       ['raider', 'Raiders'],
       ['enslaved', 'Asservi'],
       ['resident', 'Residents'],
+      ['expedition', 'En expédition'],
+      ['available', 'Disponibles pour une expédition'],
     ]) {
       const option = createElement('option');
       option.value = value;
@@ -33,11 +39,15 @@ export function createResidentsView({ createDungeonAction, renderRaiderProfileSh
         if (query && !`${slave.name} ${slave.characterType} ${slave.status} ${(slave.affiliations ?? []).join(' ')}`.toLowerCase().includes(query)) {
           continue;
         }
-        if (category !== 'all' && category !== slave.status && category !== slave.characterType) {
-          continue;
-        }
+        const assignment = assignments.get(slave.characterId);
+        const eligible = available.has(slave.characterId);
+        const matches = category === 'expedition' ? !!assignment : category === 'available' ? eligible :
+          category === 'all' || category === slave.status || category === slave.characterType;
+        if (!matches) continue;
         const card = createElement('article', 'slave-card');
         card.append(renderRaiderProfileSheet(slave));
+        if (assignment || eligible) card.append(createElement('p', 'character-meta',
+          assignment ? `En expédition · Retour prévu : ${missionDate(assignment.dueAt)}` : 'Disponible pour une expédition'));
         card.append(createElement(
           'p',
           'character-meta',

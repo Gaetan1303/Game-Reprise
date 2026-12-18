@@ -1,4 +1,7 @@
 import type { GameState } from '../state/types.js';
+import { MANA_PHIAL_ID } from '../state/definitions.js';
+import { dungeonMaterials, materialsCap } from '../systems/materials.js';
+import { missionLoot } from './economy.js';
 import { missionMinute, resolveDueMissions, type MissionRegistry } from './engine.js';
 
 type AvailabilityState = Pick<GameState, 'missions' | 'dungeon' | 'dialogue'>;
@@ -32,7 +35,7 @@ function residentAvailable(state: AvailabilityState, id: string): boolean {
     !(state.dialogue?.status === 'ACTIVE' && state.dialogue.targetCharacterId === id);
 }
 
-export function syncMissions(state: AvailabilityState & Pick<GameState, 'day' | 'city' | 'services'>) {
+export function syncMissions(state: AvailabilityState & Pick<GameState, 'day' | 'city' | 'services' | 'buildings' | 'player' | 'itemStock'>) {
   if (!state.missions) return [];
   // Resolve on copies: publish each result only after its reward is credited.
   const registry = state.missions;
@@ -43,8 +46,16 @@ export function syncMissions(state: AvailabilityState & Pick<GameState, 'day' | 
     const mission = byId.get(result.missionId);
     if (!mission) throw new Error('Missing mission during settlement.');
     const reward = mission.goldReward ?? 0;
-    if (result.outcome === 'success' && reward > 0) {
-      state.services.ledger.apply(state.dungeon, BigInt(reward), `mission-reward:${result.missionId}`);
+    if (result.outcome === 'success') {
+      const offer = missionLoot(mission.kind, result.eventId !== null);
+      const materialsBefore = dungeonMaterials(state);
+      const materials = Math.min(offer.materials, Math.max(0, materialsCap(state) - materialsBefore));
+      const phials = (state.itemStock[MANA_PHIAL_ID] ?? 0) + offer.manaPhials;
+      if (!Number.isSafeInteger(phials)) throw new Error('Stock de fioles trop élevé.');
+      if (reward > 0) state.services.ledger.apply(state.dungeon, BigInt(reward), `mission-reward:${result.missionId}`);
+      if (materials > 0) state.dungeon.materials = materialsBefore + materials;
+      if (offer.manaPhials > 0) state.itemStock[MANA_PHIAL_ID] = phials;
+      if (offer.materials || offer.manaPhials) result.loot = { materials, manaPhials: offer.manaPhials };
     }
     mission.result = result;
   }

@@ -45,6 +45,13 @@ export function restoreMissionRegistry(value: unknown): MissionRegistry {
       const r = m.result as Record<string, unknown>;
       if (r.missionId !== m.id || r.agentId !== m.agentId || r.completedAt !== m.dueAt || (r.outcome !== 'success' && r.outcome !== 'failure') || (r.eventId !== null && r.eventId !== 'local-discovery') || typeof r.archived !== 'boolean') throw new Error('Invalid mission result.');
       result = { missionId: m.id, agentId: m.agentId, completedAt: m.dueAt, outcome: r.outcome, eventId: r.eventId, archived: r.archived };
+      if (r.loot !== undefined) {
+        if (r.outcome !== 'success' || !r.loot || typeof r.loot !== 'object') throw new Error('Invalid mission loot.');
+        const { materials, manaPhials } = r.loot as Record<string, unknown>;
+        if (typeof materials !== 'number' || !Number.isSafeInteger(materials) || materials < 0 ||
+            typeof manaPhials !== 'number' || !Number.isSafeInteger(manaPhials) || manaPhials < 0) throw new Error('Invalid mission loot.');
+        result.loot = { materials, manaPhials };
+      }
     }
     const goldReward = m.goldReward ?? 0;
     if (typeof goldReward !== 'number' || !Number.isSafeInteger(goldReward) || goldReward < 0) throw new Error('Invalid mission reward.');

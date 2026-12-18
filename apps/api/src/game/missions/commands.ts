@@ -1,4 +1,4 @@
-import { MISSION_ECONOMY } from './economy.js';
+import { MISSION_ECONOMY, missionLoot } from './economy.js';
 import type { GameState } from '../state/types.js';
 import { HOME } from '../../../../../packages/content/src/worldMap.js';
 import { LOCAL_MISSIONS, archiveMission, missionMinute, startMission, type MissionKind } from './engine.js';
@@ -25,7 +25,7 @@ export function missionsDto(state: GameState) {
       const summary = missionEventSummary(m.kind, m.result);
       return summary === null ? [] : [{ missionId: m.id, summary }];
     }),
-    catalogue: Object.entries(LOCAL_MISSIONS).map(([kind, def]) => ({ kind, ...def, ...MISSION_ECONOMY[kind as MissionKind] })),
+    catalogue: Object.entries(LOCAL_MISSIONS).map(([kind, def]) => ({ kind, ...def, ...MISSION_ECONOMY[kind as MissionKind], loot: missionLoot(kind as MissionKind, true) })),
    missions: missions.map(mission => ({
   id: mission.id,
   kind: mission.kind,

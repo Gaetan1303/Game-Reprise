@@ -223,7 +223,7 @@ function renderScreen(dungeon, data) {
   } else if (dungeon.view === 'slave-room-manager') {
     screen.append(renderRoomGrid(data.rooms, 'Chambres des esclaves', 'Hébergement et gestion des résidents'));
     screen.append(renderMissions(dungeon, runDungeonAction));
-    screen.append(renderSlaves(data.slaves));
+    screen.append(renderSlaves(data.slaves, dungeon.missions));
     const residents = dungeon.npcs.npcs.filter((npc) => npc.lastLocation === 'helliyard');
     if (residents.length) screen.append(renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: residents } }, { runNpcAction, openDialogue: dialogueController.openDialogue }));
   } else if (dungeon.view === 'town') {
