@@ -24,14 +24,27 @@ export function sellSlaveCommand(state: GameState, payload: Readonly<Record<stri
   const character = slave.characterId === undefined
     ? undefined
     : state.dungeon.characters.get(slave.characterId);
+  if (slave.characterId !== undefined && character === undefined) {
+    throw new Error(`Slave ${slave.id} references missing Character ${slave.characterId}.`);
+  }
   if (character?.essential === true) {
     throw new Error('This essential character cannot be sold.');
   }
   const price = slaveSalePrice(slave);
+  // La vente retire le résident du domaine, mais ne détruit pas son identité
+  // persistante : relations et historique doivent rester consultables.
+  state.services.ledger.apply(state.dungeon, price, `market-sale:${slave.id}`);
   state.services.assignment.unassign(state.dungeon, slave.id);
   state.dungeon.slaves.delete(slave.id);
-  if (slave.characterId !== undefined) state.dungeon.characters.delete(slave.characterId);
-  state.services.ledger.apply(state.dungeon, price, `market-sale:${slave.id}`);
+  if (character !== undefined) {
+    character.status = 'disappeared';
+    character.history.push({
+      id: `market-sale-${slave.id}-${state.day}-${state.dungeon.version}`,
+      day: state.day,
+      type: 'disappearance',
+      description: `Sold at the slave market for ${price} gold.`,
+    });
+  }
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state), soldSlaveId: slave.id, goldEarned: price.toString() };
 }

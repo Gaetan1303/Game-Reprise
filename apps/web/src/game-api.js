@@ -1,5 +1,16 @@
 const API_BASE = globalThis.location?.port === '3001' ? '' : 'http://127.0.0.1:3001';
 
+// Actions dont le serveur conserve un reçu d'idempotence.
+const RECEIPTED_ACTION_IDS = new Set([
+  'unlock-skill',
+  'upgrade-skill',
+  'purchase-spell',
+  'upgrade-spell',
+  'sin-learn',
+  'allocate-stat',
+  'soul-action',
+]);
+
 export const DUNGEON_ID = 'demo';
 
 export function resolveApiAssetUrl(url) {
@@ -27,10 +38,26 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     });
   }
 
+  // Un même objet d'action garde le même identifiant lors d'un rejeu réseau.
+  const commandIds = new WeakMap();
+
+  function withCommandReceipt(action) {
+    if (!RECEIPTED_ACTION_IDS.has(action.id) || typeof action.payload?.commandId === 'string') {
+      return action;
+    }
+    let commandId = commandIds.get(action);
+    if (commandId === undefined) {
+      commandId = globalThis.crypto.randomUUID();
+      commandIds.set(action, commandId);
+    }
+    return { ...action, payload: { ...(action.payload ?? {}), commandId } };
+  }
+
   function postDungeonAction(action) {
+    const command = withCommandReceipt(action);
     return post(
-      `/dungeons/${DUNGEON_ID}/actions/${action.id}`,
-      action.payload,
+      `/dungeons/${DUNGEON_ID}/actions/${command.id}`,
+      command.payload,
     );
   }
 
@@ -189,9 +216,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'city-conquer': (action) => postDungeonAction(action),
     'city-govern': (action) => postDungeonAction(action),
     'sin-learn': (action) => postDungeonAction(action),
-    'soul-action': (action) => postDungeonAction({
-      ...action, payload: { ...action.payload, commandId: globalThis.crypto.randomUUID() },
-    }),
+    'soul-action': (action) => postDungeonAction(action),
     'sin-pardon': (action) => postDungeonAction(action),
     'sin-full-pardon': (action) => postDungeonAction(action),
     'sin-nap': (action) => postDungeonAction(action),

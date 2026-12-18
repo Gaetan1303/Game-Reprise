@@ -43,3 +43,32 @@ describe('registre des commandes frontend', () => {
     }
   });
 });
+
+describe('reçus d’idempotence frontend', () => {
+  it('envoie un commandId stable pour les rejeux du même objet action', async () => {
+    const requests = [];
+    const previousFetch = globalThis.fetch;
+    globalThis.fetch = async (_url, options) => {
+      requests.push(JSON.parse(options.body));
+      return { ok: true, status: 200, text: async () => '{}' };
+    };
+
+    try {
+      const api = createGameApi({
+        getStartGamePayload: () => ({}),
+        getCharacterCommitPayload: () => ({}),
+        setSelectedDungeonRoomId: () => {},
+      });
+      const action = { id: 'unlock-skill', payload: { skillId: 'general.management.iron-logistics', version: 4 } };
+      await api.postDungeonAction(action);
+      await api.postDungeonAction(action);
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+
+    expect(requests).toHaveLength(2);
+    expect(requests[0].commandId).toBeTypeOf('string');
+    expect(requests[0].commandId.length).toBeGreaterThan(0);
+    expect(requests[1].commandId).toBe(requests[0].commandId);
+  });
+});

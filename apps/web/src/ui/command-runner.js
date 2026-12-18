@@ -11,25 +11,28 @@ export function createCommandRunner({ showToast, refresh }) {
   return async function runCommand(command, { feedback } = {}) {
     if (pending) return null;
     pending = true;
-    let result;
     try {
-      result = await command.send();
-      if (feedback) {
-        const message = feedback(result);
-        if (message) showToast(message);
+      let result;
+      try {
+        result = await command.send();
+        if (feedback) {
+          const message = feedback(result);
+          if (message) showToast(message);
+        }
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
+        try { await refresh(); } catch { /* la vue courante reste disponible pour réessayer. */ }
+        return null;
       }
-    } catch (error) {
-      showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
-      try { await refresh(); } catch { /* la vue courante reste disponible pour réessayer. */ }
-      return null;
-    }
-    try {
-      await refresh();
-    } catch (error) {
-      showToast(error instanceof Error ? `Action réussie, affichage à actualiser : ${error.message}` : 'Action réussie, affichage à actualiser.', 'warning');
+      try {
+        await refresh();
+      } catch (error) {
+        showToast(error instanceof Error ? `Action réussie, affichage à actualiser : ${error.message}` : 'Action réussie, affichage à actualiser.', 'warning');
+      }
+      return result;
     } finally {
+      // Libère aussi le verrou si send(), feedback() ou showToast() lève une erreur.
       pending = false;
     }
-    return result;
   };
 }

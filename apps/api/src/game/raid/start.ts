@@ -1,6 +1,6 @@
 import { raidSpellbook } from '../soul/spellbook.js';
 import type { GameState, ActiveRaid } from '../state/types.js';
-import { slaveMaxHp, equippedSlaveAllies } from '../systems/allies.js';
+import { refreshSlaveRaidVitals, equippedSlaveAllies } from '../systems/allies.js';
 import { getRoom } from '../state/rooms.js';
 import { SeededRandom, World, createRaidState, RaidSim } from '../../../../../packages/sim/src/index.js';
 import { DIFFICULTY_SETTINGS, MAX_RAIDER_LEVEL } from '../state/definitions.js';
@@ -21,10 +21,8 @@ export function startNightRaid(state: GameState): ActiveRaid {
   state.knownSpellIds.add('spank');
   state.preparedSpellIds.add('spank');
   for (const slave of state.dungeon.slaves.values()) {
-    if (slave.raidEquipped === true) {
-      slave.raidMaxHp = slaveMaxHp(slave);
-      slave.raidHp = slave.raidMaxHp;
-    }
+    // Met à jour le maximum si l'équipement a changé sans effacer les blessures.
+    refreshSlaveRaidVitals(slave);
   }
   for (const roomId of state.floorRoomIds) {
     for (const occupant of getRoom(state, roomId).occupants) {
