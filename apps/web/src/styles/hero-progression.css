@@ -36,6 +36,24 @@
   margin: 4px 0 0;
 }
 
+.progression-ledger {
+  border: 1px solid var(--grimoire-border);
+  padding: 10px 14px;
+}
+
+.progression-ledger h3 {
+  color: var(--grimoire-gold);
+  font: 1.1rem Georgia, serif;
+  margin: 0 0 6px;
+}
+
+.progression-rewards {
+  color: var(--grimoire-muted);
+  font-size: .84rem;
+  margin: 0;
+  padding-left: 18px;
+}
+
 .progression-families,
 .progression-toolbar,
 .progression-group-filters {

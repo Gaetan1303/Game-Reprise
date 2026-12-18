@@ -25,6 +25,7 @@ export interface StateRollback {
   readonly city: GameState['city'];
   readonly npcs: GameState['npcs'];
   readonly relations: GameState['relations'];
+  readonly progression: GameState['progression'];
   readonly dialogue: GameState['dialogue'];
   readonly dialogueQueue: GameState['dialogueQueue'];
   readonly day: number;
@@ -102,6 +103,7 @@ export function captureRollback(state: GameState): StateRollback {
     city: structuredClone(state.city),
     npcs: state.npcs === undefined ? undefined : structuredClone(state.npcs),
     relations: state.relations === undefined ? undefined : structuredClone(state.relations),
+    progression: state.progression === undefined ? undefined : structuredClone(state.progression),
     dialogue: state.dialogue === undefined ? undefined : structuredClone(state.dialogue),
     dialogueQueue: state.dialogueQueue === undefined ? undefined : structuredClone(state.dialogueQueue),
     day: state.day,
@@ -154,6 +156,7 @@ export function restoreRollback(state: GameState, snapshot: StateRollback): void
   replaceRoot(state.city, snapshot.city);
   state.npcs = snapshot.npcs;
   state.relations = snapshot.relations;
+  state.progression = snapshot.progression;
   state.dialogue = snapshot.dialogue;
   state.dialogueQueue = snapshot.dialogueQueue;
   state.day = snapshot.day;
