@@ -3,6 +3,8 @@ import { applyGlobalAction, applyRoomAction, createGameState, dungeonDto, export
 import { CITY, FERRY, HOME, STONE, GUILD_CONTRACTS } from '../../../../../packages/content/src/worldMap.js';
 import { cityChannelRandom } from '../../../../../packages/sim/src/index.js';
 import { cityEventById } from '../../../../../packages/content/src/index.js';
+import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
+import { GUILD_MISSION_TEXTS, PLANNED_GUILD_CONTRACTS } from '../../../../../packages/content/src/city/guildMissions.js';
 import { dialogueDto } from '../dialogue/dto.js';
 import { getRelation } from '../relations/engine.js';
 import { endDialogueCommand } from '../commands/dialogue.js';
@@ -369,6 +371,50 @@ describe('contrats de guilde par rang', () => {
     expect(exportSave(state)).toBe(before);
     command(state, 'world-guild', { step: 'claim', contractId: 'registre-egare' });
     expect(state.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
+  });
+
+  it('chaque contrat jouable a ses textes, sa scène de remise et se résout de bout en bout', () => {
+    const combat = new Set(['Extermination', 'Purge', 'Chasse', 'Traque']);
+    const planned = new Set(PLANNED_GUILD_CONTRACTS.map((contract) => contract.id));
+    const forward: Record<string, string[]> = {
+      [FERRY]: [FERRY],
+      'comptoir-des-invoques': ['comptoir-des-invoques'],
+      [STONE]: [FERRY, STONE],
+      'hameau-de-la-bete': [FERRY, STONE, 'hameau-de-la-bete'],
+    };
+    const back: Record<string, string[]> = {
+      [FERRY]: [CITY],
+      'comptoir-des-invoques': [CITY],
+      [STONE]: [FERRY, CITY],
+      'hameau-de-la-bete': [STONE, FERRY, CITY],
+    };
+    for (const contract of GUILD_CONTRACTS) {
+      if (planned.has(contract.id) || combat.has(contract.category)) continue;
+      const text = GUILD_MISSION_TEXTS[contract.id];
+      expect(text, `textes de mission de ${contract.id}`).toBeDefined();
+      const state = memberAtGuild();
+      state.surface.guild.renown = contract.renown;
+      if (contract.place === STONE || contract.place === 'hameau-de-la-bete') {
+        state.surface.investigation.stage = 'confirmed';
+      }
+      command(state, 'world-guild', { step: 'accept', contractId: contract.id });
+      expect(state.city.history.some((entry) => entry.type === 'world-guild' &&
+        entry.message.includes(npcDefinitionById(text!.giverId)!.name)), `briefing de ${contract.id}`).toBe(true);
+      if (contract.district) visit(state, contract.district);
+      else for (const stop of forward[contract.place] ?? []) journey(state, stop);
+      command(state, 'world-guild', { step: 'survey', contractId: contract.id });
+      for (const stop of back[contract.place] ?? []) journey(state, stop);
+      applyGlobalAction(state, 'enter-town-location', { locationId: 'adventurers-guild' });
+      const before = state.dungeon.gold;
+      const renownBefore = state.surface.guild.renown;
+      command(state, 'world-guild', { step: 'claim', contractId: contract.id });
+      expect(state.dungeon.gold - before, `or de ${contract.id}`).toBe(contract.gold);
+      expect(state.surface.guild.renown - renownBefore, `renommée de ${contract.id}`).toBe(1);
+      expect(state.city.history.some((entry) => entry.type === 'world-guild' &&
+        entry.message.includes(npcDefinitionById(text!.giverId)!.name) && entry.day === state.day), `journal de remise de ${contract.id}`).toBe(true);
+      expect(state.dialogue, `remise de ${contract.id}`).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
+      expect(state.dialogue!.turnIn?.contractId, `scène de ${contract.id}`).toBe(contract.id);
+    }
   });
 
   it('les contrats prévus sont grisés, jamais acceptables, et n’apparaissent qu’au bon rang', () => {

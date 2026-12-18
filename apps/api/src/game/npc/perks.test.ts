@@ -8,6 +8,7 @@ import { npcPortrait } from './assets.js';
 import {
   guardsFriendly,
   monsterCreationCost,
+  monsterDiscountPercent,
   npcMoodOf,
   perkServiceStatus,
   resolveNpcPerksDay,
@@ -229,6 +230,34 @@ describe('guilde des aventuriers', () => {
     stageNpc(calm, 'receptionist', love);
     resolveNpcPerksDay(calm, buildNpcChain(calm));
     expect(ensureCityState(calm).chaosBp).toBe(0);
+  });
+});
+
+describe('disponibilité des avantages après décès ou changement de rôle', () => {
+  it('une PNJ décédée repasse à normal : plus de ristourne, plus de service, plus de rue paisible', () => {
+    const state = readyState();
+    stageNpc(state, 'receptionist', love);
+    expect(monsterDiscountPercent(state)).toBe(NPC_PERK_TUNING.guild.monsterDiscountPercent.love);
+    expect(perkServiceStatus(state, 'receptionist', 'private-office').visible).toBe(true);
+    // Décès : l'avantage permanent disparaît avec la personne (deadIds du snapshot).
+    const deadReceptionist = normalizeNpcChainSnapshot(state.npcs, state.day);
+    state.npcs = { ...deadReceptionist, deadIds: ['receptionist'] };
+    expect(monsterDiscountPercent(state)).toBe(NPC_PERK_TUNING.guild.monsterDiscountPercent.normal);
+    expect(perkServiceStatus(state, 'receptionist', 'private-office').visible).toBe(false);
+    // La garde conquise puis décédée ne protège plus la rue.
+    stageNpc(state, 'kaede', love);
+    expect(guardsFriendly(state)).toBe(true);
+    const deadKaede = normalizeNpcChainSnapshot(state.npcs, state.day);
+    state.npcs = { ...deadKaede, deadIds: ['kaede'] };
+    expect(guardsFriendly(state)).toBe(false);
+  });
+
+  it('une absence temporaire (mission, déplacement) ne retire pas un avantage permanent', () => {
+    const state = readyState();
+    stageNpc(state, 'receptionist', broken);
+    // La PNJ est ailleurs : le lien (et donc l'avantage) reste en place.
+    state.surface.knownNpcs.receptionist = 'en-mission';
+    expect(monsterDiscountPercent(state)).toBe(NPC_PERK_TUNING.guild.monsterDiscountPercent.broken);
   });
 });
 

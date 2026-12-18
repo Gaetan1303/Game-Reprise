@@ -146,6 +146,61 @@ export interface GuildMissionText {
 }
 
 export const GUILD_MISSION_TEXTS: Readonly<Record<string, GuildMissionText>> = Object.freeze({
+  // ───────────── Contrats de base (worldMap.ts) ─────────────
+  'reconnaissance-des-passeurs': {
+    giverId: 'receptionist',
+    briefing: [
+      '« Le Hameau des Passeurs relève les marques de passage. Rapportez-les telles quelles, sans les interpréter. »',
+      '« Les Passeurs changent de code toutes les saisons. Ne devinez pas : relevez. »',
+    ],
+    onSurvey: 'Sur le bac, trois traits, un cercle, un trait barré. Vous relevez les marques une à une, sans en inventer une seule.',
+    onClaim: [
+      '« Trois traits, un cercle, un trait barré. Les Passeurs changent de code toutes les saisons. »',
+      '« Bon travail. Vous êtes officiellement quelqu’un de fiable. »',
+    ],
+    tip: 'Un contrat simple pour apprendre la route du Hameau.',
+  },
+  'relais-des-invoques': {
+    giverId: 'receptionist',
+    briefing: [
+      '« Vérifiez au Comptoir le registre du relais : quand passe le prochain convoi de voyageurs. »',
+      '« Les Invoqués adorent les calendriers et détestent les dates. Bonne chance. »',
+    ],
+    onSurvey: 'Le gardien du relais feuillette son registre et vous montre la ligne : le prochain passage est dans deux jours, noté à l’encre fraîche.',
+    onClaim: [
+      '« Le registre du relais est à jour. Le prochain passage est dans deux jours. »',
+      '« Vous avez gagné la sympathie du gardien, c’est rare. »',
+    ],
+    tip: 'Le registre du relais mentionne aussi les convois attendus.',
+  },
+  'echantillon-de-pierre-muette': {
+    giverId: 'receptionist',
+    briefing: [
+      '« Maître Harsk veut un échantillon de la pierre qui borde la route de Pierre-Muette. »',
+      '« Une pierre grise, granuleuse. Rapportez-la entière, pas en poussiere. »',
+    ],
+    onSurvey: 'Vous détachez un éclat gris, granuleux, veiné de rouge. Sous les doigts, la pierre est plus tiède qu’elle ne devrait l’être.',
+    onClaim: [
+      '« Granuleux, gris, et cette veine rouge… ce n’est pas de la pierre ordinaire. Maître Harsk va vouloir le voir. »',
+      '« Et un conseil : ne dites à personne où vous l’avez prise. »',
+    ],
+    tip: 'La pierre se détache mieux avec un outil qu’avec les ongles.',
+  },
+  'temoignage-du-hameau': {
+    giverId: 'receptionist',
+    briefing: [
+      '« Le Conclave attend un témoignage du Hameau de la Bête sur les passages des Marches. »',
+      '« Le témoin parle beaucoup. Notez ce qui importe, laissez le reste. »',
+    ],
+    onSurvey: 'Au Hameau, le témoin raconte longuement, une chope à la main. Vous notez ce qui importe ; la dernière page tache déjà de bière.',
+    onClaim: [
+      '« Il y a des taches de bière sur la dernière page. Je comprends mieux le troisième paragraphe. »',
+      '« Le témoin tenait à trinquer, alors. »',
+    ],
+    tip: 'Le témoin tient à trinquer. Prévoyez du temps.',
+  },
+
+  // ───────────── Contrats par rang (ci-dessous) ─────────────
   'cave-de-la-taverne': {
     giverId: 'taverniere',
     briefing: [
