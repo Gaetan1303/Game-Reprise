@@ -141,6 +141,15 @@ const VERSIONED_PROGRESSION_ACTIONS = new Set([
   'unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill', 'purchase-spell', 'upgrade-spell', 'toggle-prepared-spell', 'sin-learn',
 ]);
 
+/**
+ * PROG-04 — commandes qui dépensent des points : idempotence par `commandId`
+ * (même motif que soul-action). Un rejeu avec le même identifiant et la même
+ * charge ne redépense rien ; un identifiant réutilisé avec une autre charge est refusé.
+ */
+const RECEIPTED_ACTIONS = new Set([
+  'unlock-skill', 'upgrade-skill', 'purchase-spell', 'upgrade-spell', 'sin-learn', 'allocate-stat',
+]);
+
 function skipLearning(state: GameState) {
   // Fixed minimal defenses use the normal purchase and placement services.
   const trap = state.dungeon.rooms.get('floor-1')?.occupants.some(item => item.kind === 'trap' && item.armed);
@@ -549,9 +558,28 @@ function applyGlobalActionInternal(
       state.dungeon.version += 1;
       return { dungeon: dungeonDto(state) };
     }
+    const commandId = payload.commandId;
+    let receipt: { id: string; fingerprint: string } | null = null;
+    if (RECEIPTED_ACTIONS.has(actionId) && typeof commandId === 'string' && commandId.length > 0 && commandId.length <= 100) {
+      const fingerprint = JSON.stringify([
+        actionId,
+        Object.entries(payload).filter(([key]) => key !== 'commandId').sort(([a], [b]) => a.localeCompare(b)),
+      ]);
+      const receiptId = `${actionId}:${commandId}`;
+      const previous = state.player.soul.receipts.find(entry => entry.id === receiptId);
+      if (previous) {
+        if (previous.fingerprint !== fingerprint) throw new Error('Identifiant de commande déjà utilisé.');
+        return { dungeon: dungeonDto(state) };
+      }
+      receipt = { id: receiptId, fingerprint };
+    }
     const minute = state.city.minuteOfDay;
     const revision = state.city.revision;
     const result = handler(state, payload, actionId);
+    if (receipt) {
+      state.player.soul.receipts.push(receipt);
+      if (state.player.soul.receipts.length > 64) state.player.soul.receipts.shift();
+    }
     if (minute !== state.city.minuteOfDay && revision === state.city.revision) state.city.revision += 1;
     touchSinManualAction(state);
     if (actionId === 'upgrade-research' || actionId === 'craft-item') discoverFragment(state);
