@@ -3,6 +3,7 @@ import { renderRaidJournal } from '../ui/raid-journal.js';
 import { renderStatGrid } from '../ui/stat-grid.js';
 import { createElement, createArtwork, createHeading, createOccupantIcon, renderChips } from '../ui/dom.js';
 import { renderRaidMeter, renderRaidStatuses } from '../ui/meters.js';
+import { createActionPopup } from '../ui/battle-actions.js';
 
 export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) {
   function renderTrapEncounter(dungeon) {
@@ -95,13 +96,8 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
       for (const [label, matches] of categories) {
         const available = dungeon.actions.filter(matches);
         if (available.length === 0) continue;
-        const group = createElement('details', 'trap-action-category');
-        group.open = label === 'Attaques' || label === 'Magie';
-        group.append(createElement('summary', undefined, label));
-        const actions = createElement('div', 'trap-hero-actions');
-        actions.append(...available.map(createDungeonAction));
-        group.append(actions);
-        center.append(group);
+        center.append(createActionPopup(label, available, createDungeonAction,
+          { spellCards: label !== 'Attaques' }));
       }
     } else if (phase === 'trap') {
       center.append(createArtwork(selected?.image ?? '/images/icons/trap_icon.webp', 'Piège déclenché', 'trap-context-art', '/images/icons/trap_icon.webp'));

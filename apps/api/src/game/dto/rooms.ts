@@ -283,12 +283,13 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
   });
   for (const monster of availableMonsters) {
     const cost = monsterCreationCost(state, monster.id);
+    const inReserve = state.dungeon.monsterReserve?.some((item) => item.monsterId === monster.id) ?? false;
     placementActions.push(
       makeAction(
         'place-monster',
-        starter ? `Free · ${monster.title}` : `${monster.title} · ${cost} Gold`,
-        starter || state.dungeon.gold >= cost,
-        starter ? '' : 'Not enough Gold.',
+        starter ? `Free · ${monster.title}` : inReserve ? `Réinstaller · ${monster.title} (réserve)` : `${monster.title} · ${cost} Gold`,
+        starter || inReserve || state.dungeon.gold >= cost,
+        starter || inReserve ? '' : 'Not enough Gold.',
         {
           occupantId: monster.id,
           image: monster.image,

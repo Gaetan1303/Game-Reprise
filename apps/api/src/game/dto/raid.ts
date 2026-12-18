@@ -256,7 +256,18 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
         `${spell.title} · ${spell.manaCost} Mana`,
         enabled,
         disabledReason,
-        { spellId: spell.id, category: spell.tags.includes('soul') ? 'heritage' : spell.effect === 'lust' ? 'lust' : 'magic' },
+        {
+          spellId: spell.id,
+          category: spell.tags.includes('soul') ? 'heritage' : spell.effect === 'lust' ? 'lust' : 'magic',
+          spellTitle: spell.title,
+          image: spell.image,
+          manaCost: spell.manaCost,
+          effect: spell.effect,
+          magnitude: spell.magnitude,
+          durationTicks: spell.durationTicks,
+          ...(spell.manaSteal === undefined ? {} : { manaSteal: spell.manaSteal }),
+          ...(spell.soulEffect === undefined ? {} : { soulEffect: spell.soulEffect }),
+        },
       ),
     );
   }
@@ -271,7 +282,7 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
       actions.push(makeDungeonAction('trigger-trap', `Déclencher · ${definition?.title ?? occupant.trapId}`, !reason, reason, { trapId: occupant.id }));
     }
   } else if (active.raid.trapEncounter !== null && active.raid.trapPhase === 'trap') {
-    actions.push(makeDungeonAction('continue-trap', 'Intervention de You', true, ''));
+    actions.push(makeDungeonAction('continue-trap', `Intervention de ${state.player.name}`, true, ''));
   } else if (encounterActive) {
     actions.push(makeDungeonAction('end-battle-turn', active.raid.trapEncounter !== null
       ? active.raid.trapPhase === 'result' ? 'Poursuivre' : 'Voir le résultat'

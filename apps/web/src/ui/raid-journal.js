@@ -3,7 +3,7 @@ import { createElement, createArtwork } from './dom.js';
 export function renderRaidJournal(eventsData, tactical) {
   const journal = createElement('details', tactical ? 'combat-log' : 'raid-journal raid-journal-drawer');
   journal.open = tactical;
-  journal.append(createElement('summary', undefined, 'Combat Log'));
+  journal.append(createElement('summary', undefined, tactical ? 'Journal de combat' : 'Journal de rencontre'));
   const events = createElement('ol', 'raid-events');
   for (const event of eventsData) {
     const payload = event.payload;

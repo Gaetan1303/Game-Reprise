@@ -86,7 +86,7 @@ export function renderBattleLord(lord, dungeon, activeActorId) {
     portrait.loading = 'lazy';
     portrait.decoding = 'async';
   } else {
-    portrait = createElement('span', 'player-avatar', 'DL');
+    portrait = createElement('span', 'player-avatar', hero?.name?.slice(0, 2) ?? '??');
   }
   card.type = 'button';
   card.title = hero?.name ?? lord.name;

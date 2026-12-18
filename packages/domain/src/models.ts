@@ -210,6 +210,8 @@ export interface Dungeon {
   slaves: Map<string, Slave>;
   /** Central registry for every known unique character and every created raider instance. */
   characters: Map<string, Character>;
+  /** Monsters removed from rooms remain owned and can be installed again. */
+  monsterReserve?: Extract<Occupant, { kind: 'monster' }>[];
   upgrades: Map<string, RoomTier>;
   ledger: LedgerEntry[];
 }
@@ -295,6 +297,7 @@ export function createDungeon(
     rooms: dungeonRooms,
     slaves: dungeonSlaves,
     characters: dungeonCharacters,
+    monsterReserve: [],
     upgrades: new Map(),
     ledger: [
       {

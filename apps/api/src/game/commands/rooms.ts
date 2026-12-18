@@ -219,7 +219,8 @@ function applyRoomActionUnsafe(
       lastTriggeredRaiderId: null,
     };
     if (state.storyFlags.PROLOGUE_V04 && state.onboardingStage === 'learning' && room.occupants.some(item => item.kind === 'trap' && !item.armed)) {
-      state.services.placement.remove(state.dungeon, roomId);
+      const oldTrapIndex = room.occupants.findIndex(item => item.kind === 'trap' && !item.armed);
+      if (oldTrapIndex >= 0) room.occupants.splice(oldTrapIndex, 1);
     }
     state.services.placement.place(state.dungeon, roomId, occupant);
     room.kind = 'trap_room';
@@ -229,27 +230,31 @@ function applyRoomActionUnsafe(
     if (definition === undefined) {
       throw new Error('Unknown monster.');
     }
-    if (state.setupComplete || state.storyFlags.PROLOGUE_V04) {
+    const reserve = state.dungeon.monsterReserve ?? (state.dungeon.monsterReserve = []);
+    const reserveIndex = reserve.findIndex((monster) => monster.monsterId === definition.id);
+    if (reserveIndex < 0 && (state.setupComplete || state.storyFlags.PROLOGUE_V04)) {
       state.services.ledger.apply(
         state.dungeon,
         -monsterCreationCost(state, definition.id),
         `purchase-monster:${definition.id}`,
       );
     }
-    const occupant: Occupant = {
-      kind: 'monster',
-      id: state.nextId(),
-      monsterId: definition.id,
-      level: 1,
-      experience: 0,
-      evolutionId: null,
-      hp: definition.hp,
-      maxHp: definition.hp,
-      attack: Math.max(1, definition.attack),
-      combatStyle: definition.combatStyle,
-      lustAttack: definition.lustAttack,
-      effects: [],
-    };
+    const occupant: Occupant = reserveIndex >= 0
+      ? reserve.splice(reserveIndex, 1)[0]!
+      : {
+          kind: 'monster',
+          id: state.nextId(),
+          monsterId: definition.id,
+          level: 1,
+          experience: 0,
+          evolutionId: null,
+          hp: definition.hp,
+          maxHp: definition.hp,
+          attack: Math.max(1, definition.attack),
+          combatStyle: definition.combatStyle,
+          lustAttack: definition.lustAttack,
+          effects: [],
+        };
     state.services.placement.place(state.dungeon, roomId, occupant);
     if (!room.occupants.some((item) => item.kind === 'trap')) {
       room.kind = 'monster_den';
@@ -266,7 +271,12 @@ function applyRoomActionUnsafe(
         }
       }
     } else {
-      for (const occupant of removed) if (occupant.kind === 'trap') addTrapStock(state, occupant.trapId);
+      for (const occupant of removed) {
+        if (occupant.kind === 'trap') addTrapStock(state, occupant.trapId);
+        else if (occupant.kind === 'monster') {
+          (state.dungeon.monsterReserve ??= []).push(occupant);
+        }
+      }
     }
     if (room.kind !== 'slave_room') {
       room.kind = 'standard';

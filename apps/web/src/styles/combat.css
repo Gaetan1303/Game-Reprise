@@ -236,3 +236,191 @@ img[src*="/images/classes/"], .media-box img, .portrait-option img, .raid-event-
   .battle-party-members { grid-template-columns: 1fr; }
   .battle-hub-header { flex-direction: row; }
 }
+
+/* Raider encounter redesign: compact arena, character identity and animated action menus. */
+.monster-combat-panel {
+  background: linear-gradient(160deg, var(--bg-panel), var(--bg-root));
+  border: 1px solid var(--border-default);
+  border-radius: 12px;
+  color: var(--text-primary);
+}
+.monster-combat-panel .battle-hub-header {
+  min-height: 58px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--accent-dungeon) 17%, var(--bg-shell)), var(--bg-shell));
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+}
+.monster-combat-panel .battle-hub-header .eyebrow { display: block; color: var(--text-muted); }
+.monster-combat-panel .battle-title { color: var(--accent-gold); }
+.monster-combat-panel .battle-arena {
+  flex: 1 1 0;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26px 72px minmax(0, 1fr);
+  align-items: stretch;
+  gap: .55rem;
+  padding: .55rem;
+  border: 1px solid var(--border-default);
+  border-radius: 10px;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent-dungeon) 9%, transparent), transparent 68%);
+}
+.monster-combat-panel .battle-arena > .battle-side-dungeon { grid-column: 1; }
+.monster-combat-panel .battle-arena > .battle-arena-divider { grid-column: 2; }
+.monster-combat-panel .battle-arena > .arena-round { grid-column: 3; }
+.monster-combat-panel .battle-arena > .battle-side-invader { grid-column: 4; }
+.monster-combat-panel .battle-arena > .battle-side {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: .55rem;
+  background: color-mix(in srgb, var(--bg-panel) 92%, transparent);
+  border: 1px solid var(--border-default);
+  border-top: 2px solid var(--state-ally);
+  border-radius: 9px;
+}
+.monster-combat-panel .battle-arena > .battle-side-invader { border-top-color: var(--state-enemy); }
+.monster-combat-panel .battle-arena .battle-side-title { flex: none; color: var(--text-secondary); }
+.monster-combat-panel .battle-arena .battle-party-members {
+  flex: 1;
+  min-height: 0;
+  grid-auto-rows: minmax(0, 1fr);
+  overflow: auto;
+}
+.monster-combat-panel .battle-arena .battle-actor {
+  grid-template-columns: minmax(0, 1fr) minmax(125px, .75fr);
+  background: var(--bg-shell);
+  border-color: var(--border-subtle);
+  border-radius: 8px;
+}
+.monster-combat-panel .battle-arena .battle-actor-invader { grid-template-columns: minmax(125px, .75fr) minmax(0, 1fr); }
+.monster-combat-panel .battle-arena .battle-actor-art,
+.monster-combat-panel .battle-arena .artwork-missing { min-height: 120px; max-height: 34vh; object-fit: contain; }
+.monster-combat-panel .battle-arena .battle-actor-invader .battle-actor-art { background: var(--bg-panel); }
+.monster-combat-panel .battle-actor-name { color: var(--text-primary); font-size: clamp(.85rem, 1.1vw, 1.1rem); }
+.monster-combat-panel .battle-actor .raid-meter-label { color: var(--text-secondary); }
+.monster-combat-panel .battle-arena-divider { align-self: center; color: var(--text-muted); font-weight: 800; text-align: center; }
+.monster-combat-panel .arena-round { color: var(--accent-gold); }
+.monster-combat-panel .arena-round strong { background: var(--bg-shell); border-color: var(--accent-gold); }
+.monster-combat-panel .encounter-controls {
+  flex: 0 0 28%;
+  min-height: 150px;
+  grid-template-columns: minmax(140px, .75fr) minmax(0, 2.2fr) minmax(170px, .8fr);
+  gap: .55rem;
+}
+.monster-combat-panel .encounter-controls > * { min-height: 0; overflow: auto; }
+.monster-combat-panel .battle-inspector,
+.monster-combat-panel .battle-action-dock,
+.monster-combat-panel .battle-journal-compact {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+}
+.monster-combat-panel .battle-inspector { color: var(--text-secondary); }
+.monster-combat-panel .battle-action-dock { padding: .45rem; }
+.monster-combat-panel .battle-action-grid { flex: 1; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .35rem; overflow: auto; }
+.monster-combat-panel .battle-action-category { display: block; padding: 0; overflow: hidden; background: var(--bg-shell); }
+.monster-combat-panel .battle-action-category-title {
+  position: relative;
+  padding: .6rem .65rem;
+  cursor: pointer;
+  list-style: none;
+  color: var(--accent-gold);
+  transition: background-color .18s ease, color .18s ease;
+}
+.monster-combat-panel .battle-action-category-title::-webkit-details-marker { display: none; }
+.monster-combat-panel .battle-action-category-title::after { content: '+'; float: right; color: var(--text-muted); transition: transform .18s ease; }
+.monster-combat-panel .battle-action-category[open] .battle-action-category-title { background: var(--bg-panel-raised); color: var(--text-primary); }
+.monster-combat-panel .battle-action-category[open] .battle-action-category-title::after { content: '−'; }
+.monster-combat-panel .battle-action-choices { padding: 0 .45rem .45rem; animation: battle-menu-reveal .2s ease-out both; }
+.monster-combat-panel .battle-action-choices .action-wrap { margin-top: .35rem; }
+.monster-combat-panel .battle-action-choices .action-button { min-height: 36px; font-size: .78rem; }
+.monster-combat-panel .battle-action-skills .action-button { background: color-mix(in srgb, var(--accent-dungeon) 28%, var(--bg-panel)); border-color: var(--accent-dungeon); }
+.monster-combat-panel .battle-action-spells .action-button { background: color-mix(in srgb, var(--accent-magic) 24%, var(--bg-panel)); border-color: var(--accent-magic); }
+.monster-combat-panel .battle-action-command .action-button { background: color-mix(in srgb, var(--state-info) 22%, var(--bg-panel)); border-color: var(--state-info); }
+.monster-combat-panel .battle-action-lust .action-button { background: color-mix(in srgb, var(--state-lust) 22%, var(--bg-panel)); border-color: var(--state-lust); }
+.monster-combat-panel .battle-action-items .action-button { background: color-mix(in srgb, var(--state-ally) 20%, var(--bg-panel)); border-color: var(--state-ally); }
+.monster-combat-panel .battle-action-empty { color: var(--text-muted); padding: .25rem; }
+.monster-combat-panel .battle-end-turn button { min-height: 40px; background: var(--bg-panel-raised); color: var(--accent-gold); border-color: var(--border-strong); box-shadow: none; }
+.monster-combat-panel .battle-journal-compact { padding: .55rem; }
+.monster-combat-panel .battle-journal-compact > summary { cursor: pointer; color: var(--accent-gold); }
+.monster-combat-panel .battle-journal-compact .raid-events { max-height: 22vh; overflow: auto; }
+@keyframes battle-menu-reveal {
+  from { opacity: 0; transform: translateY(-5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.monster-combat-panel .battle-action-category {
+  width: 100%;
+  min-height: 48px;
+  padding: .65rem .75rem;
+  color: var(--text-primary);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: .82rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: left;
+  transition: transform .16s ease, filter .16s ease, border-color .16s ease;
+}
+.battle-action-popup-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .65rem .75rem;
+  color: var(--text-primary);
+  background: var(--bg-panel-raised);
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  transition: transform .16s ease, filter .16s ease, border-color .16s ease;
+}
+.battle-action-popup-trigger:hover { transform: translateY(-2px); filter: brightness(1.13); border-color: var(--accent-gold); }
+.monster-combat-panel .battle-action-category:hover { transform: translateY(-2px); filter: brightness(1.13); }
+.battle-action-dialog {
+  width: min(620px, calc(100vw - 28px));
+  max-height: min(78dvh, 760px);
+  padding: 1rem;
+  overflow: auto;
+  color: var(--text-primary);
+  background: linear-gradient(155deg, var(--bg-panel-raised), var(--bg-shell));
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 65%);
+}
+.battle-action-dialog::backdrop { background: rgb(5 4 9 / 76%); backdrop-filter: blur(4px); }
+.battle-action-dialog[open] { animation: battle-popup-in .2s ease-out both; }
+.battle-action-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; padding-bottom: .65rem; border-bottom: 1px solid var(--border-default); }
+.battle-action-dialog-heading h3 { margin: 0; color: var(--accent-gold); font: 700 1.25rem Georgia, serif; }
+.battle-action-dialog-close { flex: none; padding: .45rem .8rem; color: var(--text-primary); background: var(--bg-panel); border: 1px solid var(--border-default); border-radius: 7px; cursor: pointer; }
+.battle-action-dialog-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: .5rem; }
+.battle-action-dialog-choices .action-wrap { min-width: 0; margin: 0; }
+.battle-action-dialog-choices .action-button { width: 100%; min-height: 44px; overflow-wrap: anywhere; }
+.battle-spell-card { display: grid; align-content: start; gap: .65rem; min-width: 0; padding: .7rem; background: var(--bg-panel); border: 1px solid var(--border-default); border-radius: 9px; }
+.battle-spell-card-heading { display: flex; align-items: center; justify-content: space-between; gap: .65rem; }
+.battle-spell-icon { flex: none; width: 48px; height: 48px; object-fit: contain; background: var(--bg-shell); border: 1px solid var(--border-subtle); border-radius: 7px; }
+.battle-spell-identity { display: flex; flex: 1; align-items: baseline; justify-content: space-between; gap: .5rem; min-width: 0; }
+.battle-spell-identity h4 { margin: 0; color: var(--text-primary); font-size: .95rem; overflow-wrap: anywhere; }
+.battle-spell-cost { flex: none; color: var(--accent-gold); font-size: .82rem; font-weight: 750; }
+.battle-spell-effect { min-height: 2.6em; margin: 0; color: var(--text-secondary); font-size: .84rem; line-height: 1.45; }
+.battle-spell-card .action-button { background: color-mix(in srgb, var(--accent-magic) 24%, var(--bg-panel)); border-color: var(--accent-magic); }
+.battle-action-dialog .battle-action-empty { grid-column: 1 / -1; color: var(--text-muted); }
+@keyframes battle-popup-in {
+  from { opacity: 0; transform: translateY(12px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (max-width: 900px) {
+  .monster-combat-panel .battle-action-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .monster-combat-panel .battle-arena { grid-template-columns: minmax(0, 1fr) 18px 56px minmax(0, 1fr); }
+}
+@media (max-width: 650px) {
+  .monster-combat-panel .battle-arena { grid-template-columns: minmax(0, 1fr); overflow: auto; }
+  .monster-combat-panel .battle-arena > .battle-side-dungeon,
+  .monster-combat-panel .battle-arena > .battle-side-invader { grid-column: 1; min-height: 220px; }
+  .monster-combat-panel .battle-arena > .battle-arena-divider,
+  .monster-combat-panel .battle-arena > .arena-round { display: none; }
+  .monster-combat-panel .encounter-controls { flex-basis: 44%; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .monster-combat-panel .battle-action-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .monster-combat-panel .battle-journal-compact { grid-column: 1 / -1; max-height: 9vh; }
+}

@@ -19,16 +19,16 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
 
   function renderBattle(battle, dungeon, slaves, journal, lustStage) {
     const { hero } = dungeon;
-    const panel = createElement('div', 'battle-panel');
+    const panel = createElement('div', 'battle-panel monster-combat-panel');
     const header = createElement('header', 'battle-hub-header');
     const identity = createElement('div');
-    identity.append(createElement('p', 'eyebrow', 'Tactical Encounter'));
+    identity.append(createElement('p', 'eyebrow', 'Combat · Raiders'));
     identity.append(createElement('h3', 'battle-title', battle.roomTitle || 'Combat du donjon'));
     const activeActor = battle.activeActorId === battle.lord?.id
       ? battle.playerActionUsed
         ? 'Action utilisée'
-        : 'Your turn'
-      : battle.actors.find((actor) => actor.id === battle.activeActorId)?.name ?? 'Awaiting turn';
+        : `Intervention de ${hero?.name || 'votre héros'}`
+      : battle.actors.find((actor) => actor.id === battle.activeActorId)?.name ?? 'Tour en attente';
     const turnState = createElement('div', 'battle-turn-state');
     turnState.append(createElement('span', 'battle-round-chip', `Tour ${battle.round}`));
     turnState.append(createElement('span', 'battle-active-label', activeActor));
@@ -41,14 +41,14 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     panel.append(header);
 
     const order = createElement('div', 'battle-turn-order');
-    order.append(createElement('span', 'battle-order-label', 'Initiative'));
+    order.append(createElement('span', 'battle-order-label', 'Ordre d’initiative'));
     for (const actorId of battle.turnOrder) {
       const isActive = actorId === battle.activeActorId;
       if (battle.lord !== null && actorId === battle.lord.id) {
         const chip = createElement(
           'span',
           `battle-order-chip battle-order-dungeon${isActive ? ' battle-order-active' : ''}`,
-          `${battle.lord.name}${isActive ? ' · active' : ''}`,
+          `${battle.lord.name}${isActive ? ' · actif' : ''}`,
         );
         if (isActive) {
           chip.setAttribute('aria-current', 'step');
@@ -63,7 +63,7 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
       const chip = createElement(
         'span',
         `battle-order-chip battle-order-${actor.side}${isActive ? ' battle-order-active' : ''}`,
-        `${actor.name} · ${actor.initiative}${isActive ? ' · active' : ''}`,
+        `${actor.name} · ${actor.initiative}${isActive ? ' · actif' : ''}`,
       );
       if (isActive) {
         chip.setAttribute('aria-current', 'step');
@@ -72,7 +72,7 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     }
     panel.append(order);
 
-    const formation = createElement('div', 'battle-actors');
+    const formation = createElement('div', 'battle-arena');
     const defenders = createElement('section', 'battle-side battle-side-dungeon');
     defenders.append(createElement(
       'h4',
@@ -103,16 +103,17 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     defenders.append(partyMembers);
 
     const raiders = createElement('section', 'battle-side battle-side-invader');
-    raiders.append(createElement('h4', 'battle-side-title', 'Raider Party'));
+    raiders.append(createElement('h4', 'battle-side-title', 'Raiders'));
     const invaders = createElement('div', 'battle-party-members');
     for (const actor of battle.actors.filter((item) => item.side === 'invader')) {
       invaders.append(renderBattleActor(actor, battle.activeActorId, lustStage));
     }
     raiders.append(invaders);
     const round = createElement('div', 'arena-round');
-    round.append(createElement('small', undefined, 'Round'), createElement('strong', undefined, String(battle.round)),
+    round.append(createElement('small', undefined, 'MANCHE'), createElement('strong', undefined, String(battle.round)),
       createElement('span', undefined, activeActor));
-    formation.append(defenders, round, raiders);
+    const clash = createElement('span', 'battle-arena-divider', 'VS');
+    formation.append(defenders, clash, round, raiders);
     panel.append(formation);
     if (battle.violation !== null && battle.violation.text !== '') {
       const beat = createElement('figure', 'battle-violation');
@@ -128,7 +129,7 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     if (battle.outcome !== null) {
       panel.append(createElement('p', 'battle-outcome', battleOutcomeLabel(battle.outcome)));
     }
-    const controls = createElement('div', 'encounter-controls');
+    const controls = createElement('div', 'encounter-controls monster-combat-controls');
     const info = createElement('section', 'unit-info');
     function inspect(id) {
       const actor = battle.actors.find(unit => unit.id === id);
@@ -159,8 +160,11 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
       });
     }
     inspect(battle.activeActorId ?? battle.actors[0]?.id);
+    info.classList.add('battle-inspector');
     controls.append(info);
     if (battle.outcome === null) controls.append(renderBattleActions(battle.actions, createDungeonAction));
+    journal.classList.add('battle-journal-compact');
+    journal.open = false;
     controls.append(journal);
     panel.append(controls);
     return panel;

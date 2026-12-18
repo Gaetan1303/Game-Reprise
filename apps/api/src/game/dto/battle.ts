@@ -61,13 +61,13 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
     actions.push(
       makeDungeonAction(
         'shadow-strike',
-        'Shadow Strike · 1 Energy',
+        'Frappe de l’ombre · 1 énergie',
         shadowEnabled,
         !lordActive
-          ? 'The Dungeon Lord is not the active combatant.'
+          ? `${state.player.name} n’est pas le personnage actif.`
           : !canAct
-            ? 'Your action is already spent this activation.'
-            : 'Not enough Energy.',
+            ? `L’action de ${state.player.name} est déjà utilisée pour cette activation.`
+            : 'Pas assez d’énergie.',
       ),
     );
     const coherence = state.player.soul.coherence;
@@ -84,12 +84,12 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
         fingersLust <= 0
           ? 'Talent de Luxure « lust.hands.fingers » requis.'
           : !lordActive
-            ? 'The Dungeon Lord is not the active combatant.'
+            ? `${state.player.name} n’est pas le personnage actif.`
             : !canAct
-              ? 'Your action is already spent this activation.'
+              ? `L’action de ${state.player.name} est déjà utilisée pour cette activation.`
               : coherence < SIN_ACT_COHERENCE_COST
                 ? 'Pas assez de cohérence.'
-                : 'The target is already saturated with lust.',
+                : 'La cible a atteint sa limite de luxure.',
         { act: 'fingers' },
       ),
     );
@@ -103,12 +103,12 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
         edgeDefer <= 0
           ? 'Talent de Luxure « lust.hands.edge » requis.'
           : !lordActive
-            ? 'The Dungeon Lord is not the active combatant.'
+            ? `${state.player.name} n’est pas le personnage actif.`
             : !canAct
-              ? 'Your action is already spent this activation.'
+              ? `L’action de ${state.player.name} est déjà utilisée pour cette activation.`
               : coherence < SIN_ACT_COHERENCE_COST
                 ? 'Pas assez de cohérence.'
-                : 'The target has no lust to defer.',
+                : 'La cible n’a pas de luxure à différer.',
         { act: 'edge' },
       ),
     );
@@ -135,23 +135,33 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
         !needsManaToSteal;
       const disabledReason = needsPartner ? 'Deux alliés vivants sont nécessaires.' : noDispelTarget ? 'Aucun effet dissipable.' :
         state.player.mana < spell.manaCost
-          ? 'Not enough Mana.'
+          ? 'Pas assez de mana.'
           : coolingDown
-            ? 'This spell is still on cooldown.'
+            ? 'Ce sort est encore en recharge.'
             : !canAct
-              ? 'Your action is already spent this turn.'
+              ? `L’action de ${state.player.name} est déjà utilisée pour ce tour.`
               : needsDefender
-                ? 'This spell needs a living defender in the battle.'
+                ? 'Ce sort nécessite un défenseur vivant dans le combat.'
                 : needsManaToSteal
-                  ? 'The raider has no Mana left to steal.'
+                  ? 'Le Raider n’a plus de mana à voler.'
                 : '';
       actions.push(
         makeDungeonAction(
           'cast-spell',
-          `${spell.title} · ${spell.manaCost} Mana`,
+          `${spell.title} · ${spell.manaCost} mana`,
           enabled,
           disabledReason,
-          { spellId: spell.id },
+          {
+            spellId: spell.id,
+            spellTitle: spell.title,
+            image: spell.image,
+            manaCost: spell.manaCost,
+            effect: spell.effect,
+            magnitude: spell.magnitude,
+            durationTicks: spell.durationTicks,
+            ...(spell.manaSteal === undefined ? {} : { manaSteal: spell.manaSteal }),
+            ...(spell.soulEffect === undefined ? {} : { soulEffect: spell.soulEffect }),
+          },
         ),
       );
     }
@@ -174,50 +184,50 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
         }> = [
           {
             act: 'attack',
-            label: `Command ${actor.name}: Attack → ${raider.name}`,
+            label: `Ordonner à ${actor.name} : attaquer ${raider.name}`,
             enabled: commandable,
-            reason: commandable ? '' : battle.playerActionUsed ? 'Your action is already spent this turn.' : 'The Dungeon Lord is not the active combatant.',
+            reason: commandable ? '' : battle.playerActionUsed ? `L’action de ${state.player.name} est déjà utilisée pour ce tour.` : `${state.player.name} n’est pas le personnage actif.`,
           },
           {
             act: 'magic',
-            label: `Command ${actor.name}: Magic (${MONSTER_MAGIC_MANA_COST} Mana) → ${raider.name}`,
+            label: `Ordonner à ${actor.name} : magie (${MONSTER_MAGIC_MANA_COST} mana) sur ${raider.name}`,
             enabled: commandable && state.player.mana >= MONSTER_MAGIC_MANA_COST,
             reason: !commandable
               ? battle.playerActionUsed
-                ? 'Your action is already spent this turn.'
-                : 'The Dungeon Lord is not the active combatant.'
+                ? `L’action de ${state.player.name} est déjà utilisée pour ce tour.`
+                : `${state.player.name} n’est pas le personnage actif.`
               : state.player.mana < MONSTER_MAGIC_MANA_COST
-                ? 'Not enough Mana.'
+                ? 'Pas assez de mana.'
                 : '',
           },
           {
             act: 'special',
-            label: `Command ${actor.name}: ${familyDef.specialTitle} (${familyDef.specialLustCost} Lust) → ${raider.name}`,
+            label: `Ordonner à ${actor.name} : ${familyDef.specialTitle} (${familyDef.specialLustCost} luxure) sur ${raider.name}`,
             enabled: commandable && actor.lust >= familyDef.specialLustCost,
             reason: !commandable
               ? battle.playerActionUsed
-                ? 'Your action is already spent this turn.'
-                : 'The Dungeon Lord is not the active combatant.'
+                ? `L’action de ${state.player.name} est déjà utilisée pour ce tour.`
+                : `${state.player.name} n’est pas le personnage actif.`
               : actor.lust < familyDef.specialLustCost
-                ? 'Not enough Lust for the special ability.'
+                ? 'Pas assez de luxure pour cette capacité.'
                 : '',
           },
           {
             act: 'lust',
-            label: `Command ${actor.name}: Lust Act → ${raider.name}`,
+            label: `Ordonner à ${actor.name} : action de luxure sur ${raider.name}`,
             enabled: commandable,
-            reason: commandable ? '' : battle.playerActionUsed ? 'Your action is already spent this turn.' : 'The Dungeon Lord is not the active combatant.',
+            reason: commandable ? '' : battle.playerActionUsed ? `L’action de ${state.player.name} est déjà utilisée pour ce tour.` : `${state.player.name} n’est pas le personnage actif.`,
           },
           {
             act: 'limit',
-            label: `Limit Break: ${actor.name} + ${state.player.name} → ${raider.name}`,
+            label: `Limite : ${actor.name} et ${state.player.name} → ${raider.name}`,
             enabled: commandable && battle.limitBreak >= MONSTER_LIMIT_BREAK_MAX,
             reason: !commandable
               ? battle.playerActionUsed
-                ? 'Your action is already spent this turn.'
-                : 'The Dungeon Lord is not the active combatant.'
+                ? `L’action de ${state.player.name} est déjà utilisée pour ce tour.`
+                : `${state.player.name} n’est pas le personnage actif.`
               : battle.limitBreak < MONSTER_LIMIT_BREAK_MAX
-                ? 'The Limit Break gauge is not full yet.'
+                ? 'La jauge de Limite n’est pas encore pleine.'
                 : '',
           },
         ];
@@ -234,7 +244,7 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
         }
       }
     }
-    actions.push(makeDungeonAction('end-battle-turn', 'End Turn', true, ''));
+    actions.push(makeDungeonAction('end-battle-turn', 'Terminer le tour', true, ''));
   }
   const source = battle.actors.find(actor => actor.id === battle.violation?.actorId);
   const actByTag: Record<string, string> = {

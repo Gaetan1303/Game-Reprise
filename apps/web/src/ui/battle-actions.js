@@ -1,4 +1,81 @@
-import { createElement } from './dom.js';
+import { createElement, createArtwork } from './dom.js';
+
+export function spellEffectText(payload = {}) {
+  const magnitude = typeof payload.magnitude === 'number' ? payload.magnitude : 0;
+  const duration = typeof payload.durationTicks === 'number' ? payload.durationTicks : 0;
+  const turns = duration > 1 ? 'tours' : 'tour';
+  switch (payload.effect) {
+    case 'damage': return `Inflige ${magnitude} PV de base à la cible, avant résistances.`;
+    case 'heal': return `Restaure jusqu’à ${magnitude} PV à un allié.`;
+    case 'lust': return `Inflige ${magnitude} points de Luxure à la cible${payload.manaSteal ? ` et vole jusqu’à ${payload.manaSteal} PM` : ''}.`;
+    case 'control': return `${payload.soulEffect === 'slow' ? 'Ralentit' : 'Entrave'} la cible pendant ${duration} ${turns}.`;
+    case 'buff': return `Renforce un allié pendant ${duration} ${turns}.`;
+    case 'debuff': return `Affaiblit la cible pendant ${duration} ${turns}.`;
+    default: return 'Effet indiqué par les règles du sort.';
+  }
+}
+
+export function createActionPopup(title, actions, createDungeonAction, { spellCards = false } = {}) {
+  const trigger = createElement('button', `battle-action-category battle-action-popup-trigger${spellCards ? ' battle-action-spells' : ''}`, title);
+  trigger.type = 'button';
+  const dialog = createElement('dialog', 'battle-action-dialog');
+  dialog.setAttribute('aria-label', title);
+  const heading = createElement('header', 'battle-action-dialog-heading');
+  heading.append(createElement('h3', undefined, title));
+  const close = createElement('button', 'battle-action-dialog-close', 'Fermer');
+  close.type = 'button';
+  close.addEventListener('click', () => dialog.close());
+  heading.append(close);
+  dialog.append(heading);
+  const choices = createElement('div', 'battle-action-dialog-choices');
+  if (actions.length === 0) {
+    choices.append(createElement('p', 'battle-action-empty', `Aucune action disponible dans « ${title} » pour cette rencontre.`));
+  }
+  for (const action of actions) {
+    if (!spellCards) {
+      choices.append(createDungeonAction(action));
+      continue;
+    }
+    const payload = action.payload ?? {};
+    const spellTitle = typeof payload.spellTitle === 'string' ? payload.spellTitle : action.label;
+    const card = createElement('article', 'battle-spell-card');
+    const top = createElement('header', 'battle-spell-card-heading');
+    top.append(createArtwork(
+      typeof payload.image === 'string' ? payload.image : '/images/icons/spell_icon.webp',
+      `${spellTitle} · icône`,
+      'battle-spell-icon',
+      '/images/icons/spell_icon.webp',
+    ));
+    const identity = createElement('div', 'battle-spell-identity');
+    identity.append(createElement('h4', undefined, spellTitle));
+    identity.append(createElement('span', 'battle-spell-cost', `${typeof payload.manaCost === 'number' ? payload.manaCost : 0} PM`));
+    top.append(identity);
+    card.append(top, createElement('p', 'battle-spell-effect', spellEffectText(payload)));
+    const control = createDungeonAction(action);
+    const button = control.querySelector('button');
+    if (button !== null) {
+      button.textContent = 'Lancer le sort';
+      button.setAttribute('aria-label', `Lancer ${spellTitle}`);
+    }
+    card.append(control);
+    choices.append(card);
+  }
+  dialog.append(choices);
+  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.addEventListener('click', (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+  trigger.addEventListener('click', () => {
+    globalThis.document.body.append(dialog);
+    dialog.showModal();
+  });
+  for (const button of dialog.querySelectorAll('button.action-button:not(:disabled)')) {
+    button.addEventListener('click', () => {
+      if (dialog.open) dialog.close();
+    });
+  }
+  return trigger;
+}
 
 export function renderBattleActions(actions, createDungeonAction) {
   const panel = createElement('section', 'battle-action-dock');
@@ -6,44 +83,34 @@ export function renderBattleActions(actions, createDungeonAction) {
   const categories = [
     {
       id: 'skills',
-      title: 'Attaque / Compétences',
+      title: 'Attaques',
       actions: actions.filter((action) => action.id === 'shadow-strike'),
     },
     {
       id: 'spells',
-      title: 'Lancer un sort',
+      title: 'Magie',
       actions: actions.filter((action) => action.id === 'cast-spell'),
     },
     {
       id: 'command',
-      title: 'Commandement',
+      title: 'Commandes',
       actions: actions.filter((action) => action.id === 'battle-command'),
+    },
+    {
+      id: 'lust',
+      title: 'LUST',
+      actions: actions.filter((action) => action.id === 'sin-lust-act'),
+    },
+    {
+      id: 'items',
+      title: 'Objets',
+      actions: actions.filter((action) => action.id === 'use-item' || action.id === 'battle-item'),
     },
   ];
   const actionGrid = createElement('div', 'battle-action-grid');
   for (const category of categories) {
-    const group = createElement('section', `battle-action-category battle-action-${category.id}`);
-    group.append(createElement('h4', 'battle-action-category-title', category.title));
-    if (category.actions.length > 0) {
-      for (const action of category.actions) {
-        const actionRow = createElement('div', 'battle-action-with-icon');
-        const icon = createElement('img', 'battle-action-icon');
-        icon.src = category.id === 'skills'
-          ? '/images/icons/strength_icon.webp'
-          : '/images/icons/spell_icon.webp';
-        icon.alt = '';
-        icon.setAttribute('aria-hidden', 'true');
-        actionRow.append(icon, createDungeonAction(action));
-        group.append(actionRow);
-      }
-    } else {
-      group.append(createElement(
-        'p',
-        'battle-action-empty',
-        `Aucune action de type « ${category.title.toLowerCase()} » n’est disponible dans cette rencontre.`,
-      ));
-    }
-    actionGrid.append(group);
+    actionGrid.append(createActionPopup(category.title, category.actions, createDungeonAction,
+      { spellCards: category.id === 'spells' }));
   }
   panel.append(actionGrid);
   const endTurn = actions.find((action) => action.id === 'end-battle-turn');

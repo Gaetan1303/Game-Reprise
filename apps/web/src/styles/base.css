@@ -3626,6 +3626,104 @@ dialog::backdrop {
   z-index: 8;
 }
 
+/* Mise en page de combat inspirée de monster-combat.html, avec la palette du jeu. */
+.monster-combat-panel {
+  border-color: var(--border-default);
+  border-radius: 12px;
+  gap: 12px !important;
+}
+
+.monster-combat-panel .battle-hub-header {
+  align-items: center;
+  padding-bottom: 10px;
+}
+
+.monster-combat-panel .battle-title {
+  color: var(--accent-gold);
+  font-family: Georgia, serif;
+  font-size: clamp(1.35rem, 2.4vw, 1.9rem);
+}
+
+.monster-combat-panel .battle-hub-header .eyebrow,
+.monster-combat-panel .battle-order-label {
+  color: var(--text-muted);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+
+.monster-combat-panel .battle-actors {
+  grid-template-columns: minmax(0, 1fr) minmax(110px, .34fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.monster-combat-panel .battle-side {
+  background: var(--bg-panel);
+  border-color: var(--border-default);
+  border-radius: 10px;
+}
+
+.monster-combat-panel .battle-side-dungeon {
+  border-top: 2px solid var(--state-ally);
+}
+
+.monster-combat-panel .battle-side-invader {
+  border-top: 2px solid var(--state-enemy);
+}
+
+.monster-combat-panel .battle-side-title {
+  letter-spacing: .1em;
+}
+
+.monster-combat-panel .battle-party-members {
+  display: grid;
+  gap: 8px;
+}
+
+.monster-combat-panel .battle-actor {
+  background: var(--bg-shell);
+  border-radius: 8px;
+  padding: 8px;
+}
+
+.monster-combat-panel .battle-actor-active {
+  border-color: var(--accent-gold) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-gold) 40%, transparent);
+}
+
+.monster-combat-panel .battle-actor-art {
+  max-height: 145px;
+}
+
+.monster-combat-panel .battle-actor .raid-meter {
+  margin: 4px 0;
+}
+
+.monster-combat-panel .battle-turn-order {
+  flex-wrap: wrap;
+}
+
+.monster-combat-panel .battle-action-category {
+  background: var(--bg-panel);
+  border-color: var(--border-subtle);
+  border-radius: 8px;
+}
+
+.monster-combat-panel .battle-action-category-title {
+  color: var(--accent-gold);
+}
+
+.monster-combat-panel .battle-end-turn {
+  background: var(--accent-gold);
+  color: var(--bg-root);
+  font-weight: 750;
+}
+
+@media (max-width: 760px) {
+  .monster-combat-panel .battle-actors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .battle-action-grid {
   display: grid;
   gap: 9px;
