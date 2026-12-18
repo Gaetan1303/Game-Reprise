@@ -10,6 +10,7 @@ import {
   activateDialogue,
   closeDialogue,
   createDialogueSession,
+  queueDialogue,
   sessionRelation,
   suspendDialogue,
   touchDialogue,
@@ -69,7 +70,15 @@ export function openTurnInDialogue(
     // Les adieux ne sont pas dans la scène d'ouverture : ils suivent le choix.
     farewell: scene.farewell.map((line) => ({ speaker: line.speaker, text: line.text })),
   };
-  suspendDialogue(state, session);
+  const current = state.dialogue ?? null;
+  const currentPendingTurnIn = current !== null && current.status === 'SUSPENDED' &&
+    current.targetNpcId === TURN_IN_NPC_ID && (current.turnIn?.choices.length ?? 0) > 0;
+  if (currentPendingTurnIn) {
+    // Keep the already pending remise current; newer remises go behind it.
+    queueDialogue(state, session);
+  } else {
+    suspendDialogue(state, session);
+  }
   return session;
 }
 
@@ -86,14 +95,6 @@ export function pendingTurnIn(state: GameState): boolean {
 export function resumeTurnIn(state: GameState): DialogueSession | null {
   const current = state.dialogue ?? null;
   if (current !== null && current.status === 'ACTIVE') return null;
-  const queue = state.dialogueQueue ?? [];
-  const index = queue.findIndex((queued) =>
-    queued.targetNpcId === TURN_IN_NPC_ID && (queued.turnIn?.choices.length ?? 0) > 0);
-  if (index !== -1) {
-    const [session] = queue.splice(index, 1);
-    activateDialogue(state, session);
-    return session;
-  }
   if (
     current !== null &&
     current.status === 'SUSPENDED' &&
@@ -102,6 +103,14 @@ export function resumeTurnIn(state: GameState): DialogueSession | null {
   ) {
     activateDialogue(state, current);
     return current;
+  }
+  const queue = state.dialogueQueue ?? [];
+  const index = queue.findIndex((queued) =>
+    queued.targetNpcId === TURN_IN_NPC_ID && (queued.turnIn?.choices.length ?? 0) > 0);
+  if (index !== -1) {
+    const [session] = queue.splice(index, 1);
+    activateDialogue(state, session);
+    return session;
   }
   return null;
 }

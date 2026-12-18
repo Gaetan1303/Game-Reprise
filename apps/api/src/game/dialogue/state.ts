@@ -196,7 +196,8 @@ export function suspendDialogue(state: GameState, session: DialogueSession): voi
   state.dialogue = session;
 }
 
-function queueDialogue(state: GameState, session: DialogueSession): void {
+export function queueDialogue(state: GameState, session: DialogueSession): void {
+  session.status = 'SUSPENDED';
   state.dialogueQueue ??= [];
   if (!state.dialogueQueue.some((queued) => queued.dialogueId === session.dialogueId)) {
     state.dialogueQueue.push(session);

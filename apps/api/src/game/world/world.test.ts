@@ -409,8 +409,8 @@ describe('contrats de guilde par rang', () => {
     expect(state.dungeon.gold - beforeClaim).toBe(75n);
     expect(state.surface.guild.renown).toBe(4);
     expect(state.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
-    expect(state.dialogue!.turnIn?.contractId).toBe('ronde-de-nuit');
-    expect(state.dialogueQueue?.map((queued) => queued.turnIn?.contractId)).toEqual(['registre-egare']);
+    expect(state.dialogue!.turnIn?.contractId).toBe('registre-egare');
+    expect(state.dialogueQueue?.map((queued) => queued.turnIn?.contractId)).toEqual(['ronde-de-nuit']);
 
     command(state, 'world-guild', { step: 'accept', contractId: 'pli-du-comptoir' });
     journey(state, 'comptoir-des-invoques');
@@ -421,14 +421,39 @@ describe('contrats de guilde par rang', () => {
     command(state, 'world-guild', { step: 'claim', contractId: 'pli-du-comptoir' });
     expect(state.dungeon.gold - beforeClaim).toBe(40n);
     expect(state.surface.guild.renown).toBe(5);
-    expect(state.dialogue!.turnIn?.contractId).toBe('pli-du-comptoir');
+    expect(state.dialogue!.turnIn?.contractId).toBe('registre-egare');
     expect(state.dialogueQueue?.map((queued) => queued.turnIn?.contractId))
-      .toEqual(['registre-egare', 'ronde-de-nuit']);
+      .toEqual(['ronde-de-nuit', 'pli-du-comptoir']);
 
     applyGlobalAction(state, 'start-dialogue', { npcId: 'receptionist' });
     expect(state.dialogue!.turnIn?.contractId).toBe('registre-egare');
     expect(state.dialogueQueue?.map((queued) => queued.turnIn?.contractId))
       .toEqual(['ronde-de-nuit', 'pli-du-comptoir']);
+
+    const completed: string[] = [];
+    for (const expectedContractId of ['registre-egare', 'ronde-de-nuit', 'pli-du-comptoir']) {
+      const session = state.dialogue!;
+      expect(session.status).toBe('ACTIVE');
+      expect(session.turnIn?.contractId).toBe(expectedContractId);
+      expect([session, ...(state.dialogueQueue ?? [])].filter((entry) => entry.status === 'ACTIVE')).toHaveLength(1);
+      const choice = session.turnIn?.choices[0];
+      expect(choice).toBeDefined();
+      completed.push(session.turnIn!.contractId);
+      command(state, 'dialogue-action', {
+        dialogueId: session.dialogueId,
+        revision: session.revision,
+        actionId: `turnin:${choice!.id}`,
+      });
+      const contracts = [state.dialogue, ...(state.dialogueQueue ?? [])]
+        .flatMap((entry) => entry?.turnIn?.contractId ?? []);
+      expect(new Set(contracts).size).toBe(contracts.length);
+      if (expectedContractId !== 'pli-du-comptoir') {
+        applyGlobalAction(state, 'start-dialogue', { npcId: 'receptionist' });
+      }
+    }
+    expect(completed).toEqual(['registre-egare', 'ronde-de-nuit', 'pli-du-comptoir']);
+    expect(state.dialogue?.status).toBe('CLOSED');
+    expect(state.dialogueQueue ?? []).toHaveLength(0);
   });
 
   it('une file de remises en attente survit à la sauvegarde', () => {
