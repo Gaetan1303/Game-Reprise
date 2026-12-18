@@ -24,10 +24,8 @@ interface Place {
   requiresInvestigation?: boolean;
 }
 
-export const HOME = 'helliyard';
-export const CITY = 'city';
-export const FERRY = 'hameau-des-passeurs';
-export const STONE = 'pierre-muette';
+import { HOME, CITY, FERRY, STONE } from './geography.js';
+export { HOME, CITY, FERRY, STONE } from './geography.js';
 
 export const WORLD_PLACES: readonly Place[] = [
   { id: HOME, name: 'Helliyard', kind: 'dungeon', description: 'Votre domaine dissimulé dans les Marches Sauvages.', x: 15, y: 58 },

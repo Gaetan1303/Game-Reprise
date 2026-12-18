@@ -16,9 +16,7 @@
  * Ce module n’importe PAS worldMap.ts (qui l’importe) : les ids de lieux
  * ci-dessous sont dupliqués et vérifiés par guildMissions.test.ts.
  */
-const CITY = 'city';
-const FERRY = 'hameau-des-passeurs';
-const STONE = 'pierre-muette';
+import { CITY, FERRY, STONE } from '../geography.js';
 
 export const COMBAT_GUILD_CATEGORIES = Object.freeze([
   'Extermination',

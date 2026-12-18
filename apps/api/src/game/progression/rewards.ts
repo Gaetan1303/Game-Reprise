@@ -10,7 +10,6 @@ import { budgetEnvelopeById } from './budgets.js';
 import type { GrantOutcome, ProgressionLedger, ProgressionReward, RewardRecord } from './types.js';
 
 const RECENT_LIMIT = 50;
-const MAX_GRANTED_ENTRIES = 2_000;
 
 const PATH_IDS = new Set<string>(soulPaths.map((path) => path.id));
 
@@ -23,7 +22,7 @@ export function progressionLedgerOf(state: Pick<GameState, 'progression'>): Prog
 }
 
 export function hasReward(state: Pick<GameState, 'progression'>, rewardId: string): boolean {
-  return Boolean(state.progression?.granted[rewardId]);
+  return state.progression !== undefined && Object.hasOwn(state.progression.granted, rewardId);
 }
 
 /** Clé comptable d'une enveloppe : `id` ou `id#voie` pour une enveloppe par voie. */
@@ -98,10 +97,6 @@ export function grantProgressionReward(state: GameState, reward: ProgressionRewa
   }
 
   ledger.granted[id] = state.day;
-  if (Object.keys(ledger.granted).length > MAX_GRANTED_ENTRIES) {
-    const oldest = Object.entries(ledger.granted).sort((a, b) => a[1] - b[1])[0];
-    if (oldest) delete ledger.granted[oldest[0]];
-  }
   ledger.recent.unshift(record);
   if (ledger.recent.length > RECENT_LIMIT) ledger.recent.length = RECENT_LIMIT;
   ledger.totalGeneral += generalPoints;

@@ -7,7 +7,6 @@
 import type { ProgressionLedger, RewardRecord } from './types.js';
 
 const RECENT_LIMIT = 50;
-const MAX_GRANTED_ENTRIES = 2_000;
 
 function isFiniteInt(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0;
@@ -44,10 +43,9 @@ export function normalizeProgressionLedger(raw: unknown): ProgressionLedger {
   };
   if (raw === undefined || raw === null || typeof raw !== 'object') return ledger;
   const source = raw as Record<string, unknown>;
-  if (!Array.isArray(source.recent)) return ledger;
 
   const seen = new Set<string>();
-  for (const entry of source.recent) {
+  for (const entry of Array.isArray(source.recent) ? source.recent : []) {
     const record = normalizeRecord(entry);
     if (!record || seen.has(record.id)) continue;
     seen.add(record.id);
@@ -71,7 +69,6 @@ export function normalizeProgressionLedger(raw: unknown): ProgressionLedger {
   // (l'export doit rester identique après un aller-retour), sinon on recalcule.
   if (source.granted !== undefined && source.granted !== null && typeof source.granted === 'object') {
     for (const [id, day] of Object.entries(source.granted as Record<string, unknown>)) {
-      if (Object.keys(ledger.granted).length >= MAX_GRANTED_ENTRIES) break;
       if (id && isFiniteInt(day) && ledger.granted[id] === undefined) ledger.granted[id] = day;
     }
   }

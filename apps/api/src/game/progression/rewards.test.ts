@@ -25,6 +25,31 @@ function baseReward(overrides: Partial<Parameters<typeof grantProgressionReward>
   };
 }
 
+describe('registre permanent', () => {
+  it('conserve les identifiants anciens au-delà de 2000 entrées après restauration', () => {
+    const state = createGameState();
+    const ledger = progressionLedgerOf(state);
+    for (let i = 0; i < 2001; i += 1) ledger.granted[`historique-${i}`] = 0;
+    expect(grantProgressionReward(state, baseReward()).granted).toBe(true);
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(Object.keys(progressionLedgerOf(restored).granted)).toHaveLength(2002);
+    expect(hasReward(restored, 'historique-0')).toBe(true);
+    const balance = restored.player.skillPoints;
+    expect(grantProgressionReward(restored, baseReward({ id: 'historique-0' })).granted).toBe(false);
+    expect(restored.player.skillPoints).toBe(balance);
+  });
+
+  it('préserve les compteurs permanents lorsque le journal récent manque', () => {
+    expect(normalizeProgressionLedger({
+      granted: { ancien: 0 }, totalGeneral: 51, totalSpecialization: 2,
+      budgetSpent: { 'hero.levels': 51, 'mastery#blood': 2 },
+    })).toEqual({
+      granted: { ancien: 0 }, recent: [], totalGeneral: 51, totalSpecialization: 2,
+      budgetSpent: { 'hero.levels': 51, 'mastery#blood': 2 },
+    });
+  });
+});
+
 describe('moteur de récompenses de progression (PROG-02)', () => {
   it('verse des PG dans l\'enveloppe et enregistre un reçu daté du jour du monde', () => {
     const state = createGameState();
