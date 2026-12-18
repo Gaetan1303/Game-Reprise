@@ -20,10 +20,12 @@ export function renderMissions(dungeon, runDungeonAction) {
     section.append(createElement('p', 'room-meta', 'Service de missions indisponible.'));
     return section;
   }
-  section.append(createElement('p', 'room-meta', `${data.activeCount} / ${data.capacity} missions actives`));
+  section.append(createElement('p', 'room-meta', `${data.activeCount} missions actives · ${data.agents.length} résidents disponibles`));
   const form = createElement('div', 'character-toolbar');
   const agent = createElement('select', 'character-filter');
-  agent.setAttribute('aria-label', 'Résident disponible');
+  agent.setAttribute('aria-label', 'Résidents disponibles');
+  agent.multiple = true;
+  agent.size = Math.min(5, Math.max(2, data.agents.length));
   for (const entry of data.agents) {
     const option = createElement('option', undefined, entry.name);
     option.value = entry.id;
@@ -45,12 +47,15 @@ export function renderMissions(dungeon, runDungeonAction) {
   updateDetail();
   const start = createElement('button', 'action-button', 'Envoyer en mission');
   start.type = 'button';
-  start.disabled = !data.agents.length || !data.catalogue.length || data.activeCount >= data.capacity;
+  const selected = () => [...agent.selectedOptions].map(option => option.value);
+  const refresh = () => { start.disabled = !selected().length || !data.catalogue.length; };
+  agent.addEventListener('change', refresh);
+  refresh();
   start.addEventListener('click', async () => {
     start.disabled = true;
     try {
-      await runDungeonAction({ id: 'mission-start', payload: { agentId: agent.value, kind: kind.value, version: dungeon.version } });
-    } finally { start.disabled = false; }
+      await runDungeonAction({ id: 'mission-start', payload: { agentIds: selected(), kind: kind.value, version: dungeon.version } });
+    } finally { refresh(); }
   });
   form.append(agent, kind, start);
   section.append(form, detail);
@@ -65,11 +70,13 @@ export function renderMissions(dungeon, runDungeonAction) {
     for (const mission of entries) {
       const card = createElement('article', 'slave-card');
       card.append(createElement('h4', undefined, LABELS[mission.kind] ?? mission.kind));
-      card.append(createElement('p', 'room-meta', `Agent : ${data.agents.find(a => a.id === mission.agentId)?.name ?? mission.agentId}`));
+      card.append(createElement('p', 'room-meta', `Équipe : ${(mission.agentNames ?? [mission.agentId]).join(', ')}`));
       card.append(createElement('p', 'room-meta', `Échéance : ${worldDate(mission.dueAt)}`));
       if (mission.result) {
         card.append(createElement('p', 'room-meta', mission.result.outcome === 'success' ? 'Réussite' : 'Échec'));
-        if (mission.result.eventId) card.append(createElement('p', 'room-meta', 'Découverte locale signalée.'));
+        if (mission.result.outcome === 'success') card.append(createElement('p', 'room-meta', `Récompense : ${mission.goldReward ?? 0} or · 10 XP par résident`));
+        else card.append(createElement('p', 'room-meta', '2 XP par résident'));
+        if (mission.result.eventId) card.append(createElement('p', 'room-meta', data.events?.find(e => e.missionId === mission.id)?.summary ?? 'Découverte locale signalée.'));
         if (!mission.result.archived) {
           const archive = createElement('button', 'action-button', 'Archiver');
           archive.type = 'button';

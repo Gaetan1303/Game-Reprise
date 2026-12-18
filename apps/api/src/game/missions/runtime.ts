@@ -8,7 +8,7 @@ export function missionRegistry(state: Pick<GameState, 'missions'>): MissionRegi
 }
 
 export function isCharacterOnMission(state: Pick<GameState, 'missions'>, id: string): boolean {
-  return state.missions?.missions.some(m => m.agentId === id && m.result === null) ?? false;
+  return state.missions?.missions.some(m => (m.agentIds ?? [m.agentId]).includes(id) && m.result === null) ?? false;
 }
 
 function residentAvailable(state: AvailabilityState, id: string): boolean {

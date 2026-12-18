@@ -20,6 +20,9 @@ export function restoreMissionRegistry(value: unknown): MissionRegistry {
     const m = raw as Record<string, unknown>;
     if (typeof m.id !== 'string' || !m.id || ids.has(m.id) || typeof m.agentId !== 'string' || !m.agentId || typeof m.seed !== 'string' || !m.seed || typeof m.kind !== 'string' || !Object.hasOwn(LOCAL_MISSIONS, m.kind)) throw new Error('Invalid mission identity.');
     const kind = m.kind as keyof typeof LOCAL_MISSIONS;
+    const rawIds = m.agentIds ?? [m.agentId];
+    if (!Array.isArray(rawIds) || !rawIds.length || rawIds[0] !== m.agentId || !rawIds.every((id): id is string => typeof id === 'string' && !!id) || new Set(rawIds).size !== rawIds.length) throw new Error('Invalid mission group.');
+    const agentIds: string[] = rawIds;
     if (typeof m.startedAt !== 'number' || !Number.isSafeInteger(m.startedAt) || m.startedAt < 0 || typeof m.dueAt !== 'number' || !Number.isSafeInteger(m.dueAt) || m.dueAt <= m.startedAt) throw new Error('Invalid mission deadline.');
     // Legacy saves retain their recorded duration and the V0.1 probabilities.
     const legacy = LEGACY_PROBABILITIES[kind];
@@ -35,8 +38,8 @@ export function restoreMissionRegistry(value: unknown): MissionRegistry {
     ids.add(m.id);
     let result: MissionRegistry['missions'][number]['result'] = null;
     if (m.result === null) {
-      if (active.has(m.agentId)) throw new Error('Duplicate active agent.');
-      active.add(m.agentId);
+      if (agentIds.some(id => active.has(id))) throw new Error('Duplicate active agent.');
+      agentIds.forEach(id => active.add(id));
     } else {
       if (!m.result || typeof m.result !== 'object') throw new Error('Invalid mission result.');
       const r = m.result as Record<string, unknown>;
@@ -45,7 +48,7 @@ export function restoreMissionRegistry(value: unknown): MissionRegistry {
     }
     const goldReward = m.goldReward ?? 0;
     if (typeof goldReward !== 'number' || !Number.isSafeInteger(goldReward) || goldReward < 0) throw new Error('Invalid mission reward.');
-    registry.missions.push({ id: m.id, agentId: m.agentId, kind, seed: m.seed, startedAt: m.startedAt, dueAt: m.dueAt, parameters, ...(m.goldReward === undefined ? {} : { goldReward }), result });
+    registry.missions.push({ id: m.id, agentId: m.agentId, ...(m.agentIds === undefined ? {} : { agentIds }), kind, seed: m.seed, startedAt: m.startedAt, dueAt: m.dueAt, parameters, ...(m.goldReward === undefined ? {} : { goldReward }), result });
   }
   return registry;
 }

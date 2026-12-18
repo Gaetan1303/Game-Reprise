@@ -31,6 +31,7 @@ export interface Mission {
   seed: string;
   parameters: MissionParameters;
   goldReward?: number;
+  agentIds?: string[];
   result: MissionResult | null;
 }
 export interface MissionRegistry { missions: Mission[] }
@@ -43,18 +44,20 @@ function roll(seed: string, channel: string): number {
   for (const char of `${seed}:${channel}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
   return (hash >>> 0) / 4294967296 * 100;
 }
-export function startMission(registry: MissionRegistry, input: { id: string; kind: MissionKind; agentId: string; now: number; seed: string }, eligibleAgentIds: ReadonlySet<string>, capacity: number): Mission {
+export function startMission(registry: MissionRegistry, input: { id: string; kind: MissionKind; agentId: string; agentIds?: string[]; now: number; seed: string }, eligibleAgentIds: ReadonlySet<string>, capacity: number): Mission {
   if (!Object.hasOwn(LOCAL_MISSIONS, input.kind)) throw new Error('Unknown mission.');
-  if (!eligibleAgentIds.has(input.agentId)) throw new Error('Agent unavailable.');
+  const ids = input.agentIds ?? [input.agentId];
+  if (!ids.length || ids[0] !== input.agentId || new Set(ids).size !== ids.length || ids.some(id => !eligibleAgentIds.has(id))) throw new Error('Agent unavailable.');
   if (!Number.isSafeInteger(input.now) || input.now < 0 || !input.id || !input.seed) throw new Error('Invalid mission parameters.');
   if (!Number.isInteger(capacity) || capacity < 1) throw new Error('Invalid mission capacity.');
   if (registry.missions.some(m => m.id === input.id)) throw new Error('Duplicate mission.');
   const active = registry.missions.filter(m => m.result === null);
-  if (active.some(m => m.agentId === input.agentId)) throw new Error('Agent already assigned.');
+  if (active.some(m => (m.agentIds ?? [m.agentId]).some(id => ids.includes(id)))) throw new Error('Agent already assigned.');
   if (active.length >= capacity) throw new Error('Mission capacity reached.');
   const parameters = { ...LOCAL_MISSIONS[input.kind] };
   if (!Number.isSafeInteger(input.now + parameters.minutes)) throw new Error('Invalid mission deadline.');
   const mission: Mission = { id: input.id, kind: input.kind, agentId: input.agentId, startedAt: input.now, dueAt: input.now + parameters.minutes, seed: input.seed, parameters, result: null };
+  if (input.agentIds) mission.agentIds = [...ids];
   registry.missions.push(mission);
   return mission;
 }
@@ -64,7 +67,7 @@ export function resolveDueMissions(registry: MissionRegistry, now: number, agent
   return due.map(m => {
     const def = m.parameters;
     const seed = `${m.seed}:${m.id}`;
-    const available = agentAvailable(m.agentId);
+    const available = (m.agentIds ?? [m.agentId]).every(agentAvailable);
     const result: MissionResult = { missionId: m.id, agentId: m.agentId, completedAt: m.dueAt, outcome: available && roll(seed, 'outcome') < def.success ? 'success' : 'failure', eventId: available && roll(seed, 'event') < def.event ? 'local-discovery' : null, archived: false };
     m.result = result;
     return result;
