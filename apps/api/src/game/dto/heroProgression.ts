@@ -1,6 +1,6 @@
 import type { HeroProgressionDto, HeroProgressionEntry } from '../../../../../packages/contracts/src/hero-progression.js';
 import type { HeroSkillDto } from '../../../../../packages/contracts/src/rooms.js';
-import { skillById, spells } from '../../../../../packages/content/src/index.js';
+import { rankCostOf, skillById, spells } from '../../../../../packages/content/src/index.js';
 import { SIN_LABELS, SIN_RANK_PG_COST, SIN_TIER_LEVEL, sinCrossovers, sinTalentPgCost, sinTalents } from '../../../../../packages/content/src/sins.js';
 import { soulPaths, soulPowers } from '../../../../../packages/content/src/soul.js';
 import { fitsTrap, powerContext } from '../../../../../packages/content/src/soulContexts.js';
@@ -9,6 +9,7 @@ import type { GameState } from '../state/types.js';
 import { BLACK_MARKET_SPELL_IDS, MAX_SPELL_RANK, SPELL_COSTS, SPELL_UPGRADE_COST } from '../state/definitions.js';
 import { spellRankBonusPercent, spellRankFor, talentRequirements } from '../systems/hero.js';
 import { availablePowers, hybrids, pathOf } from '../soul/architecture.js';
+import { rankCosts } from '../soul/progression.js';
 import { classicSpellPreparation, soulLearning, soulPreparation, soulTalentReset } from '../soul/powerRules.js';
 import { ensureSinState, sinCrossoverBlockers, sinTalentActiveRank, sinTalentPurchaseBlockers, sinTalentRequirements } from '../sins/engine.js';
 import { makeDungeonAction } from './actions.js';
@@ -326,8 +327,36 @@ function sinEntries(state: GameState): HeroProgressionEntry[] {
   return [...talents, ...crossovers];
 }
 
+/** PG déjà payés par famille : rangs possédés × coûts cumulés (PROG-09). */
+function investedTotals(state: GameState) {
+  const sin = ensureSinState(state.player);
+  let general = 0;
+  for (const [skillId, rank] of Object.entries(state.player.skills)) {
+    const skill = skillById(skillId);
+    if (!skill) continue;
+    for (let current = 1; current <= rank; current += 1) general += rankCostOf(skill, current);
+  }
+  let sins = 0;
+  for (const talent of sinTalents) {
+    const rank = sin.learned[talent.id] ?? 0;
+    for (let current = 1; current <= rank; current += 1) sins += sinTalentPgCost(talent, current);
+  }
+  const powerById = new Map<string, (typeof soulPowers)[number]>(soulPowers.map(power => [power.id, power]));
+  let powersPg = 0;
+  let powersPs = 0;
+  for (const id of state.player.soul.learned) {
+    const power = powerById.get(id);
+    const cost = power ? (rankCosts as Record<string, { pg: number; ps: number }>)[power.rank] : undefined;
+    if (!cost) continue;
+    powersPg += cost.pg;
+    powersPs += cost.ps;
+  }
+  return { general, sins, powersPg, powersPs };
+}
+
 export function heroProgressionDto(state: GameState, general: HeroSkillDto[]): HeroProgressionDto {
   const soul = state.player.soul;
+  const ledger = state.progression;
   return {
     entries: [...generalEntries(state, general), ...classicSpellEntries(state), ...soulEntries(state), ...sinEntries(state)],
     paths: Object.fromEntries(soulPaths.map(path => [path.title, {
@@ -336,5 +365,19 @@ export function heroProgressionDto(state: GameState, general: HeroSkillDto[]): H
       specialization: soul.specialization[path.id] ?? 0,
       active: soul.active.some(signature => pathOf(signature) === path.id),
     }])),
+    invested: investedTotals(state),
+    ledger: ledger ? {
+      totalGeneral: ledger.totalGeneral,
+      totalSpecialization: ledger.totalSpecialization,
+      recent: ledger.recent.map(record => ({
+        id: record.id,
+        sourceType: record.sourceType,
+        budgetId: record.budgetId,
+        generalPoints: record.generalPoints,
+        specializationPoints: record.specializationPoints,
+        targetPathId: record.targetPathId,
+        day: record.day,
+      })),
+    } : undefined,
   };
 }

@@ -34,7 +34,22 @@ export interface HeroProgressionEntry {
   talent: boolean;
 }
 
+/** Reçu d'une récompense de progression (moteur commun PROG-02). */
+export interface ProgressionRewardDto {
+  id: string;
+  sourceType: string;
+  budgetId: string;
+  generalPoints: number;
+  specializationPoints: number;
+  targetPathId: string | null;
+  day: number;
+}
+
 export interface HeroProgressionDto {
   entries: HeroProgressionEntry[];
   paths: Record<string, { mastery: number; specialization: number; active: boolean; description?: string }>;
+  /** PG investis par famille (rangs déjà payés) ; absent des vieilles parties. */
+  invested?: { general: number; sins: number; powersPg: number; powersPs: number };
+  /** Registre des récompenses : totaux versés et derniers reçus (borné). */
+  ledger?: { totalGeneral: number; totalSpecialization: number; recent: ProgressionRewardDto[] };
 }

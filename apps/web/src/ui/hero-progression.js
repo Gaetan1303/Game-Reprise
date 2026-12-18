@@ -76,6 +76,28 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
     return { section };
   }
 
+  const { invested, ledger } = hero.progression;
+  if (!tree && !magic && !prepare) {
+    const summary = createElement('div', 'progression-ledger');
+    if (invested) {
+      summary.append(createElement('p', 'muted',
+        `PG investis · talents ${invested.general} · péchés ${invested.sins} · pouvoirs ${invested.powersPg} PG / ${invested.powersPs} PS`));
+    }
+    if (ledger?.recent?.length) {
+      const title = createElement('h3', undefined, 'Dernières récompenses');
+      const list = createElement('ul', 'progression-rewards');
+      for (const record of ledger.recent.slice(0, 5)) {
+        const amount = [
+          record.generalPoints ? `${record.generalPoints} PG` : null,
+          record.specializationPoints ? `${record.specializationPoints} PS` : null,
+        ].filter(Boolean).join(' + ');
+        list.append(createElement('li', undefined, `Jour ${record.day} · ${record.sourceType || 'jalon'} · +${amount || '0'}`));
+      }
+      summary.append(title, list);
+    }
+    if (summary.childNodes.length) section.append(summary);
+  }
+
   const prepares = action => ['toggle-prepared-spell', 'equip-skill', 'unequip-skill'].includes(action.id) ||
     ['prepare', 'reset-talent'].includes(action.payload?.mode);
   const entries = hero.progression.entries.filter(entry => (!tree || entry.talent) && (!magic || entry.magic) &&
