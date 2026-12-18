@@ -76,6 +76,8 @@ export interface SaveSnapshot {
   npcs?: unknown;
   /** Relations sociales directionnelles ; absent des très vieilles sauvegardes. */
   relations?: unknown;
+  /** Registre des récompenses de progression ; absent des vieilles sauvegardes. */
+  progression?: unknown;
   /** Session de dialogue courante ; absent des vieilles sauvegardes. */
   dialogue?: unknown;
   /** File des remises narratives en attente ; absent des vieilles sauvegardes. */
