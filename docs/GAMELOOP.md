@@ -55,3 +55,7 @@ Refus explicites avant toute mutation : phase `setup` (pieges/monstres manquants
 - Ville : canal urbain `cityChannelRandom(city, label, day)` + `city.rngCounter` (aucun partage avec les tirages de combat).
 - NTR/psyché : `npcRoll(state)` = `0x6e7472 + day*7919 + tick*104729 + idSequence*7919`, avec `advanceClock`.
 - Changer le nombre de variantes de prose ne change jamais un jet métier : les canaux sont indépendants du contenu.
+
+## Contrats de guilde : jamais « prêt » par le temps
+
+Les catégories de combat (`Extermination`, `Purge`, `Chasse`, `Traque`) sont verrouillées explicitement (`COMBAT_LOCK_REASON` dans `world/activities.ts`) tant que le moteur de combat de surface n'est pas relié aux contrats : ils restent affichés mais refusés, y compris pour un contrat déjà accepté dans une ancienne sauvegarde. Une mission de combat ne passe donc jamais à l'état « prêt » par simple consommation de temps. Voir `docs/GUILD.md`.

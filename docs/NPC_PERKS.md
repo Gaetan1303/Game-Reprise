@@ -43,3 +43,9 @@ Toutes les valeurs vivent dans `NPC_PERK_TUNING` (`packages/content/src/npcPerks
 ## DTO
 
 `perkServiceStatus` expose `visible`, `reason`, `minutes`, `label` (prix dynamique inclus) ; les services classiques exposent `label`/`minutes` depuis le registre. Le frontend n'affiche que ce que le DTO fournit.
+
+## Disponibilité après décès ou changement de rôle (guild hardening)
+
+- **Décès** : une PNJ présente dans `deadIds` du snapshot repasse à `normal` — ristourne monstres à 0, services conquis invisibles, `guardsFriendly` faux. L'avantage permanent disparaît avec la personne (`perks.test.ts`).
+- **Absence temporaire** (mission, déplacement, lieu courant différent) : le lien ne change pas — l'avantage permanent (ristourne, garde friendly) est conservé ; seule la **disponibilité immédiate pour un dialogue** passe par `npcAccessReason`.
+- **Rôle** : les services restent liés au rôle (`roleAllows`) — un changement de rôle retire le service même si le lien persiste.
