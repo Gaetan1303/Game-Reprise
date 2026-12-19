@@ -50,6 +50,9 @@ function visibleNpcs(state: GameState) {
         return ({ ...npc, urbanAttackAvailable: !accessReason && !state.city.pendingEvent && !state.surface.travel &&
           state.surface.position !== 'helliyard' && urbanCompanionReady(state),
           actions: accessReason ? [] : npc.actions.filter((action) => action.enabled),
+          acts: accessReason
+            ? npc.acts.map((act) => ({ ...act, enabled: false, why: accessReason }))
+            : npc.acts,
         ...(profileImage ? { profileImage } : {}),
         mood: npcMoodOf(npc),
         seeksMarriage: seeksMarriage(state, npc.npcId),

@@ -228,6 +228,8 @@ function npcHypnotizeCommandUnsafe(state: GameState, payload: NpcPayload) {
 function npcLustActCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
   const act = requireLustAct(payload);
+  const accessReason = npcAccessReason(state, npcId);
+  if (accessReason) throw new Error(accessReason);
   const chain = buildNpcChain(state);
   const result = chain.lustAct(npcId, { act, tick: state.clockTick(), roll: npcRoll(state) });
   commitNpcChain(state, chain);

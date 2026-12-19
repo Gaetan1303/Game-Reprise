@@ -19,6 +19,7 @@ import { buildNpcChain, npcsDto } from './chain.js';
 import { guardsFriendly, monsterDiscountPercent } from './perks.js';
 import { npcAccessReason } from '../world/navigation.js';
 import { dungeonDto } from '../dto/dungeon.js';
+import { startMission } from '../missions/engine.js';
 
 function readyState() {
   const state = createGameState();
@@ -27,6 +28,14 @@ function readyState() {
   state.player.skillPoints = 10;
   ensureCityState(state);
   return state;
+}
+
+function meetNeela(state: ReturnType<typeof createGameState>): void {
+  state.surface.position = 'city';
+  if (!state.surface.visited.includes('city')) state.surface.visited.push('city');
+  state.surface.district = 'city-streets';
+  state.surface.service = null;
+  state.surface.knownNpcs.neela = 'city-streets';
 }
 
 /** Ouvre le Geass : Souillure d'Envie au-dessus du palier I, talent appris et actif. */
@@ -157,6 +166,7 @@ describe('pont NTR api', () => {
     expect(state.player.soul.coherence).toBeLessThan(100);
 
     stageNpc(state, 'neela', { attachment: 80, convoitise: 9, hypnoUntilTick: Number.MAX_SAFE_INTEGER });
+    meetNeela(state);
     const act = npcLustActCommand(state, { npcId: 'neela', act: 'oral' });
     expect(act.convoitise).toBeGreaterThan(0);
     expect(act.lustApplied).toBeGreaterThan(0);
@@ -187,6 +197,7 @@ describe('pont NTR api', () => {
   it('refuse un acte inconnu atomiquement et reprend la jauge après sauvegarde', () => {
     const state = readyState();
     stageNpc(state, 'neela', { attachment: 80 });
+    meetNeela(state);
     const before = exportSave(state);
     expect(() => npcLustActCommand(state, { npcId: 'neela', act: 'strip' })).toThrow(/neela|Neela/);
     expect(exportSave(state)).toEqual(before);
@@ -200,6 +211,7 @@ describe('pont NTR api', () => {
   it('affiche et applique le cout de mana du toucher magique', () => {
     const state = readyState();
     stageNpc(state, 'neela', { attachment: 30 });
+    meetNeela(state);
     state.player.mana = 0;
     expect(buildNpcChain(state).dto('neela').acts.find(act => act.id === 'magic-touch')?.why).toMatch(/mana/);
     expect(() => npcLustActCommand(state, { npcId: 'neela', act: 'magic-touch' })).toThrow(/Neela.*mana/i);
@@ -207,6 +219,39 @@ describe('pont NTR api', () => {
     const result = npcLustActCommand(state, { npcId: 'neela', act: 'magic-touch' });
     expect(result.lustAfter).toBeGreaterThan(0);
     expect(state.player.mana).toBe(1);
+  });
+
+  it('garde les actes de Neela selon sa présence, le quartier puis sa mission', () => {
+    const state = readyState();
+    stageNpc(state, 'neela', { attachment: 80 });
+    meetNeela(state);
+    const acts = () => dungeonDto(state).npcs.npcs.find(npc => npc.npcId === 'neela')?.acts ?? [];
+
+    expect(npcAccessReason(state, 'neela')).toBeUndefined();
+    expect(acts().find(act => act.id === 'tease')).toMatchObject({ enabled: true, why: '' });
+    const result = npcLustActCommand(state, { npcId: 'neela', act: 'tease' });
+    expect(result.lustAfter).toBeGreaterThan(0);
+
+    state.surface.district = 'city-gate';
+    const otherDistrictReason = npcAccessReason(state, 'neela');
+    expect(otherDistrictReason).toMatch(/quartier|service/);
+    expect(acts().every(act => !act.enabled && act.why === otherDistrictReason)).toBe(true);
+    const beforeDistrictRefusal = exportSave(state);
+    expect(() => npcLustActCommand(state, { npcId: 'neela', act: 'tease' })).toThrow(otherDistrictReason);
+    expect(exportSave(state)).toBe(beforeDistrictRefusal);
+
+    state.surface.district = 'city-streets';
+    const registry = { missions: [] as ReturnType<typeof startMission>[] };
+    startMission(registry, { id: 'neela-mission', kind: 'gather', agentId: 'npc-neela', now: 0, seed: 'neela' },
+      new Set(['npc-neela']), 1);
+    state.missions = registry;
+    const missionReason = npcAccessReason(state, 'neela');
+    expect(missionReason).toMatch(/mission/);
+    expect(acts().every(act => !act.enabled && act.why === missionReason)).toBe(true);
+    const beforeMissionRefusal = exportSave(state);
+    expect(() => npcLustActCommand(state, { npcId: 'neela', act: 'tease' })).toThrow(missionReason);
+    expect(exportSave(state)).toBe(beforeMissionRefusal);
+    expect(dungeonDto(state).npcs.npcs.find(npc => npc.npcId === 'neela')?.lust).toBe(result.lustAfter);
   });
 
   it('réglage NTR coupé : la chaîne refuse et le DTO l\u2019expose', () => {
