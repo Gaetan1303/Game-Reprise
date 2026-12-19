@@ -133,6 +133,9 @@ function renderNtrCard(deps, npc, ntrEnabled) {
     });
     actions.append(talk);
   }
+  if (!npc.dead && npc.urbanAttackAvailable) {
+    actions.append(ntrButton(deps, 'urban-start', { npcId: npc.npcId }, 'Attaquer', true, ''));
+  }
   for (const action of npc.actions.filter((item) => item.enabled)) {
     if (action.id === 'seduce') {
       actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId }, `Séduire (${action.chance === null ? '?' : `${action.chance} %`})`, action.enabled, action.why));

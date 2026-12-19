@@ -6,6 +6,7 @@ import { npcHypnotizeCommand, npcLustActCommand, npcRoll, npcSeduceCommand, npcS
 import { applyRelationDelta, recordGift, recordInteraction } from '../relations/engine.js';
 import { detectSuspicionTierCrossing } from '../relations/suspicion.js';
 import { resolveIncident } from '../relations/incidents.js';
+import { startUrbanBattle } from '../urban/combat.js';
 import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
 import { pickNpcLine, pickServiceLine } from './voices.js';
 import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn, suspendOpenTurnIn } from './turnIn.js';
@@ -85,6 +86,10 @@ function gainPublicSuspicion(state: GameState, session: DialogueSession, publicS
     recordInteraction(state, relation, 'incident', `Incident : ${resolution.reaction}.`, () => state.nextId());
     session.pendingIncident = { line: resolution.line, closesDialogue: resolution.closesDialogue };
     if (resolution.closesDialogue) closeDialogue(state, session);
+    if (resolution.reaction === 'guard-call' && state.urbanCompanionId && state.surface.position === 'city' &&
+      state.surface.district === 'city-gate' && npcAccessReason(state, 'kaede') === undefined) {
+      startUrbanBattle(state, 'kaede', 'suspicion');
+    }
   }
 }
 

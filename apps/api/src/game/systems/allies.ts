@@ -27,29 +27,32 @@ export function equippedSlaveAllies(state: Pick<GameState, 'dungeon'>): RaidActo
   return [...state.dungeon.slaves.values()]
     .filter((slave) => slave.raidEquipped === true)
     .sort((left, right) => left.id.localeCompare(right.id))
-    .map((slave) => {
-      const maxHp = slave.raidMaxHp ?? slaveMaxHp(slave);
-      const combat = characterStatCombatBonuses(slaveCharacterStats(slave));
-      return {
-        id: slave.id,
-        name: slave.name,
-        ...(slave.portrait === undefined || slave.portrait === null
-          ? {}
-          : { image: residentPortrait(slave.portrait, slaveLustStage(slave).stage) ?? slave.portrait }),
-        hp: Math.max(0, Math.min(slave.raidHp ?? maxHp, maxHp)),
-        maxHp,
-        damage: slaveAttackPower(slave),
-        lust: 0,
-        maxLust: 60 + Math.floor(slave.charm / 2),
-        traits: [...(slave.physicalTraits ?? [])],
-        resistances: {
-          damage: Math.min(80, combat.damageResistance),
-          lust: Math.min(80, combat.lustResistance + Math.floor(slave.charm / 5)),
-          control: Math.min(80, combat.controlResistance + Math.floor(slave.obedience / 4)),
-        },
-        statuses: [],
-        exp: 0,
-        gold: 0n,
-      };
-    });
+    .map(slaveAlly);
+}
+
+/** Shared combat projection for raids and the selected urban companion. */
+export function slaveAlly(slave: Slave): RaidActor {
+  const maxHp = slave.raidMaxHp ?? slaveMaxHp(slave);
+  const combat = characterStatCombatBonuses(slaveCharacterStats(slave));
+  return {
+    id: slave.id,
+    name: slave.name,
+    ...(slave.portrait === undefined || slave.portrait === null
+      ? {}
+      : { image: residentPortrait(slave.portrait, slaveLustStage(slave).stage) ?? slave.portrait }),
+    hp: Math.max(0, Math.min(slave.raidHp ?? maxHp, maxHp)),
+    maxHp,
+    damage: slaveAttackPower(slave),
+    lust: 0,
+    maxLust: 60 + Math.floor(slave.charm / 2),
+    traits: [...(slave.physicalTraits ?? [])],
+    resistances: {
+      damage: Math.min(80, combat.damageResistance),
+      lust: Math.min(80, combat.lustResistance + Math.floor(slave.charm / 5)),
+      control: Math.min(80, combat.controlResistance + Math.floor(slave.obedience / 4)),
+    },
+    statuses: [],
+    exp: 0,
+    gold: 0n,
+  };
 }

@@ -183,6 +183,9 @@ export function createDialogueController({ post, dungeonId, showToast, refresh }
         return;
       }
       mount(result.dialogue, result.actionScene ?? null);
+    } else if (result?.dialogue === null) {
+      unmount();
+      await refresh();
     }
   }
 

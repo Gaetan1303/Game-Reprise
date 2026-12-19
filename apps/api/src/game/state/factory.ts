@@ -276,6 +276,8 @@ export function createGameState(prologueV04 = false): GameState {
     storyClues: 0,
     narrativeStepId: null,
     activeRaid: null,
+    urbanCompanionId: null,
+    urbanBattle: null,
     pendingDemon: null,
     marketStock: [
       {

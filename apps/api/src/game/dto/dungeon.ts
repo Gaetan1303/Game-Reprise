@@ -1,6 +1,7 @@
 import { missionsDto } from '../missions/commands.js';
 import { worldDto, inventoryDto } from '../world/dto.js';
 import { npcAccessReason } from '../world/navigation.js';
+import { urbanBattleDto, urbanCompanions, urbanCompanionReady } from '../urban/combat.js';
 import { HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
 import { tutorialSpells } from '../soul/spellbook.js';
 import { pendingAtInvasion } from '../soul/sanctuary.js';
@@ -46,7 +47,9 @@ function visibleNpcs(state: GameState) {
         const profileImage = npcPortrait(npc.npcId, portraitMood) ?? (npc.npcId === 'pretresse'
           ? stagePortrait('priestess', portraitMood, `/images/classes/priestess/0/${portraitMood}/0_00001_.webp`)
           : null);
-        return ({ ...npc, actions: accessReason ? [] : npc.actions.filter((action) => action.enabled),
+        return ({ ...npc, urbanAttackAvailable: !accessReason && !state.city.pendingEvent && !state.surface.travel &&
+          state.surface.position !== 'helliyard' && urbanCompanionReady(state),
+          actions: accessReason ? [] : npc.actions.filter((action) => action.enabled),
         ...(profileImage ? { profileImage } : {}),
         mood: npcMoodOf(npc),
         seeksMarriage: seeksMarriage(state, npc.npcId),
@@ -244,6 +247,8 @@ export function dungeonDto(state: GameState) {
     npcs: visibleNpcs(state),
     systemAction: null,
     raid: state.activeRaid === null ? null : raidView(state),
+    urbanBattle: urbanBattleDto(state),
+    urbanCompanions: urbanCompanions(state),
     capturePending:
       state.activeRaid?.pendingCapture === null || state.activeRaid === null
         ? null
@@ -256,6 +261,6 @@ export function dungeonDto(state: GameState) {
       {...a,label:'Suspendre le rituel · −2 cohérence et défendre',payload:{ritual:'interrupt'}},
       {...a,label:`Poursuivre le rituel · défense sans ${state.player.name}`,payload:{ritual:'continue'}},
     ] : [a]),
-    navigation: state.surface.travel || state.city.pendingEvent ? [] : navigation,
+    navigation: state.urbanBattle || state.surface.travel || state.city.pendingEvent ? [] : navigation,
   };
 }

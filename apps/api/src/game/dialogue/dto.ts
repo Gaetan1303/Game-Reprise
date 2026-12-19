@@ -12,6 +12,7 @@ import { YOU_CHARACTER_ID } from '../relations/types.js';
 import { attemptsOf, contextOf, sessionRelation, type DialogueSession } from './state.js';
 import { turnInActions } from './turnIn.js';
 import type { GameState } from '../state/types.js';
+import { urbanCompanionReady } from '../urban/combat.js';
 import type { DialogueDto, DialogueActionDto } from '../../../../../packages/contracts/src/dialogue.js';
 
 /**
@@ -106,7 +107,8 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
     speaker: session.history.at(-1)?.speaker === 'narration' ? '' : session.history.at(-1)?.speaker ?? '',
     text: session.history.at(-1)?.text ?? '',
     history: session.history.map((entry) => ({ ...entry })),
-    actions: [...turnInActions(session), ...actions],
+    actions: [...turnInActions(session), ...actions, ...(urbanCompanionReady(state) && !state.city.pendingEvent && !state.surface.travel &&
+      state.surface.position !== 'helliyard' ? [{ id: 'attack', label: 'Attaquer', category: 'social' as const, cost: '', minutes: 0, chance: null, enabled: true, disabledReason: '', requiresConfirmation: false }] : [])],
     line: session.pendingIncident?.line ?? '',
   };
 }

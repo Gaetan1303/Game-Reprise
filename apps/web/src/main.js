@@ -29,6 +29,7 @@ import { createResidentsView } from './pages/residents.js';
 import { renderSimplePage } from './pages/reference.js';
 import { renderNtrPanel, renderWorldPage } from './pages/world-pages.js';
 import { createDialogueController } from './pages/dialogue.js';
+import { renderUrbanCombat, renderUrbanCompanionSelect } from './pages/urban-combat.js';
 import { createEncyclopediaView } from './pages/encyclopedia.js';
 
 const roomSelection = { id: null };
@@ -195,6 +196,8 @@ function renderScreen(dungeon, data) {
     screen.append(renderRaid(dungeon, data.slaves));
   } else if (dungeon.view === 'raid-result') {
     screen.append(renderRaidResult(dungeon.raid));
+  } else if (dungeon.view === 'urban-combat') {
+    screen.append(renderUrbanCombat(dungeon.urbanBattle, createDungeonAction));
   } else if (dungeon.view === 'raid-diary') {
     screen.append(renderRaidDiary(data.raidReports));
   } else if (dungeon.view === 'capture-resolution') {
@@ -204,6 +207,7 @@ function renderScreen(dungeon, data) {
       screen.append(renderDestinySlide(dungeon, (payload) => runDungeonAction({ id: 'set-difficulty', payload })));
     } else {
       screen.append(renderDashboard(dungeon));
+      if (dungeon.world.position === 'helliyard') screen.append(renderUrbanCompanionSelect(dungeon, createDungeonAction));
     }
   } else if (dungeon.view === 'quick-menu') {
     const menu = createElement('section', 'jrpg-page');
@@ -319,9 +323,9 @@ async function runNpcAction(id, payload = {}) {
 async function refresh() {
   const dungeon = await request(`/dungeons/${DUNGEON_ID}`);
   const tacticalEncounter =
-    dungeon.view === 'raid' && dungeon.raid?.blockedReason === null &&
+    (dungeon.view === 'urban-combat' || dungeon.view === 'raid' && dungeon.raid?.blockedReason === null &&
     (dungeon.raid?.trapEncounter != null || (dungeon.raid?.battle !== null &&
-    dungeon.raid?.battle !== undefined));
+    dungeon.raid?.battle !== undefined)));
   globalThis.document.body.classList.toggle('tactical-encounter-active', tacticalEncounter);
   const [rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopediaData] = await Promise.all([
     request(`/dungeons/${DUNGEON_ID}/rooms`),

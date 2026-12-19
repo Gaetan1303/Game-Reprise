@@ -108,6 +108,10 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
   });
 
   const dungeonActionHandlers = Object.freeze({
+    'urban-select-companion': (action) => postDungeonAction(action),
+    'urban-start': (action) => postDungeonAction(action),
+    'urban-action': (action) => postDungeonAction(action),
+    'urban-leave': (action) => postDungeonAction(action),
     'end-day': (action) => postDungeonAction(action),
     'begin-onboarding': (action) => postDungeonAction(action),
     'continue-onboarding': (action) => postDungeonAction(action),

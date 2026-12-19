@@ -1,0 +1,11 @@
+.urban-combat { max-width: 76rem; margin-inline: auto; }
+.urban-arena { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 1rem; margin-block: 1rem; }
+.urban-side { display: flex; flex-wrap: wrap; gap: 1rem; min-width: 0; }
+.urban-side:last-child { justify-content: flex-end; }
+.urban-fighter { display: grid; gap: .35rem; padding: 1rem; min-width: 11rem; background: #211b2a; border: 1px solid #6c4a69; border-radius: .75rem; }
+.urban-fighter h3 { margin: 0; }
+.urban-portrait { width: 7rem; height: 8rem; object-fit: cover; border-radius: .4rem; }
+.urban-fighter progress { width: 100%; }
+.urban-actions { display: flex; flex-wrap: wrap; }
+.urban-versus { color: #d7af80; }
+@media (max-width: 650px) { .urban-arena { grid-template-columns: 1fr; } .urban-side:last-child { justify-content: flex-start; } }

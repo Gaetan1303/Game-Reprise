@@ -86,6 +86,7 @@ export type GameView =
   | 'sanctuary'
   | 'raid'
   | 'raid-result'
+  | 'urban-combat'
   | 'capture-resolution'
   | 'raid-diary'
   | 'dungeon-manager'

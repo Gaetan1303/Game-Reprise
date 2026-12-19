@@ -20,6 +20,7 @@ import { normalizeRelationsSnapshot } from '../relations/normalize.js';
 import { normalizeProgressionLedger } from '../progression/normalize.js';
 import { normalizeDialogueSession } from '../dialogue/normalize.js';
 import { normalizeNpcChainSnapshot } from '../../../../../packages/lust/src/index.js';
+import { normalizeUrbanBattle } from '../urban/combat.js';
 import {
   syncEncyclopediaKnowledge,
   normalizeEncyclopediaKnowledge,
@@ -102,6 +103,8 @@ export function exportSave(state: GameState): string {
     progression: state.progression ?? { granted: {}, recent: [], totalGeneral: 0, totalSpecialization: 0, budgetSpent: {} },
     dialogue: state.dialogue ?? null,
     dialogueQueue: state.dialogueQueue ?? [],
+    urbanCompanionId: state.urbanCompanionId ?? null,
+    urbanBattle: state.urbanBattle ?? null,
     idSequence: state.idSequence(),
     clockTick: state.clockTick(),
   };
@@ -141,6 +144,9 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
         return session === null ? [] : [session];
       })
     : [];
+  state.urbanCompanionId = typeof snapshot.urbanCompanionId === 'string' && state.dungeon.slaves.has(snapshot.urbanCompanionId)
+    ? snapshot.urbanCompanionId : null;
+  state.urbanBattle = normalizeUrbanBattle(snapshot.urbanBattle, state);
   state.day = snapshot.day;
   state.reputationGoal = snapshot.reputationGoal;
   state.threat = snapshot.threat;
@@ -245,6 +251,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
     migrateLegacyTrapPhase(state, state.activeRaid.raid, world.events);
     state.activeView = raid.complete ? 'raid-result' : raid.pendingCapture ? 'capture-resolution' : 'raid';
   }
+  if (state.urbanBattle !== null) state.activeView = 'urban-combat';
   state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
   if (state.storyFlags.PROLOGUE_V04 && !state.storyFlags.V04_EXTENDED_DEFENSES && ['main-menu', 'intro', 'awakening', 'learning'].includes(state.onboardingStage)) {
     state.services.ledger.apply(state.dungeon, TUTORIAL_START_GOLD - 1_000n, 'tutorial-expanded-defense-budget');

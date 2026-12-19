@@ -164,6 +164,8 @@ export interface GameState {
   storyClues: number;
   narrativeStepId: string | null;
   activeRaid: ActiveRaid | null;
+  urbanCompanionId?: string | null;
+  urbanBattle?: import('../urban/combat.js').UrbanBattle | null;
   pendingDemon: DemonAlly | null;
   marketStock: MarketSlaveOffer[];
   raidEvents: Map<string, DomainEvent[]>;

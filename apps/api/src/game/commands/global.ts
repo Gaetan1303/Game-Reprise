@@ -108,6 +108,8 @@ import {
   npcServiceCommand,
 } from './npc.js';
 import { startDialogueCommand, dialogueActionCommand, dialogueChoiceCommand, endDialogueCommand } from './dialogue.js';
+import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle } from '../urban/combat.js';
+import { runInTransaction } from '../state/rollback.js';
 
 type RaidCommand = (
   state: GameState,
@@ -205,6 +207,7 @@ function applyGlobalActionInternal(
   payload: Readonly<Record<string, unknown>> = {},
 ) {
   assertSurfaceCommand(state, actionId, payload);
+  if (state.urbanBattle && !['urban-action', 'urban-leave', 'save-load'].includes(actionId)) throw new Error('Résolvez le combat urbain en cours.');
 
   // A strict replay is already authoritative: validate its receipt before the
   // optimistic version guard, so a response lost after the purchase can be
@@ -697,6 +700,10 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['dialogue-action', dialogueActionCommand],
   ['dialogue-choice', dialogueChoiceCommand],
   ['end-dialogue', endDialogueCommand],
+  ['urban-select-companion', (state, payload) => { selectUrbanCompanion(state, payload.slaveId); }],
+  ['urban-start', (state, payload) => { runInTransaction(state, () => startUrbanBattle(state, payload.npcId)); }],
+  ['urban-action', (state, payload) => { urbanBattleAction(state, payload); }],
+  ['urban-leave', (state) => { leaveUrbanBattle(state); }],
   ['npc-seduce', npcSeduceCommand],
   ['npc-hypnotize', npcHypnotizeCommand],
   ['npc-lust-act', npcLustActCommand],
