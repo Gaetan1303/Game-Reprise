@@ -45,7 +45,9 @@ export function restoreMissionRegistry(value: unknown): MissionRegistry {
       if (!m.result || typeof m.result !== 'object') throw new Error('Invalid mission result.');
       const r = m.result as Record<string, unknown>;
       if (r.missionId !== m.id || r.agentId !== m.agentId || r.completedAt !== m.dueAt || (r.outcome !== 'success' && r.outcome !== 'failure') || (r.eventId !== null && r.eventId !== 'local-discovery') || typeof r.archived !== 'boolean') throw new Error('Invalid mission result.');
-      result = { missionId: m.id, agentId: m.agentId, completedAt: m.dueAt, outcome: r.outcome, eventId: r.eventId, archived: r.archived };
+      if (r.attempted !== undefined && typeof r.attempted !== 'boolean') throw new Error('Invalid mission attempt.');
+      if (r.attempted === false && (r.outcome !== 'failure' || r.eventId !== null || r.loot !== undefined)) throw new Error('Invalid unattempted mission result.');
+      result = { missionId: m.id, agentId: m.agentId, completedAt: m.dueAt, outcome: r.outcome, eventId: r.eventId, archived: r.archived, ...(typeof r.attempted === 'boolean' ? { attempted: r.attempted } : {}) };
       if (r.loot !== undefined) {
         if (r.outcome !== 'success' || !r.loot || typeof r.loot !== 'object') throw new Error('Invalid mission loot.');
         const { materials, manaPhials } = r.loot as Record<string, unknown>;

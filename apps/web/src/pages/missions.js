@@ -142,7 +142,7 @@ export function renderMissions(dungeon, runDungeonAction) {
       card.append(createElement('p', 'room-meta', `Échéance : ${missionDate(mission.dueAt)} · Réussite : ${mission.successChance}%`));
       if (mission.targetId) card.append(createElement('p', 'room-meta', `Réseau visé : ${(data.underworld ?? []).find(n => n.id === mission.targetId)?.label ?? mission.targetId}`));
       if (mission.result) {
-        card.append(createElement('p', 'room-meta', mission.result.outcome === 'success' ? 'Réussite' : 'Échec'));
+        card.append(createElement('p', 'room-meta', mission.result.attempted === false ? 'Mission non effectuée (équipe indisponible)' : mission.result.outcome === 'success' ? 'Réussite' : 'Échec'));
         if (mission.result.outcome === 'success') card.append(createElement('p', 'room-meta', `Récompense : ${mission.goldReward ?? 0} or · 10 XP par résident`));
         else card.append(createElement('p', 'room-meta', '2 XP par résident'));
         if (mission.result.loot?.materials) card.append(createElement('p', 'room-meta', `Matériaux versés en réserve : ${mission.result.loot.materials}`));

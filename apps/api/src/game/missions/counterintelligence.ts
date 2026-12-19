@@ -17,6 +17,7 @@ export function counterintelligenceDto(registry: MissionRegistry, now: number) {
     .sort((a, b) => a.dueAt - b.dueAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const mission of completed) {
     decay(Math.floor(mission.dueAt / 1440));
+    if (mission.result?.attempted === false) continue;
     if (mission.kind === 'counterintel') {
       if (mission.result?.outcome === 'success') {
         agents.set(mission.agentId, Math.max(0, (agents.get(mission.agentId) ?? 0) - 15));

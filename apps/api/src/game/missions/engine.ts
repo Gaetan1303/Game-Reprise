@@ -21,6 +21,8 @@ export interface MissionResult {
   agentId: string;
   completedAt: number;
   outcome: 'success' | 'failure';
+  /** Absent in legacy saves: do not infer cancellation from failure. */
+  attempted?: boolean;
   eventId: 'local-discovery' | null;
   archived: boolean;
   loot?: { materials: number; manaPhials: number };
@@ -50,6 +52,10 @@ function roll(seed: string, channel: string): number {
   for (const char of `${seed}:${channel}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
   return (hash >>> 0) / 4294967296 * 100;
 }
+export function effectiveMissionSuccess(kind: MissionKind, bonus = 0): number {
+  return Math.max(5, Math.min(95, LOCAL_MISSIONS[kind].success + bonus));
+}
+
 export function startMission(registry: MissionRegistry, input: { id: string; kind: MissionKind; agentId: string; agentIds?: string[]; now: number; seed: string; targetId?: string; successBonus?: number }, eligibleAgentIds: ReadonlySet<string>, capacity: number): Mission {
   if (!Object.hasOwn(LOCAL_MISSIONS, input.kind)) throw new Error('Unknown mission.');
   const ids = input.agentIds ?? [input.agentId];
@@ -60,8 +66,7 @@ export function startMission(registry: MissionRegistry, input: { id: string; kin
   const active = registry.missions.filter(m => m.result === null);
   if (active.some(m => (m.agentIds ?? [m.agentId]).some(id => ids.includes(id)))) throw new Error('Agent already assigned.');
   if (active.length >= capacity) throw new Error('Mission capacity reached.');
-  const parameters: MissionParameters = { ...LOCAL_MISSIONS[input.kind] };
-  if (input.successBonus !== undefined) parameters.success = Math.max(5, Math.min(95, parameters.success + input.successBonus));
+  const parameters: MissionParameters = { ...LOCAL_MISSIONS[input.kind], success: effectiveMissionSuccess(input.kind, input.successBonus) };
   if (!Number.isSafeInteger(input.now + parameters.minutes)) throw new Error('Invalid mission deadline.');
   const mission: Mission = { id: input.id, kind: input.kind, agentId: input.agentId, startedAt: input.now, dueAt: input.now + parameters.minutes, seed: input.seed, parameters, result: null };
   if (input.agentIds) mission.agentIds = [...ids];
@@ -76,7 +81,7 @@ export function resolveDueMissions(registry: MissionRegistry, now: number, agent
     const def = m.parameters;
     const seed = `${m.seed}:${m.id}`;
     const available = (m.agentIds ?? [m.agentId]).every(agentAvailable);
-    const result: MissionResult = { missionId: m.id, agentId: m.agentId, completedAt: m.dueAt, outcome: available && roll(seed, 'outcome') < def.success ? 'success' : 'failure', eventId: available && roll(seed, 'event') < def.event ? 'local-discovery' : null, archived: false };
+    const result: MissionResult = { missionId: m.id, agentId: m.agentId, completedAt: m.dueAt, attempted: available, outcome: available && roll(seed, 'outcome') < def.success ? 'success' : 'failure', eventId: available && roll(seed, 'event') < def.event ? 'local-discovery' : null, archived: false };
     m.result = result;
     return result;
   });

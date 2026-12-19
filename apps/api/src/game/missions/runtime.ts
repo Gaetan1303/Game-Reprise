@@ -62,8 +62,8 @@ export function syncMissions(state: GameState) {
     }
     // Theft is a crime: infamy on success and on a failed attempt (unless the team never left).
     if (mission.kind === 'urban-steal') {
-      const delta = result.outcome === 'success' ? CITY_INFAMY_THEFT_SUCCESS
-        : (mission.agentIds ?? [mission.agentId]).every(id => residentAvailable(state, id)) ? CITY_INFAMY_THEFT_FAILURE : 0;
+      const delta = result.attempted === false ? 0
+        : result.outcome === 'success' ? CITY_INFAMY_THEFT_SUCCESS : CITY_INFAMY_THEFT_FAILURE;
       if (delta !== 0) applyCityEffects(state, state.city, [{ type: 'infamy', delta }] as CityEffect[], `mission-theft:${result.missionId}`);
     }
     mission.result = result;
