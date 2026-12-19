@@ -32,6 +32,7 @@ export function buildNpcChain(state: GameState): NpcBondChain {
       cha: state.player.stats.diplomacy,
       ment: state.player.stats.magic,
     },
+    mana: state.player.mana,
     settings: {
       ntrEnabled: state.storyFlags[NTR_DISABLED_FLAG] !== true,
       envyGazeOwned: sinTalentActiveRank(state, 'envy.trunk.gaze') > 0,
@@ -59,6 +60,9 @@ export function buildNpcChain(state: GameState): NpcBondChain {
       holderPresent: def.holderPresent,
       essential: def.essential,
       questActive: def.questActive,
+      outfitLayers: def.outfitLayers,
+      hasArmor: def.hasArmor,
+      lustResistance: def.lustResistance,
     });
   }
   chain.restore(ensureNpcSnapshot(state));

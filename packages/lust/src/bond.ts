@@ -32,6 +32,9 @@ export interface NpcEntity {
   /** PNJ de quête : volable seulement si une quête l'autorise explicitement. */
   readonly essential: boolean;
   readonly questActive: boolean;
+  readonly outfitLayers?: number;
+  readonly hasArmor?: boolean;
+  readonly lustResistance?: number;
 }
 
 /** État mutable d'un lien, porté par la machine et persisté par l'appelant. */
@@ -39,6 +42,8 @@ export interface NpcBondState {
   npcId: string;
   attachment: number;
   convoitise: number;
+  undressed: number;
+  armorBroken: boolean;
   allegiance: Allegiance;
   holderId: string | null;
   hypnoUntilTick: number;
@@ -81,7 +86,8 @@ export type NpcEventType =
   | 'CLERGY_PROPAGATED'
   | 'HOLDER_BECOMES_RIVAL'
   | 'NPC_KILLED'
-  | 'NPC_SATISFIED';
+  | 'NPC_SATISFIED'
+  | 'NPC_LUST_BROKEN';
 
 export interface NpcDomainEvent {
   readonly type: NpcEventType;
@@ -176,6 +182,13 @@ export const NTR_TUNING = Object.freeze({
    * consomment une vraie ressource de raid.
    */
   convoitisePerAct: Object.freeze({
+    tease: 2,
+    kiss: 2,
+    spank: 3,
+    undress: 3,
+    'armor-break': 4,
+    'magic-touch': 3,
+    toy: 4,
     oral: 2,
     breast: 3,
     vaginal: 4,
@@ -394,6 +407,8 @@ export function defaultNpcBondState(npc: NpcEntity): NpcBondState {
     npcId: npc.id,
     attachment: 0,
     convoitise: 0,
+    undressed: 0,
+    armorBroken: false,
     allegiance: npc.holderId === null ? 'contested' : 'holder',
     holderId: npc.holderId,
     hypnoUntilTick: 0,

@@ -19,6 +19,9 @@ export interface NpcDefinition {
   readonly holderPresent: boolean;
   readonly essential: boolean;
   readonly questActive: boolean;
+  readonly outfitLayers?: number;
+  readonly hasArmor?: boolean;
+  readonly lustResistance?: number;
   /** Lieu de rencontre principal dans la ville, quand le PNJ n'est pas itinérant. */
   readonly locationId?: string;
   /** Tags de branchement utilisés par l'interface et les actions LUST. */
@@ -75,6 +78,7 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
   },
   {
     id: 'kaede',
+    hasArmor: true,
     name: 'Kaede',
     role: 'Garde de la ville, connue pour sa brutalité',
     adult: true,
@@ -183,6 +187,7 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
   },
   {
     id: 'olivier',
+    hasArmor: true,
     name: 'Olivier',
     role: 'Cheffe des chevaliers du Heaume Gris',
     adult: true,

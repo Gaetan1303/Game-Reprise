@@ -53,10 +53,11 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
       const contextAllowed = context.type !== 'PUBLIC';
       // L’emprise ouvre le mode « break » même avant le palier amoureux.
       // Sans hypnose, seuls les liens attiré/amoureux/yandere donnent accès au LUST.
-      const enabled = contextAllowed && (npcState.hypnoActive || ['attracted', 'in_love', 'yandere'].includes(npcState.stage));
+      const act = npcState.acts.find((entry) => entry.id === action.act);
+      const enabled = contextAllowed && act?.enabled === true;
       return {
         id: action.id, label: action.label, category: action.category, cost: action.costLabel, minutes: action.minutes,
-        chance: null, enabled, disabledReason: '',
+        chance: null, enabled, disabledReason: contextAllowed ? (act?.why ?? 'Acte LUST inconnu.') : 'Contexte prive requis.',
         requiresConfirmation: action.requiresConfirmation,
       };
     }

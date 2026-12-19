@@ -60,10 +60,8 @@ function requireInfiltrationAction(payload: NpcPayload): 'trap' | 'charm-guard' 
 
 function requireLustAct(payload: NpcPayload): ActTag {
   const act = payload.act;
-  if (typeof act !== 'string' || !(act in NTR_TUNING.convoitisePerAct)) {
-    throw new Error('Choisis un acte LUST connu.');
-  }
-  // Toutes les clés de `convoitisePerAct` sont des tags d'acte.
+  if (typeof act !== 'string') throw new Error('Un acte LUST est requis.');
+  // The typed registry in the chain validates unknown string ids.
   return act as ActTag;
 }
 
@@ -239,6 +237,10 @@ function npcLustActCommandUnsafe(state: GameState, payload: NpcPayload) {
     dungeon: dungeonDto(state),
     line: result.line,
     convoitise: result.convoitise,
+    undressed: result.undressed,
+    armorBroken: result.armorBroken,
+    lustApplied: result.lustApplied,
+    lustAfter: result.lustAfter,
     ...(scene ? { actionScene: { image: scene.url, label: `LUST · ${act}`, animation: 'lust' as const } } : {}),
   };
 }

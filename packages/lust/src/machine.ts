@@ -55,13 +55,10 @@ export class LustMachine {
     this.#value = Number.isFinite(value) ? Math.max(0, Math.min(this.#max, value)) : 0;
   }
 
-  /**
-   * Applique un gain de lust brut : la résistance est pré-appliquée par
-   * l'appelant (resistanceAdjusted), la machine ne la connait pas.
-   */
-  add(magnitude: number, roll = 0): LustChange {
+  /** Applies a raw lust gain with optional resistance. */
+  add(magnitude: number, roll = 0, resistancePercent = 0): LustChange {
     const from = this.state;
-    const applied = from.adjust(Math.max(0, magnitude), 0);
+    const applied = from.adjust(Math.max(0, magnitude), resistancePercent);
     this.#value = Math.min(this.#max, this.#value + applied);
     const to = this.state;
     return {

@@ -1,4 +1,22 @@
 import { BOND_STAGES, type BondStageId } from '../bond.js';
+import type { ActTag } from '../domination.js';
+
+/** Four rotating, authored lines per act. */
+export const LUST_ACT_LINES: Readonly<Record<ActTag, readonly string[]>> = Object.freeze({
+  tease: ['{raider} suit le jeu du regard.', 'Un sourire de {raider} prolonge le silence.', '{raider} repond a la provocation.', 'La distance entre vous trouble {raider}.'],
+  kiss: ['{raider} accepte un baiser furtif.', '{raider} retient ce baiser un instant.', 'Le souffle de {raider} se fait proche.', '{raider} ferme les yeux avant de reculer.'],
+  spank: ['{raider} sursaute sous le geste.', '{raider} proteste puis reste tout pres.', 'Le geste surprend {raider}.', '{raider} reprend son souffle et te fixe.'],
+  undress: ['{raider} defait une couche de sa tenue.', '{raider} laisse tomber un pan de tissu.', '{raider} plie soigneusement un vetement.', 'Une couche de la tenue de {raider} disparait.'],
+  'armor-break': ['Une piece de l\'armure de {raider} cede.', '{raider} recule quand son armure se rompt.', 'La protection de {raider} se brise.', '{raider} observe son armure endommagee.'],
+  'magic-touch': ['Une chaleur magique parcourt {raider}.', '{raider} sent le sort sous ses doigts.', 'La magie fait fremir {raider}.', '{raider} suit la lueur qui glisse sur sa peau.'],
+  toy: ['{raider} decouvre le jouet avec curiosite.', '{raider} prend le jouet entre ses mains.', 'Le jouet attire toute l\'attention de {raider}.', '{raider} te rend le jouet avec un sourire.'],
+  oral: ['{raider} s\'approche sans un mot.', '{raider} prend son temps.', '{raider} garde les yeux sur toi.', '{raider} ralentit pour prolonger le moment.'],
+  breast: ['{raider} se rapproche avec assurance.', '{raider} retient ton regard.', '{raider} laisse durer ce contact.', '{raider} sourit devant ta reaction.'],
+  vaginal: ['{raider} cede a son desir.', '{raider} cherche ton regard.', '{raider} se laisse aller au moment.', '{raider} reste pres de toi ensuite.'],
+  anal: ['{raider} serre les dents puis souffle.', '{raider} reprend son souffle.', '{raider} te demande de ralentir.', '{raider} reste immobile un instant.'],
+  bondage: ['{raider} eprouve ses liens.', '{raider} se laisse guider.', '{raider} observe les noeuds.', '{raider} attend que tu detaches ses liens.'],
+  cum: ['{raider} laisse retomber la tension.', '{raider} reprend lentement son souffle.', '{raider} reste contre toi.', '{raider} prolonge encore le silence.'],
+});
 
 /**
  * Pools de lignes et beats de scène du vol de PNJ. Toute la prose vit ici :
@@ -151,7 +169,7 @@ export const SATISFY_FAIL_LINES: Readonly<Record<'love' | 'yandere', readonly st
  * systématiquement `deep`. À `MAX_WOUNDS` déjà atteint, `LustMachine.inflict`
  * renvoie null et l'acte reste silencieux (pas de gore, pas d'erreur).
  */
-export const BRUTAL_ACTS: readonly string[] = Object.freeze(['bondage', 'anal']);
+export const BRUTAL_ACTS: readonly string[] = Object.freeze(['spank', 'armor-break', 'bondage', 'anal']);
 
 /** Lignes du geass : l'instant où l'emprise mentale remplace la volonté. */
 export const GEASS_LINES: readonly string[] = Object.freeze([

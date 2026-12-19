@@ -31,6 +31,10 @@ import { geass, purifyGeass, type GeassOptions, type GeassResult } from './geass
 import { breakYandere, type BreakOptions, type BreakResult, type BreakOutcome } from './break.js';
 import { corruptClergy, type CorruptClergyOptions, type CorruptClergyResult } from './corrupt.js';
 import { satisfy, type SatisfyOptions, type SatisfyResult } from './satisfy.js';
+import { LustMachine } from '../machine.js';
+import { MAX_LUST } from '../stages.js';
+import { LUST_ACTS, lustActBlockReason, type LustActFamily } from './lustActs.js';
+import type { ActTag } from '../domination.js';
 
 applyBondLines();
 
@@ -45,6 +49,7 @@ export interface NpcBondChainOptions {
    */
   readonly spendCoherence?: (amount: number) => void;
   readonly spendMana?: (amount: number) => void;
+  readonly mana?: number;
 }
 
 export interface NpcActionView {
@@ -56,6 +61,16 @@ export interface NpcActionView {
   readonly cost: string;
 }
 
+export interface NpcLustActView {
+  readonly id: ActTag;
+  readonly label: string;
+  readonly family: LustActFamily;
+  readonly enabled: boolean;
+  readonly why: string;
+  readonly convoitise: number;
+  readonly lust: number;
+}
+
 export interface NpcBondDto {
   readonly npcId: string;
   readonly characterId: string;
@@ -64,6 +79,9 @@ export interface NpcBondDto {
   readonly stageLabel: string;
   readonly attachment: number;
   readonly convoitise: number;
+  readonly lust: number;
+  readonly undressed: number;
+  readonly armorBroken: boolean;
   readonly discretion: number;
   readonly suspicion: number;
   readonly allegiance: Allegiance;
@@ -85,6 +103,7 @@ export interface NpcBondDto {
   readonly corrupted: boolean;
   readonly corruptible: boolean;
   readonly actions: readonly NpcActionView[];
+  readonly acts: readonly NpcLustActView[];
   readonly breakOptions: readonly BreakOutcome[];
 }
 
@@ -105,6 +124,7 @@ export interface NpcChainSnapshot {
   readonly dailyAttachment: Readonly<Record<string, number>>;
   readonly dailyConvoitise: Readonly<Record<string, number>>;
   readonly visitedToday: readonly string[];
+  readonly lust: Readonly<Record<string, number>>;
 }
 
 function clampHundred(value: unknown): number {
@@ -123,7 +143,8 @@ function optionalDay(value: unknown): number | null {
 }
 
 /** Normalisation défensive d'un instantané restauré (sauvegarde ancienne ou corrompue). */
-export function normalizeNpcChainSnapshot(raw: unknown, day: number): NpcChainSnapshot {
+export function normalizeNpcChainSnapshot(raw: unknown, day: number,
+  entities: Readonly<Record<string, Pick<NpcEntity, 'outfitLayers' | 'hasArmor'>>> = {}): NpcChainSnapshot {
   const ALLEGIANCES: readonly string[] = ['holder', 'contested', 'hero', 'geass'];
   const source = (raw !== null && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
   const stringList = (value: unknown): string[] =>
@@ -141,6 +162,9 @@ export function normalizeNpcChainSnapshot(raw: unknown, day: number): NpcChainSn
         npcId,
         attachment: clampHundred(entry.attachment),
         convoitise: clampHundred(entry.convoitise),
+        undressed: Math.min(Math.max(0, Math.min(3, entities[npcId]?.outfitLayers ?? 2)),
+          typeof entry.undressed === 'number' && Number.isFinite(entry.undressed) ? Math.max(0, Math.floor(entry.undressed)) : 0),
+        armorBroken: entities[npcId]?.hasArmor === true && entry.armorBroken === true,
         // Un holder mort ou absent ne peut pas détenir l'allégeance.
         allegiance: allegiance === 'holder' && (holderId === null || deadIds.has(holderId))
           ? 'contested' as Allegiance
@@ -209,6 +233,9 @@ export function normalizeNpcChainSnapshot(raw: unknown, day: number): NpcChainSn
     dailyAttachment: counterRecord(source.dailyAttachment),
     dailyConvoitise: counterRecord(source.dailyConvoitise),
     visitedToday: stringList(source.visitedToday),
+    lust: Object.fromEntries(Object.entries(source.lust && typeof source.lust === 'object' ? source.lust as Record<string, unknown> : {})
+      .filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]))
+      .map(([id, value]) => [id, Math.max(0, Math.min(MAX_LUST, value))])),
   };
 }
 
@@ -228,6 +255,7 @@ const STAGE_LABELS: Readonly<Record<BondStageId, string>> = Object.freeze({
 export class NpcBondChain {
   #npcs = new Map<string, NpcEntity>();
   #states = new Map<string, NpcBondState>();
+  #machines = new Map<string, LustMachine>();
   #day: number;
   #tick = 0;
   #settings: NtrSettings;
@@ -242,6 +270,7 @@ export class NpcBondChain {
   #hero: { readonly cha: number; readonly ment: number } | null = null;
   #spendCoherence: ((amount: number) => void) | undefined;
   #spendMana: ((amount: number) => void) | undefined;
+  #mana: number | undefined;
 
   constructor(options: NpcBondChainOptions = {}) {
     this.#day = options.day ?? 1;
@@ -253,6 +282,7 @@ export class NpcBondChain {
     if (options.hero !== undefined) this.#hero = options.hero;
     this.#spendCoherence = options.spendCoherence;
     this.#spendMana = options.spendMana;
+    this.#mana = options.mana;
   }
 
   get day(): number {
@@ -368,8 +398,19 @@ export class NpcBondChain {
     return hypnotize(this.#context(), this.entity(npcId), this.state(npcId), options);
   }
 
-  lustAct(npcId: string, options: NpcLustActOptions): NpcLustActResult {
-    return npcLustAct(this.#context(), this.entity(npcId), this.state(npcId), options);
+  lustAct(npcId: string, options: Omit<NpcLustActOptions, 'machine'>): NpcLustActResult {
+    const result = npcLustAct(this.#context(), this.entity(npcId), this.state(npcId), { ...options, machine: this.#machineOf(npcId) });
+    if (this.#mana !== undefined) this.#mana -= LUST_ACTS[options.act].manaCost;
+    return result;
+  }
+
+  #machineOf(npcId: string): LustMachine {
+    let machine = this.#machines.get(npcId);
+    if (!machine) {
+      machine = new LustMachine(this.entity(npcId).name);
+      this.#machines.set(npcId, machine);
+    }
+    return machine;
   }
 
   infiltrate(npcId: string, options: InfiltrationOptions): InfiltrationResult {
@@ -430,6 +471,7 @@ export class NpcBondChain {
       dailyAttachment: Object.fromEntries(this.#dailyAttachment),
       dailyConvoitise: Object.fromEntries(this.#dailyConvoitise),
       visitedToday: [...this.#visitedToday],
+      lust: Object.fromEntries([...this.#machines].map(([id, machine]) => [id, machine.value])),
     };
   }
 
@@ -445,9 +487,17 @@ export class NpcBondChain {
     this.#dailyAttachment = new Map(Object.entries(snapshot.dailyAttachment));
     this.#dailyConvoitise = new Map(Object.entries(snapshot.dailyConvoitise));
     this.#visitedToday = new Set(snapshot.visitedToday);
+    this.#machines = new Map();
+    for (const [id, value] of Object.entries(snapshot.lust ?? {})) {
+      if (this.#npcs.has(id)) this.#machineOf(id).resync(value);
+    }
     for (const entry of snapshot.states) {
       if (this.#states.has(entry.npcId)) {
-        this.#states.set(entry.npcId, { ...entry });
+        const npc = this.entity(entry.npcId);
+        const layers = Math.max(0, Math.min(3, npc.outfitLayers ?? 2));
+        this.#states.set(entry.npcId, { ...entry,
+          undressed: Math.max(0, Math.min(layers, entry.undressed ?? 0)),
+          armorBroken: npc.hasArmor === true && entry.armorBroken === true });
       }
     }
   }
@@ -466,6 +516,9 @@ export class NpcBondChain {
       stageLabel: STAGE_LABELS[stage.id],
       attachment: state.attachment,
       convoitise: state.convoitise,
+      lust: this.#machines.get(npcId)?.value ?? 0,
+      undressed: state.undressed,
+      armorBroken: state.armorBroken,
       discretion: state.discretion,
       suspicion: state.suspicion,
       allegiance: state.allegiance,
@@ -486,6 +539,15 @@ export class NpcBondChain {
       corrupted: state.corrupted === true,
       corruptible: npc.oath === 'church' && (state.psycheBrokenAtDay ?? null) !== null && state.corrupted !== true && !dead,
       actions: this.#actionsView(npc, state, dead),
+      acts: Object.values(LUST_ACTS).map(definition => {
+        const why = lustActBlockReason(npc, state, definition.id, {
+          dead, enabled: this.#settings.ntrEnabled, tick: this.#tick,
+          dailyUsed: this.#dailyConvoitise.get(npc.id) ?? 0,
+          mana: this.#mana,
+        });
+        return { id: definition.id, label: definition.label, family: definition.family,
+          enabled: why === '', why, convoitise: definition.convoitise, lust: definition.lust };
+      }),
       breakOptions: this.#breakGate(npc, state).outcomes,
     };
   }
@@ -530,17 +592,6 @@ export class NpcBondChain {
       cost: '1 action',
       enabled: !dead && this.#settings.ntrEnabled,
       why: dead ? 'Elle est morte.' : this.#settings.ntrEnabled ? '' : 'Vol de PNJ désactivé : recrutement par dette.',
-    }));
-    views.push(this.#actionView('lust-act', 'Acte LUST', {
-      chance: null,
-      cost: 'sous emprise',
-      enabled: !dead && this.#settings.ntrEnabled &&
-        (stageFor(state.attachment).allowsLust || state.hypnoUntilTick > this.#tick),
-      why: dead ? 'Elle est morte.'
-        : !this.#settings.ntrEnabled ? 'Vol de PNJ désactivé : recrutement par dette.'
-        : !stageFor(state.attachment).allowsLust && state.hypnoUntilTick <= this.#tick
-          ? 'Palier trop bas et aucune hypnose active.'
-        : '',
     }));
     views.push(this.#actionView('infiltrate', 'Infiltration', {
       chance: null,

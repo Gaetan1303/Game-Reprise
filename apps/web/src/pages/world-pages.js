@@ -37,15 +37,6 @@ function cards(items, className = 'world-page-grid') {
   return grid;
 }
 
-const NPC_ACT_LABELS = {
-  oral: 'Bouche',
-  breast: 'Poitrine',
-  vaginal: 'Sexe',
-  anal: 'Derrière',
-  bondage: 'Entrave',
-  cum: 'Finition',
-};
-
 const NPC_BREAK_LABELS = {
   denounce: 'Dénoncer (faction exposée)',
   sabotage: 'Saboter (défenses âˆ’25 %)',
@@ -115,6 +106,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
   gauges.append(
     ntrMeter('Attachement', npc.attachment),
     ntrMeter('Convoitise', npc.convoitise),
+    ntrMeter('LUST', npc.lust ?? 0),
     ntrMeter('Discrétion', npc.discretion),
     ntrMeter('Suspicion', npc.suspicion),
     ntrMeter('Psyché', npc.psyche ?? 0),
@@ -143,10 +135,6 @@ function renderNtrCard(deps, npc, ntrEnabled) {
       actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId, teteATete: true }, 'Tête-à-tête', action.enabled, action.why));
     } else if (action.id === 'hypnotize') {
       actions.append(ntrButton(deps, 'npc-hypnotize', { npcId: npc.npcId }, `Hypnotiser · 3 COH (${action.chance === null ? '?' : `${action.chance} %`})`, action.enabled, action.why));
-    } else if (action.id === 'lust-act') {
-      for (const [act, label] of Object.entries(NPC_ACT_LABELS)) {
-        actions.append(ntrButton(deps, 'npc-lust-act', { npcId: npc.npcId, act }, `Acte : ${label}`, action.enabled, action.why));
-      }
     } else if (action.id === 'infiltrate') {
       for (const [infiltrationAction, label] of Object.entries({ trap: 'Piège', 'charm-guard': 'Charmé le garde', 'delay-patrol': 'Retarder la patrouille', 'open-gate': 'Ouvrir la porte' })) {
         actions.append(ntrButton(deps, 'npc-infiltrate', { npcId: npc.npcId, action: infiltrationAction }, `Infiltration : ${label} · 2 COH`, action.enabled, action.why));
@@ -157,6 +145,15 @@ function renderNtrCard(deps, npc, ntrEnabled) {
       actions.append(ntrButton(deps, 'npc-break', { npcId: npc.npcId, outcome: 'denounce' }, NPC_BREAK_LABELS.denounce, action.enabled, action.why));
       actions.append(ntrButton(deps, 'npc-break', { npcId: npc.npcId, outcome: 'sabotage' }, NPC_BREAK_LABELS.sabotage, action.enabled, action.why));
       actions.append(ntrButton(deps, 'npc-break', { npcId: npc.npcId, outcome: 'kill' }, NPC_BREAK_LABELS.kill, action.enabled, action.why));
+    }
+  }
+  for (const [family, heading] of [['foreplay', 'Préliminaires',], ['act', 'Actes']]) {
+    const acts = (npc.acts ?? []).filter((entry) => entry.family === family);
+    if (acts.length === 0) continue;
+    actions.append(createElement('h4', 'ntr-act-heading', heading));
+    for (const act of acts) {
+      actions.append(ntrButton(deps, 'npc-lust-act', { npcId: npc.npcId, act: act.id }, act.label, act.enabled, act.why));
+      if (!act.enabled && act.why) actions.append(createElement('small', 'muted ntr-act-reason', act.why));
     }
   }
   if (npc.geassed) {

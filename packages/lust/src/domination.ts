@@ -12,7 +12,8 @@ export function isVictory(outcome: string): outcome is DominanceOutcome {
  * Deux familles disjointes : les actes du maître (ActTag) et les créatures
  * (CreatureTag). Un monstre utilise les siens, le maître utilise les actes.
  */
-export type ActTag = 'anal' | 'vaginal' | 'oral' | 'breast' | 'bondage' | 'cum';
+export type ActTag = 'anal' | 'vaginal' | 'oral' | 'breast' | 'bondage' | 'cum'
+  | 'tease' | 'kiss' | 'spank' | 'undress' | 'armor-break' | 'magic-touch' | 'toy';
 
 export type CreatureTag =
   | 'tentacle'
@@ -29,6 +30,13 @@ export type CreatureTag =
 export type DominationTag = ActTag | CreatureTag;
 
 export const ACT_LABELS: Readonly<Partial<Record<DominationTag, string>>> = {
+  tease: 'Aguicher',
+  kiss: 'Embrasser',
+  spank: 'Fesser',
+  undress: 'Déshabiller',
+  'armor-break': "Briser l'armure",
+  'magic-touch': 'Toucher magique',
+  toy: 'Jouet',
   anal: 'Anal',
   vaginal: 'Vaginal',
   oral: 'Oral',
@@ -83,6 +91,13 @@ export interface DominationRecord {
 }
 
 export const DOMINATION_LINES: Readonly<Partial<Record<DominationTag, readonly string[]>>> = Object.freeze({
+  tease: Object.freeze(['{raider} suit le jeu de regards.', 'Une provocation retient {raider} un moment.']),
+  kiss: Object.freeze(['{raider} se laisse embrasser.', '{raider} prolonge le baiser.']),
+  spank: Object.freeze(['{raider} sursaute au contact.', '{raider} reprend son souffle apres le geste.']),
+  undress: Object.freeze(['{raider} laisse tomber une couche de sa tenue.', '{raider} retire un vetement.']),
+  'armor-break': Object.freeze(['Une piece de l\'armure de {raider} cede.', '{raider} regarde son armure brisee.']),
+  'magic-touch': Object.freeze(['Une lueur magique parcourt {raider}.', '{raider} fremit sous le sort.']),
+  toy: Object.freeze(['{raider} prend le jouet entre ses mains.', '{raider} decouvre le jouet.']),
   slime: Object.freeze([
     'Le slime étale sa masse sur {raider} et l’enrobe jusqu’aux épaules, gelée tiède qui pulse doucement autour d’elle.',
     '{raider} disparaît sous la gelée ; chaque ondulation la malaxe, patiente, jusqu’à l’abandon complet.',

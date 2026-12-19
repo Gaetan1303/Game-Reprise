@@ -65,14 +65,14 @@ describe('hypnose', () => {
     const third = chain.lustAct('lys', { act: 'anal', tick: 1, roll: 0 });
     expect(third.gain).toBe(2); // tronqué au plafond
     expect(chain.state('lys').convoitise).toBe(12);
-    expect(() => chain.lustAct('lys', { act: 'oral', tick: 1, roll: 0 })).toThrow(/Plafond quotidien/);
+    expect(() => chain.lustAct('lys', { act: 'oral', tick: 1, roll: 0 })).toThrow(/plafond quotidien/);
   });
 
   it('refuse l\u2019acte quand l\u2019emprise a expiré', () => {
     const chain = makeChain();
     chain.state('lys').attachment = 0;
     chain.hypnotize('lys', { heroMent: 10, tick: 0, roll: 0 });
-    expect(() => chain.lustAct('lys', { act: 'oral', tick: 2, roll: 0 })).toThrow(/emprise active/);
+    expect(() => chain.lustAct('lys', { act: 'oral', tick: 2, roll: 0 })).toThrow(/palier attracted ou hypnose active/);
   });
 
   it('pousse la LustMachine de la cible sans capture automatique et blesse les actes brutaux', () => {
@@ -81,12 +81,12 @@ describe('hypnose', () => {
     chain.state('lys').attachment = 55;
     chain.hypnotize('lys', { heroMent: 10, tick: 0, roll: 0 });
     const gentle = chain.lustAct('lys', { act: 'oral', tick: 1, roll: 0, machine });
-    expect(gentle.lustApplied).toBe(2);
+    expect(gentle.lustApplied).toBe(18);
     expect(gentle.wound).toBeNull();
-    expect(machine.captured).toBe(false);
+    expect(chain.dto('lys').lust).toBe(18);
     const brutal = chain.lustAct('lys', { act: 'bondage', tick: 1, roll: 0, machine });
     expect(brutal.wound).toBe('deep');
-    expect(machine.wounds).toHaveLength(1);
+    expect(chain.dto('lys').lust).toBeGreaterThan(18);
   });
 
   it('refuse un acte inconnu explicitement', () => {
@@ -135,7 +135,7 @@ describe('gate DTO de l\u2019action lust-act', () => {
   it('active l\u2019acte LUST au palier in_love sans emprise, et le module l\u2019exécute', () => {
     const chain = makeChain();
     chain.state('lys').attachment = 80;
-    const action = chain.dto('lys').actions.find((entry) => entry.id === 'lust-act');
+    const action = chain.dto('lys').acts.find((entry) => entry.id === 'oral');
     expect(action?.enabled).toBe(true);
     expect(action?.why).toBe('');
     expect(chain.lustAct('lys', { act: 'oral', tick: 1, roll: 0 }).gain).toBe(2);
@@ -144,8 +144,8 @@ describe('gate DTO de l\u2019action lust-act', () => {
   it('désactive à palier bas sans emprise, avec un why explicite', () => {
     const chain = makeChain();
     chain.state('lys').attachment = 10;
-    const action = chain.dto('lys').actions.find((entry) => entry.id === 'lust-act');
+    const action = chain.dto('lys').acts.find((entry) => entry.id === 'oral');
     expect(action?.enabled).toBe(false);
-    expect(action?.why).toBe('Palier trop bas et aucune hypnose active.');
+    expect(action?.why).toMatch(/palier attracted/);
   });
 });

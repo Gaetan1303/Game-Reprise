@@ -159,6 +159,10 @@ describe('pont NTR api', () => {
     stageNpc(state, 'neela', { attachment: 80, convoitise: 9, hypnoUntilTick: Number.MAX_SAFE_INTEGER });
     const act = npcLustActCommand(state, { npcId: 'neela', act: 'oral' });
     expect(act.convoitise).toBeGreaterThan(0);
+    expect(act.lustApplied).toBeGreaterThan(0);
+    expect(act.lustAfter).toBe(act.lustApplied);
+    expect(act.undressed).toBe(0);
+    expect(act.armorBroken).toBe(false);
 
     const infiltrated = npcInfiltrateCommand(state, { npcId: 'neela', action: 'trap' });
     expect(infiltrated.infiltrated).toBe(true);
@@ -178,6 +182,31 @@ describe('pont NTR api', () => {
       status: 'enslaved',
     });
     expect(buildNpcChain(state).dto('neela').geassed).toBe(true);
+  });
+
+  it('refuse un acte inconnu atomiquement et reprend la jauge après sauvegarde', () => {
+    const state = readyState();
+    stageNpc(state, 'neela', { attachment: 80 });
+    const before = exportSave(state);
+    expect(() => npcLustActCommand(state, { npcId: 'neela', act: 'strip' })).toThrow(/neela|Neela/);
+    expect(exportSave(state)).toEqual(before);
+    const result = npcLustActCommand(state, { npcId: 'neela', act: 'undress' });
+    expect(result.undressed).toBe(1);
+    const restored = restoreSave(state, exportSave(state));
+    expect(buildNpcChain(restored).dto('neela').lust).toBe(result.lustAfter);
+    expect(buildNpcChain(restored).dto('neela').undressed).toBe(1);
+  });
+
+  it('affiche et applique le cout de mana du toucher magique', () => {
+    const state = readyState();
+    stageNpc(state, 'neela', { attachment: 30 });
+    state.player.mana = 0;
+    expect(buildNpcChain(state).dto('neela').acts.find(act => act.id === 'magic-touch')?.why).toMatch(/mana/);
+    expect(() => npcLustActCommand(state, { npcId: 'neela', act: 'magic-touch' })).toThrow(/Neela.*mana/i);
+    state.player.mana = 2;
+    const result = npcLustActCommand(state, { npcId: 'neela', act: 'magic-touch' });
+    expect(result.lustAfter).toBeGreaterThan(0);
+    expect(state.player.mana).toBe(1);
   });
 
   it('réglage NTR coupé : la chaîne refuse et le DTO l\u2019expose', () => {

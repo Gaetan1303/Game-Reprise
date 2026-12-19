@@ -1,5 +1,11 @@
 # STATUS_SYSTEM — États et statuts
 
+## Vêture et lust des PNJ
+
+Chaque PNJ possède un nombre optionnel de couches retirables (`outfitLayers`, de 0 à 3, défaut 2), une armure optionnelle (`hasArmor`) et une résistance au lust (`lustResistance`, défaut 0). L'état sauvegardé porte `undressed`, borné entre 0 et le nombre de couches, `armorBroken` et la jauge de lust entre 0 et `MAX_LUST`. Les anciennes sauvegardes reçoivent 0 couche retirée, armure intacte et lust nul.
+
+`undress` retire une couche par action. L'exposition multiplie le gain brut de lust par `1 + 0,25 × undressed`. Une armure intacte multiplie le gain des actes de famille `act` par 0,7 ; `armor-break` retire cette réduction. `toy` requiert toutes les couches retirées. La résistance est appliquée par `LustMachine.add`. Le franchissement de `BROKEN_AT` émet une seule fois `NPC_LUST_BROKEN` ; la capture automatique à 100 reste réservée au raid. Les blessures des actes brutaux ne sont pas sauvegardées hors combat.
+
 ## Séparation des dimensions
 
 | Dimension | Type canonique | Localisation | Ne pas confondre avec |

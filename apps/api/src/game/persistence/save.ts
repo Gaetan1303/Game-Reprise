@@ -1,7 +1,7 @@
 import { restoreMissionRegistry } from '../missions/persistence.js';
 import { SeededRandom, World, RaidSim, type RaidState } from '../../../../../packages/sim/src/index.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
-import { scenes } from '../../../../../packages/content/src/index.js';
+import { scenes, NPC_DEFINITIONS } from '../../../../../packages/content/src/index.js';
 import { restoreWorld } from '../world/save.js';
 import type { GameState } from '../state/types.js';
 import { BUILDING_DEFINITIONS, MAX_BUILDING_LEVEL, buildingFor, itemFor } from '../../../../../packages/content/src/index.js';
@@ -130,7 +130,8 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   // Le registre des Péchés démarre vide sur les vieilles sauvegardes et se normalise sinon.
   state.player.sin = normalizeSinState(snapshot.player.sin, snapshot.day);
   // La chaîne NTR démarre vide sur les vieilles sauvegardes et se normalise sinon.
-  state.npcs = normalizeNpcChainSnapshot(snapshot.npcs, snapshot.day);
+  state.npcs = normalizeNpcChainSnapshot(snapshot.npcs, snapshot.day,
+    Object.fromEntries(NPC_DEFINITIONS.map(def => [def.id, def])));
   // Les relations sociales démarrent vides sur les vieilles sauvegardes et se normalisent sinon.
   state.relations = normalizeRelationsSnapshot(snapshot.relations);
   // Le registre de progression démarre vide sur les vieilles sauvegardes et se normalise sinon.
