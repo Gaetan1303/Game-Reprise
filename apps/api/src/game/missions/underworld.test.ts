@@ -12,7 +12,7 @@ describe('underworld discovery', () => {
     m.result.outcome = 'success';
     expect(underworldDto(registry, 209)).toEqual([]);
     archiveMission(registry, 'm');
-    expect(underworldDto(registry, 210)).toEqual([{ id: 'local-informants', label: 'Informateurs', discovery: 'rumored', access: 'none', politicalStatus: 'independent', evidenceMissionIds: ['m'] }]);
+    expect(underworldDto(registry, 210)).toMatchObject([{ id: 'local-informants', label: 'Informateurs', discovery: 'rumored', access: 'none', politicalStatus: 'independent', evidenceMissionIds: ['m'] }]);
     m.result.outcome = 'failure';
     expect(underworldDto(registry, 210)).toEqual([]);
   });

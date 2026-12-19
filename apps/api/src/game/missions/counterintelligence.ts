@@ -1,6 +1,6 @@
 import type { MissionRegistry } from './engine.js';
 
-const EXPOSURE = { 'urban-observe': 15, 'urban-investigate': 25, 'urban-infiltrate': 40 } as const;
+const EXPOSURE = { 'urban-observe': 15, 'urban-investigate': 25, 'urban-infiltrate': 40, 'urban-steal': 45, 'underworld-takeover': 35 } as const;
 
 /** Provisional operational suspicion, reconstructed from completed mission history. */
 export function counterintelligenceDto(registry: MissionRegistry, now: number) {

@@ -21,6 +21,8 @@ const DISCOVERIES: Record<MissionKind, string> = {
   'urban-investigate': 'Une piste concernant les factions a été signalée.',
   'urban-infiltrate': 'Une piste concernant les contacts urbains a été signalée.',
   counterintel: 'Une anomalie dans les rapports a été signalée.',
+  'urban-steal': 'Une occasion de vol a été repérée en ville.',
+  'underworld-takeover': 'Un contact des bas-fonds propose un nouvel arrangement.',
 };
 
 /** Informational events only: no inventory or world mutation. */

@@ -6,6 +6,7 @@ const LEGACY_PROBABILITIES = {
   survivors: { success: 65, event: 35 }, 'deep-recon': { success: 50, event: 45 },
   'urban-observe': { success: 85, event: 15 }, 'urban-investigate': { success: 65, event: 25 },
   'urban-infiltrate': { success: 55, event: 35 }, counterintel: { success: 65, event: 25 },
+  'urban-steal': { success: 50, event: 30 }, 'underworld-takeover': { success: 40, event: 0 },
 } as const;
 
 /** Validate before installing a saved registry; old saves start empty. */
@@ -55,7 +56,8 @@ export function restoreMissionRegistry(value: unknown): MissionRegistry {
     }
     const goldReward = m.goldReward ?? 0;
     if (typeof goldReward !== 'number' || !Number.isSafeInteger(goldReward) || goldReward < 0) throw new Error('Invalid mission reward.');
-    registry.missions.push({ id: m.id, agentId: m.agentId, ...(m.agentIds === undefined ? {} : { agentIds }), kind, seed: m.seed, startedAt: m.startedAt, dueAt: m.dueAt, parameters, ...(m.goldReward === undefined ? {} : { goldReward }), result });
+    if (m.targetId !== undefined && (typeof m.targetId !== 'string' || !m.targetId)) throw new Error('Invalid mission target.');
+    registry.missions.push({ id: m.id, agentId: m.agentId, ...(m.agentIds === undefined ? {} : { agentIds }), kind, seed: m.seed, startedAt: m.startedAt, dueAt: m.dueAt, parameters, ...(m.targetId === undefined ? {} : { targetId: m.targetId as string }), ...(m.goldReward === undefined ? {} : { goldReward }), result });
   }
   return registry;
 }

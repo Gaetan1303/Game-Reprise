@@ -4,7 +4,7 @@ import { HOME } from '../../../../../packages/content/src/worldMap.js';
 import { LOCAL_MISSIONS, archiveMission, missionMinute, startMission, type MissionKind } from './engine.js';
 import { agentProgress, missionEventSummary } from './progression.js';
 import { urbanReports } from './intelligence.js';
-import { underworldDto } from './underworld.js';
+import { NETWORK_IDS, controlledNetworkBonus, underworldDto } from './underworld.js';
 import { counterintelligenceDto } from './counterintelligence.js';
 import { eligibleMissionAgents, missionRegistry } from './runtime.js';
 
@@ -35,6 +35,8 @@ export function missionsDto(state: GameState) {
   goldReward: mission.goldReward ?? 0,
   startedAt: mission.startedAt,
   dueAt: mission.dueAt,
+  targetId: mission.targetId ?? null,
+  successChance: mission.parameters.success,
   result: mission.result ? { ...mission.result } : null, })),
 };
 }
@@ -43,7 +45,7 @@ export function missionCommand(state: GameState, actionId: string, payload: Read
   if (!state.setupComplete || state.activeRaid !== null || state.surface.position !== HOME) throw new Error('Les missions sont disponibles à Helliyard hors invasion.');
   if (payload.version !== state.dungeon.version) throw new Error('Actualisez les missions avant de confirmer.');
   if (actionId === 'mission-start') {
-    const { kind } = payload;
+    const { kind, targetId } = payload;
     const raw = payload.agentIds ?? [payload.agentId];
     if (typeof kind !== 'string' || !Object.hasOwn(LOCAL_MISSIONS, kind) || !Array.isArray(raw) || !raw.length || !raw.every((id): id is string => typeof id === 'string')) throw new Error('Mission ou agent invalide.');
     const agentIds: string[] = raw;
@@ -55,8 +57,14 @@ export function missionCommand(state: GameState, actionId: string, payload: Read
     const economy = MISSION_ECONOMY[kind as MissionKind];
     if (state.dungeon.gold < BigInt(economy.cost)) throw new Error('Or insuffisant pour cette mission.');
     const now = missionMinute(state.day, state.city.minuteOfDay);
+    if (kind === 'underworld-takeover') {
+      if (typeof targetId !== 'string' || !NETWORK_IDS.includes(targetId)) throw new Error('Réseau cible invalide.');
+      if (!underworldDto(registry, now).find(entry => entry.id === targetId)?.takeover.available) throw new Error('Ce réseau ne peut pas être pris pour le moment.');
+    } else if (targetId !== undefined) {
+      throw new Error('Cette mission n’a pas de cible.');
+    }
     const id = `mission-${state.nextId()}`;
-    const mission = startMission(registry, { id, kind: kind as MissionKind, agentId, agentIds, now, seed: `${state.dungeon.id}:${now}` }, eligible, CAPACITY);
+    const mission = startMission(registry, { id, kind: kind as MissionKind, agentId, agentIds, now, seed: `${state.dungeon.id}:${now}`, ...(typeof targetId === 'string' ? { targetId } : {}), successBonus: controlledNetworkBonus(registry, kind as MissionKind, now) }, eligible, CAPACITY);
     mission.goldReward = economy.reward;
     if (economy.cost > 0) state.services.ledger.apply(state.dungeon, -BigInt(economy.cost), `mission-cost:${id}`);
   } else if (actionId === 'mission-archive') {

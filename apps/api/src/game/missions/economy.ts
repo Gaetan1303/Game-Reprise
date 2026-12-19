@@ -12,12 +12,14 @@ export const MISSION_ECONOMY: Readonly<Record<MissionKind, { cost: number; rewar
   'urban-investigate': { cost: 5, reward: 0 },
   'urban-infiltrate': { cost: 10, reward: 0 },
   counterintel: { cost: 10, reward: 0 },
+  'urban-steal': { cost: 10, reward: 40 },
+  'underworld-takeover': { cost: 100, reward: 0 },
 };
 
 /** Small initial loot table using resources already available in Helliyard. */
 export function missionLoot(kind: MissionKind, discovered: boolean) {
   return {
-    materials: kind === 'gather' ? 1 : 0,
+    materials: kind === 'gather' ? 1 : kind === 'urban-steal' ? 2 : 0,
     manaPhials: discovered && (kind === 'ruins' || kind === 'deep-recon') ? 1 : 0,
   };
 }

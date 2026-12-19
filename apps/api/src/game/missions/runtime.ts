@@ -1,6 +1,9 @@
 import type { GameState } from '../state/types.js';
 import { MANA_PHIAL_ID } from '../state/definitions.js';
 import { dungeonMaterials, materialsCap } from '../systems/materials.js';
+import { CITY_INFAMY_THEFT_FAILURE, CITY_INFAMY_THEFT_SUCCESS } from '../../../../../packages/content/src/city/balance.js';
+import type { CityEffect } from '../../../../../packages/domain/src/city.js';
+import { applyCityEffects } from '../city/lifecycle.js';
 import { missionLoot } from './economy.js';
 import { missionMinute, resolveDueMissions, type MissionRegistry } from './engine.js';
 
@@ -35,7 +38,7 @@ function residentAvailable(state: AvailabilityState, id: string): boolean {
     !(state.dialogue?.status === 'ACTIVE' && state.dialogue.targetCharacterId === id);
 }
 
-export function syncMissions(state: AvailabilityState & Pick<GameState, 'day' | 'city' | 'services' | 'buildings' | 'player' | 'itemStock'>) {
+export function syncMissions(state: GameState) {
   if (!state.missions) return [];
   // Resolve on copies: publish each result only after its reward is credited.
   const registry = state.missions;
@@ -56,6 +59,12 @@ export function syncMissions(state: AvailabilityState & Pick<GameState, 'day' | 
       if (materials > 0) state.dungeon.materials = materialsBefore + materials;
       if (offer.manaPhials > 0) state.itemStock[MANA_PHIAL_ID] = phials;
       if (offer.materials || offer.manaPhials) result.loot = { materials, manaPhials: offer.manaPhials };
+    }
+    // Theft is a crime: infamy on success and on a failed attempt (unless the team never left).
+    if (mission.kind === 'urban-steal') {
+      const delta = result.outcome === 'success' ? CITY_INFAMY_THEFT_SUCCESS
+        : (mission.agentIds ?? [mission.agentId]).every(id => residentAvailable(state, id)) ? CITY_INFAMY_THEFT_FAILURE : 0;
+      if (delta !== 0) applyCityEffects(state, state.city, [{ type: 'infamy', delta }] as CityEffect[], `mission-theft:${result.missionId}`);
     }
     mission.result = result;
   }

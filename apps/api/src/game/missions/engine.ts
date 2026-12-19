@@ -11,6 +11,9 @@ export const LOCAL_MISSIONS = {
   'urban-investigate': { minutes: 210, success: 65, event: 25 },
   'urban-infiltrate': { minutes: 210, success: 55, event: 35 },
   counterintel: { minutes: 180, success: 65, event: 25 },
+  // Theft carries crime consequences (infamy, exposure); a takeover targets one underworld network.
+  'urban-steal': { minutes: 210, success: 50, event: 30 },
+  'underworld-takeover': { minutes: 720, success: 40, event: 0 },
 } as const;
 export type MissionKind = keyof typeof LOCAL_MISSIONS;
 export interface MissionResult {
@@ -33,6 +36,8 @@ export interface Mission {
   parameters: MissionParameters;
   goldReward?: number;
   agentIds?: string[];
+  /** Underworld network aimed by a takeover. */
+  targetId?: string;
   result: MissionResult | null;
 }
 export interface MissionRegistry { missions: Mission[] }
@@ -45,7 +50,7 @@ function roll(seed: string, channel: string): number {
   for (const char of `${seed}:${channel}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
   return (hash >>> 0) / 4294967296 * 100;
 }
-export function startMission(registry: MissionRegistry, input: { id: string; kind: MissionKind; agentId: string; agentIds?: string[]; now: number; seed: string }, eligibleAgentIds: ReadonlySet<string>, capacity: number): Mission {
+export function startMission(registry: MissionRegistry, input: { id: string; kind: MissionKind; agentId: string; agentIds?: string[]; now: number; seed: string; targetId?: string; successBonus?: number }, eligibleAgentIds: ReadonlySet<string>, capacity: number): Mission {
   if (!Object.hasOwn(LOCAL_MISSIONS, input.kind)) throw new Error('Unknown mission.');
   const ids = input.agentIds ?? [input.agentId];
   if (!ids.length || ids[0] !== input.agentId || new Set(ids).size !== ids.length || ids.some(id => !eligibleAgentIds.has(id))) throw new Error('Agent unavailable.');
@@ -55,10 +60,12 @@ export function startMission(registry: MissionRegistry, input: { id: string; kin
   const active = registry.missions.filter(m => m.result === null);
   if (active.some(m => (m.agentIds ?? [m.agentId]).some(id => ids.includes(id)))) throw new Error('Agent already assigned.');
   if (active.length >= capacity) throw new Error('Mission capacity reached.');
-  const parameters = { ...LOCAL_MISSIONS[input.kind] };
+  const parameters: MissionParameters = { ...LOCAL_MISSIONS[input.kind] };
+  if (input.successBonus !== undefined) parameters.success = Math.max(5, Math.min(95, parameters.success + input.successBonus));
   if (!Number.isSafeInteger(input.now + parameters.minutes)) throw new Error('Invalid mission deadline.');
   const mission: Mission = { id: input.id, kind: input.kind, agentId: input.agentId, startedAt: input.now, dueAt: input.now + parameters.minutes, seed: input.seed, parameters, result: null };
   if (input.agentIds) mission.agentIds = [...ids];
+  if (input.targetId !== undefined) mission.targetId = input.targetId;
   registry.missions.push(mission);
   return mission;
 }
