@@ -144,6 +144,7 @@ export function renderMissions(dungeon, runDungeonAction) {
       if (mission.result) {
         card.append(createElement('p', 'room-meta', mission.result.attempted === false ? 'Mission non effectuée (équipe indisponible)' : mission.result.outcome === 'success' ? 'Réussite' : 'Échec'));
         if (mission.result.outcome === 'success') card.append(createElement('p', 'room-meta', `Récompense : ${mission.goldReward ?? 0} or · 10 XP par résident`));
+        else if (mission.result.attempted === false) card.append(createElement('p', 'room-meta', '0 XP par résident'));
         else card.append(createElement('p', 'room-meta', '2 XP par résident'));
         if (mission.result.loot?.materials) card.append(createElement('p', 'room-meta', `Matériaux versés en réserve : ${mission.result.loot.materials}`));
         if (mission.result.loot?.manaPhials) card.append(createElement('p', 'room-meta', `Fioles de mana versées en inventaire : ${mission.result.loot.manaPhials}`));

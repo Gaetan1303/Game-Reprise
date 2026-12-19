@@ -5,7 +5,7 @@ const THRESHOLDS = [0, 50, 150, 300, 600, 1000];
 /** Completed reports are the source of truth, including archived reports. */
 export function agentProgress(registry: MissionRegistry, agentId: string) {
   const completed = registry.missions.filter(m => (m.agentIds ?? [m.agentId]).includes(agentId) && m.result !== null);
-  const xp = completed.reduce((sum, m) => sum + (m.result?.outcome === 'success' ? 10 : 2), 0);
+  const xp = completed.reduce((sum, m) => sum + (m.result?.attempted === false ? 0 : m.result?.outcome === 'success' ? 10 : 2), 0);
   const rank = THRESHOLDS.filter(threshold => xp >= threshold).length - 1;
   return { xp, rank, completed: completed.length, nextRankXp: THRESHOLDS[rank + 1] ?? null };
 }
