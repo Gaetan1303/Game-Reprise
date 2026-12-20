@@ -254,6 +254,21 @@ describe('pont NTR api', () => {
     expect(dungeonDto(state).npcs.npcs.find(npc => npc.npcId === 'neela')?.lust).toBe(result.lustAfter);
   });
 
+  it('une commande LUST refusée par le plafond quotidien ne consomme pas de mana', () => {
+    const state = readyState();
+    stageNpc(state, 'neela', { attachment: 30 });
+    meetNeela(state);
+    state.player.mana = 5;
+    npcLustActCommand(state, { npcId: 'neela', act: 'magic-touch' });
+    expect(state.player.mana).toBe(4);
+    for (let i = 0; i < 6; i += 1) {
+      try { npcLustActCommand(state, { npcId: 'neela', act: 'magic-touch' }); } catch { break; }
+    }
+    const manaAtCap = state.player.mana;
+    expect(() => npcLustActCommand(state, { npcId: 'neela', act: 'magic-touch' })).toThrow(/plafond quotidien/);
+    expect(state.player.mana).toBe(manaAtCap);
+  });
+
   it('réglage NTR coupé : la chaîne refuse et le DTO l\u2019expose', () => {
     const state = readyState();
     npcSettingCommand(state, { ntr: false });

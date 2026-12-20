@@ -1,10 +1,10 @@
-import { applyPsycheHit, emitNpcEvent, NTR_TUNING, requireAdult, stageIndexFor,
+import { applyPsycheHit, emitNpcEvent, NTR_TUNING, requireAdult,
   type NpcBondState, type NpcChainContext, type NpcEntity } from '../bond.js';
 import { BROKEN_AT } from '../stages.js';
 import { LustMachine } from '../machine.js';
 import type { WoundSeverity } from '../wounds.js';
 import type { ActTag, Domination, Dominator } from '../domination.js';
-import { LUST_ACTS } from './lustActs.js';
+import { LUST_ACTS, lustActBlockReason } from './lustActs.js';
 import { LUST_ACT_LINES, pickLine } from './catalogue.js';
 import { assertNtrEnabled } from './seduce.js';
 
@@ -34,24 +34,19 @@ export function npcLustAct(ctx: NpcChainContext, npc: NpcEntity, state: NpcBondS
   requireAdult(npc);
   try { assertNtrEnabled(ctx); }
   catch (error) { throw new Error(`« ${npc.name} » : ${(error as Error).message}`, { cause: error }); }
-  if (ctx.deadIds.has(npc.id)) throw new Error(`« ${npc.name} » est morte : aucun acte LUST.`);
   if (!Object.hasOwn(LUST_ACTS, options.act)) throw new Error(`« ${npc.name} » : acte LUST inconnu « ${String(options.act)} » : refus explicite.`);
   const definition = LUST_ACTS[options.act];
-  const required = { neutral: 0, curious: 1, attracted: 2, in_love: 3, yandere: 4 }[definition.requiredStage];
-  if (stageIndexFor(state.attachment) < required && state.hypnoUntilTick <= options.tick) {
-    throw new Error(`« ${npc.name} » : palier ${definition.requiredStage} ou hypnose active requis.`);
-  }
-  const layers = Math.max(0, Math.min(3, npc.outfitLayers ?? 2));
-  if (options.act === 'undress' && state.undressed >= layers) throw new Error(`« ${npc.name} » est déjà entièrement dévêtue.`);
-  if (options.act === 'armor-break' && npc.hasArmor !== true) throw new Error(`« ${npc.name} » ne porte pas d'armure.`);
-  if (options.act === 'armor-break' && state.armorBroken) throw new Error(`« ${npc.name} » : armure déjà brisée.`);
-  if (options.act === 'toy' && state.undressed < layers) throw new Error(`« ${npc.name} » : déshabillage complet requis.`);
+  const dailyUsed = ctx.dailyConvoitise.get(npc.id) ?? 0;
+  // Source unique des conditions (la même que le DTO des actions) : toute refus a lieu AVANT
+  // la moindre consommation de ressource ou mutation d'état.
+  const blocked = lustActBlockReason(npc, state, options.act,
+    { dead: ctx.deadIds.has(npc.id), enabled: true, tick: options.tick, dailyUsed });
+  if (blocked !== '') throw new Error(blocked);
   if (definition.manaCost > 0) {
     try { ctx.spendMana?.(definition.manaCost); }
     catch (error) { throw new Error(`« ${npc.name} » : ${(error as Error).message}`, { cause: error }); }
   }
-  const remaining = Math.max(0, NTR_TUNING.lustAct.dailyCap - (ctx.dailyConvoitise.get(npc.id) ?? 0));
-  if (remaining <= 0) throw new Error(`« ${npc.name} » : plafond quotidien d'actes atteint : réessaie demain.`);
+  const remaining = Math.max(0, NTR_TUNING.lustAct.dailyCap - dailyUsed);
   const gain = Math.min(definition.convoitise, remaining);
   ctx.dailyConvoitise.set(npc.id, (ctx.dailyConvoitise.get(npc.id) ?? 0) + gain);
   state.convoitise = Math.min(100, state.convoitise + gain);

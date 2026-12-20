@@ -60,16 +60,31 @@ export function selectUrbanCompanion(state: GameState, rawId: unknown): void {
   state.urbanCompanionId = rawId;
 }
 
-export function startUrbanBattle(state: GameState, rawNpcId: unknown, cause: UrbanCause = 'attack'): UrbanBattle {
-  if (!state.setupComplete || state.activeRaid || state.urbanBattle || state.surface.travel) throw new Error('Un autre événement est en cours.');
-  if (state.surface.position === 'helliyard') throw new Error('Le combat urbain se déroule en ville ou au village.');
-  const npcId = typeof rawNpcId === 'string' ? rawNpcId : '';
-  const npc = npcDefinitionById(npcId);
+/**
+ * Raison pour laquelle un combat urbain contre `npcId` est impossible maintenant, ou `null`.
+ * Source unique : le bouton du DTO, la commande `urban-start`, le dialogue hostile et les
+ * déclencheurs d'incident l'utilisent tous, pour qu'un bouton affiché corresponde toujours
+ * à une commande acceptée.
+ */
+export function urbanBattleBlockReason(state: GameState, npcId: string): string | null {
+  if (!state.setupComplete || state.activeRaid || state.urbanBattle || state.surface.travel || state.city?.pendingEvent) {
+    return 'Un autre événement est en cours.';
+  }
+  if (state.surface.position === 'helliyard') return 'Le combat urbain se déroule en ville ou au village.';
+  if (!npcDefinitionById(npcId)) return 'PNJ inconnu.';
   const access = npcAccessReason(state, npcId);
-  if (!npc || access) throw new Error(access ?? 'PNJ inconnu.');
-  const companionId = state.urbanCompanionId;
-  const selected = companionId ? availableCompanion(state, companionId) : null;
-  if (!selected || !companionId) throw new Error('Choisissez un esclave accompagnateur disponible à Helliyard.');
+  if (access) return access;
+  if (!urbanCompanionReady(state)) return 'Choisissez un esclave accompagnateur disponible à Helliyard.';
+  return null;
+}
+
+export function startUrbanBattle(state: GameState, rawNpcId: unknown, cause: UrbanCause = 'attack'): UrbanBattle {
+  const npcId = typeof rawNpcId === 'string' ? rawNpcId : '';
+  const blocked = urbanBattleBlockReason(state, npcId);
+  if (blocked) throw new Error(blocked);
+  const npc = npcDefinitionById(npcId)!;
+  const companionId = state.urbanCompanionId!;
+  const selected = availableCompanion(state, companionId)!;
   const locationId = state.surface.service ?? state.surface.district ?? state.surface.position;
   const witnesses = state.dialogue?.targetNpcId === npcId
     ? SOCIAL_CONTEXTS[state.dialogue.contextType].witnesses

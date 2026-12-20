@@ -1,7 +1,7 @@
 import { missionsDto } from '../missions/commands.js';
 import { worldDto, inventoryDto } from '../world/dto.js';
 import { npcAccessReason } from '../world/navigation.js';
-import { urbanBattleDto, urbanCompanions, urbanCompanionReady } from '../urban/combat.js';
+import { urbanBattleDto, urbanCompanions, urbanBattleBlockReason } from '../urban/combat.js';
 import { HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
 import { tutorialSpells } from '../soul/spellbook.js';
 import { pendingAtInvasion } from '../soul/sanctuary.js';
@@ -47,8 +47,7 @@ function visibleNpcs(state: GameState) {
         const profileImage = npcPortrait(npc.npcId, portraitMood) ?? (npc.npcId === 'pretresse'
           ? stagePortrait('priestess', portraitMood, `/images/classes/priestess/0/${portraitMood}/0_00001_.webp`)
           : null);
-        return ({ ...npc, urbanAttackAvailable: !accessReason && !state.city.pendingEvent && !state.surface.travel &&
-          state.surface.position !== 'helliyard' && urbanCompanionReady(state),
+        return ({ ...npc, urbanAttackAvailable: urbanBattleBlockReason(state, npc.npcId) === null,
           actions: accessReason ? [] : npc.actions.filter((action) => action.enabled),
           acts: accessReason
             ? npc.acts.map((act) => ({ ...act, enabled: false, why: accessReason }))

@@ -68,4 +68,22 @@ describe('foreplay registry and gates', () => {
     chain.state('lys').attachment = 0;
     expect(() => chain.lustAct('lys', { act: 'magic-touch', tick: 0, roll: 0 })).toThrow(/Lys.*curious/);
   });
+
+  it('un acte refusé par le plafond quotidien ne débite aucun mana', () => {
+    const spent: number[] = [];
+    const chain = chainFor({}, (amount) => { spent.push(amount); });
+    expect(chain.lustAct('lys', { act: 'magic-touch', tick: 0, roll: 0 }).act).toBe('magic-touch');
+    expect(spent).toEqual([1]);
+    chain.lustAct('lys', { act: 'cum', tick: 0, roll: 0 });
+    chain.lustAct('lys', { act: 'cum', tick: 0, roll: 0 });
+    const lustBefore = chain.dto('lys').lust;
+    expect(() => chain.lustAct('lys', { act: 'magic-touch', tick: 0, roll: 0 })).toThrow(/Lys.*plafond quotidien/);
+    expect(spent).toEqual([1]);
+    expect(chain.dto('lys').lust).toBe(lustBefore);
+  });
+
+  it('applique les mêmes refus que le registre partagé, dans le même texte', () => {
+    const chain = chainFor({ hasArmor: false });
+    expect(() => chain.lustAct('lys', { act: 'armor-break', tick: 0, roll: 0 })).toThrow(/Lys ne porte pas d'armure/);
+  });
 });

@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { createGameState } from '../state/factory.js';
 import { exportSave, restoreSave } from '../persistence/save.js';
 import { startDialogueCommand, dialogueActionCommand } from '../commands/dialogue.js';
-import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle, urbanBattleDto } from './combat.js';
+import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle, urbanBattleDto, urbanBattleBlockReason } from './combat.js';
+import { currentDialogue } from '../dialogue/state.js';
+import { triggerGuardBattle } from '../dialogue/engine.js';
+import { dungeonDto } from '../dto/dungeon.js';
 import { applyGlobalAction } from '../commands/global.js';
 
 function readyState() {
@@ -107,5 +110,68 @@ describe('combat urbain', () => {
     expect(state.urbanBattle?.result).toBe('fled');
     applyGlobalAction(state, 'urban-leave');
     expect(state.activeView).toBe('town');
+  });
+
+  describe('disponibilité : une seule source pour le bouton, la commande et les déclencheurs', () => {
+    const buttonOf = (state: ReturnType<typeof readyState>) =>
+      dungeonDto(state).npcs.npcs.find(npc => npc.npcId === 'villageoise')!.urbanAttackAvailable;
+
+    it('bouton, raison de blocage et commande s’accordent quand tout est prêt', () => {
+      const state = readyState();
+      expect(urbanBattleBlockReason(state, 'villageoise')).toBeNull();
+      expect(buttonOf(state)).toBe(true);
+      expect(startUrbanBattle(state, 'villageoise').npcId).toBe('villageoise');
+    });
+
+    it('un accompagnateur devenu indisponible bloque les trois de la même façon', () => {
+      const state = readyState();
+      (state.dungeon.slaves.get('slave-1') as { job: string }).job = 'working';
+      const reason = urbanBattleBlockReason(state, 'villageoise');
+      expect(reason).toMatch(/accompagnateur/);
+      expect(buttonOf(state)).toBe(false);
+      expect(() => startUrbanBattle(state, 'villageoise')).toThrow(reason!);
+    });
+
+    it('un combat déjà en cours bloque le bouton comme la commande (il restait affiché avant)', () => {
+      const state = readyState();
+      startUrbanBattle(state, 'villageoise');
+      expect(urbanBattleBlockReason(state, 'villageoise')).toMatch(/autre événement/);
+      expect(buttonOf(state)).toBe(false);
+      expect(() => startUrbanBattle(state, 'villageoise')).toThrow(/autre événement/);
+    });
+  });
+
+  describe('appel de la garde à la porte', () => {
+    function atGate() {
+      const state = readyState();
+      state.surface.district = 'city-gate';
+      state.surface.knownNpcs.villageoise = 'city-gate';
+      state.surface.knownNpcs.kaede = 'city-gate';
+      startDialogueCommand(state, { npcId: 'villageoise' });
+      return { state, session: currentDialogue(state)! };
+    }
+
+    it('lance le combat contre Kaede quand l’accompagnateur est prêt', () => {
+      const { state, session } = atGate();
+      triggerGuardBattle(state, session);
+      expect(state.urbanBattle).toMatchObject({ npcId: 'kaede', cause: 'suspicion' });
+    });
+
+    it('ne lève pas et explique la situation quand l’accompagnateur est indisponible', () => {
+      const { state, session } = atGate();
+      (state.dungeon.slaves.get('slave-1') as { job: string }).job = 'working';
+      expect(() => triggerGuardBattle(state, session)).not.toThrow();
+      expect(state.urbanBattle ?? null).toBeNull();
+      const last = session.history.at(-1)!;
+      expect(last.speaker).toBe('narration');
+      expect(last.text).toMatch(/accompagnateur/);
+    });
+
+    it('ne fait rien hors de la porte de la ville', () => {
+      const { state, session } = atGate();
+      state.surface.district = 'city-streets';
+      triggerGuardBattle(state, session);
+      expect(state.urbanBattle ?? null).toBeNull();
+    });
   });
 });

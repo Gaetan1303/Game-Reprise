@@ -6,7 +6,7 @@ import { npcHypnotizeCommand, npcLustActCommand, npcRoll, npcSeduceCommand, npcS
 import { applyRelationDelta, recordGift, recordInteraction } from '../relations/engine.js';
 import { detectSuspicionTierCrossing } from '../relations/suspicion.js';
 import { resolveIncident } from '../relations/incidents.js';
-import { startUrbanBattle, urbanCompanionReady } from '../urban/combat.js';
+import { startUrbanBattle, urbanBattleBlockReason, urbanCompanionReady } from '../urban/combat.js';
 import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
 import { pickNpcLine, pickServiceLine } from './voices.js';
 import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn, suspendOpenTurnIn } from './turnIn.js';
@@ -86,10 +86,23 @@ function gainPublicSuspicion(state: GameState, session: DialogueSession, publicS
     recordInteraction(state, relation, 'incident', `Incident : ${resolution.reaction}.`, () => state.nextId());
     session.pendingIncident = { line: resolution.line, closesDialogue: resolution.closesDialogue };
     if (resolution.closesDialogue) closeDialogue(state, session);
-    if (resolution.reaction === 'guard-call' && urbanCompanionReady(state) && state.surface.position === 'city' &&
-      state.surface.district === 'city-gate' && npcAccessReason(state, 'kaede') === undefined) {
-      startUrbanBattle(state, 'kaede', 'suspicion');
-    }
+    if (resolution.reaction === 'guard-call') triggerGuardBattle(state, session);
+  }
+}
+
+/**
+ * Appel de la garde à la porte : combat contre Kaede si le héros peut réellement se battre.
+ * Ne lève jamais : un refus (accompagnateur indisponible, autre événement…) laisse l'incident
+ * résolu tel quel au lieu d'annuler toute l'action de dialogue dans la transaction.
+ */
+export function triggerGuardBattle(state: GameState, session: DialogueSession): void {
+  if (!state.urbanCompanionId || state.surface.position !== 'city' || state.surface.district !== 'city-gate') return;
+  if (urbanBattleBlockReason(state, 'kaede') === null) {
+    startUrbanBattle(state, 'kaede', 'suspicion');
+    return;
+  }
+  if (!urbanCompanionReady(state)) {
+    appendLine(state, session, 'narration', 'La garde vous encercle, mais votre accompagnateur n’est plus en état de vous couvrir : vous devez vous soumettre à ses questions.');
   }
 }
 
