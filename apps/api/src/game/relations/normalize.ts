@@ -57,6 +57,9 @@ export function normalizeRelationsSnapshot(raw: unknown): RelationsSnapshot {
             EVENT_TYPES.has(String((e as Record<string, unknown>).type)))
         : [],
       suspicionTierCrossed: typeof candidate.suspicionTierCrossed === 'number' ? Math.max(0, Math.min(5, candidate.suspicionTierCrossed)) : 0,
+      lockedUntilDay: typeof candidate.lockedUntilDay === 'number' && Number.isFinite(candidate.lockedUntilDay) && candidate.lockedUntilDay >= 0
+        ? Math.floor(candidate.lockedUntilDay)
+        : null,
     };
     result[relationKeyOf(relation)] = relation;
   }

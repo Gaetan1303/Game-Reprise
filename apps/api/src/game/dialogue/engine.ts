@@ -66,28 +66,46 @@ function gainPublicSuspicion(state: GameState, session: DialogueSession, publicS
   const context = contextOf(session);
   const gain = Math.round(publicSuspicion * context.publicSuspicionMultiplier);
   if (gain <= 0) return;
-  const relation = sessionRelation(state, session);
   applyRelationDelta(state, 'you', session.targetCharacterId, {
     dimension: 'suspicion',
     delta: gain,
     reason: 'action visible',
   });
+}
+
+/**
+ * Après un échec, vérifie le palier de suspicion personnelle : l'incident se résout
+ * au franchissement du palier « Incident » (une seule fois par franchissement), que la
+ * hausse vienne de la suspicion publique ou des seuls impacts relationnels de l'échec
+ * (échecs de discussion, contexte privé où la suspicion publique est nulle).
+ */
+function resolveSuspicionIncident(state: GameState, session: DialogueSession): void {
+  const relation = sessionRelation(state, session);
   const crossing = detectSuspicionTierCrossing(relation);
-  if (crossing !== null && crossing.escalated) {
-    const character = state.dungeon.characters.get(session.targetCharacterId);
-    const resolution = resolveIncident(
-      state,
-      relation,
-      context,
-      npcNameOf(session.targetNpcId),
-      character?.personality.temperament ?? 'unknown',
-    );
-    appendLine(state, session, npcNameOf(session.targetNpcId), resolution.line);
-    recordInteraction(state, relation, 'incident', `Incident : ${resolution.reaction}.`, () => state.nextId());
-    session.pendingIncident = { line: resolution.line, closesDialogue: resolution.closesDialogue };
-    if (resolution.closesDialogue) closeDialogue(state, session);
-    if (resolution.reaction === 'guard-call') triggerGuardBattle(state, session);
-  }
+  if (crossing === null || !crossing.escalated) return;
+  const context = contextOf(session);
+  const character = state.dungeon.characters.get(session.targetCharacterId);
+  const resolution = resolveIncident(
+    state,
+    relation,
+    context,
+    npcNameOf(session.targetNpcId),
+    character?.personality.temperament ?? 'unknown',
+  );
+  appendLine(state, session, npcNameOf(session.targetNpcId), resolution.line);
+  recordInteraction(state, relation, 'incident', `Incident : ${resolution.reaction}.`, () => state.nextId());
+  session.pendingIncident = { line: resolution.line, closesDialogue: resolution.closesDialogue };
+  if (resolution.closesDialogue) closeDialogue(state, session);
+  if (resolution.expelsPlayer) leaveEstablishment(state);
+  if (resolution.reaction === 'guard-call') triggerGuardBattle(state, session);
+}
+
+/** Expulsion : le joueur est reconduit de l'établissement (taverne, guilde…) au quartier de la ville. */
+function leaveEstablishment(state: GameState): void {
+  if (state.surface.service === null) return;
+  state.surface.service = null;
+  state.activeView = 'town';
+  state.activeTownLocationId = null;
 }
 
 /**
@@ -104,6 +122,12 @@ export function triggerGuardBattle(state: GameState, session: DialogueSession): 
   if (!urbanCompanionReady(state)) {
     appendLine(state, session, 'narration', 'La garde vous encercle, mais votre accompagnateur n’est plus en état de vous couvrir : vous devez vous soumettre à ses questions.');
   }
+}
+
+/** Conséquences sociales d'un échec : suspicion publique (selon le contexte), puis incident éventuel. */
+function onFailedAction(state: GameState, session: DialogueSession, publicSuspicion: number): void {
+  gainPublicSuspicion(state, session, publicSuspicion);
+  resolveSuspicionIncident(state, session);
 }
 
 function applyImpact(state: GameState, session: DialogueSession, actionId: string, success: boolean): void {
@@ -167,7 +191,7 @@ export function executeDialogueAction(
     line = pickNpcLine(session.targetNpcId, 'apologize', success, voiceRoll(state, session));
     recordInteraction(state, relation, 'conversation', `Excuses : ${success ? 'acceptées' : 'refusées'}.`, () => state.nextId());
     appendLine(state, session, npcName, line);
-    if (!success) gainPublicSuspicion(state, session, action.publicSuspicion);
+    if (!success) onFailedAction(state, session, action.publicSuspicion);
     touchDialogue(state, session);
     return { line, incidentTriggered: session.pendingIncident !== null };
   }
@@ -183,7 +207,7 @@ export function executeDialogueAction(
     line = pickNpcLine(session.targetNpcId, action.id, success, voiceRoll(state, session));
     recordInteraction(state, relation, 'conversation', `${action.label} : ${success ? 'réussi' : 'bancal'}.`, () => state.nextId());
     appendLine(state, session, npcName, line);
-    if (!success) gainPublicSuspicion(state, session, action.publicSuspicion);
+    if (!success) onFailedAction(state, session, action.publicSuspicion);
     touchDialogue(state, session);
     return { line, incidentTriggered: session.pendingIncident !== null };
   }
@@ -245,7 +269,7 @@ export function executeDialogueAction(
 
   applyImpact(state, session, action.id, success);
   appendLine(state, session, npcName, line);
-  if (!success) gainPublicSuspicion(state, session, action.publicSuspicion);
+  if (!success) onFailedAction(state, session, action.publicSuspicion);
   touchDialogue(state, session);
   return {
     line,

@@ -50,7 +50,7 @@ Résolution serveur : asset personnel du PNJ (`/pnj-assets/...`) sinon artwork d
 
 ## Probabilités (voir SOCIAL_TUNING dans `relations/modifiers.ts`)
 
-`socialOdds` = base de l'action + somme pondérée des 8 dimensions (poids négatifs pour peur/suspicion/hostilité) + modificateur de contexte + bonus de rencontres (+2 % par 5 rencontres, plafonné +10 %) − pénalité de répétition le même jour (−15 % par tentative). Plafond global ±35 %, chances bornées 5–95 %. Le DTO expose l'estimation (`chance`, en %) ; les statistiques cachées du PNJ ne sont jamais envoyées au frontend.
+`socialOdds` = base de l'action + somme pondérée des 8 dimensions (poids négatifs pour peur/suspicion/hostilité) + modificateur de contexte + bonus de rencontres (+2 % par 5 rencontres, plafonné +10 %) − pénalité de répétition le même jour (−15 % par tentative). Plafond global ±35 % sur la somme de tous les modificateurs (hors chance de base, `SOCIAL_TUNING.totalCap`), puis chances bornées 5–95 %. Le DTO expose l'estimation (`chance`, en %) ; les statistiques cachées du PNJ ne sont jamais envoyées au frontend.
 
 ## Commandes et validations
 

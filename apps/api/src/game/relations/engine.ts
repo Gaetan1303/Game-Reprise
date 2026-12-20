@@ -1,4 +1,5 @@
 import type { GameState } from '../state/types.js';
+import { syncSuspicionTier } from './suspicion.js';
 import {
   DIMENSION_BOUNDS,
   YOU_CHARACTER_ID,
@@ -39,6 +40,7 @@ function emptyRelation(subjectId: string, targetId: string): SocialRelation {
     questIds: [],
     events: [],
     suspicionTierCrossed: 0,
+    lockedUntilDay: null,
   };
 }
 
@@ -95,6 +97,10 @@ export function applyRelationDelta(state: GameState, subjectId: string, targetId
   }
   const relation = ensureRelation(state, subjectId, targetId);
   relation[delta.dimension] = clampDimension(delta.dimension, relation[delta.dimension] + delta.delta);
+  if (delta.dimension === 'suspicion' && delta.delta < 0) {
+    // Une suspicion qui retombe rouvre les paliers : ils pourront se redéclencher.
+    syncSuspicionTier(relation);
+  }
 }
 
 export function pushRelationEvent(state: GameState, relation: SocialRelation, event: Omit<RelationEvent, 'id'>, nextId: () => string): RelationEvent {

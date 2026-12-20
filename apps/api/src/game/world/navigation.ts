@@ -1,4 +1,6 @@
 import { isCharacterOnMission } from '../missions/runtime.js';
+import { getRelation } from '../relations/engine.js';
+import { YOU_CHARACTER_ID } from '../relations/types.js';
 import type { GameState } from '../state/types.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
 import { CITY, HOME, NPC_LOCATIONS, WORLD_PLACES } from '../../../../../packages/content/src/worldMap.js';
@@ -40,6 +42,9 @@ export function npcAccessReason(state: GameState, id: unknown, minutes = 0): str
   const location = state.surface.knownNpcs[npc.id] ?? (NPC_LOCATIONS[npc.id] === HOME ? HOME : undefined);
   if (!location) return 'Découvrez ce personnage avant de le rencontrer.';
   if (state.npcs?.deadIds.includes(npc.id)) return 'Ce personnage est décédé.';
+  // Refus ou expulsion après un incident de dialogue : le PNJ ne veut plus vous parler pour l'instant.
+  const lockedUntil = getRelation(state, YOU_CHARACTER_ID, `npc-${npc.id}`)?.lockedUntilDay ?? null;
+  if (lockedUntil !== null && lockedUntil > state.day) return `${npc.name} refuse de vous parler pour le moment.`;
   if (location === HOME) return state.surface.position === HOME ? undefined : 'Ce personnage se trouve à Helliyard.';
   if (WORLD_PLACES.some((place) => place.kind === 'village' && place.id === location)) {
     return state.surface.position === location ? timeReason(state, minutes) : 'Rejoignez le village où se trouve ce personnage.';

@@ -13,6 +13,8 @@ import { dungeonDto } from '../dto/dungeon.js';
 import { resolveSinDayEnd } from '../sins/engine.js';
 import { buildNpcChain, commitNpcChain } from '../npc/chain.js';
 import { resolveNpcPsycheDay } from './npcPsyche.js';
+import { ensureRelations } from '../relations/engine.js';
+import { relaxAllSuspicion } from '../relations/suspicion.js';
 
 function recoverDefenders(state: GameState) {
   const bathhouseRecovery = buildingLevel(state, 'bathhouse') * BATHHOUSE_FATIGUE_RECOVERY_PER_LEVEL;
@@ -173,6 +175,8 @@ export function resolveDaily(state: GameState) {
   const eventIncome = payIncomeBonuses(state, economy.income, state.dayEvent);
   resolveBuildings(state);
   resolveCityDay(state);
+  // Détente quotidienne de la suspicion personnelle (−4 par jour, voir docs/SUSPICION.md).
+  relaxAllSuspicion(ensureRelations(state), 1);
   resolveSinDayEnd(state);
   state.player.soul.coherence = Math.min(100, state.player.soul.coherence + 30);
   // Vol de PNJ : décroissance d'attachement, repos de discrétion, reset des plafonds.

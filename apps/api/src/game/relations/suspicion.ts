@@ -1,4 +1,4 @@
-import type { SocialRelation } from './types.js';
+import type { RelationsSnapshot, SocialRelation } from './types.js';
 
 /**
  * Paliers de suspicion sociale (personnelle) ; seuils configurables.
@@ -40,13 +40,30 @@ export function detectSuspicionTierCrossing(relation: SocialRelation): { index: 
   };
 }
 
-/** La suspicion s'apaise lentement quand la situation est calme (par jour écoulé). */
-export function relaxSuspicion(relation: SocialRelation, daysElapsed: number): void {
-  if (daysElapsed <= 0) return;
-  const decayPerDay = 4;
-  relation.suspicion = Math.max(0, relation.suspicion - Math.min(daysElapsed * decayPerDay, relation.suspicion));
+/**
+ * Aligne le palier déjà franchi sur la valeur courante quand la suspicion baisse :
+ * sans cela, un palier franchi une fois ne pourrait plus jamais se redéclencher.
+ */
+export function syncSuspicionTier(relation: SocialRelation): void {
   const current = suspicionTierIndex(relation.suspicion);
   if (current < relation.suspicionTierCrossed) {
     relation.suspicionTierCrossed = current;
+  }
+}
+
+/** La suspicion s'apaise lentement quand la situation est calme (par jour écoulé). */
+export const SUSPICION_DECAY_PER_DAY = 4;
+
+export function relaxSuspicion(relation: SocialRelation, daysElapsed: number): void {
+  if (daysElapsed <= 0) return;
+  relation.suspicion = Math.max(0, relation.suspicion - Math.min(daysElapsed * SUSPICION_DECAY_PER_DAY, relation.suspicion));
+  syncSuspicionTier(relation);
+}
+
+/** Apaise toutes les relations ; appelée une fois par journée résolue (`resolveDaily`). */
+export function relaxAllSuspicion(relations: RelationsSnapshot | undefined, daysElapsed = 1): void {
+  if (relations === undefined || relations === null) return;
+  for (const relation of Object.values(relations)) {
+    relaxSuspicion(relation, daysElapsed);
   }
 }

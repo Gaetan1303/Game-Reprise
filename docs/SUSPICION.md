@@ -4,7 +4,7 @@
 
 ## A. Suspicion personnelle
 
-Dimension `suspicion` (0–100) de la `SocialRelation` (voir RELATIONS.md). Elle augmente avec les échecs sociaux, les actions mal perçues et les pouvoirs repérés ; elle baisse via `relaxSuspicion` (−4 par jour écoulé, appliqué par les systèmes de temps existants) et les excuses réussies (une par jour, pas de réduction illimitée).
+Dimension `suspicion` (0–100) de la `SocialRelation` (voir RELATIONS.md). Elle augmente avec les échecs sociaux, les actions mal perçues et les pouvoirs repérés ; elle baisse via `relaxAllSuspicion` (−4 par jour, appelée une seule fois par `resolveDaily`, donc protégée par son idempotence journalière) et les excuses réussies (−6, une par jour, pas de réduction illimitée).
 
 ## B. Suspicion publique
 
@@ -35,12 +35,30 @@ Raccordée aux systèmes existants : un incident de dénonciation augmente `sear
 | 4 | 80 | Alarmé |
 | 5 | 100 | Incident |
 
-- `detectSuspicionTierCrossing` : un palier ne déclenche son événement **qu'une seule fois** (`suspicionTierCrossed` persisté sur la relation) ; revenir sous un palier puis le franchir à nouveau le redéclenche.
+- `detectSuspicionTierCrossing` : un palier ne se déclenche **qu'une seule fois** (`suspicionTierCrossed` persisté sur la relation). Dès que la suspicion baisse (excuses via `applyRelationDelta`, détente quotidienne), le palier franchi est rabaissé (`syncSuspicionTier`) : revenir sous un palier puis le franchir à nouveau le redéclenche.
+- Seul le palier 5 (« Incident ») produit un événement. Les paliers 1 à 4 changent le libellé exposé et le poids `suspicion` des probabilités ; ils ne déclenchent rien d'autre.
 - Le libellé du palier courant est exposé au frontend (`relation.suspicionLabel`) et module les chances via le poids `suspicion` de `SOCIAL_TUNING`.
 
 ## Incidents (`relations/incidents.ts`)
 
-À 100, `resolveIncident` choisit une réaction contextuelle : avertissement verbal, refus de poursuivre, départ, appel à un garde, intervention d'un témoin, expulsion, pression territoriale (`searchHeat` +1), dénonciation.
+L'incident est évalué **après chaque action ratée**, que la hausse vienne de la suspicion publique ou des seuls impacts relationnels de l'échec (échec de discussion, contexte privé où la suspicion publique est nulle). À 100, `resolveIncident` choisit une réaction contextuelle.
+
+Réactions, évaluées dans cet ordre (première règle qui s'applique, voir `relations/incidents.ts`) :
+
+| # | Condition | Réaction | Effet |
+|---|---|---|---|
+| 1 | tempérament prudent, timide ou secret | `departure` | ferme la conversation, le PNJ s'éloigne |
+| 2 | tempérament zélé, rigide, pieux ou dévoué | `guard-call` (lieu gardé) ou `denunciation` | Kaede est appelée (combat urbain si le héros peut se battre) ; sinon `searchHeat` +1 (plafond 4) |
+| 3 | **récidive** (au moins un incident déjà journalisé avec ce PNJ) et aucun témoin (privé) | `refusal` | ferme la conversation ; le PNJ refuse de vous parler pour le reste de la journée |
+| 3 | **récidive** devant des témoins | `territorial-pressure` | ferme la conversation ; `searchHeat` +1 (plafond 4) |
+| 4 | établissement (contexte « à l'écart » : taverne, emporium, guilde) | `expulsion` | ferme la conversation, le joueur est reconduit au quartier (`service = null`) ; le PNJ refuse de vous parler aujourd'hui et demain |
+| 5 | lieu public gardé avec au moins 2 témoins (pas au village) | `witness-intervention` | ferme la conversation ; confiance −5 auprès du PNJ ; aucun verrou |
+| 6 | sinon (village, privé) | `verbal-warning` | avertissement, la conversation continue |
+
+- Les valeurs d'équilibrage sont dans `INCIDENT_TUNING` (`witnessInterventionMinWitnesses`, `witnessInterventionTrustLoss`, `territorialPressureHeat`, `refusalLockDays`, `expulsionLockDays`).
+- Le **verrou** est `SocialRelation.lockedUntilDay` (persisté, normalisé à la lecture d'une sauvegarde, `null` par défaut). Tant que `state.day < lockedUntilDay`, `npcAccessReason` répond « <PNJ> refuse de vous parler pour le moment. » : cela bloque l'ouverture d'un dialogue et les actions qui passent par cet accès. Un verrou existant n'est jamais raccourci.
+- Les tempéraments des PNJ sont presque tous « unknown » dans le contenu actuel : en pratique, ce sont le contexte et la récidive qui décident.
+- Aucune réaction ne déclenche un combat sauf `guard-call` à la porte de la ville.
 
 - Le tempérament du personnage domine (fanatiques/dévots → dénonciation ; prudents → retrait), le contexte module (gardes présents → appel de garde possible).
 - **Jamais de combat systématique** ; la session est suspendue ou close selon la réaction (`pendingIncident`, `closesDialogue`), le journal de ville trace l'incident (`dialogue-incident`).
@@ -48,4 +66,11 @@ Raccordée aux systèmes existants : un incident de dénonciation augmente `sear
 ## Tests
 
 - `relations.test.ts` : franchissement unique, détente quotidienne.
+- `suspicion-lifecycle.test.ts` : palier rabaissé quand la suspicion baisse, `relaxAllSuspicion`, détente de −4 par journée résolue (une seule fois), plafond ±35 % des modificateurs.
+- `dialogue-suspicion.test.ts` : incident après un échec sans suspicion publique (public et privé), pas d'incident sous le palier, un seul incident par franchissement puis nouvel incident après apaisement ; expulsion, refus et pression territoriale de bout en bout.
+- `incident-reactions.test.ts` : échelle de décision des 8 réactions, verrou (jamais raccourci), `searchHeat` plafonné, persistance de `lockedUntilDay`.
 - `dialogue.test.ts` : incident unique déclenché par le franchissement lors d'une action à suspicion publique, suspicion publique nulle en privé.
+
+## Autres « suspicions » du dépôt (hors périmètre)
+
+Trois autres jauges portent ce nom et ne sont pas reliées à celle-ci : `CityRelationshipStat.suspicion` (faction/établissement, simple amorce de la relation au premier contact), la suspicion opérationnelle du contre-espionnage des missions (reconstruite depuis l'historique) et la suspicion d'infiltration de `packages/lust` (seuil `blownAt`). `searchHeat` (0–4) est la pression de recherche urbaine. Voir `SOCIAL_SYSTEM_INVENTORY.md`, « Suspicion double ».

@@ -32,7 +32,7 @@ export const SOCIAL_TUNING = {
   encounterBonusCap: 0.1,
   /** Pénalité par répétition le même jour (anti-farming, cadeaux compris). */
   repeatPenaltySameDay: 0.15,
-  /** Amplitude maximale des modificateurs cumulés. */
+  /** Amplitude maximale des modificateurs cumulés (tout sauf la chance de base), appliquée dans `socialOdds`. */
   totalCap: 0.35,
   /** Impact relationnel par action (réussite / échec). */
   successImpact: {
@@ -83,7 +83,9 @@ export function socialOdds(input: SocialOddsInput): SocialOdds {
   );
   const repetition = input.attemptsToday > 0 ? -SOCIAL_TUNING.repeatPenaltySameDay * input.attemptsToday : 0;
   const talent = input.talentModifier ?? 0;
-  const total = base + relationShift + contextShift + encounterBonus + repetition + talent;
+  const modifiers = relationShift + contextShift + encounterBonus + repetition + talent;
+  const cappedModifiers = Math.max(-SOCIAL_TUNING.totalCap, Math.min(SOCIAL_TUNING.totalCap, modifiers));
+  const total = base + cappedModifiers;
   const chance = Math.max(0.05, Math.min(0.95, total));
   return {
     chance,

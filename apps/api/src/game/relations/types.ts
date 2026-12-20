@@ -93,6 +93,8 @@ export interface SocialRelation {
   events: RelationEvent[];
   /** Dernier palier de suspicion franchi : évite les déclenchements répétés. */
   suspicionTierCrossed: number;
+  /** Le PNJ refuse de vous parler tant que `state.day < lockedUntilDay` (refus, expulsion). `null` = aucun verrou. */
+  lockedUntilDay: number | null;
 }
 
 /** Instantané persistant dans la sauvegarde ; absent des anciennes. */
