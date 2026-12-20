@@ -55,6 +55,7 @@ export function renderMissions(dungeon, runDungeonAction) {
   const selected = new Set();
   const start = createElement('button', 'action-button', 'Envoyer en mission');
   start.type = 'button';
+  const startReason = createElement('small', 'disabled-reason');
   let submitting = false;
   function refresh() {
     const def = data.catalogue.find(entry => entry.kind === kind.value);
@@ -73,7 +74,12 @@ export function renderMissions(dungeon, runDungeonAction) {
       def.loot?.manaPhials ? `Bonus si réussite et découverte (${def.event}% pour la découverte) : ${def.loot.manaPhials} fiole de mana` : `Événement : ${def.event}%`,
       affordable ? '' : 'Or insuffisant.',
     ].filter(Boolean).join(' · ') : 'Aucune mission disponible.';
-    start.disabled = submitting || selected.size === 0 || !affordable || !targetOk;
+    const capacityReached = data.activeCount >= data.capacity;
+    const reason = capacityReached ? `Capacité de missions atteinte (${data.activeCount}/${data.capacity}).` : '';
+    start.disabled = submitting || capacityReached || selected.size === 0 || !affordable || !targetOk;
+    start.title = reason || (!affordable ? 'Or insuffisant.' : !targetOk ? 'Choisissez un réseau disponible.' : '');
+    startReason.textContent = reason;
+    startReason.hidden = !reason;
   }
   for (const entry of data.agents) {
     const label = createElement('label', 'room-meta');
@@ -100,7 +106,7 @@ export function renderMissions(dungeon, runDungeonAction) {
       refresh();
     }
   });
-  form.append(kind, target, open, start);
+  form.append(kind, target, open, start, startReason);
   section.append(form, detail, dialog);
   refresh();
   if (!data.agents.length) section.append(createElement('p', 'room-meta', 'Aucun résident disponible.'));

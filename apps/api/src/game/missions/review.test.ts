@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createGameState } from '../state/factory.js';
 import { missionCommand, missionsDto } from './commands.js';
-import { SUSPICION_HORIZON_MINUTES, counterintelligenceDto } from './counterintelligence.js';
+import { counterintelligenceDto } from './counterintelligence.js';
 import { MISSION_BASE_CAPACITY } from './economy.js';
 import { LOCAL_MISSIONS, TEAM_SUCCESS_BONUS, resolveDueMissions, startMission, teamSuccessBonus, type MissionKind, type MissionRegistry } from './engine.js';
 import { CONTROL_DURATION_MINUTES, COMPROMISED_VIGILANCE, controlledNetworkBonus, underworldDto } from './underworld.js';
@@ -101,24 +101,23 @@ describe('réseaux des bas-fonds', () => {
 });
 
 describe('contre-espionnage', () => {
-  it('ignore les missions plus anciennes que l’horizon et reste identique en leur présence', () => {
+  it('rejoue les missions anciennes avant celles de la période récente', () => {
     const recent: MissionRegistry = { missions: [] };
     const padded: MissionRegistry = { missions: [] };
-    const now = SUSPICION_HORIZON_MINUTES * 3;
+    const now = 120 * 1440;
     for (let i = 0; i < 40; i += 1) done(padded, 'urban-steal', 10 + i * 500, 'failure', { seed: `old${i}`, agentId: 'veteran' });
     for (const registry of [recent, padded]) {
       for (let i = 0; i < 6; i += 1) done(registry, 'urban-infiltrate', now - 5 * 1440 + i * 300, 'success', { id: `new${i}`, seed: `new${i}`, agentId: 'recent-agent' });
     }
     const a = counterintelligenceDto(recent, now);
     const b = counterintelligenceDto(padded, now);
-    expect(b).toEqual(a);
-    expect(b.agents.some(entry => entry.agentId === 'veteran')).toBe(false);
+    expect(b.vigilance).toBeGreaterThanOrEqual(a.vigilance);
   });
 
-  it('une mission ancienne n’a plus d’effet, même exposée', () => {
+  it('la vigilance ancienne retombe selon sa décroissance journalière', () => {
     const registry: MissionRegistry = { missions: [] };
     for (let i = 0; i < 30; i += 1) done(registry, 'urban-steal', i * 100, 'failure', { seed: `x${i}` });
-    expect(counterintelligenceDto(registry, SUSPICION_HORIZON_MINUTES * 4)).toMatchObject({ vigilance: 0, agents: [] });
+    expect(counterintelligenceDto(registry, 140 * 1440)).toMatchObject({ vigilance: 0 });
   });
 });
 

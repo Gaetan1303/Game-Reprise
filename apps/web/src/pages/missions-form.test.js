@@ -4,9 +4,9 @@ import { renderMissions } from './missions.js';
 vi.mock('../ui/dom.js', () => {
   function createElement(tag, className, text = '') {
     return {
-      tag, className, textContent: text, children: [], value: '', selectedOptions: [],
+      tag, className, textContent: text, children: [], value: '', selectedOptions: [], disabled: false, listeners: {},
       append(...children) { this.children.push(...children); if (tag === 'select' && !this.value) this.value = children[0]?.value ?? ''; },
-      setAttribute() {}, addEventListener() {},
+      setAttribute() {}, addEventListener(name, fn) { this.listeners[name] = fn; },
     };
   }
   return { createElement, createHeading: () => createElement('h2') };
@@ -26,4 +26,27 @@ describe('mission form', () => {
     expect(texts(section).some(text => text.includes('Réussite : 60%'))).toBe(true);
     expect(texts(section).some(text => text.includes('Réussite : 50%'))).toBe(false);
   });
+
+  it('disables launch at capacity three with a reason and reenables it after completion', () => {
+    const data = { activeCount: 3, capacity: 3, agents: [{ id: 'a', name: 'A' }], missions: [],
+      catalogue: [{ kind: 'gather', minutes: 240, cost: 0, reward: 10, success: 75, event: 20 }] };
+    const walk = node => [node, ...node.children.flatMap(walk)];
+    const section = renderMissions({ gold: '100', version: 1, missions: data }, vi.fn());
+    const elements = walk(section);
+    const start = elements.find(node => node.tag === 'button' && node.textContent === 'Envoyer en mission');
+    const reason = elements.find(node => node.className === 'disabled-reason');
+    expect(start.disabled).toBe(true);
+    expect(start.title).toContain('3/3');
+    expect(reason.textContent).toContain('3/3');
+    const checkbox = elements.find(node => node.tag === 'input');
+    checkbox.checked = true;
+    checkbox.listeners.change();
+    data.activeCount = 2;
+    const refreshed = walk(renderMissions({ gold: '100', version: 2, missions: data }, vi.fn()));
+    const ready = refreshed.find(node => node.tag === 'button' && node.textContent === 'Envoyer en mission');
+    expect(ready.disabled).toBe(true);
+    const availableAgent = refreshed.find(node => node.tag === 'input');
+    availableAgent.checked = true;
+    availableAgent.listeners.change();
+    expect(ready.disabled).toBe(false);  });
 });
