@@ -23,7 +23,7 @@ verse 25 PS dans la voie concernée (seuils en ligne dans `soul/architecture.ts`
 | Source | Montant | Condition | Ancrage |
 |---|---|---|---|
 | Montée de niveau | 2 PG/niveau, jusqu'au plafond `10 + 10 × chapitre` | XP héros (captures, entraînement de garde) | `systems/hero.ts:225` |
-| Paliers de Souillure (I, II, III) | 2 PG par palier et par péché, soit **42 PG** au total (7 péchés × 3 × 2) | palier franchi, **une seule fois** (`palierReached`), plafond **12 PG/jour** | `sins/engine.ts:140` |
+| Paliers de Souillure (I, II, III) | 2 PG par palier et par péché, soit **42 PG** au total (7 péchés × 3 × 2) | palier franchi, **une seule fois** (`palierReached`), plafond **12 points de Souillure/jour** | `sins/engine.ts:140` |
 
 **Total PG en vigueur : 140** (98 des niveaux 1→50 + 42 des paliers).
 
@@ -71,3 +71,12 @@ horodatage monde, état de validation) remplacera les crédits directs dispersé
 (niveau, paliers) seront amorcées dans le registre de façon déterministe ; les nouvelles sources de jalons
 (missions, économie, craft, diplomatie, exploration) passeront par lui et **remplaceront des enveloppes
 existantes** — aucune création de budget net.
+
+
+## Mise à jour P0 — registre commun
+
+Les gains de niveau, les paliers de Souillure et les seuils de maîtrise passent maintenant par le moteur de récompenses. Les points de caractéristiques issus d'un niveau figurent aussi sur son reçu. Le registre de dépenses conserve la catégorie, le coût, la voie et le jour, y compris les remboursements.
+
+Les budgets de création restent de 10 points de statistiques à répartir, avec un plafond de 18 avant les bonus d'héritage. Chaque héritage ajoute cinq points permanents et une affinité selon heritageBonuses. Le héros commence au niveau 1, avec zéro PG et zéro PS. La règle du pouvoir supplémentaire au Premier Éveil doit être conciliée avec les deux pouvoirs de rang I déjà accessibles automatiquement.
+
+Voir PROGRESSION_AUDIT.md, PROGRESSION_V1.md et PROGRESSION_ECONOMY.md pour le chantier actuel.

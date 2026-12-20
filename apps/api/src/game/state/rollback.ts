@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import { scenes } from '../../../../../packages/content/src/index.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
 import { RaidSim, SeededRandom, World } from '../../../../../packages/sim/src/index.js';
@@ -218,7 +219,8 @@ export function runInTransaction<T>(state: GameState, operation: () => T): T {
   try {
     return operation();
   } catch (error) {
-    restoreRollback(state, snapshot);
+    // Un refus avant mutation ne doit pas invalider les références détenues par les appelants.
+    if (!isDeepStrictEqual(captureRollback(state), snapshot)) restoreRollback(state, snapshot);
     throw error;
   }
 }

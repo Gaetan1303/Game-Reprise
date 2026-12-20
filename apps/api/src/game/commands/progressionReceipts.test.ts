@@ -92,5 +92,30 @@ describe('idempotence des achats de talents (PROG-04)', () => {
     expect(() => applyGlobalAction(restored, 'unlock-skill', { skillId: logistics, commandId: 'req-4' })).not.toThrow();
     expect(restored.player.skills[logistics]).toBe(1);
     expect(dungeonDto(restored)).toBeDefined();
+    expect(restored.progression?.spending).toEqual([
+      { sourceId: logistics, category: 'talent', generalPoints: 1, specializationPoints: 0, statPoints: 0, targetPathId: null, day: state.day },
+    ]);
+  });
+
+  it('garde les reçus de progression au-delà de 64 commandes', () => {
+    const state = campaign();
+    state.player.skillPoints = 10;
+    applyGlobalAction(state, 'unlock-skill', { skillId: logistics, commandId: 'original' });
+    for (let index = 0; index < 70; index += 1) {
+      applyGlobalAction(state, 'sin-pardon', { sinId: 'pride', commandId: `pardon-${index}` });
+    }
+    const restored = restoreSave(createGameState(), exportSave(state));
+    const before = restored.player.skillPoints;
+    expect(() => applyGlobalAction(restored, 'unlock-skill', { skillId: logistics, commandId: 'original' })).not.toThrow();
+    expect(restored.player.skillPoints).toBe(before);
+  });
+
+  it('un reçu de salle rejoue la mutation sans double paiement', () => {
+    const state = createGameState();
+    const payload = { occupantId: 'snare', commandId: 'room-purchase' };
+    applyRoomAction(state, 'floor-1', 'place-trap', payload);
+    const before = exportSave(state);
+    applyRoomAction(state, 'floor-1', 'place-trap', payload);
+    expect(exportSave(state)).toBe(before);
   });
 });

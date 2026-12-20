@@ -8,6 +8,7 @@ import { PRIMARY_STAT_IDS, PRIMARY_STAT_CREATION_MAX } from '../../../../../pack
 import { rankCostOf, skillById, equipmentById, portraitById, spells } from '../../../../../packages/content/src/index.js';
 import { classicSpellPreparation } from '../soul/powerRules.js';
 import { heritageBonuses } from '../onboarding/heritage.js';
+import { spendProgressionPoints } from '../progression/spending.js';
 import { MAX_EQUIPPED_SKILLS, MAX_SPELL_RANK, SPELL_UPGRADE_COST } from '../state/definitions.js';
 import {
   activeEquipmentLoadout,
@@ -25,7 +26,7 @@ export function togglePreparedSpellCommand(state: GameState, payload: Readonly<R
   else state.preparedSpellIds.add(spellId);
 }
 
-export function allocateStatCommand(state: Pick<GameState, 'player'>, payload: Readonly<Record<string, unknown>>) {
+export function allocateStatCommand(state: Pick<GameState, 'player' | 'day' | 'progression'>, payload: Readonly<Record<string, unknown>>) {
   const stat = payload.stat;
   if (typeof stat !== 'string' || !PRIMARY_STAT_IDS.includes(stat as HeroStatId)) {
     throw new TypeError('Choose a valid stat to improve.');
@@ -38,8 +39,10 @@ export function allocateStatCommand(state: Pick<GameState, 'player'>, payload: R
   if (state.player.stats[statId] - permanent >= PRIMARY_STAT_CREATION_MAX && state.player.level === 1) {
     throw new Error(`Creation values cannot exceed ${PRIMARY_STAT_CREATION_MAX}.`);
   }
+  spendProgressionPoints(state, {
+    sourceId: statId, category: 'stat', generalPoints: 0, specializationPoints: 0, statPoints: 1, targetPathId: null,
+  });
   state.player.stats[statId] += 1;
-  state.player.statPoints -= 1;
 }
 
 export function unlockSkillCommand(state: GameState, payload: Readonly<Record<string, unknown>>, actionId: string) {
@@ -61,8 +64,10 @@ export function unlockSkillCommand(state: GameState, payload: Readonly<Record<st
     if (state.player.skillPoints < cost) {
       throw new Error(`Requires ${cost} Skill Points.`);
     }
+    spendProgressionPoints(state, {
+      sourceId: skillId, category: 'talent', generalPoints: cost, specializationPoints: 0, statPoints: 0, targetPathId: null,
+    });
     state.player.skills[skillId] = 1;
-    state.player.skillPoints -= cost;
   } else {
     if (rank < 1) {
       throw new Error('Unlock this skill before improving it.');
@@ -78,8 +83,10 @@ export function unlockSkillCommand(state: GameState, payload: Readonly<Record<st
     if (state.player.skillPoints < cost) {
       throw new Error(`Requires ${cost} Skill Points.`);
     }
+    spendProgressionPoints(state, {
+      sourceId: skillId, category: 'talent', generalPoints: cost, specializationPoints: 0, statPoints: 0, targetPathId: null,
+    });
     state.player.skills[skillId] = rank + 1;
-    state.player.skillPoints -= cost;
   }
 }
 

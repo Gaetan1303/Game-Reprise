@@ -12,6 +12,8 @@ import {
 import { BUDGET_ENVELOPES, budgetEnvelopeById } from './budgets.js';
 import { normalizeProgressionLedger } from './normalize.js';
 import { grantTaint } from '../sins/engine.js';
+import { addPlayerExperience } from '../systems/hero.js';
+import { gainMastery } from '../soul/architecture.js';
 
 function baseReward(overrides: Partial<Parameters<typeof grantProgressionReward>[1]> = {}) {
   return {
@@ -26,6 +28,45 @@ function baseReward(overrides: Partial<Parameters<typeof grantProgressionReward>
 }
 
 describe('registre permanent', () => {
+  it('enregistre les gains de niveaux et de maîtrise via le registre commun', () => {
+    const state = createGameState();
+    addPlayerExperience(state, 300, { id: 'encounter-1', sourceType: 'combat' });
+    gainMastery(state, 'blood', 200);
+    expect(state.player.level).toBe(3);
+    expect(state.player.skillPoints).toBe(4);
+    expect(state.player.soul.specialization.blood).toBe(3);
+    expect(budgetSpentOf(state, 'hero.levels')).toBe(4);
+    expect(budgetSpentOf(state, 'mastery', 'blood')).toBe(3);
+    const restored = restoreSave(createGameState(), exportSave(state));
+    addPlayerExperience(restored, 300, { id: 'encounter-1', sourceType: 'combat' });
+    addPlayerExperience(restored, 0);
+    gainMastery(restored, 'blood', 0);
+    expect(restored.player.skillPoints).toBe(4);
+    expect(restored.player.level).toBe(3);
+    expect(restored.player.soul.specialization.blood).toBe(3);
+    expect(restored.progression?.experience).toEqual([
+      { id: 'encounter-1', sourceType: 'combat', amount: 300, day: state.day },
+    ]);
+  });
+
+  it('verse tous les paliers précédemment bloqués par le niveau une seule fois', () => {
+    const state = createGameState();
+    state.player.level = 1;
+    for (let day = 1; day <= 4; day += 1) {
+      state.day = day;
+      grantTaint(state, 'pride', 12, `act-${day}`);
+    }
+    expect(state.player.skillPoints).toBe(0);
+    state.player.level = 10;
+    state.day += 1;
+    grantTaint(state, 'pride', 1, 'eligible');
+    expect(state.player.skillPoints).toBe(6);
+    expect([1, 2, 3].every(tier => hasReward(state, `sin-palier-pride-${tier}`))).toBe(true);
+    const restored = restoreSave(createGameState(), exportSave(state));
+    restored.day += 1;
+    grantTaint(restored, 'pride', 1, 'later');
+    expect(restored.player.skillPoints).toBe(6);
+  });
   it('conserve les identifiants anciens au-delà de 2000 entrées après restauration', () => {
     const state = createGameState();
     const ledger = progressionLedgerOf(state);
@@ -158,6 +199,8 @@ describe('moteur de récompenses de progression (PROG-02)', () => {
     expect(after.totalSpecialization).toBe(0);
     expect(after.budgetSpent['hero.levels']).toBe(51);
     expect(after.recent).toHaveLength(50);
+    expect(rewardHistory(restored)).toHaveLength(51);
+    expect(rewardHistory(restored).at(-1)?.id).toBe('cumul-0');
     expect(Object.keys(after.granted)).toHaveLength(51);
   });
 

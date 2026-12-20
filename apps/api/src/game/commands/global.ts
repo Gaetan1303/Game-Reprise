@@ -110,6 +110,7 @@ import {
 import { startDialogueCommand, dialogueActionCommand, dialogueChoiceCommand, endDialogueCommand } from './dialogue.js';
 import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle } from '../urban/combat.js';
 import { runInTransaction } from '../state/rollback.js';
+import { runReceiptedCommand } from '../progression/receipts.js';
 
 type RaidCommand = (
   state: GameState,
@@ -154,6 +155,12 @@ const VERSIONED_PROGRESSION_ACTIONS = new Set([
  */
 const RECEIPTED_ACTIONS = new Set([
   'unlock-skill', 'upgrade-skill', 'purchase-spell', 'purchase-trap', 'upgrade-spell', 'sin-learn', 'allocate-stat',
+  'sin-pardon', 'sin-full-pardon', 'sin-nap', 'battle-command', 'cast-spell', 'end-battle-turn',
+  'trigger-trap', 'continue-trap', 'resolve-capture', 'advance-raid', 'continue-raid',
+  'train-slave-lust', 'hold-scene', 'perform-domination', 'continue-domination',
+  'sin-lust-act', 'sin-craft-mold', 'sin-craft-onahole', 'sin-use-onahole',
+  'npc-seduce', 'npc-hypnotize', 'npc-lust-act', 'npc-infiltrate', 'npc-geass',
+  'npc-purify', 'npc-break', 'npc-satisfy', 'npc-corrupt', 'npc-recruit-dette', 'npc-service',
 ]);
 
 function skipLearning(state: GameState) {
@@ -192,13 +199,19 @@ export function applyGlobalAction(
     state.dungeon.version = draftState.dungeon.version;
     return { dungeon: dungeonDto(state) };
   }
-  const result = applyGlobalActionInternal(state, actionId, payload);
-  const completed = syncMissions(state);
-  if (completed.length > 0) {
-    state.dungeon.version += 1;
-    return { ...result, dungeon: dungeonDto(state) };
-  }
-  return result;
+  const operation = () => {
+    const result = applyGlobalActionInternal(state, actionId, payload);
+    const completed = syncMissions(state);
+    if (completed.length > 0) {
+      state.dungeon.version += 1;
+      return { ...result, dungeon: dungeonDto(state) };
+    }
+    return result;
+  };
+  if (!RECEIPTED_ACTIONS.has(actionId) && actionId !== 'soul-action') return operation();
+  if (actionId === 'soul-action') return runInTransaction(state, operation);
+
+  return runReceiptedCommand(state, actionId, payload, operation, () => ({ dungeon: dungeonDto(state) }));
 }
 
 function applyGlobalActionInternal(
@@ -209,23 +222,6 @@ function applyGlobalActionInternal(
   assertSurfaceCommand(state, actionId, payload);
   if (state.urbanBattle && !['urban-action', 'urban-leave', 'save-load'].includes(actionId)) throw new Error('Résolvez le combat urbain en cours.');
 
-  // A strict replay is already authoritative: validate its receipt before the
-  // optimistic version guard, so a response lost after the purchase can be
-  // safely retried with the version that was sent originally.
-  if (RECEIPTED_ACTIONS.has(actionId)) {
-    const commandId = payload.commandId;
-    if (typeof commandId === 'string' && commandId.length > 0 && commandId.length <= 100) {
-      const fingerprint = JSON.stringify([
-        actionId,
-        Object.entries(payload).filter(([key]) => key !== 'commandId').sort(([a], [b]) => a.localeCompare(b)),
-      ]);
-      const previous = state.player.soul.receipts.find(entry => entry.id === `${actionId}:${commandId}`);
-      if (previous) {
-        if (previous.fingerprint !== fingerprint) throw new Error('Identifiant de commande déjà utilisé.');
-        return { dungeon: dungeonDto(state) };
-      }
-    }
-  }
   if (VERSIONED_PROGRESSION_ACTIONS.has(actionId) && Object.hasOwn(payload, 'version') && payload.version !== state.dungeon.version) {
     throw new Error('Actualisez la fiche avant de confirmer.');
   }
@@ -572,7 +568,6 @@ function applyGlobalActionInternal(
       soulCommand(state,payload);
       resolveSoulOperation(state);
       state.player.soul.receipts.push({id:commandId,fingerprint});
-      if (state.player.soul.receipts.length>64) state.player.soul.receipts.shift();
       state.dungeon.version++;
       return {dungeon:dungeonDto(state)};
     }
@@ -583,28 +578,9 @@ function applyGlobalActionInternal(
       state.dungeon.version += 1;
       return { dungeon: dungeonDto(state) };
     }
-    const commandId = payload.commandId;
-    let receipt: { id: string; fingerprint: string } | null = null;
-    if (RECEIPTED_ACTIONS.has(actionId) && typeof commandId === 'string' && commandId.length > 0 && commandId.length <= 100) {
-      const fingerprint = JSON.stringify([
-        actionId,
-        Object.entries(payload).filter(([key]) => key !== 'commandId').sort(([a], [b]) => a.localeCompare(b)),
-      ]);
-      const receiptId = `${actionId}:${commandId}`;
-      const previous = state.player.soul.receipts.find(entry => entry.id === receiptId);
-      if (previous) {
-        if (previous.fingerprint !== fingerprint) throw new Error('Identifiant de commande déjà utilisé.');
-        return { dungeon: dungeonDto(state) };
-      }
-      receipt = { id: receiptId, fingerprint };
-    }
     const minute = state.city.minuteOfDay;
     const revision = state.city.revision;
     const result = handler(state, payload, actionId);
-    if (receipt) {
-      state.player.soul.receipts.push(receipt);
-      if (state.player.soul.receipts.length > 64) state.player.soul.receipts.shift();
-    }
     if (minute !== state.city.minuteOfDay && revision === state.city.revision) state.city.revision += 1;
     touchSinManualAction(state);
     if (actionId === 'upgrade-research' || actionId === 'craft-item') discoverFragment(state);

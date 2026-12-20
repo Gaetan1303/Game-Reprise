@@ -25,6 +25,7 @@ import {
 } from '../../../../../packages/content/src/index.js';
 import { consumeDayMinutes } from '../city/state.js';
 import { grantProgressionReward } from '../progression/rewards.js';
+import { spendProgressionPoints } from '../progression/spending.js';
 
 export function ensureSinState(player: { sin?: SinState }): SinState {
   if (player.sin === undefined) {
@@ -136,17 +137,18 @@ export function grantTaint(state: GameState, sinId: SinId, amount: number, actKe
   sin.taintToday += granted;
   sin.grantedActs.push(actKey);
   const reached = sinTierOf(sin.taint[sinId], state.player.level);
-  if (reached !== 0 && reached > sin.palierReached[sinId]) {
-    sin.palierReached[sinId] = reached;
+  for (const tier of [1, 2, 3] as const) {
+    if (tier <= sin.palierReached[sinId] || tier > reached) continue;
     // PROG-07 : la récompense passe par le moteur commun (reçu idempotent, enveloppe sins.taint-paliers).
     grantProgressionReward(state, {
-      id: `sin-palier-${sinId}-${reached}`,
-      sourceId: `${sinId}-palier-${reached}`,
+      id: `sin-palier-${sinId}-${tier}`,
+      sourceId: `${sinId}-palier-${tier}`,
       sourceType: 'souveraineté',
       budgetId: 'sins.taint-paliers',
-      generalPoints: SIN_TIER_PG_REWARDS[reached],
+      generalPoints: SIN_TIER_PG_REWARDS[tier],
       specializationPoints: 0,
     });
+    sin.palierReached[sinId] = tier;
   }
   return granted;
 }
@@ -254,7 +256,10 @@ export function learnSinTalent(state: GameState, talentId: string, rank?: number
   if (blockers.length > 0) throw new Error(blockers[0]);
   const learned = sin.learned[talentId] ?? 0;
   const nextRank = rank ?? learned + 1;
-  state.player.skillPoints -= sinTalentPgCost(talent, nextRank);
+  spendProgressionPoints(state, {
+    sourceId: talentId, category: 'sin', generalPoints: sinTalentPgCost(talent, nextRank),
+    specializationPoints: 0, statPoints: 0, targetPathId: null,
+  });
   sin.learned[talentId] = nextRank;
 }
 
@@ -279,7 +284,10 @@ export function learnSinCrossover(state: GameState, crossoverId: string): void {
   const blockers = sinCrossoverBlockers(state, crossoverId);
   if (blockers.length > 0) throw new Error(blockers[0]);
   const sin = ensureSinState(state.player);
-  state.player.skillPoints -= SIN_RANK_PG_COST.crossover;
+  spendProgressionPoints(state, {
+    sourceId: crossoverId, category: 'sin', generalPoints: SIN_RANK_PG_COST.crossover,
+    specializationPoints: 0, statPoints: 0, targetPathId: null,
+  });
   sin.crossovers.push(crossoverId);
 }
 

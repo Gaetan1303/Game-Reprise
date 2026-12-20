@@ -18,6 +18,7 @@ import {
 } from '../state/definitions.js';
 import type { Occupant } from '../../../../../packages/domain/src/models.js';
 import { runInTransaction } from '../state/rollback.js';
+import { runReceiptedCommand } from '../progression/receipts.js';
 import { addSlaveExperience } from '../systems/characters.js';
 import { assertSlaveNotOnMission } from '../missions/runtime.js';
 
@@ -396,5 +397,14 @@ function applyRoomActionUnsafe(
 
 export function applyRoomAction(state: GameState, roomId: string, actionId: string,
   payload: Readonly<Record<string, unknown>> = {}): ReturnType<typeof applyRoomActionUnsafe> {
+  if (payload.commandId !== undefined) {
+    return runReceiptedCommand(state, `room:${roomId}:${actionId}`, payload,
+      () => applyRoomActionUnsafe(state, roomId, actionId, payload),
+      () => ({
+        room: [...listSlaveRoomDtos(state), ...listDungeonRoomDtos(state)].find(room => room.id === roomId),
+        dungeon: dungeonDto(state),
+      }),
+    );
+  }
   return runInTransaction(state, () => applyRoomActionUnsafe(state, roomId, actionId, payload));
 }

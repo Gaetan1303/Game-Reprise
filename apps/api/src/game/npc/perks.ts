@@ -198,7 +198,7 @@ export function runPerkService(state: GameState, npcId: string, service: NpcServ
   } else if (service === 'guard-training') {
     const key = mood === 'broken' ? 'broken' : 'love';
     const xp = tuning.guards.trainingBaseXp[key] + tuning.guards.trainingXpPerLevel[key] * state.player.level;
-    addPlayerExperience(state, xp);
+    addPlayerExperience(state, xp, { id: `guard-training:${npcId}:${state.day}`, sourceType: 'entraînement' });
     line = `${name} vous entraîne à la caserne : +${xp} expérience.`;
   } else if (service === 'alter-reports') {
     state.searchHeat = Math.max(0, state.searchHeat - tuning.guards.reportsHeatCut);

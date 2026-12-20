@@ -18,6 +18,7 @@ export interface ProgressionReward {
   generalPoints: number;
   /** Points de spécialisation (PS) versés, propres à targetPathId. */
   specializationPoints: number;
+  statPoints?: number;
   /** Voie de destination des PS, obligatoire dès que specializationPoints > 0. */
   targetPathId?: string;
 }
@@ -30,8 +31,26 @@ export interface RewardRecord {
   budgetId: string;
   generalPoints: number;
   specializationPoints: number;
+  statPoints?: number;
   targetPathId: string | null;
   /** Jour du monde au moment de l'attribution. */
+  day: number;
+}
+
+export interface ProgressionSpend {
+  sourceId: string;
+  category: 'talent' | 'sin' | 'power' | 'stat';
+  generalPoints: number;
+  specializationPoints: number;
+  statPoints: number;
+  targetPathId: string | null;
+  day: number;
+}
+
+export interface ExperienceRecord {
+  id: string;
+  sourceType: string;
+  amount: number;
   day: number;
 }
 
@@ -43,6 +62,8 @@ export interface RewardRecord {
 export interface ProgressionLedger {
   granted: Record<string, number>;
   recent: RewardRecord[];
+  /** Historique disponible complet depuis l'introduction de ce champ. */
+  records?: RewardRecord[];
   totalGeneral: number;
   totalSpecialization: number;
   /**
@@ -50,6 +71,9 @@ export interface ProgressionLedger {
    * `enveloppe#voie` pour une enveloppe par voie. Source de vérité des plafonds.
    */
   budgetSpent: Record<string, number>;
+  /** Dépenses nettes par acquisition ; un montant négatif représente un remboursement. */
+  spending?: ProgressionSpend[];
+  experience?: ExperienceRecord[];
 }
 
 /** Résultat d'une demande d'attribution ; un refus ne mute jamais l'état. */

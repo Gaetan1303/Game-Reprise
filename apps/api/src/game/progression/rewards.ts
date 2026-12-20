@@ -34,12 +34,13 @@ function budgetKey(envelopeId: string, targetPathId: string | null): string {
  * Tente une attribution. Validations dans l'ordre : identifiant, montants, enveloppe,
  * voie de destination, idempotence, plafond budgétaire. Un refus ne modifie jamais l'état.
  */
-export function grantProgressionReward(state: GameState, reward: ProgressionReward): GrantOutcome {
+export function grantProgressionReward(state: Pick<GameState, 'player' | 'day' | 'progression'>, reward: ProgressionReward): GrantOutcome {
   const id = typeof reward.id === 'string' ? reward.id.trim() : '';
   if (!id) return { granted: false, reason: 'Identifiant de récompense manquant.', record: null };
 
   const generalPoints = reward.generalPoints;
   const specializationPoints = reward.specializationPoints;
+  const statPoints = reward.statPoints ?? 0;
   if (!Number.isInteger(generalPoints) || !Number.isInteger(specializationPoints)
     || generalPoints < 0 || specializationPoints < 0 || generalPoints + specializationPoints <= 0) {
     return { granted: false, reason: 'Montants de points invalides.', record: null };
@@ -48,6 +49,9 @@ export function grantProgressionReward(state: GameState, reward: ProgressionRewa
   const envelope = budgetEnvelopeById(reward.budgetId);
   if (!envelope) {
     return { granted: false, reason: `Enveloppe budgétaire inconnue : ${reward.budgetId}.`, record: null };
+  }
+  if (!Number.isSafeInteger(statPoints) || statPoints < 0 || (statPoints > 0 && envelope.id !== 'hero.levels')) {
+    return { granted: false, reason: 'Points de caractéristiques invalides.', record: null };
   }
 
   const targetPathId = reward.targetPathId ?? null;
@@ -62,15 +66,17 @@ export function grantProgressionReward(state: GameState, reward: ProgressionRewa
   if (envelope.currency === 'pg' && specializationPoints > 0) {
     return { granted: false, reason: 'Une enveloppe de PG ne verse pas de PS.', record: null };
   }
+  if (envelope.currency === 'pg' && targetPathId !== null) {
+    return { granted: false, reason: 'Une enveloppe de PG est commune au héros.', record: null };
+  }
 
-  const ledger = progressionLedgerOf(state);
-  if (ledger.granted[id] !== undefined) {
+  if (hasReward(state, id)) {
     return { granted: false, reason: 'Récompense déjà attribuée.', record: null };
   }
 
   const currencySpent = envelope.currency === 'pg' ? generalPoints : specializationPoints;
   const key = budgetKey(envelope.id, envelope.perPath ? targetPathId : null);
-  const spent = ledger.budgetSpent[key] ?? 0;
+  const spent = state.progression?.budgetSpent[key] ?? 0;
   if (spent + currencySpent > envelope.cap) {
     return {
       granted: false,
@@ -86,17 +92,21 @@ export function grantProgressionReward(state: GameState, reward: ProgressionRewa
     budgetId: envelope.id,
     generalPoints,
     specializationPoints,
+    ...(statPoints > 0 ? { statPoints } : {}),
     targetPathId,
     day: state.day,
   };
 
+  const ledger = progressionLedgerOf(state);
   state.player.skillPoints += generalPoints;
+  state.player.statPoints += statPoints;
   if (specializationPoints > 0 && targetPathId) {
     const paths = state.player.soul.specialization as Record<string, number | undefined>;
     paths[targetPathId] = (paths[targetPathId] ?? 0) + specializationPoints;
   }
 
-  ledger.granted[id] = state.day;
+  Object.defineProperty(ledger.granted, id, { value: state.day, writable: true, enumerable: true, configurable: true });
+  (ledger.records ??= [...ledger.recent]).unshift(record);
   ledger.recent.unshift(record);
   if (ledger.recent.length > RECENT_LIMIT) ledger.recent.length = RECENT_LIMIT;
   ledger.totalGeneral += generalPoints;
@@ -123,5 +133,5 @@ export function budgetSpentOf(
 
 /** Historique complet (reçus) pour l'affichage et les audits ; le plus récent d'abord. */
 export function rewardHistory(state: Pick<GameState, 'progression'>): RewardRecord[] {
-  return [...(state.progression?.recent ?? [])];
+  return [...(state.progression?.records ?? state.progression?.recent ?? [])];
 }

@@ -9,6 +9,7 @@ import { capacity, architectureLoad, awaken, availablePowers, gainMastery, pathO
 
 import { architectureQuote, configurationIds, spiritualCapacity, soulMinute } from './charge.js';
 import { sanctuaryReason } from './access.js';
+import { spendProgressionPoints } from '../progression/spending.js';
 
 export { soulMinute } from './charge.js';
 
@@ -126,7 +127,7 @@ function finishDueOperations(state: GameState, minute: number) {
     delete soul.partial[op.signature];
     soul.assimilated.push(op.signature);
     soul.fragments = soul.fragments.filter(id => id !== op.signature);
-    gainMastery(soul, pathOf(op.signature), 30);
+    gainMastery(state, pathOf(op.signature), 30);
     if (soul.active.includes('void.extinct-echo')) soul.coherence = Math.min(100,soul.coherence+3);
     soul.report = 'Assimilation réussie · ' + op.signature;
   } else if (op.roll < op.score + Math.round((100-op.score)*0.6)) {
@@ -170,8 +171,10 @@ export function soulCommand(state: GameState, payload: Readonly<Record<string, u
       soul.learned = soul.learned.filter(id => !removed.has(id));
       soul.prepared = soul.prepared.filter(id => !removed.has(id));
       soul.trapPrepared = soul.trapPrepared.filter(id => !removed.has(id));
-      state.player.skillPoints += reset.refund.pg;
-      soul.specialization[reset.path] = (soul.specialization[reset.path] ?? 0) + reset.refund.ps;
+      spendProgressionPoints(state, {
+        sourceId: String(id), category: 'power', generalPoints: -reset.refund.pg,
+        specializationPoints: -reset.refund.ps, statPoints: 0, targetPathId: reset.path,
+      });
       soul.report = `Talents réinitialisés · ${reset.removed.map(power => power.title).join(', ')}.`;
       return;
     }
@@ -180,8 +183,10 @@ export function soulCommand(state: GameState, payload: Readonly<Record<string, u
       if (!learning) throw new Error('Talent inconnu.');
       const { power, path, cost, reason, rankThreeBlocked } = learning;
       if (reason) throw new Error(rankThreeBlocked ? reason : 'Voie active, maîtrise, PG ou PS insuffisants.');
-      state.player.skillPoints-=cost.pg;
-      soul.specialization[path]!-=cost.ps;
+      spendProgressionPoints(state, {
+        sourceId: power.id, category: 'power', generalPoints: cost.pg,
+        specializationPoints: cost.ps, statPoints: 0, targetPathId: path,
+      });
       soul.learned.push(power.id);
       return;
     }

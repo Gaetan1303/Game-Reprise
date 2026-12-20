@@ -4,7 +4,7 @@
  * Les attributions historiques des sources d'état (niveaux, paliers de Souillure) ne sont
  * jamais réattribuées rétroactivement : leur idempotence reste portée par l'état du jeu.
  */
-import type { ProgressionLedger, RewardRecord } from './types.js';
+import type { ExperienceRecord, ProgressionLedger, ProgressionSpend, RewardRecord } from './types.js';
 
 const RECENT_LIMIT = 50;
 
@@ -28,6 +28,7 @@ function normalizeRecord(raw: unknown): RewardRecord | null {
     budgetId,
     generalPoints,
     specializationPoints,
+    ...(isFiniteInt(candidate.statPoints) && candidate.statPoints > 0 ? { statPoints: candidate.statPoints } : {}),
     targetPathId,
     day: isFiniteInt(candidate.day) ? candidate.day : 0,
   };
@@ -54,8 +55,21 @@ export function normalizeProgressionLedger(raw: unknown): ProgressionLedger {
   ledger.recent.sort((a, b) => b.day - a.day);
   if (ledger.recent.length > RECENT_LIMIT) ledger.recent.length = RECENT_LIMIT;
 
-  const recentGeneral = ledger.recent.reduce((total, record) => total + record.generalPoints, 0);
-  const recentSpecialization = ledger.recent.reduce((total, record) => total + record.specializationPoints, 0);
+  if (Array.isArray(source.records)) {
+    const recordIds = new Set<string>();
+    ledger.records = [];
+    for (const entry of [...source.records, ...ledger.recent]) {
+      const record = normalizeRecord(entry);
+      if (!record || recordIds.has(record.id)) continue;
+      ledger.records.push(record);
+      recordIds.add(record.id);
+    }
+    ledger.records.sort((a, b) => b.day - a.day);
+    ledger.recent = ledger.records.slice(0, RECENT_LIMIT);
+  }
+  const history = ledger.records ?? ledger.recent;
+  const recentGeneral = history.reduce((total, record) => total + record.generalPoints, 0);
+  const recentSpecialization = history.reduce((total, record) => total + record.specializationPoints, 0);
   // Totals are cumulative and therefore cannot be rebuilt from the bounded
   // display journal once it has discarded older receipts.
   ledger.totalGeneral = isFiniteInt(source.totalGeneral) && source.totalGeneral >= recentGeneral
@@ -69,11 +83,15 @@ export function normalizeProgressionLedger(raw: unknown): ProgressionLedger {
   // (l'export doit rester identique après un aller-retour), sinon on recalcule.
   if (source.granted !== undefined && source.granted !== null && typeof source.granted === 'object') {
     for (const [id, day] of Object.entries(source.granted as Record<string, unknown>)) {
-      if (id && isFiniteInt(day) && ledger.granted[id] === undefined) ledger.granted[id] = day;
+      if (id && isFiniteInt(day) && !Object.hasOwn(ledger.granted, id)) {
+        Object.defineProperty(ledger.granted, id, { value: day, writable: true, enumerable: true, configurable: true });
+      }
     }
   }
-  for (const record of ledger.recent) {
-    if (ledger.granted[record.id] === undefined) ledger.granted[record.id] = record.day;
+  for (const record of history) {
+    if (!Object.hasOwn(ledger.granted, record.id)) {
+      Object.defineProperty(ledger.granted, record.id, { value: record.day, writable: true, enumerable: true, configurable: true });
+    }
   }
 
   if (source.budgetSpent !== undefined && source.budgetSpent !== null && typeof source.budgetSpent === 'object') {
@@ -81,11 +99,34 @@ export function normalizeProgressionLedger(raw: unknown): ProgressionLedger {
       if (key && isFiniteInt(value)) ledger.budgetSpent[key] = value;
     }
   }
-  for (const record of ledger.recent) {
+  const recentByBudget: Record<string, number> = {};
+  for (const record of history) {
     const key = record.targetPathId === null ? record.budgetId : `${record.budgetId}#${record.targetPathId}`;
-    if (ledger.budgetSpent[key] === undefined) {
-      ledger.budgetSpent[key] = record.generalPoints + record.specializationPoints;
-    }
+    recentByBudget[key] = (recentByBudget[key] ?? 0) + record.generalPoints + record.specializationPoints;
+  }
+  for (const [key, total] of Object.entries(recentByBudget)) {
+    ledger.budgetSpent[key] = Math.max(ledger.budgetSpent[key] ?? 0, total);
+  }
+  if (Array.isArray(source.spending)) {
+    ledger.spending = source.spending.filter((entry): entry is ProgressionSpend => {
+      if (!entry || typeof entry !== 'object') return false;
+      return typeof entry.sourceId === 'string' && ['talent', 'sin', 'power', 'stat'].includes(entry.category)
+        && [entry.generalPoints, entry.specializationPoints, entry.statPoints].every(Number.isSafeInteger)
+        && (entry.targetPathId === null || typeof entry.targetPathId === 'string') && isFiniteInt(entry.day);
+    }).map(entry => ({
+      sourceId: entry.sourceId, category: entry.category, generalPoints: entry.generalPoints,
+      specializationPoints: entry.specializationPoints, statPoints: entry.statPoints,
+      targetPathId: entry.targetPathId, day: entry.day,
+    }));
+  }
+  if (Array.isArray(source.experience)) {
+    const experienceIds = new Set<string>();
+    ledger.experience = source.experience.filter((entry): entry is ExperienceRecord => {
+      if (!entry || typeof entry !== 'object' || typeof entry.id !== 'string' || experienceIds.has(entry.id)
+        || typeof entry.sourceType !== 'string' || !isFiniteInt(entry.amount) || entry.amount <= 0 || !isFiniteInt(entry.day)) return false;
+      experienceIds.add(entry.id);
+      return true;
+    }).map(entry => ({ id: entry.id, sourceType: entry.sourceType, amount: entry.amount, day: entry.day }));
   }
   return ledger;
 }
