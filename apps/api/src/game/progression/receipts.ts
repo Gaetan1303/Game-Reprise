@@ -7,7 +7,8 @@ export function runReceiptedCommand<T, R>(
   scope: string,
   payload: Readonly<Record<string, unknown>>,
   operation: () => T,
-  replay: () => R,
+  replay: (feedback?: Record<string, unknown>) => R,
+  captureFeedback?: (result: T) => Record<string, unknown>,
 ): T | R {
   const commandId = payload.commandId;
   if (commandId !== undefined && (typeof commandId !== 'string' || commandId.length === 0 || commandId.length > 100)) {
@@ -22,11 +23,12 @@ export function runReceiptedCommand<T, R>(
   const previous = state.player.soul.receipts.find(entry => entry.id === id);
   if (previous) {
     if (previous.fingerprint !== fingerprint) throw new Error('Identifiant de commande déjà utilisé.');
-    return replay();
+    return replay(structuredClone(previous.feedback));
   }
   return runInTransaction(state, () => {
     const result = operation();
-    state.player.soul.receipts.push({ id, fingerprint });
+    const feedback = captureFeedback ? structuredClone(captureFeedback(result)) : undefined;
+    state.player.soul.receipts.push({ id, fingerprint, ...(feedback === undefined ? {} : { feedback }) });
     return result;
   });
 }

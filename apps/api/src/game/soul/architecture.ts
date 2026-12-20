@@ -26,7 +26,7 @@ export interface SoulState {
   instanceMastery: Record<string, number>;
   chapter: number;
   milestones: string[];
-  receipts: { id: string; fingerprint: string }[];
+  receipts: { id: string; fingerprint: string; feedback?: Record<string, unknown> }[];
   ritual: { mode: 'configure' | 'stabilize' | 'analyze-mutation' | 'treat' | 'pact'; ids: string[]; target: string | null; due: number; attending: boolean } | null;
   analysis: {signature: string; due: number} | null;
   analyzed: string[];
@@ -125,7 +125,8 @@ export function validateSoul(value: unknown): value is SoulState {
     (entry.removed===null || Number.isSafeInteger(entry.removed) && entry.removed>=entry.acquired)) &&
     Number.isInteger(s.sanctuaryLevel) && s.sanctuaryLevel>=1 && s.sanctuaryLevel<=5 && Number.isSafeInteger(s.lastAudienceDay) && s.lastAudienceDay >= 0 && record(s.factionStanding) &&
     Object.entries(s.factionStanding).every(([id,n])=>soulFactions.includes(id) && Number.isInteger(n) && n>=0 && n<=100) && unique(s.milestones,new Set(['prologue','conquest'])) &&
-    Array.isArray(s.receipts) && s.receipts.every(r=>record(r) && typeof r.id==='string' && typeof r.fingerprint==='string') &&
+    Array.isArray(s.receipts) && s.receipts.every(r=>record(r) && typeof r.id==='string' && typeof r.fingerprint==='string' &&
+      (r.feedback===undefined || record(r.feedback))) &&
     unique(s.analyzed, signatures) && record(s.quality) && Object.entries(s.quality).every(([k,n])=>signatures.has(k) && Number.isInteger(n) && n>=1 && n<=6) &&
     (s.ritual === null || record(s.ritual) && ['configure','stabilize','pact','analyze-mutation','treat'].includes(s.ritual.mode) &&
       Array.isArray(s.assimilated) && unique(s.ritual.ids,new Set(s.assimilated)) && Number.isSafeInteger(s.ritual.due) && s.ritual.due>=0 &&
