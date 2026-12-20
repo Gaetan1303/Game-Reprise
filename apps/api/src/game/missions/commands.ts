@@ -1,37 +1,43 @@
-import { MISSION_ECONOMY, missionLoot } from './economy.js';
+import { MISSION_BASE_CAPACITY, MISSION_ECONOMY, missionLoot } from './economy.js';
 import type { GameState } from '../state/types.js';
 import { HOME } from '../../../../../packages/content/src/worldMap.js';
-import { LOCAL_MISSIONS, archiveMission, effectiveMissionSuccess, missionMinute, startMission, type MissionKind } from './engine.js';
+import { LOCAL_MISSIONS, TEAM_SUCCESS_BONUS, archiveMission, effectiveMissionSuccess, missionMinute, startMission, type MissionKind } from './engine.js';
 import { agentProgress, missionEventSummary } from './progression.js';
 import { urbanReports } from './intelligence.js';
 import { NETWORK_IDS, controlledNetworkBonus, underworldDto } from './underworld.js';
 import { counterintelligenceDto } from './counterintelligence.js';
 import { eligibleMissionAgents, missionRegistry } from './runtime.js';
 
-// Initial capacity; building upgrades will extend this in a later lot.
-const CAPACITY = Number.MAX_SAFE_INTEGER;
+const CAPACITY = MISSION_BASE_CAPACITY;
 
 export function missionsDto(state: GameState) {
   const missions = state.missions?.missions ?? [];
+  const now = missionMinute(state.day, state.city.minuteOfDay);
+  const nameOf = (id: string) => state.dungeon.characters.get(id)?.identity.name ?? 'Personnage indisponible';
+  const counterintelligence = counterintelligenceDto({ missions }, now);
   return {
     intelligence: urbanReports({ missions }, missionMinute(state.day, state.city.minuteOfDay)),
     underworld: underworldDto({ missions }, missionMinute(state.day, state.city.minuteOfDay)),
-    counterintelligence: counterintelligenceDto({ missions }, missionMinute(state.day, state.city.minuteOfDay)),
+    counterintelligence: { ...counterintelligence, agents: counterintelligence.agents.map(entry => ({ ...entry, name: nameOf(entry.agentId) })) },
+    teamBonus: TEAM_SUCCESS_BONUS,
     capacity: CAPACITY,
     activeCount: missions.filter(m => m.result === null).length,
-    agents: [...eligibleMissionAgents(state)].map(id => ({ id, name: state.dungeon.characters.get(id)?.identity.name ?? id })),
+    agents: [...eligibleMissionAgents(state)].map(id => ({ id, name: nameOf(id) })),
     progression: [...new Set(missions.flatMap(m => m.agentIds ?? [m.agentId]))].map(agentId => ({ agentId, ...agentProgress({ missions }, agentId) })),
     events: missions.flatMap(m => {
       const summary = missionEventSummary(m.kind, m.result);
       return summary === null ? [] : [{ missionId: m.id, summary }];
     }),
-    catalogue: Object.entries(LOCAL_MISSIONS).map(([kind, def]) => ({ kind, ...def, success: effectiveMissionSuccess(kind as MissionKind, controlledNetworkBonus({ missions }, kind as MissionKind, missionMinute(state.day, state.city.minuteOfDay))), ...MISSION_ECONOMY[kind as MissionKind], loot: missionLoot(kind as MissionKind, true) })),
+    catalogue: Object.entries(LOCAL_MISSIONS).map(([kind, def]) => {
+      const networkBonus = controlledNetworkBonus({ missions }, kind as MissionKind, now);
+      return { kind, ...def, baseSuccess: def.success, networkBonus, success: effectiveMissionSuccess(kind as MissionKind, networkBonus), ...MISSION_ECONOMY[kind as MissionKind], loot: missionLoot(kind as MissionKind, true) };
+    }),
    missions: missions.map(mission => ({
   id: mission.id,
   kind: mission.kind,
   agentId: mission.agentId,
   agentIds: mission.agentIds ?? [mission.agentId],
-  agentNames: (mission.agentIds ?? [mission.agentId]).map(id => state.dungeon.characters.get(id)?.identity.name ?? id),
+  agentNames: (mission.agentIds ?? [mission.agentId]).map(nameOf),
   goldReward: mission.goldReward ?? 0,
   startedAt: mission.startedAt,
   dueAt: mission.dueAt,

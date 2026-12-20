@@ -61,11 +61,13 @@ export function renderMissions(dungeon, runDungeonAction) {
     const affordable = def !== undefined && BigInt(dungeon.gold) >= BigInt(def.cost);
     const takeover = kind.value === 'underworld-takeover';
     target.hidden = !takeover;
+    const teamBonus = Math.min(data.teamBonus?.max ?? 0, Math.max(0, selected.size - 1) * (data.teamBonus?.perMember ?? 0));
+    const chance = def === undefined ? 0 : Math.max(5, Math.min(95, def.success + teamBonus));
     const targetOk = !takeover || (target.value !== '' && !target.selectedOptions[0]?.disabled);
     open.disabled = !data.agents.length || !def;
     open.textContent = selected.size ? `Équipe · ${selected.size} sélectionné(s)` : 'Composer l’équipe';
     detail.textContent = def ? [
-      `${def.minutes} min · ${def.cost} or · Réussite : ${def.success}%`,
+      `${def.minutes} min · ${def.cost} or · Réussite : ${chance}%${def.networkBonus ? ` (réseaux +${def.networkBonus})` : ''}${teamBonus ? ` (équipe +${teamBonus})` : ''}`,
       `En cas de réussite : ${def.reward} or · 10 XP par résident`,
       def.loot?.materials ? `+${def.loot.materials} matériau(x), selon la place en réserve` : '',
       def.loot?.manaPhials ? `Bonus si réussite et découverte (${def.event}% pour la découverte) : ${def.loot.manaPhials} fiole de mana` : `Événement : ${def.event}%`,
@@ -117,7 +119,7 @@ export function renderMissions(dungeon, runDungeonAction) {
     const card = createElement('article', 'slave-card');
     card.append(createElement('h4', undefined, `${network.label} · ${DISCOVERY[network.discovery] ?? network.discovery}`));
     card.append(createElement('p', 'room-meta', `Rapports réussis : ${network.evidenceMissionIds.length} / ${network.takeover.requiredEvidence} requis pour tenter une prise`));
-    card.append(createElement('p', 'room-meta', network.discovery === 'controlled' ? `Avantage : ${network.benefit}` : network.takeover.inProgress ? 'Prise en cours.' : network.takeover.available ? 'Prise possible : choisissez « Prendre un réseau des bas-fonds ».' : 'Il faut davantage de rapports réussis.'));
+    card.append(createElement('p', 'room-meta', network.discovery === 'controlled' ? (network.compromised ? `Compromis : avantages suspendus tant que la ville est en alerte. Contrôle jusqu’au ${missionDate(network.controlledUntil)}.` : `Avantage : ${network.benefit} Contrôle jusqu’au ${missionDate(network.controlledUntil)}.`) : network.takeover.inProgress ? 'Prise en cours.' : network.takeover.available ? 'Prise possible : choisissez « Prendre un réseau des bas-fonds ».' : 'Il faut davantage de rapports réussis.'));
     section.append(card);
   }
   const counter = data.counterintelligence;
@@ -125,7 +127,7 @@ export function renderMissions(dungeon, runDungeonAction) {
     section.append(createElement('h3', undefined, 'Contre-espionnage'));
     section.append(createElement('p', 'room-meta', `Vigilance de la ville : ${Math.round(counter.vigilance)} / 100`));
     for (const entry of counter.agents) {
-      section.append(createElement('p', 'room-meta', `${data.agents.find(a => a.id === entry.agentId)?.name ?? entry.agentId} : soupçon ${Math.round(entry.suspicion)} / 100`));
+      section.append(createElement('p', 'room-meta', `${entry.name} : soupçon ${Math.round(entry.suspicion)} / 100`));
     }
   }
   for (const [heading, entries] of [

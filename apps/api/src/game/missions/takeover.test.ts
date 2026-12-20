@@ -16,34 +16,34 @@ describe('prise de réseau des bas-fonds', () => {
   it('n’est disponible qu’avec assez de rapports réussis', () => {
     const registry: MissionRegistry = { missions: [] };
     finished(registry, 'a', 'urban-investigate', 'success');
-    expect(underworldDto(registry, 100_000)[0]?.takeover).toMatchObject({ available: false, requiredEvidence: TAKEOVER_EVIDENCE });
+    expect(underworldDto(registry, 1000)[0]?.takeover).toMatchObject({ available: false, requiredEvidence: TAKEOVER_EVIDENCE });
     finished(registry, 'b', 'urban-investigate', 'success');
-    expect(underworldDto(registry, 100_000)[0]?.takeover.available).toBe(true);
+    expect(underworldDto(registry, 1000)[0]?.takeover.available).toBe(true);
   });
 
   it('le contrôle n’existe qu’après une prise réussie ; un échec laisse la rumeur', () => {
     const registry: MissionRegistry = { missions: [] };
     for (const id of ['a', 'b']) finished(registry, id, 'urban-investigate', 'success');
     finished(registry, 't1', 'underworld-takeover', 'failure', 'local-informants');
-    expect(underworldDto(registry, 100_000)[0]).toMatchObject({ discovery: 'rumored', access: 'none', politicalStatus: 'independent' });
+    expect(underworldDto(registry, 1000)[0]).toMatchObject({ discovery: 'rumored', access: 'none', politicalStatus: 'independent' });
     finished(registry, 't2', 'underworld-takeover', 'success', 'local-informants');
-    expect(underworldDto(registry, 100_000)[0]).toMatchObject({ discovery: 'controlled', access: 'full', politicalStatus: 'controlled', takeover: { available: false } });
+    expect(underworldDto(registry, 1000)[0]).toMatchObject({ discovery: 'controlled', access: 'full', politicalStatus: 'controlled', takeover: { available: false } });
   });
 
   it('une prise en cours bloque une seconde tentative sur le même réseau', () => {
     const registry: MissionRegistry = { missions: [] };
     for (const id of ['a', 'b']) finished(registry, id, 'urban-investigate', 'success');
     startMission(registry, { id: 't', kind: 'underworld-takeover', agentId: 'x', now: 0, seed: 't', targetId: 'local-informants' }, new Set(['x']), 9);
-    expect(underworldDto(registry, 100_000)[0]?.takeover).toMatchObject({ available: false, inProgress: true });
+    expect(underworldDto(registry, 1000)[0]?.takeover).toMatchObject({ available: false, inProgress: true });
   });
 
   it('un réseau contrôlé améliore uniquement les missions qu’il soutient', () => {
     const registry: MissionRegistry = { missions: [] };
     for (const id of ['a', 'b']) finished(registry, id, 'urban-investigate', 'success');
-    expect(controlledNetworkBonus(registry, 'urban-observe', 100_000)).toBe(0);
+    expect(controlledNetworkBonus(registry, 'urban-observe', 1000)).toBe(0);
     finished(registry, 't', 'underworld-takeover', 'success', 'local-informants');
-    expect(controlledNetworkBonus(registry, 'urban-observe', 100_000)).toBe(10);
-    expect(controlledNetworkBonus(registry, 'urban-steal', 100_000)).toBe(0);
+    expect(controlledNetworkBonus(registry, 'urban-observe', 1000)).toBe(10);
+    expect(controlledNetworkBonus(registry, 'urban-steal', 1000)).toBe(0);
     const boosted = startMission(registry, { id: 'z', kind: 'urban-observe', agentId: 'q', now: 0, seed: 'z', successBonus: 10 }, new Set(['q']), 9);
     expect(boosted.parameters.success).toBe(95);
     const capped = startMission(registry, { id: 'y', kind: 'urban-observe', agentId: 'r', now: 0, seed: 'y', successBonus: 50 }, new Set(['r']), 9);

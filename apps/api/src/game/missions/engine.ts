@@ -52,8 +52,15 @@ function roll(seed: string, channel: string): number {
   for (const char of `${seed}:${channel}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
   return (hash >>> 0) / 4294967296 * 100;
 }
-export function effectiveMissionSuccess(kind: MissionKind, bonus = 0): number {
-  return Math.max(5, Math.min(95, LOCAL_MISSIONS[kind].success + bonus));
+/** A bigger team is more likely to succeed: +5 points per extra member, up to +15. */
+export const TEAM_SUCCESS_BONUS = { perMember: 5, max: 15 } as const;
+export function teamSuccessBonus(size: number): number {
+  return Math.min(TEAM_SUCCESS_BONUS.max, Math.max(0, size - 1) * TEAM_SUCCESS_BONUS.perMember);
+}
+
+/** Single source of the displayed and launched chance: base, controlled networks and team size. */
+export function effectiveMissionSuccess(kind: MissionKind, bonus = 0, teamSize = 1): number {
+  return Math.max(5, Math.min(95, LOCAL_MISSIONS[kind].success + bonus + teamSuccessBonus(teamSize)));
 }
 
 export function startMission(registry: MissionRegistry, input: { id: string; kind: MissionKind; agentId: string; agentIds?: string[]; now: number; seed: string; targetId?: string; successBonus?: number }, eligibleAgentIds: ReadonlySet<string>, capacity: number): Mission {
@@ -66,7 +73,7 @@ export function startMission(registry: MissionRegistry, input: { id: string; kin
   const active = registry.missions.filter(m => m.result === null);
   if (active.some(m => (m.agentIds ?? [m.agentId]).some(id => ids.includes(id)))) throw new Error('Agent already assigned.');
   if (active.length >= capacity) throw new Error('Mission capacity reached.');
-  const parameters: MissionParameters = { ...LOCAL_MISSIONS[input.kind], success: effectiveMissionSuccess(input.kind, input.successBonus) };
+  const parameters: MissionParameters = { ...LOCAL_MISSIONS[input.kind], success: effectiveMissionSuccess(input.kind, input.successBonus, ids.length) };
   if (!Number.isSafeInteger(input.now + parameters.minutes)) throw new Error('Invalid mission deadline.');
   const mission: Mission = { id: input.id, kind: input.kind, agentId: input.agentId, startedAt: input.now, dueAt: input.now + parameters.minutes, seed: input.seed, parameters, result: null };
   if (input.agentIds) mission.agentIds = [...ids];

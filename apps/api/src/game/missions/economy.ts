@@ -16,6 +16,9 @@ export const MISSION_ECONOMY: Readonly<Record<MissionKind, { cost: number; rewar
   'underworld-takeover': { cost: 100, reward: 0 },
 };
 
+/** Missions that can run at once; building upgrades will extend it. Provisional balance. */
+export const MISSION_BASE_CAPACITY = 3;
+
 /** Small initial loot table using resources already available in Helliyard. */
 export function missionLoot(kind: MissionKind, discovered: boolean) {
   return {

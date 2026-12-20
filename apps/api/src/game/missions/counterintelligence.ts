@@ -2,18 +2,22 @@ import type { MissionRegistry } from './engine.js';
 
 const EXPOSURE = { 'urban-observe': 15, 'urban-investigate': 25, 'urban-infiltrate': 40, 'urban-steal': 45, 'underworld-takeover': 35 } as const;
 
-/** Provisional operational suspicion, reconstructed from completed mission history. */
+/** Suspicion (-5/day) and vigilance (-3/day) both reach zero within this horizon: older missions cannot matter. */
+export const SUSPICION_HORIZON_MINUTES = 35 * 1440;
+
+/** Provisional operational suspicion, reconstructed from the completed missions of the last 35 days. */
 export function counterintelligenceDto(registry: MissionRegistry, now: number) {
   const agents = new Map<string, number>();
   let vigilance = 0;
-  let day = 0;
+  const from = Math.max(0, now - SUSPICION_HORIZON_MINUTES);
+  let day = Math.floor(from / 1440);
   const decay = (nextDay: number) => {
     const elapsed = nextDay - day;
     for (const [id, value] of agents) agents.set(id, Math.max(0, value - elapsed * 5));
     vigilance = Math.max(0, vigilance - elapsed * 3);
     day = nextDay;
   };
-  const completed = registry.missions.filter(m => m.result !== null && m.dueAt <= now)
+  const completed = registry.missions.filter(m => m.result !== null && m.dueAt <= now && m.dueAt >= from)
     .sort((a, b) => a.dueAt - b.dueAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   for (const mission of completed) {
     decay(Math.floor(mission.dueAt / 1440));
