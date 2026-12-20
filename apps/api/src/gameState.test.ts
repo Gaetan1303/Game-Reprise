@@ -818,11 +818,11 @@ describe('game state and room actions', () => {
     const flagged = 'general.management.supply-planning';
     state.player.skills[flagged] = 1;
     state.player.equippedSkillIds.push(flagged);
-    expect(() => applyGlobalAction(state, 'equip-skill', { skillId: flagged })).toThrow(/Coming soon/);
+    expect(() => applyGlobalAction(state, 'equip-skill', { skillId: flagged })).toThrow(/Système requis indisponible/);
 
     const restored = restoreSave(state, exportSave(state));
     expect(restored.player.equippedSkillIds).toContain(flagged);
-    expect(() => applyGlobalAction(restored, 'equip-skill', { skillId: flagged })).toThrow(/Coming soon/);
+    expect(() => applyGlobalAction(restored, 'equip-skill', { skillId: flagged })).toThrow(/Système requis indisponible/);
     expect(requireValue(dungeonDto(restored).hero).skills.find((skill) => skill.id === flagged)?.status)
       .toBe('feature-unavailable');
   });
@@ -1233,10 +1233,10 @@ describe('character management', () => {
     state.player.skills['general.management.iron-logistics'] = 1;
     expect(() =>
       applyGlobalAction(state, 'unlock-skill', { skillId: 'general.management.research-method' }),
-    ).toThrow('Coming soon: research.');
+    ).toThrow('Système requis indisponible : research.');
     expect(() =>
       applyGlobalAction(state, 'unlock-skill', { skillId: 'general.management.duty-roster' }),
-    ).toThrow('Coming soon: staff assignments.');
+    ).toThrow('Système requis indisponible : staff assignments.');
     state.player.level = 20;
     expect(() =>
       applyGlobalAction(state, 'unlock-skill', { skillId: 'general.management.estate-governor' }),
@@ -1622,13 +1622,19 @@ describe('turn-based invasion battles', () => {
     let dto = dungeonDto(state);
     const dominationActions = dto.actions.filter((action) => action.id === 'perform-domination');
     expect(dominationActions.map((action) => action.payload?.act)).toEqual([
+      'tease',
+      'kiss',
+      'spank',
+      'undress',
       'anal',
       'vaginal',
       'oral',
       'breast',
     ]);
 
+    const gluttonyBefore = ensureSinState(state.player).taint.gluttony;
     applyGlobalAction(state, 'perform-domination', { act: 'oral' });
+    expect(ensureSinState(state.player).taint.gluttony).toBe(gluttonyBefore + SIN_TAINT_GAINS.lustAct);
     dto = dungeonDto(state);
     expect(dto.capturePending?.domination).not.toBeNull();
     expect(dto.capturePending?.domination?.tag).toBe('oral');
@@ -1641,6 +1647,8 @@ describe('turn-based invasion battles', () => {
     expect(
       dto.actions.some((action) => action.id === 'perform-domination'),
     ).toBe(false);
+    expect(() => applyGlobalAction(state, 'perform-domination', { act: 'oral' })).toThrow(/already been dominated/);
+    expect(ensureSinState(state.player).taint.gluttony).toBe(gluttonyBefore + SIN_TAINT_GAINS.lustAct);
 
     expect(() => applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' })).toThrow(/current scene/);
     const scene = requireValue(dto.capturePending?.domination);

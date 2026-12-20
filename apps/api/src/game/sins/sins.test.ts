@@ -7,9 +7,13 @@ import {
 import { createGameState } from '../state/factory.js';
 import { ensureCityState } from '../city/state.js';
 import { applyGlobalAction, exportSave, restoreSave } from '../../gameState.js';
+import { dungeonDto } from '../dto/dungeon.js';
+import { heroProgressionDto } from '../dto/heroProgression.js';
 import type { SinId } from '../../../../../packages/content/src/index.js';
 import {
   ensureSinState,
+  effectiveReputation,
+  effectiveSocialPresence,
   fullPardon,
   grantTaint,
   learnSinTalent,
@@ -43,6 +47,29 @@ function saturate(state: ReturnType<typeof createGameState>, sinId: SinId, targe
 }
 
 describe('Sin taint engine', () => {
+  it('Port de reine applique le rang actif à la présence et à la réputation, puis s’éteint au Pardon', () => {
+    const state = readyState(6);
+    state.player.skillPoints = 10;
+    state.dungeon.reputation = 40;
+    const basePresence = state.player.stats.diplomacy;
+    saturate(state, 'pride', 10);
+    for (const [rank, bonus] of [[1, 5], [2, 8], [3, 12]] as const) {
+      learnSinTalent(state, 'pride.trunk.carriage', rank);
+      expect(effectiveSocialPresence(state)).toBe(basePresence + bonus);
+      expect(effectiveReputation(state)).toBe(40 + bonus);
+      expect(dungeonDto(state).reputation).toBe(40 + bonus);
+      expect(state.dungeon.reputation).toBe(40);
+      expect(heroProgressionDto(state, []).entries.find(entry => entry.id === 'pride.trunk.carriage')).toMatchObject({
+        availability: 'functional', active: true, currentEffects: [`Présence et réputation · ${bonus} points`],
+      });
+    }
+    const restored = restoreSave(state, exportSave(state));
+    expect(effectiveSocialPresence(restored)).toBe(basePresence + 12);
+    expect(effectiveReputation(restored)).toBe(52);
+    pardonSin(restored, 'pride');
+    expect(effectiveSocialPresence(restored)).toBe(basePresence);
+    expect(effectiveReputation(restored)).toBe(40);
+  });
   it('Abandon rend uniquement le bonus du rang actif et respecte le plafond et le pardon', () => {
     for (const rank of [0, 1, 2, 3]) {
       const state = readyState(10);
@@ -153,20 +180,20 @@ describe('Sin purchases', () => {
   it('keeps unrouted nodes behind their feature flag and crowns behind the tier-IV quest', () => {
     const state = readyState(20);
     state.player.skillPoints = 50;
-    for (const id of ['lust.trunk.appetite', 'gluttony.trunk.throat']) {
-      expect(sinTalentPurchaseBlockers(state, id)[0]).toMatch(/Coming soon|Souillure/);
+    for (const id of ['lust.trunk.appetite']) {
+      expect(sinTalentPurchaseBlockers(state, id)[0]).toMatch(/Système requis indisponible|Souillure/);
     }
     grantTaint(state, 'gluttony', 12, 'capture:first');
     state.day += 1;
     grantTaint(state, 'gluttony', 13, 'capture:second');
-    expect(sinTalentPurchaseBlockers(state, 'gluttony.trunk.throat')[0]).toMatch(/Coming soon/);
-    expect(sinTalentPurchaseBlockers(state, 'lust.crown.flesh-crown')[0]).toMatch(/Coming soon/);
+    expect(sinTalentPurchaseBlockers(state, 'gluttony.trunk.throat')).toEqual([]);
+    expect(sinTalentPurchaseBlockers(state, 'lust.crown.flesh-crown')[0]).toMatch(/Système requis indisponible/);
   });
 
   it('locks crossovers behind their feature flag until both sins reach tier III', () => {
     const state = readyState(20);
     state.player.skillPoints = 10;
-    expect(sinCrossoverBlockers(state, 'cross.flesh-and-voice')[0]).toMatch(/Coming soon/);
+    expect(sinCrossoverBlockers(state, 'cross.flesh-and-voice')[0]).toMatch(/Système requis indisponible/);
     expect(sinCrossoverBlockers(state, 'cross.unknown')).toContain('Croisement inconnu.');
   });
 

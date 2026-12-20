@@ -138,6 +138,7 @@ export const SIN_DAILY_TAINT_CAP = 12;
 /** Gains de Souillure par acte (attribution unique, pas de farm). */
 export const SIN_TAINT_GAINS = {
   scene: 2,
+  lustAct: 2,
   captureService: 3,
   trap: 1,
   onaholeCraft: 5,
@@ -148,6 +149,11 @@ export const SIN_TAINT_GAINS = {
   copiedTrait: 2,
   idleDay: 1,
 } as const;
+
+/** Les assets deepthroat/fellation et bukkake sont joués via oral et cum. */
+export function sinOfLustAct(act: string): SinId | null {
+  return act === 'oral' || act === 'cum' ? 'gluttony' : null;
+}
 
 /** Coûts d'achat en PG — N2 est gratuit, N3 coûte 1 PG supplémentaire. */
 export const SIN_RANK_PG_COST = { first: 1, second: 0, third: 1, crown: 2, crossover: 2 } as const;
@@ -285,7 +291,7 @@ export const sinTalents: readonly SinTalentDef[] = [
   {
     id: 'gluttony.trunk.throat',
     title: 'Gorge profonde',
-    description: 'Dégâts de gorge +10/15/20 %, gorge profonde tenue un tour de plus.',
+    description: 'Les actes oraux appliquent +10/15/20 % de LUST avant la résistance de la cible.',
     sinId: 'gluttony',
     branchId: 'trunk',
     sinTier: 1,
@@ -294,7 +300,6 @@ export const sinTalents: readonly SinTalentDef[] = [
     maxRank: 3,
     effects: [{ axis: 'throatDamagePercent', values: [10, 15, 20] }],
     taintRequired: SIN_TIER_TAINT[1],
-    featureFlag: 'sin-combat',
   },
   {
     id: 'gluttony.milk.lactation',
@@ -466,7 +471,6 @@ export const sinTalents: readonly SinTalentDef[] = [
     maxRank: 3,
     effects: [{ axis: 'presenceReputationPoints', values: [5, 8, 12] }],
     taintRequired: SIN_TIER_TAINT[1],
-    featureFlag: 'sin-social',
   },
   {
     id: 'pride.stage.stage',

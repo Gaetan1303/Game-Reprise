@@ -101,6 +101,8 @@ describe('Sin catalogue integrity', () => {
       'lust.hands.edge',
       'lust.mold.flesh-mold',
       'lust.mold.living-onahole',
+      'pride.trunk.carriage',
+      'gluttony.trunk.throat',
       'envy.trunk.gaze',
       'sloth.trunk.abandon',
       'sloth.rest.nap',

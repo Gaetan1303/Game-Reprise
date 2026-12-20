@@ -21,7 +21,7 @@ const FILTERS = [
   ['available', 'À apprendre ou améliorer'],
   ['locked', 'Verrouillés'],
   ['prepared', 'Préparés ou équipés'],
-  ['declared', 'Effet absent ou partiel'],
+  ['declared', 'Capacités à développer'],
 ];
 
 const UPGRADE_ACTIONS = new Set(['unlock-skill', 'upgrade-skill', 'upgrade-spell', 'purchase-spell', 'sin-learn']);
@@ -168,9 +168,10 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
       entry.preparation, entry.active ? 'Actif selon le contexte' : entry.owned && entry.active === false ? 'Inactif' : undefined,
     ];
     details.append(createElement('p', 'progression-state', facts.filter(Boolean).join(' · ')));
-    if (entry.availability !== 'functional') {
-      details.append(createElement('p', 'progression-notice', entry.availability === 'partial' ?
-        'Effet partiellement implémenté' : 'Effet non implémenté'));
+    if (entry.availability === 'declared') {
+      const reason = entry.actions.find(action => action.disabledReason)?.disabledReason ??
+        'Cette capacité n’a pas encore de commande jouable.';
+      details.append(createElement('p', 'progression-notice', reason));
     }
     if (entry.cost) details.append(createElement('p', 'progression-cost', `Coût · ${entry.cost}`));
     appendList(details, entry.active ? 'Effets en jeu' : entry.owned ? 'Effets du rang acquis' : 'Effets en jeu après activation', entry.currentEffects);

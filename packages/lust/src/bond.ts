@@ -111,6 +111,8 @@ export interface NtrSettings {
   envyGazeOwned: boolean;
   /** Rang de `envy.mirror.infiltration` : bonus de discrétion (jamais un déblocage). */
   envyInfiltrationRank: number;
+  /** Bonus de pression LUST des actes oraux accordé par Gorge profonde. */
+  oralLustBonusPercent: number;
 }
 
 /** Contexte partagé par les actions : la machine le possède, les modules le remplissent. */

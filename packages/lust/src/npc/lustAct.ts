@@ -54,7 +54,8 @@ export function npcLustAct(ctx: NpcChainContext, npc: NpcEntity, state: NpcBondS
   if (options.act === 'armor-break') state.armorBroken = true;
   const exposure = 1 + 0.25 * state.undressed;
   const covered = npc.hasArmor === true && !state.armorBroken && definition.family === 'act' ? 0.7 : 1;
-  const magnitude = Math.round(definition.lust * exposure * covered);
+  const oralBonus = options.act === 'oral' ? ctx.settings.oralLustBonusPercent : 0;
+  const magnitude = Math.round(definition.lust * exposure * covered * (100 + oralBonus) / 100);
   const before = options.machine.value;
   options.machine.add(magnitude, options.roll, npc.lustResistance ?? 0);
   const lustApplied = options.machine.value - before;

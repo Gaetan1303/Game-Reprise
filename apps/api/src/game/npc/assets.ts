@@ -2,7 +2,8 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, extname, join } from 'node:path';
 import type { Dirent } from 'node:fs';
-import { classImageRoot, preferredClassVariant } from '../assets/classes.js';
+import { classImageRoot, classImageVariants, preferredClassVariant } from '../assets/classes.js';
+import { actForImageTag } from '../assets/actTags.js';
 import { stagePortrait } from '../raid/images.js';
 import { npcDefinitionById, registerDiscoveredNpc } from '../../../../../packages/content/src/npcs.js';
 import type { NpcDefinition } from '../../../../../packages/content/src/npcs.js';
@@ -17,6 +18,7 @@ const folderRoots = new Map<string, string>();
 const files = new Map<string, string>();
 const scenes = new Map<string, { tag: string; url: string }[]>();
 const acts = new Map<string, { act: string; url: string }[]>();
+const folderScanStamps = new Map<string, string>();
 
 const fallbackPortraits: Readonly<Record<string, string>> = {
   seraphine: '/images/classes/priestess/0/calm/0_00001_.webp',
@@ -64,12 +66,6 @@ const fallbackActs: Readonly<Record<string, readonly { act: string; url: string 
   receptionist: [{ act: 'oral', url: '/images/classes/priestess/0/calm/0_00001_.webp' }],
 };
 
-const ACT_TAGS: Readonly<Record<string, string>> = {
-  deepthroat: 'oral', facefuck: 'oral', irrumatio: 'oral', blowbang: 'oral', cunnilingus: 'oral',
-  paizuri: 'breast', tits: 'breast', anal: 'anal', doggy: 'vaginal', creampie: 'cum',
-  bukkake: 'cum', shibari: 'bondage', blindfold: 'bondage', collar: 'bondage', kiss: 'kiss',
-};
-
 function normalized(value: string) {
   return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 }
@@ -80,10 +76,22 @@ function tagTokens(filename: string) {
 }
 
 function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse' : normalized(folder), assetRoot = pnjRoot) {
-  folders.set(npcId, folder);
   const root = join(assetRoot, folder);
+  const sections = ['calm', 'horny', 'edging', 'broken', 'acts'];
+  const stamp = sections.map(section => {
+    try {
+      const info = statSync(join(root, section));
+      return `${info.mtimeMs}:${info.size}`;
+    } catch { return '-'; }
+  }).join('|');
+  if (folderRoots.get(folder) === root && folderScanStamps.get(root) === stamp) return;
+  folderScanStamps.set(root, stamp);
+  folders.set(npcId, folder);
   folderRoots.set(folder, root);
-  for (const section of ['calm', 'horny', 'edging', 'broken', 'acts']) {
+  acts.set(npcId, []);
+  scenes.set(npcId, []);
+  for (const key of files.keys()) if (key.startsWith(`${folder}/`)) files.delete(key);
+  for (const section of sections) {
     const sectionPath = join(root, section);
     let entries: string[];
     try { entries = readdirSync(sectionPath).sort(); } catch { continue; }
@@ -101,11 +109,12 @@ function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse
       for (const token of filtered) {
         const bucket = scenes.get(npcId) ?? [];
         bucket.push({ tag: token, url });
+        const canonical = actForImageTag(token);
+        if (canonical !== undefined && canonical !== token) bucket.push({ tag: canonical, url });
         scenes.set(npcId, bucket);
       }
-      const act = filtered.map((token) => ACT_TAGS[token] ?? token).find((token) =>
-        ['oral', 'vaginal', 'anal', 'breast', 'bondage', 'cum', 'kiss', 'tease', 'hypnosis'].includes(token));
-      if (act) {
+      const act = filtered.map(actForImageTag).find((tag) => tag !== undefined);
+      if (act !== undefined) {
         const bucket = acts.get(npcId) ?? [];
         if (!bucket.some((item) => item.act === act)) bucket.push({ act, url });
         acts.set(npcId, bucket);
@@ -119,12 +128,19 @@ function scanNpcFolders(assetRoot: string): void {
     for (const entry of readdirSync(assetRoot, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
       if (!entry.isDirectory()) continue;
       const id = normalized(entry.name);
-      if (!folders.has(id)) registerNpc(entry.name, id, assetRoot);
+      const currentFolder = folders.get(id);
+      if (currentFolder === undefined || folderRoots.get(currentFolder) === join(assetRoot, entry.name)) {
+        registerNpc(entry.name, id, assetRoot);
+      }
       if (entry.name.toLowerCase() === 'taimanin') {
         for (const randomGroup of readdirSync(join(assetRoot, entry.name), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
           if (!randomGroup.isDirectory()) continue;
           const nestedId = `${id}-${normalized(randomGroup.name)}`;
-          if (!folders.has(nestedId)) registerNpc(`${entry.name}/${randomGroup.name}`, nestedId, assetRoot);
+          const nestedFolder = `${entry.name}/${randomGroup.name}`;
+          const currentNestedFolder = folders.get(nestedId);
+          if (currentNestedFolder === undefined || folderRoots.get(currentNestedFolder) === join(assetRoot, nestedFolder)) {
+            registerNpc(nestedFolder, nestedId, assetRoot);
+          }
         }
       }
     }
@@ -146,6 +162,10 @@ export function discoverNpcAssets(assetRoot?: string): readonly NpcDefinition[] 
     if (!slug) continue;
     const id = `asset-${slug}`;
     const existing = folders.get(id);
+    // Le PNJ découvert garde l'index construit sous le nom du dossier, y compris
+    // quand de nouvelles images sont ajoutées pendant une partie en cours.
+    acts.set(id, acts.get(rawId) ?? []);
+    scenes.set(id, scenes.get(rawId) ?? []);
     if (existing !== undefined) continue;
     folders.set(id, folder);
     const definition = registerDiscoveredNpc(id, folder.split('/').at(-1)!.replace(/[_-]+/g, ' '));
@@ -162,22 +182,26 @@ function folderFor(npcId: string) {
 function classFallbackActs(npcId: string): { act: string; url: string }[] {
   const fallbackClass = fallbackClassByNpcId[normalized(npcId)];
   if (fallbackClass === undefined) return [];
-  const variant = preferredClassVariant(fallbackClass);
-  const actsRoot = join(classImageRoot, fallbackClass, variant, 'acts');
-  let entries: Dirent[];
-  try { entries = readdirSync(actsRoot, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name)); } catch { return []; }
   const result: { act: string; url: string }[] = [];
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    let sceneFiles: string[];
-    try {
-      sceneFiles = readdirSync(join(actsRoot, entry.name))
-        .filter((name) => /^scene.*\.(png|webp)$/i.test(name))
-        .sort()
-        .slice(0, 2);
-    } catch { continue; }
-    for (const filename of sceneFiles) {
-      result.push({ act: entry.name, url: `/images/classes/${fallbackClass}/${encodeURIComponent(variant)}/acts/${encodeURIComponent(entry.name)}/${encodeURIComponent(filename)}` });
+  const variants = classImageVariants(fallbackClass);
+  for (const variant of new Set([preferredClassVariant(fallbackClass), ...variants])) {
+    const actsRoot = join(classImageRoot, fallbackClass, variant, 'acts');
+    let entries: Dirent[];
+    try { entries = readdirSync(actsRoot, { withFileTypes: true }).sort((left, right) => left.name.localeCompare(right.name)); } catch { continue; }
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const act = actForImageTag(entry.name);
+      if (act === undefined || result.some(item => item.act === act)) continue;
+      let sceneFiles: string[];
+      try {
+        sceneFiles = readdirSync(join(actsRoot, entry.name))
+          .filter((name) => /^scene.*\.(png|webp)$/i.test(name))
+          .sort()
+          .slice(0, 1);
+      } catch { continue; }
+      for (const filename of sceneFiles) {
+        result.push({ act, url: `/images/classes/${fallbackClass}/${encodeURIComponent(variant)}/acts/${encodeURIComponent(entry.name)}/${encodeURIComponent(filename)}` });
+      }
     }
   }
   return result;
@@ -221,7 +245,17 @@ export function npcPortrait(npcId: string, section: NpcPortraitSection = 'calm')
 
 export function npcActScenes(npcId: string) {
   const id = normalized(npcId);
-  return acts.get(id) ?? fallbackActs[id] ?? classFallbackActs(id);
+  const merged = new Map<string, { act: string; url: string }>();
+  for (const scene of [...(acts.get(id) ?? []), ...classFallbackActs(id), ...(fallbackActs[id] ?? [])]) {
+    if (!merged.has(scene.act)) merged.set(scene.act, scene);
+  }
+  return [...merged.values()];
+}
+
+/** Un acte validé montre d'abord son image taguée, puis le portrait du PNJ. */
+export function npcActImage(npcId: string, act: string): string {
+  return npcActScenes(npcId).find(scene => scene.act === act)?.url ??
+    npcPortrait(npcId, 'horny') ?? npcActScenes(npcId)[0]?.url ?? '/images/icons/lust_icon.webp';
 }
 
 /** Returns any scene whose filename contains one of the requested tags. */

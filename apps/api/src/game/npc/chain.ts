@@ -5,7 +5,7 @@ import {
   type NpcChainSnapshot,
 } from '../../../../../packages/lust/src/index.js';
 import { allNpcDefinitions, type NpcServiceId } from '../../../../../packages/content/src/index.js';
-import { sinSpendCoherence, sinTalentActiveRank } from '../sins/engine.js';
+import { effectiveSocialPresence, sinOralLustBonusPercent, sinSpendCoherence, sinTalentActiveRank } from '../sins/engine.js';
 import type { GameState } from '../state/types.js';
 import { NTR_TUNING, type InfiltrationAction } from '../../../../../packages/lust/src/bond.js';
 
@@ -62,7 +62,7 @@ export function buildNpcChain(state: GameState): NpcBondChain {
   const chain = new NpcBondChain({
     day: state.day,
     hero: {
-      cha: state.player.stats.diplomacy,
+      cha: effectiveSocialPresence(state),
       ment: state.player.stats.magic,
     },
     mana: state.player.mana,
@@ -70,6 +70,7 @@ export function buildNpcChain(state: GameState): NpcBondChain {
       ntrEnabled: state.storyFlags[NTR_DISABLED_FLAG] !== true,
       envyGazeOwned: sinTalentActiveRank(state, 'envy.trunk.gaze') > 0,
       envyInfiltrationRank: sinTalentActiveRank(state, 'envy.mirror.infiltration'),
+      oralLustBonusPercent: sinOralLustBonusPercent(state),
     },
     spendCoherence: (amount) => sinSpendCoherence(state, amount),
     spendMana: (amount) => {

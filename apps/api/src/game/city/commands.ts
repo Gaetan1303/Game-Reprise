@@ -1,5 +1,6 @@
 import { CORRUPTION_TAINT } from '../../../../../packages/content/src/index.js';
 import { grantCorruptionTaint } from '../sins/corruption.js';
+import { effectiveSocialPresence } from '../sins/engine.js';
 import { guardsFriendly } from '../npc/perks.js';
 import { applyWorldActivity, exploreDistrict, resolveTravel, startTravel } from '../world/activities.js';
 import { audienceFactions, citySoulOutcome, explorationMinutes } from '../soul/context.js';
@@ -359,7 +360,7 @@ function guardEventEffects(
   const rng = cityChannelRandom(city, 'guard', state.day);
   const outcome = guardOutcome(
     choiceId === 'explain' ? 'explain' : 'slip-away',
-    { espionage: state.player.stats.espionage, diplomacy: state.player.stats.diplomacy },
+    { espionage: state.player.stats.espionage, diplomacy: effectiveSocialPresence(state) },
     city.infamy,
     Number(state.dungeon.gold),
     rng,

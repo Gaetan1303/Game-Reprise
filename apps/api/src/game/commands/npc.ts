@@ -1,10 +1,10 @@
-import { CORRUPTION_TAINT } from '../../../../../packages/content/src/index.js';
+import { CORRUPTION_TAINT, SIN_TAINT_GAINS, sinOfLustAct } from '../../../../../packages/content/src/index.js';
 import { grantCorruptionTaint } from '../sins/corruption.js';
 import type { Slave } from '../../../../../packages/domain/src/models.js';
 import type { GameState } from '../state/types.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
-import { sinSpendCoherence } from '../sins/engine.js';
+import { effectiveSocialPresence, grantTaint, sinSpendCoherence } from '../sins/engine.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 import type { ActTag } from '../../../../../packages/lust/src/domination.js';
 import { NTR_DISABLED_FLAG, buildNpcChain, commitNpcChain, ensureNpcSnapshot, SEDUCE_COHERENCE_COST, SEDUCE_TETE_A_TETE_EXTRA, GIFT_GOLD_COST, HYPNOTIZE_COHERENCE_COST, INFILTRATE_COHERENCE_COST, BREAK_COHERENCE_COST } from '../npc/chain.js';
@@ -13,7 +13,7 @@ import type { NpcServiceId } from '../../../../../packages/content/src/index.js'
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
 import { ensureCityState, consumeDayMinutes, pushCityLog } from '../city/state.js';
 import { fullPardon } from '../sins/engine.js';
-import { npcActScenes } from '../npc/assets.js';
+import { npcActImage } from '../npc/assets.js';
 import { isPerkService, perkServiceMinutes, runPerkService } from '../npc/perks.js';
 import { npcAccessReason } from '../world/navigation.js';
 import { NPC_INFORMATION_COST } from '../state/definitions.js';
@@ -181,7 +181,7 @@ function npcSeduceCommandUnsafe(state: GameState, payload: NpcPayload) {
   const teteATete = payload.teteATete === true;
   const chain = buildNpcChain(state);
   const result = chain.seduce(npcId, {
-    heroCha: state.player.stats.diplomacy,
+    heroCha: effectiveSocialPresence(state),
     gift,
     teteATete,
     roll: npcRoll(state),
@@ -227,8 +227,12 @@ function npcLustActCommandUnsafe(state: GameState, payload: NpcPayload) {
   const chain = buildNpcChain(state);
   const result = chain.lustAct(npcId, { act, tick: state.clockTick(), roll: npcRoll(state) });
   commitNpcChain(state, chain);
+  const sinId = sinOfLustAct(act);
+  if (sinId !== null) {
+    grantTaint(state, sinId, SIN_TAINT_GAINS.lustAct, `npc-lust-act:${npcId}:${act}:${state.day}`);
+  }
   state.dungeon.version += 1;
-  const scene = npcActScenes(npcId).find((entry) => entry.act === act);
+  const image = npcActImage(npcId, act);
   return {
     dungeon: dungeonDto(state),
     line: result.line,
@@ -237,7 +241,7 @@ function npcLustActCommandUnsafe(state: GameState, payload: NpcPayload) {
     armorBroken: result.armorBroken,
     lustApplied: result.lustApplied,
     lustAfter: result.lustAfter,
-    ...(scene ? { actionScene: { image: scene.url, label: `LUST · ${act}`, animation: 'lust' as const } } : {}),
+    actionScene: { image, label: `LUST · ${act}`, animation: 'lust' as const },
   };
 }
 

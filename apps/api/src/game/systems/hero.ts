@@ -37,7 +37,7 @@ function isBranchNode(talent: SkillDef): boolean {
 export function talentFeatureReason(talent: SkillDef): string | null {
   return talent.feature === undefined
     ? null
-    : `Coming soon: ${FEATURE_LABELS[talent.feature as keyof typeof FEATURE_LABELS]}.`;
+    : `Système requis indisponible : ${FEATURE_LABELS[talent.feature as keyof typeof FEATURE_LABELS]}.`;
 }
 
 /** Prérequis de graphe : prérequis explicites, talent de tronc pour les branches, règle de couronnement. */

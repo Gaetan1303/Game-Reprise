@@ -3,7 +3,7 @@ import { normalizeNpcChainSnapshot } from '../../../../../packages/lust/src/inde
 import { createGameState } from '../state/factory.js';
 import { ensureCityState } from '../city/state.js';
 import { exportSave, restoreSave } from '../persistence/save.js';
-import { grantTaint, learnSinTalent } from '../sins/engine.js';
+import { ensureSinState, grantTaint, learnSinTalent, pardonSin } from '../sins/engine.js';
 import {
   npcBreakCommand,
   npcGeassCommand,
@@ -69,6 +69,41 @@ function stageNpc(state: ReturnType<typeof createGameState>, npcId: string, patc
 }
 
 describe('pont NTR api', () => {
+  it('Gorge profonde amplifie la LUST orale selon le rang actif sans modifier les autres actes', () => {
+    for (const [rank, expected] of [[0, 18], [1, 20], [2, 21], [3, 22]] as const) {
+      const state = readyState();
+      meetNeela(state);
+      stageNpc(state, 'neela', { attachment: 80, hypnoUntilTick: Number.MAX_SAFE_INTEGER });
+      grantTaint(state, 'gluttony', 10, `test:throat:${rank}`);
+      for (let next = 1; next <= rank; next += 1) learnSinTalent(state, 'gluttony.trunk.throat', next);
+      expect(buildNpcChain(state).settings.oralLustBonusPercent).toBe([0, 10, 15, 20][rank]);
+      expect(npcLustActCommand(state, { npcId: 'neela', act: 'oral' }).lustApplied).toBe(expected);
+      const restored = restoreSave(state, exportSave(state));
+      expect(buildNpcChain(restored).settings.oralLustBonusPercent).toBe([0, 10, 15, 20][rank]);
+      pardonSin(restored, 'gluttony');
+      expect(buildNpcChain(restored).settings.oralLustBonusPercent).toBe(0);
+    }
+  });
+  it('fait progresser Gourmandise avec oral et finition, une fois par acte et par PNJ chaque jour', () => {
+    const state = readyState();
+    meetNeela(state);
+    stageNpc(state, 'neela', { attachment: 80, hypnoUntilTick: Number.MAX_SAFE_INTEGER });
+    const taint = () => ensureSinState(state.player).taint.gluttony;
+
+    npcLustActCommand(state, { npcId: 'neela', act: 'oral' });
+    expect(taint()).toBe(2);
+    npcLustActCommand(state, { npcId: 'neela', act: 'oral' });
+    expect(taint()).toBe(2);
+    npcLustActCommand(state, { npcId: 'neela', act: 'cum' });
+    expect(taint()).toBe(4);
+    npcLustActCommand(state, { npcId: 'neela', act: 'kiss' });
+    expect(taint()).toBe(4);
+    expect(() => npcLustActCommand(state, { npcId: 'neela', act: 'invalid' })).toThrow();
+    expect(taint()).toBe(4);
+
+    const restored = restoreSave(state, exportSave(state));
+    expect(ensureSinState(restored.player).taint.gluttony).toBe(4);
+  });
   it('conserve une issue historique valide sans inventer celle des anciennes sauvegardes', () => {
     const snapshot = normalizeNpcChainSnapshot({ states: [
       { npcId: 'old', brokenAtDay: 2 },
@@ -171,8 +206,10 @@ describe('pont NTR api', () => {
     expect(act.convoitise).toBeGreaterThan(0);
     expect(act.lustApplied).toBeGreaterThan(0);
     expect(act.lustAfter).toBe(act.lustApplied);
+    expect(act.actionScene.image).toBeTruthy();
     expect(act.undressed).toBe(0);
     expect(act.armorBroken).toBe(false);
+    expect(npcLustActCommand(state, { npcId: 'neela', act: 'spank' }).actionScene.image).toMatch(/\/acts\/.*spank/i);
 
     const infiltrated = npcInfiltrateCommand(state, { npcId: 'neela', action: 'trap' });
     expect(infiltrated.infiltrated).toBe(true);

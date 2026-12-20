@@ -22,6 +22,7 @@ import { createRaidState } from '../../../../../packages/sim/src/index.js';
 import { emitRaidEvent } from './events.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
 import { actImages, classVariantFromPortrait, classVariantIds, raiderActImage, raiderStatusImage, stagePortraitForVariant } from './images.js';
+import { MASTER_DOMINATION_ACTS } from './dominationActs.js';
 import { prologueNarrativeEnabled, hasStoryFlag, setNarrativeStep } from '../systems/narrative.js';
 import { resetCityClock, pushCityLog } from '../city/state.js';
 import { clampIndicator } from '../../../../../packages/domain/src/city.js';
@@ -152,7 +153,7 @@ export function finishCurrentRaider(state: GameState, active: ActiveRaid): void 
         id: raider.id ?? `${active.id}-raider-${active.raiderIndex + 1}`,
         name: raider.name ?? `Raider ${active.raiderIndex + 1}`,
         classId: active.raiderProfileId,
-        assets: Object.fromEntries(['anal', 'vaginal', 'oral', 'breast', 'bondage', 'cum', 'tentacle'].map(tag => {
+        assets: Object.fromEntries([...MASTER_DOMINATION_ACTS, 'bondage', 'cum', 'tentacle'].map(tag => {
           const images = actImages(active.raiderProfileId, tag, classVariantFromPortrait(raider.image));
           return [tag, images.length ? images : [raiderActImage(active, tag)]];
         })),

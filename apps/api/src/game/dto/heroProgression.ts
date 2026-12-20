@@ -7,7 +7,7 @@ import { fitsTrap, powerContext } from '../../../../../packages/content/src/soul
 import { soulSpells } from '../../../../../packages/content/src/soulSpells.js';
 import type { GameState } from '../state/types.js';
 import { BLACK_MARKET_SPELL_IDS, MAX_SPELL_RANK, SPELL_COSTS, SPELL_UPGRADE_COST } from '../state/definitions.js';
-import { spellRankBonusPercent, spellRankFor, talentRequirements } from '../systems/hero.js';
+import { spellRankBonusPercent, spellRankFor, talentFeatureReason, talentRequirements } from '../systems/hero.js';
 import { availablePowers, hybrids, pathOf } from '../soul/architecture.js';
 import { rankCosts } from '../soul/progression.js';
 import { classicSpellPreparation, soulLearning, soulPreparation, soulTalentReset } from '../soul/powerRules.js';
@@ -86,7 +86,7 @@ function generalEntries(state: GameState, general: HeroSkillDto[]): HeroProgress
         const requirement = requirements.find(item => !item.met);
         let reason = action.disabledReason;
         if (action.id === 'unlock-skill' || action.id === 'upgrade-skill') {
-          if (!available) reason = 'Effet en attente d’implémentation.';
+          if (!available) reason = talentFeatureReason(skill) ?? 'Capacité indisponible.';
           else if (requirement) reason = `Prérequis · ${requirement.label}`;
           else if (!action.enabled) reason = 'Points généraux insuffisants.';
         }
@@ -266,6 +266,8 @@ function classicSpellEntries(state: GameState): HeroProgressionEntry[] {
 }
 
 const sinEffects: Record<string, [string, string]> = {
+  throatDamagePercent: ['LUST appliquée par les actes oraux', ' %'],
+  presenceReputationPoints: ['Présence et réputation', ' points'],
   lustMagnitudePercent: ['Puissance des sorts de Luxure', ' %'],
   lustDamage: ['Luxure appliquée par l’acte', ''],
   lustDefer: ['Luxure différée par l’acte', ''],

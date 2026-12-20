@@ -11,7 +11,7 @@ import { emitRaidEvent } from '../raid/events.js';
 import { advanceRaider } from '../raid/raiders.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import type { ActTag } from '../../../../../packages/lust/src/domination.js';
-import { SIN_TAINT_GAINS } from '../../../../../packages/content/src/index.js';
+import { SIN_TAINT_GAINS, sinOfLustAct } from '../../../../../packages/content/src/index.js';
 import { grantTaint } from '../sins/engine.js';
 import { runInTransaction } from '../state/rollback.js';
 
@@ -174,6 +174,10 @@ export function performDomination(state: GameState, payload: Readonly<Record<str
       assetSource: act.assetSource,
     })),
   };
+  const sinId = sinOfLustAct(act);
+  if (sinId !== null) {
+    grantTaint(state, sinId, SIN_TAINT_GAINS.lustAct, `domination:${active.id}:${active.pendingCapture.id}:${result.sceneId}`);
+  }
   emitRaidEvent(state, active, 'MASTER_DOMINATION', {
     tag: result.tag,
     asset: result.asset,

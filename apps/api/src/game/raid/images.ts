@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { Lust, type LustStage } from '../../../../../packages/lust/src/stages.js';
 import { RAIDER_IMAGE } from '../state/definitions.js';
 import { classImageVariants, classProfileFolder } from '../assets/classes.js';
+import { imageTagsForAct } from '../assets/actTags.js';
 import type { ActiveRaid } from '../state/types.js';
 
 const root = fileURLToPath(new URL('../../../../../images/classes/', import.meta.url));
@@ -66,7 +67,12 @@ export function stagePortraitForVariant(classId: string, stage: LustStage, fallb
 
 export function actImages(classId: string, act: string, variantId?: string) {
   const folder = classProfileFolder(classId);
-  return scenes.get(`${folder}/${preferredVariant(classId, variantId)}/acts/${act}`) ?? [];
+  const variant = preferredVariant(classId, variantId);
+  for (const tag of imageTagsForAct(act)) {
+    const images = scenes.get(`${folder}/${variant}/acts/${tag}`);
+    if (images?.length) return images;
+  }
+  return [];
 }
 
 export function raiderActImage(active: ActiveRaid, act: string) {

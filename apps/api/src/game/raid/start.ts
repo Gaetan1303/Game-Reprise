@@ -14,6 +14,7 @@ import { raiderProfiles, scenes } from '../../../../../packages/content/src/inde
 import { planRaiderProfileIndexes, planRaiderLevelBonuses } from './planning.js';
 import { createRaider, announceRaider } from './raiders.js';
 import { emitRaidEvent } from './events.js';
+import { effectiveReputation } from '../sins/engine.js';
 
 export function startNightRaid(state: GameState): ActiveRaid {
   const id = `day-${state.day}-raid`;
@@ -54,7 +55,7 @@ export function startNightRaid(state: GameState): ActiveRaid {
     Math.min(
       MAX_RAIDER_GROUP_SIZE,
       1 +
-        Math.floor(state.dungeon.reputation / 100) +
+        Math.floor(effectiveReputation(state) / 100) +
         Math.floor(state.threat / 35) +
         difficulty.extraRaiders,
       budget,

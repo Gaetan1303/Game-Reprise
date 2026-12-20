@@ -13,7 +13,7 @@ import { runInTransaction } from '../state/rollback.js';
 import { cityChannelRandom } from '../../../../../packages/sim/src/index.js';
 import { openTurnInDialogue } from '../dialogue/turnIn.js';
 import { consumeDayMinutes, pushCityLog } from '../city/state.js';
-import { sinNap, sinTalentActiveRank } from '../sins/engine.js';
+import { effectiveSocialPresence, sinNap, sinTalentActiveRank } from '../sins/engine.js';
 import { cityAccessReason, placeUnlocked, returnMinutes, routeBetween, serviceReason, surfaceBlock, timeReason, travelReason, travelMinutes } from './rules.js';
 import { syncDiscoveredNpcs } from '../npc/discovery.js';
 
@@ -130,7 +130,7 @@ export function investigationActions(state: GameState): Activity[] {
       street ? undefined : 'Visitez les rues basses.', () => { investigation.stage = 'discovered'; });
   }
   if ((investigation.stage === 'discovered' || investigation.stage === 'active') && !investigation.interviewed && inCity) {
-    add('interview', 'Interroger Kaede sur la borne', Math.max(balance.evidenceFloor, balance.interviewMinutes - state.player.stats.diplomacy),
+    add('interview', 'Interroger Kaede sur la borne', Math.max(balance.evidenceFloor, balance.interviewMinutes - effectiveSocialPresence(state)),
       gate ? undefined : 'Rejoignez la porte du Heaume Gris.', () => {
         investigation.interviewed = true;
         investigation.stage = 'active';

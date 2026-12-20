@@ -278,6 +278,7 @@ export class NpcBondChain {
       ntrEnabled: options.settings?.ntrEnabled ?? true,
       envyGazeOwned: options.settings?.envyGazeOwned ?? false,
       envyInfiltrationRank: options.settings?.envyInfiltrationRank ?? 0,
+      oralLustBonusPercent: options.settings?.oralLustBonusPercent ?? 0,
     };
     if (options.hero !== undefined) this.#hero = options.hero;
     this.#spendCoherence = options.spendCoherence;

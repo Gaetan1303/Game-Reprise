@@ -111,7 +111,7 @@ test('Skills et Talents avec l’API de production et une sauvegarde isolée', a
   await talents.getByLabel('Présentation').selectOption('list');
   await talents.getByRole('searchbox').fill('Achats groupés');
   const talent = talents.getByRole('complementary', { name: 'Détails de la sélection' });
-  await expect(talent.getByText('Effet non implémenté')).toBeVisible();
+  await expect(talent.locator('.progression-notice')).toContainText(/planification|système requis/i);
   await expect(talent.getByText(/Requis · .*planification/i)).toBeVisible();
   await expect(talent.getByRole('button', { name: /Apprendre/ })).toBeDisabled();
 

@@ -69,13 +69,13 @@ describe('PG — sources réellement accordées par le code', () => {
       + sinCrossovers.length * SIN_CROSSOVER_PG_REWARD;
     expect(declared).toBe(53);
     // Aucun code n'accorde ces PG, et le contenu correspondant est derrière un feature flag :
-    // les croisements sont tous « Coming soon », donc inapprenables aujourd'hui.
+    // Les croisements restent verrouillés tant que leur système est absent.
     expect(sinCrossovers.every((crossover) => crossover.featureFlag !== undefined)).toBe(true);
     const state = createGameState();
     state.player.skillPoints = 10;
     const [crossover] = sinCrossovers;
-    expect(sinCrossoverBlockers(state, crossover!.id)[0]).toMatch(/Coming soon/);
-    expect(() => learnSinCrossover(state, crossover!.id)).toThrow(/Coming soon/);
+    expect(sinCrossoverBlockers(state, crossover!.id)[0]).toMatch(/Système requis indisponible/);
+    expect(() => learnSinCrossover(state, crossover!.id)).toThrow(/Système requis indisponible/);
     expect(state.player.skillPoints).toBe(10);
     // Les talents de couronne sont eux aussi derrière un flag.
     const crown = sinTalents.filter((talent) => talent.branchId === 'crown');
@@ -101,7 +101,7 @@ describe('PG — capacité de dépense', () => {
     expect(total).toBe(234);
   });
 
-  it('talents de péché : 42 talents, 84 PG au total dont 26 PG (13 talents) réellement ouverts', () => {
+  it('talents de péché : 42 talents, 84 PG au total dont 30 PG (15 talents) réellement ouverts', () => {
     let total = 0;
     let open = 0;
     let openCount = 0;
@@ -115,7 +115,7 @@ describe('PG — capacité de dépense', () => {
       }
     }
     expect(sinTalents).toHaveLength(42);
-    expect({ total, open, openCount }).toEqual({ total: 84, open: 26, openCount: 13 });
+    expect({ total, open, openCount }).toEqual({ total: 84, open: 30, openCount: 15 });
     expect(SIN_RANK_PG_COST.crossover).toBe(2);
   });
 

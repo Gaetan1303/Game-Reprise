@@ -193,6 +193,23 @@ function sinTalentEffectValue(state: Pick<GameState, 'player'>, talentId: string
   return sinEffectValueAt(talent, axis, rank);
 }
 
+/** Port de reine ajoute sa valeur totale de rang aux calculs sociaux ; aucune mutation persistante. */
+export function sinPresenceBonus(state: Pick<GameState, 'player'>): number {
+  return sinTalentEffectValue(state, 'pride.trunk.carriage', 'presenceReputationPoints');
+}
+
+export function sinOralLustBonusPercent(state: Pick<GameState, 'player'>): number {
+  return sinTalentEffectValue(state, 'gluttony.trunk.throat', 'throatDamagePercent');
+}
+
+export function effectiveSocialPresence(state: Pick<GameState, 'player'>): number {
+  return state.player.stats.diplomacy + sinPresenceBonus(state);
+}
+
+export function effectiveReputation(state: Pick<GameState, 'player' | 'dungeon'>): number {
+  return Math.min(500, state.dungeon.reputation + sinPresenceBonus(state));
+}
+
 export function sinTalentRequirements(state: GameState, talent: SinTalentDef) {
   const sin = ensureSinState(state.player);
   const requires = (node: SinTalentDef, rank: number, label: string) => ({
@@ -234,7 +251,7 @@ export function sinTalentPurchaseBlockers(
   if (nextRank > talent.maxRank) return ['Rang maximum atteint.'];
   if (nextRank > learned + 1) return ['Le rang précédent doit être appris.'];
   if (talent.featureFlag !== undefined) {
-    return [`Coming soon: ${SIN_FEATURE_LABELS[talent.featureFlag] ?? talent.featureFlag}.`];
+    return [`Système requis indisponible : ${SIN_FEATURE_LABELS[talent.featureFlag] ?? talent.featureFlag}.`];
   }
   if (sin.taint[talent.sinId] < talent.taintRequired) {
     return [`Souillure de ${SIN_LABELS[talent.sinId]} insuffisante (${sin.taint[talent.sinId]}/${talent.taintRequired}).`];
@@ -270,7 +287,7 @@ export function sinCrossoverBlockers(state: GameState, crossoverId: string): str
   const sin = ensureSinState(state.player);
   if (sin.crossovers.includes(crossoverId)) return ['Croisement déjà découvert.'];
   if (crossover.featureFlag !== undefined) {
-    return [`Coming soon: ${SIN_FEATURE_LABELS[crossover.featureFlag] ?? crossover.featureFlag}.`];
+    return [`Système requis indisponible : ${SIN_FEATURE_LABELS[crossover.featureFlag] ?? crossover.featureFlag}.`];
   }
   for (const sinId of crossover.sinIds) {
     if (sin.palierReached[sinId] < 3) {

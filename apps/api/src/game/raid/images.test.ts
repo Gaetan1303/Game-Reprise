@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { trapResultImage } from './images.js';
+import { actImages, trapResultImage } from './images.js';
+import { imageTagsForAct } from '../assets/actTags.js';
 import type { ActiveRaid } from '../state/types.js';
 
 function raid(image: string): ActiveRaid {
@@ -7,6 +8,12 @@ function raid(image: string): ActiveRaid {
 }
 
 describe('trap result assets', () => {
+  it('retrouve les préliminaires et les tags voisins d’une raider', () => {
+    expect(actImages('priestess', 'tease', '0')[0]).toContain('/acts/tease/scene_');
+    expect(actImages('priestess', 'kiss', '0')[0]).toContain('/acts/kiss/scene_');
+    expect(imageTagsForAct('bondage')).toContain('restraint');
+    expect(actImages('priestess', 'bondage', '0')[0]).toContain('/acts/bondage/scene_');
+  });
   it('uses the selected class, variant and first compatible tag deterministically', () => {
     const active = raid('/images/classes/cultivatrice/0/calm/0_00001_.webp');
     const result = trapResultImage(active, ['absent', 'tentacle']);

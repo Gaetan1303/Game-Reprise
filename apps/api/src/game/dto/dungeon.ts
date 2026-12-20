@@ -12,6 +12,7 @@ import { npcServiceDef } from '../../../../../packages/content/src/index.js';
 import { hasStarterDefenses } from '../state/rooms.js';
 import { raidActions, raidView } from './raid.js';
 import { heroDto } from './hero.js';
+import { effectiveReputation } from '../sins/engine.js';
 import { dungeonMaterials, materialsCap } from '../systems/materials.js';
 import { listBuildingDtos, listCraftRecipeDtos, listForgeDto } from './workshop.js';
 import { narrativeStepDto } from '../systems/narrative.js';
@@ -216,7 +217,7 @@ export function dungeonDto(state: GameState) {
     id: state.dungeon.id,
     name: state.dungeon.name,
     gold: state.dungeon.gold.toString(),
-    reputation: state.dungeon.reputation,
+    reputation: effectiveReputation(state),
     version: state.dungeon.version,
     level: state.player.level,
     experience: state.player.experience,
