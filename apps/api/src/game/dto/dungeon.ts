@@ -1,6 +1,6 @@
 import { missionsDto } from '../missions/commands.js';
 import { worldDto, inventoryDto } from '../world/dto.js';
-import { npcAccessReason } from '../world/navigation.js';
+import { npcAccessReason, npcLustContextReason } from '../world/navigation.js';
 import { urbanBattleDto, urbanCompanions, urbanBattleBlockReason } from '../urban/combat.js';
 import { HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
 import { tutorialSpells } from '../soul/spellbook.js';
@@ -16,7 +16,8 @@ import { dungeonMaterials, materialsCap } from '../systems/materials.js';
 import { listBuildingDtos, listCraftRecipeDtos, listForgeDto } from './workshop.js';
 import { narrativeStepDto } from '../systems/narrative.js';
 import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
-import { npcsDto } from '../npc/chain.js';
+import { npcsDto, npcActionResourceReason, availableInfiltrationActions } from '../npc/chain.js';
+import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 import { hasStoryFlag } from '../systems/narrative.js';
 import { DEFERRED_SURVIVOR_NPC_IDS } from '../systems/characterCatalog.js';
 import { npcActScenes, npcPortrait, npcScenesByTags } from '../npc/assets.js';
@@ -32,6 +33,7 @@ function visibleNpcs(state: GameState) {
     npcs: dto.npcs.filter((npc) => (!DEFERRED_SURVIVOR_NPC_IDS.includes(npc.npcId as typeof DEFERRED_SURVIVOR_NPC_IDS[number]) || state.storyFlags.MAIN_QUEST_SURVIVORS_UNLOCKED === true) && (Object.hasOwn(state.surface.knownNpcs, npc.npcId) || NPC_LOCATIONS[npc.npcId] === HOME))
       .map((npc) => {
         const accessReason = npcAccessReason(state, npc.npcId);
+        const lustReason = accessReason ?? npcLustContextReason(state, npc.npcId);
         const character = state.dungeon.characters.get(`npc-${npc.npcId}`);
         const captured = character?.status === 'enslaved';
         const scenesUnlocked = npc.attachment > 0 || npc.hypnoActive || npc.geassed ||
@@ -47,10 +49,18 @@ function visibleNpcs(state: GameState) {
         const profileImage = npcPortrait(npc.npcId, portraitMood) ?? (npc.npcId === 'pretresse'
           ? stagePortrait('priestess', portraitMood, `/images/classes/priestess/0/${portraitMood}/0_00001_.webp`)
           : null);
-        return ({ ...npc, urbanAttackAvailable: urbanBattleBlockReason(state, npc.npcId) === null,
-          actions: accessReason ? [] : npc.actions.filter((action) => action.enabled),
-          acts: accessReason
-            ? npc.acts.map((act) => ({ ...act, enabled: false, why: accessReason }))
+        return ({ ...npc, accessReason, urbanAttackAvailable: urbanBattleBlockReason(state, npc.npcId) === null,
+          actions: npc.actions.map(action => {
+            const reason = accessReason ?? npcActionResourceReason(state, action.id);
+            return reason ? { ...action, enabled: false, why: reason } : action;
+          }),
+          giftAvailable: !accessReason && !npcActionResourceReason(state, 'gift'),
+          privateMeetingAvailable: !accessReason && !npcActionResourceReason(state, 'private-meeting'),
+          infiltrationOptions: availableInfiltrationActions(state, npc.discretion),
+          purifyAvailable: !accessReason && npc.geassed && npc.geassAtDay !== null &&
+            state.day - npc.geassAtDay <= NTR_TUNING.geass.purificationWindowDays && !npcActionResourceReason(state, 'purify'),
+          acts: lustReason
+            ? npc.acts.map((act) => ({ ...act, enabled: false, why: lustReason }))
             : npc.acts,
         ...(profileImage ? { profileImage } : {}),
         mood: npcMoodOf(npc),

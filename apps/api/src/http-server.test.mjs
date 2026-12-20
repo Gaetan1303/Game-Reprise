@@ -14,6 +14,7 @@ function startedState() {
   return state;
 }
 import { createHttpServer, handleServerError, HttpError } from './http-server.mjs';
+import { CityError } from './game/city/state.ts';
 
 let directory;
 let server;
@@ -198,6 +199,13 @@ describe('mapping des erreurs serveur', () => {
     handleServerError(new Error('Pas assez d\'or.'), response);
     expect(response.captured.status).toBe(400);
     expect(JSON.parse(response.captured.body).error).toBe('Pas assez d\'or.');
+  });
+
+  it('expose le refus horaire de la ville en 400', () => {
+    const response = fakeResponse();
+    handleServerError(new CityError('CITY_TIME_EXHAUSTED', 'Gardez assez de temps pour rentrer avant la nuit.'), response);
+    expect(response.captured.status).toBe(400);
+    expect(JSON.parse(response.captured.body).error).toBe('Gardez assez de temps pour rentrer avant la nuit.');
   });
 });
 

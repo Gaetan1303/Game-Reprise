@@ -1,4 +1,5 @@
-import { spellClock } from '../../../../../packages/content/src/spells.js';
+import { spellClock, spellRequiresTargetMana } from '../../../../../packages/content/src/spells.js';
+import { effectiveResistance } from '../../../../../packages/domain/src/models.js';
 import { Lust } from '../../../../../packages/lust/src/stages.js';
 import { SHADOW_STRIKE_ENERGY_COST } from '../state/definitions.js';
 import type { GameState } from '../state/types.js';
@@ -11,6 +12,9 @@ import { MASTER_DOMINATION_ACTS } from '../raid/dominationActs.js';
 import { makeDungeonAction } from './actions.js';
 import { ACT_LABELS } from '../../../../../packages/lust/src/domination.js';
 import { monsters, traps } from '../../../../../packages/content/src/index.js';
+import { combatSpellBonusPercent } from '../soul/spellbook.js';
+import { SIN_ACT_COHERENCE_COST, sinCorrectionDamage, sinCombatDamagePercent } from '../sins/engine.js';
+import { shadowStrikeDamage } from '../systems/hero.js';
 
 export function raidView(state: GameState): RaidViewDto {
   const active = state.activeRaid;
@@ -38,7 +42,11 @@ export function raidView(state: GameState): RaidViewDto {
       mana: active.raid.raider.mana ?? 0,
       maxMana: active.raid.raider.maxMana ?? active.raid.raider.mana ?? 0,
       traits: [...active.raid.raider.traits],
-      resistances: { ...active.raid.raider.resistances },
+      resistances: {
+        damage: effectiveResistance(active.raid.raider, 'damage', active.world.tick),
+        lust: effectiveResistance(active.raid.raider, 'lust', active.world.tick),
+        control: effectiveResistance(active.raid.raider, 'control', active.world.tick),
+      },
       sheet: raiderCharacterSheetDto(active.raiderProfileId, active.raiderLevel, state.player.level),
     },
     raiderHp: active.raid.raider.hp,
@@ -57,7 +65,7 @@ export function raidView(state: GameState): RaidViewDto {
       .map((status) => ({
         id: status.id,
         magnitude: status.magnitude,
-        remainingTicks: status.endsAt - active.world.tick,
+        ...(status.remainingLordTurns === undefined ? { remainingTicks: status.endsAt - active.world.tick } : { remainingLordTurns: status.remainingLordTurns }),
       })),
     battle: battleDto(state),
     trapEncounter: active.raid.trapEncounter,
@@ -113,7 +121,7 @@ export function raidView(state: GameState): RaidViewDto {
   };
 }
 
-export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'player'>): DungeonAction[] {
+export function raidActions(state: GameState): DungeonAction[] {
   const active = state.activeRaid;
   if (active === null) {
     return [];
@@ -194,11 +202,13 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
       'Resolve the current encounter before advancing.',
     ),
   ];
-  const shadowEnabled = hasRoom && canTakeBonusAction && state.player.energy >= SHADOW_STRIKE_ENERGY_COST;
+  const shadowEnabled = encounterActive && hasRoom && canTakeBonusAction && state.player.energy >= SHADOW_STRIKE_ENERGY_COST;
+  const strikeTarget = active.raid.battle?.actors.find(actor => actor.kind === 'raider') ?? active.raid.raider;
+  const strikeDamage = Math.floor(shadowStrikeDamage(state) * (1 + (active.raid.battle ? sinCombatDamagePercent(state, strikeTarget, active.world.tick) : 0) / 100));
   actions.push(
     makeDungeonAction(
       'shadow-strike',
-      'Shadow Strike · 1 Energy',
+      `Frappe de l’ombre · ${strikeDamage} PV de base · ${strikeTarget.name ?? 'Adversaire'} · 1 énergie`,
       shadowEnabled,
       !hasRoom
         ? 'Advance the raider into a room first.'
@@ -207,14 +217,24 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
           : 'Not enough Energy.',
     ),
   );
+  if (active.raid.trapEncounter !== null && sinCorrectionDamage(state) > 0) {
+    const target = active.raid.raider;
+    const reason = !canTakeBonusAction ? 'Attendez la phase du héros.' :
+      state.player.soul.coherence < SIN_ACT_COHERENCE_COST ? 'Pas assez de cohérence.' : '';
+    const damage = sinCorrectionDamage(state);
+    actions.push(makeDungeonAction('sin-lust-act', `Correction · ${damage} PV · −8 pp CTRL · 2 tours · 2 Cohérence`,
+      !reason && target.hp > 0, reason || 'Cible invalide.', { act: 'correction', targetId: target.id ?? 'raider' }));
+  }
   for (const spell of active.raid.spells) {
     if (spell.tags.includes('soul') && !(active.raid.trapEncounter ? state.player.soul.trapPrepared : state.player.soul.prepared).includes(spell.id)) continue;
+    if (!spell.tags.includes('soul') && !spell.id.startsWith('tutorial-') && !state.preparedSpellIds.has(spell.id)) continue;
     const lastCastAt = active.raid.lastSpellAt.get(spell.id) ?? -spell.cooldownTicks;
     const clock = spellClock(spell,active.world.tick,active.raid.lordTurn);
     const coolingDown = clock - lastCastAt < spell.cooldownTicks;
     const battleDefender = active.raid.battle?.actors.find(
       (actor) => actor.side === 'dungeon' && actor.hp > 0,
     );
+    const target = active.raid.battle?.actors.find(actor => actor.kind === 'raider') ?? active.raid.raider;
     const monster = room?.occupants.find((occupant) => occupant.kind === 'monster');
     const needsMonster =
       (spell.effect === 'heal' || spell.effect === 'buff') &&
@@ -225,7 +245,7 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
             monster.hp >= (monsters.find((definition) => definition.id === monster.monsterId)?.hp ?? 0))));
     const battleOnly = active.raid.trapEncounter !== null && (spell.soulEffect === 'dispel' || spell.soulEffect === 'mirage');
     const needsManaToSteal =
-      spell.manaSteal !== undefined && (active.raid.raider.mana ?? 0) <= 0;
+      spellRequiresTargetMana(spell) && (active.raid.raider.mana ?? 0) <= 0;
     const noDispelTarget = spell.soulEffect === 'dispel' && !active.raid.raider.mana &&
       !active.raid.raider.statuses.some(status => status.id === 'buff' && status.endsAt > active.world.tick);
     const needsPartner = spell.soulEffect==='linked' && (active.raid.battle?.actors.filter(a=>a.side==='dungeon' && a.hp>0).length ?? 0)<2;
@@ -263,8 +283,11 @@ export function raidActions(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'p
           image: spell.image,
           manaCost: spell.manaCost,
           effect: spell.effect,
-          magnitude: spell.magnitude,
+            magnitude: Math.floor(spell.magnitude * (100 + combatSpellBonusPercent(state, spell, { ...target, mana: active.raid.raider.mana }, active.world.tick, active.raid.battle !== null)) / 100),
           durationTicks: spell.durationTicks,
+            cooldownTicks: spell.cooldownTicks,
+            target: spell.effect === 'heal' || spell.effect === 'buff' ? battleDefender?.name ?? 'Allié' : (target.name ?? 'Adversaire'),
+            ...(spell.effect === 'heal' || spell.effect === 'buff' ? (battleDefender ? { targetId: battleDefender.id } : {}) : { targetId: target.id ?? 'raider' }),
           ...(spell.manaSteal === undefined ? {} : { manaSteal: spell.manaSteal }),
           ...(spell.soulEffect === undefined ? {} : { soulEffect: spell.soulEffect }),
         },

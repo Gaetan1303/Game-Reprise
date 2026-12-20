@@ -15,6 +15,7 @@ import { openTurnInDialogue } from '../dialogue/turnIn.js';
 import { consumeDayMinutes, pushCityLog } from '../city/state.js';
 import { sinNap, sinTalentActiveRank } from '../sins/engine.js';
 import { cityAccessReason, placeUnlocked, returnMinutes, routeBetween, serviceReason, surfaceBlock, timeReason, travelReason, travelMinutes } from './rules.js';
+import { syncDiscoveredNpcs } from '../npc/discovery.js';
 
 type Activity = { action: WorldActionDto; apply: () => void };
 const guildId = 'adventurers-guild';
@@ -50,6 +51,7 @@ export function exploreDistrict(state: GameState, district: unknown): void {
   }
   if (found.id === 'city-streets') {
     state.surface.knownNpcs.ino = NPC_LOCATIONS.ino!;
+    syncDiscoveredNpcs(state);
   }
   if (found.id === 'city-streets' && state.city.dossiers['enemy-veiled-hand']) {
     state.surface.knownNpcs.neela = NPC_LOCATIONS.neela!;

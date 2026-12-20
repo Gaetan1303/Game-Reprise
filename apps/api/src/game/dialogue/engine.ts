@@ -1,6 +1,6 @@
 import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
 import { socialActionById } from '../../../../../packages/content/src/dialogue/actions.js';
-import { npcAccessReason } from '../world/navigation.js';
+import { npcAccessReason, npcLustContextReason } from '../world/navigation.js';
 import { consumeDayMinutes } from '../city/state.js';
 import { npcHypnotizeCommand, npcLustActCommand, npcRoll, npcSeduceCommand, npcServiceCommand } from '../commands/npc.js';
 import { applyRelationDelta, recordGift, recordInteraction } from '../relations/engine.js';
@@ -155,6 +155,10 @@ export function executeDialogueAction(
   const action = socialActionById(actionId);
   if (action === undefined) {
     throw new Error(`Action sociale inconnue : « ${actionId} ».`);
+  }
+  if (action.delegate === 'npc-lust-act') {
+    const contextReason = npcLustContextReason(state, session.targetNpcId);
+    if (contextReason) throw new Error(contextReason);
   }
   // Toute action (hors adieux) revalide la disponibilité : capturée, décédée,
   // en mission, déplacée ou horaires, une PNJ indisponible ne peut plus être jouée.

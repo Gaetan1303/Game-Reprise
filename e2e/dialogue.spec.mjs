@@ -1,6 +1,6 @@
-import { expect, test, startCampaign } from './fixtures.mjs';
+import { expect, test, startCampaign, E2E_API } from './fixtures.mjs';
 
-const api = 'http://127.0.0.1:3001';
+const api = E2E_API;
 const dungeon = `${api}/dungeons/demo`;
 
 test('dialogue Visual Novel : Parler ouvre la session, Saluer fait évoluer la conversation sans rechargement', async ({ request, page }, testInfo) => {
@@ -36,7 +36,10 @@ test('dialogue Visual Novel : Parler ouvre la session, Saluer fait évoluer la c
 
   const contacts = page.locator('.ntr-panel');
   await expect(contacts).toBeVisible();
-  const talk = contacts.locator('.ntr-card', { hasText: 'Villageoise' }).first().getByRole('button', { name: 'Parler', exact: true });
+  const npcCard = contacts.locator('.ntr-card', { hasText: 'Villageoise' }).first();
+  await expect(npcCard.getByRole('button', { name: /Infiltration|Geass|Aguicher|Jouet/ })).toHaveCount(0);
+  await expect(npcCard.locator('.ntr-act-heading')).toHaveCount(0);
+  const talk = npcCard.getByRole('button', { name: 'Parler', exact: true });
   await expect(talk).toBeVisible();
   await talk.click();
 
@@ -53,7 +56,8 @@ test('dialogue Visual Novel : Parler ouvre la session, Saluer fait évoluer la c
   const textBefore = await overlay.locator('.dialogue-text').textContent();
   await overlay.getByRole('button', { name: /Saluer/ }).click();
   await expect(overlay.locator('.dialogue-text')).not.toHaveText(textBefore);
-  await expect(overlay.getByRole('button', { name: /S'excuser|S’excuser/ })).toBeDisabled();
+  await expect(overlay.getByRole('button', { name: /S'excuser|S’excuser/ })).toHaveCount(0);
+  await expect(overlay.getByRole('button', { name: /LUST/ })).toHaveCount(0);
 
   // Aucun rechargement de page : le marqueur posé avant l'ouverture survit.
   await expect.poll(() => page.evaluate(() => window.__dialogueMarker)).toBe('session-persistante');

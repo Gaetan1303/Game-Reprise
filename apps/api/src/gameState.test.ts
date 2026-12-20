@@ -377,6 +377,75 @@ describe('game state and room actions', () => {
     expect(state.activeRaid?.raid.battle?.actors.some((actor) => actor.id !== 'lord' && actor.kind === 'monster')).toBe(true);
   });
 
+  it('conserve la Correction du tour du piège jusqu’à la prochaine activation en combat', () => {
+    const state = createGameState();
+    startReadyGame(state);
+    state.player.level = 10;
+    state.player.skillPoints = 10;
+    ensureSinState(state.player).taint.wrath = 45;
+    applyGlobalAction(state, 'sin-learn', { id: 'wrath.trunk.heavy-hand' });
+    applyGlobalAction(state, 'sin-learn', { id: 'wrath.correct.correction' });
+    applyGlobalAction(state, 'sin-learn', { id: 'wrath.correct.mark' });
+    applyRoomAction(state, 'floor-2', 'remove-occupant');
+    applyRoomAction(state, 'floor-1', 'place-monster', { occupantId: 'goblin-guard' });
+    resolveEndDay(state);
+    applyGlobalAction(state, 'advance-raid');
+    prepareHeroTrapTurn(state);
+    const raid = state.activeRaid!.raid;
+    raid.raider.hp = raid.raider.maxHp = 200;
+    raid.raider.resistances.damage = 20;
+    raid.raider.resistances.control = 50;
+    const action = dungeonDto(state).actions.find(choice => choice.payload?.act === 'correction')!;
+    expect(action.enabled).toBe(true);
+    const payload = { ...action.payload, commandId: 'raid-correction' };
+    const coherence = state.player.soul.coherence;
+    expect(applyGlobalAction(state, action.id, payload)).toMatchObject({ combatResult: { damage: 8, lustGained: 0 } });
+    expect(state.player.soul.coherence).toBe(coherence - 2);
+    expect(raid.raider.statuses.find(status => status.id === 'wrath-correction')?.remainingLordTurns).toBe(2);
+    expect(raid.raider.statuses.some(status => status.id === 'wrath-mark')).toBe(false);
+    const resumed = restoreSave(createGameState(), exportSave(state));
+    const beforeReplay = exportSave(resumed);
+    expect(applyGlobalAction(resumed, action.id, payload)).toMatchObject({ combatResult: { damage: 8 } });
+    expect(exportSave(resumed)).toBe(beforeReplay);
+    applyGlobalAction(resumed, 'end-battle-turn');
+    applyGlobalAction(resumed, 'end-battle-turn');
+    const battle = resumed.activeRaid!.raid.battle!;
+    expect(battle.roomId).toBe('floor-1');
+    expect(battle.actors.find(actor => actor.kind === 'raider')?.statuses.find(status => status.id === 'wrath-correction')?.remainingLordTurns).toBe(1);
+    expect(dungeonDto(resumed).raid?.battle?.actors.find(actor => actor.kind === 'raider')?.resistances.control).toBe(42);
+  });
+
+  it('mesure le bonus de sort de rang actif puis restitue le résultat sans rejouer le coût', () => {
+    for (const rank of [0, 1, 2, 3]) {
+      const state = createGameState();
+      startReadyGame(state);
+      state.player.level = 10;
+      state.player.skillPoints = 10;
+      state.knownSpellIds.add('siren-call');
+      state.preparedSpellIds.add('siren-call');
+      ensureSinState(state.player).taint.lust = 45;
+      for (let learned = 1; learned <= rank; learned += 1) {
+        applyGlobalAction(state, 'sin-learn', { id: 'lust.trunk.appetite', rank: learned });
+      }
+      resolveEndDay(state);
+      applyGlobalAction(state, 'advance-raid');
+      prepareHeroTrapTurn(state);
+      const raider = state.activeRaid!.raid.raider;
+      raider.lust = 0;
+      raider.resistances.lust = 50;
+      const mana = state.player.mana;
+      const expected = Math.floor(22 * (100 + [0, 10, 15, 20][rank]!) / 100 * 0.5);
+      const payload = { spellId: 'siren-call', commandId: `siren-${rank}` };
+      expect(applyGlobalAction(state, 'cast-spell', payload)).toMatchObject({
+        combatResult: { damage: 0, lustGained: expected, resistance: 50 },
+      });
+      expect(state.player.mana).toBe(mana - 1);
+      const snapshot = exportSave(state);
+      expect(applyGlobalAction(state, 'cast-spell', payload)).toMatchObject({ combatResult: { lustGained: expected } });
+      expect(exportSave(state)).toBe(snapshot);
+    }
+  });
+
   it('assigns a slave, resolves day income, and records the night raid journal', () => {
     const state = createGameState();
     startReadyGame(state);
@@ -491,21 +560,26 @@ describe('game state and room actions', () => {
     expect(dungeonDto(state).raid?.raiderMana).toBe(2);
   });
 
-  it('disables and rejects mana-steal spells when the raider is empty', () => {
+  it('Spank reste disponible sans mana adverse, double sa magnitude et ne vole aucun PM', () => {
     const state = createGameState();
     startSpankRaid(state);
     state.activeRaid!.raid.raider.mana = 0;
     prepareHeroTrapTurn(state);
+    state.activeRaid!.raid.raider.resistances.lust = 0;
+    state.activeRaid!.raid.raider.lust = 0;
 
     const action = dungeonDto(state).actions.find(
       (candidate) => candidate.payload?.spellId === 'spank',
     );
     expect(action).toMatchObject({
-      enabled: false,
-      disabledReason: 'The raider has no Mana left to steal.',
+      enabled: true,
+      payload: { magnitude: 36 },
     });
-    expect(() => applyGlobalAction(state, 'cast-spell', { spellId: 'spank' }))
-      .toThrow('The raider has no Mana left to steal.');
+    const mana = state.player.mana;
+    expect(applyGlobalAction(state, 'cast-spell', { spellId: 'spank' })).toMatchObject({
+      spellResult: { manaStolen: 0, lustGained: 36 },
+    });
+    expect(state.player.mana).toBe(mana - 1);
   });
 
   it('navigates between the main menu, town and an available location', () => {

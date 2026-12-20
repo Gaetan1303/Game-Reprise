@@ -1,4 +1,4 @@
-import { returnMinutes } from '../world/rules.js';
+import { returnMinutes, timeReason, cityAccessReason } from '../world/rules.js';
 import { DISTRICTS } from '../../../../../packages/content/src/worldMap.js';
 import { audienceFactions, explorationMinutes } from '../soul/context.js';
 import type { GameState } from '../state/types.js';
@@ -334,26 +334,30 @@ export function cityAdventureDtos(state: GameState, city: CityState): CityAdvent
       if (adventure !== undefined && node !== undefined && adventureState.status === 'active') {
         const gated = adventureChoices(adventure, adventureState, city.relationships);
         const minutesById = new Map(node.choices.map((choice) => [choice.id, choice.minutes] as const));
-        choices = gated.map((entry) => ({
-          id: entry.choice.id,
-          label: entry.choice.label,
-          enabled: entry.enabled,
-          ...(entry.disabledReason === null ? {} : { disabledReason: entry.disabledReason }),
-          action: action(
-            'city-adventure-choice',
-            entry.choice.label,
-            entry.enabled,
-            entry.disabledReason ?? undefined,
-            {
-              adventureId: adventureState.adventureId,
-              nodeId: adventureState.currentNodeId,
-              choiceId: entry.choice.id,
-            },
-          ),
-          ...(minutesById.get(entry.choice.id)
-            ? { cost: formatCityDuration(minutesById.get(entry.choice.id)!) }
-            : {}),
-        }));
+        choices = gated.map((entry) => {
+          const reason = entry.disabledReason ?? cityAccessReason(state) ?? timeReason(state, entry.choice.minutes);
+          const enabled = entry.enabled && reason === undefined;
+          return {
+            id: entry.choice.id,
+            label: entry.choice.label,
+            enabled,
+            ...(reason === undefined ? {} : { disabledReason: reason }),
+            action: action(
+              'city-adventure-choice',
+              entry.choice.label,
+              enabled,
+              reason,
+              {
+                adventureId: adventureState.adventureId,
+                nodeId: adventureState.currentNodeId,
+                choiceId: entry.choice.id,
+              },
+            ),
+            ...(minutesById.get(entry.choice.id)
+              ? { cost: formatCityDuration(minutesById.get(entry.choice.id)!) }
+              : {}),
+          };
+        });
       }
       return {
         adventureId: adventureState.adventureId,

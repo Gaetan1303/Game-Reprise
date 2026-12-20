@@ -13,11 +13,14 @@ import {
 import { finishCurrentRaider } from '../raid/raiders.js';
 import { updatePrologueNarrativeFromRaid } from '../systems/narrative.js';
 import { dungeonDto } from '../dto/dungeon.js';
-import { spellMagnitudeBonusPercent, shadowStrikeDamage } from '../systems/hero.js';
+import { shadowStrikeDamage } from '../systems/hero.js';
+import { combatSpellBonusPercent } from '../soul/spellbook.js';
 import { battleDto } from '../dto/battle.js';
 import { SIN_TAINT_GAINS, sinOfTrapEffect } from '../../../../../packages/content/src/index.js';
-import { grantTaint, sinLustMagnitudeBonusPercent } from '../sins/engine.js';
+import { grantTaint, sinCombatDamagePercent } from '../sins/engine.js';
 import { runInTransaction } from '../state/rollback.js';
+import { effectiveControlResistance, effectiveResistance } from '../../../../../packages/domain/src/models.js';
+import { spellRequiresTargetMana } from '../../../../../packages/content/src/spells.js';
 
 function commandedMonsterOf(state: GameState, actorId: string): MonsterDef | undefined {
   for (const room of state.dungeon.rooms.values()) {
@@ -91,7 +94,7 @@ export function continueRaid(state: GameState) {
   return { dungeon: dungeonDto(state) };
 }
 
-export function castRaidSpell(state: GameState, rawSpellId: unknown) {
+export function castRaidSpell(state: GameState, rawSpellId: unknown, rawTargetId?: unknown) {
   const active = state.activeRaid;
   if (active === null || active.complete) {
     throw new Error('There is no active raid to cast a spell in.');
@@ -106,7 +109,12 @@ export function castRaidSpell(state: GameState, rawSpellId: unknown) {
     throw new Error(`Unknown raid spell "${spellId}".`);
   }
   if (spell.tags.includes('soul') && !(active.raid.trapEncounter ? state.player.soul.trapPrepared : state.player.soul.prepared).includes(spell.id)) throw new Error('Pouvoir non préparé dans ce contexte.');
-  if (spell.manaSteal !== undefined && (active.raid.raider.mana ?? 0) <= 0) {
+  if (!spell.tags.includes('soul') && !spell.id.startsWith('tutorial-') && !state.preparedSpellIds.has(spell.id)) throw new Error('Sort non préparé.');
+  const enemy = active.raid.battle?.actors.find(actor => actor.kind === 'raider' && actor.hp > 0) ?? active.raid.raider;
+  const ally = active.raid.battle?.actors.find(actor => actor.side === 'dungeon' && actor.hp > 0);
+  const recipient = spell.effect === 'heal' || spell.effect === 'buff' ? ally : enemy;
+  if (rawTargetId !== undefined && rawTargetId !== (recipient?.id ?? 'raider')) throw new Error('Cible de sort invalide.');
+  if (spellRequiresTargetMana(spell) && (active.raid.raider.mana ?? 0) <= 0) {
     throw new Error('The raider has no Mana left to steal.');
   }
   if (state.player.mana < spell.manaCost) {
@@ -118,27 +126,38 @@ export function castRaidSpell(state: GameState, rawSpellId: unknown) {
     Math.max(0, 10 - manaAfterCost),
   );
   const actionScene = spellId === 'spank'
-    ? { image: raiderActImage(active, 'spank'), label: 'Spank · ' + active.raid.raider.name }
+    ? { image: raiderActImage(active, 'spank'), label: 'Spank · ' + active.raid.raider.name, animation: 'lust' as const }
     : spell.image.startsWith('/images/spells/')
       ? { image: spell.image, label: spell.title, animation: 'spell' as const }
       : undefined;
   const lustBefore = active.raid.raider.lust;
+  const target = enemy;
+  const hpBefore = target.hp;
+  const statusBefore = new Set(target.statuses.map(status => status.id));
+  const resistance = spell.effect === 'damage' || spell.effect === 'lust'
+    ? effectiveResistance(target, spell.effect, active.world.tick) : effectiveControlResistance(target, active.world.tick);
   const raiderManaBefore = active.raid.raider.mana ?? 0;
   active.sim.castSpell(state.dungeon, active.raid, spellId, {
-    magnitudeBonusPercent:
-      spellMagnitudeBonusPercent(state, spellId) +
-      (spell.effect === 'lust' ? sinLustMagnitudeBonusPercent(state) : 0),
+    magnitudeBonusPercent: combatSpellBonusPercent(state, spell, { ...target, mana: active.raid.raider.mana }, active.world.tick, active.raid.battle !== null),
     manaStealLimit,
   });
-  if (spell.tags.includes('soul') && (spell.effect !== 'control' && spell.effect !== 'debuff' || active.raid.raider.resistances.control < 100)) {
+  if (spell.tags.includes('soul') && (spell.effect !== 'control' && spell.effect !== 'debuff' || effectiveControlResistance(target, active.world.tick) < 100)) {
     gainMastery(state, pathOf(spell.id), 5);
   }
   const manaStolen = spell.manaSteal ? Math.max(0, raiderManaBefore - (active.raid.raider.mana ?? 0)) : 0;
   const spellResult = { manaStolen, lustGained: active.raid.raider.lust - lustBefore };
+  const combatResult = spell.effect === 'damage' || spell.effect === 'lust' || spell.effect === 'control' || spell.effect === 'debuff' ? {
+    target: target.name ?? 'Adversaire',
+    damage: hpBefore - target.hp,
+    lustGained: spellResult.lustGained,
+    manaStolen,
+    resistance,
+    statuses: target.statuses.filter(status => !statusBefore.has(status.id)).map(status => status.id),
+  } : undefined;
   state.player.mana = Math.min(10, manaAfterCost + manaStolen);
   state.dungeon.version += 1;
   resolveCurrentRaidStep(state);
-  return { dungeon: dungeonDto(state), actionScene, spellResult };
+  return { dungeon: dungeonDto(state), actionScene, spellResult, combatResult };
 }
 
 export function shadowStrike(state: GameState) {
@@ -153,14 +172,19 @@ export function shadowStrike(state: GameState) {
   if (state.player.energy < SHADOW_STRIKE_ENERGY_COST) {
     throw new Error('Not enough Energy for a shadow strike.');
   }
-  active.sim.shadowStrike(state.dungeon, active.raid, shadowStrikeDamage(state));
+  const target = active.raid.battle?.actors.find(actor => actor.kind === 'raider') ?? active.raid.raider;
+  const hpBefore = target.hp;
+  const bonus = active.raid.battle ? sinCombatDamagePercent(state, target, active.world.tick) : 0;
+  active.sim.shadowStrike(state.dungeon, active.raid, shadowStrikeDamage(state) * (1 + bonus / 100));
+  const combatResult = { target: target.name, damage: hpBefore - target.hp, lustGained: 0,
+    manaStolen: 0, resistance: effectiveResistance(target, 'damage', active.world.tick), statuses: [] };
   state.player.energy -= SHADOW_STRIKE_ENERGY_COST;
   active.demonAlly = active.raid.demonAlly;
   state.pendingDemon = active.demonAlly;
   state.raidEvents.set(active.id, [...active.world.events]);
   state.dungeon.version += 1;
   resolveCurrentRaidStep(state);
-  return { dungeon: dungeonDto(state) };
+  return { dungeon: dungeonDto(state), combatResult };
 }
 
 export function resolveBattleEndTurn(state: GameState) {

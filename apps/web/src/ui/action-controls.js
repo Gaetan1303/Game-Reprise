@@ -69,58 +69,6 @@ function describeOccupant(action) {
     .replace(/\s*·\s*\d+\s+Gold$/, '');
 }
 
-function startSpankAudio() {
-  const AudioContext = globalThis.AudioContext;
-  try {
-    return typeof AudioContext === 'function' ? new AudioContext() : null;
-  } catch {
-    return null;
-  }
-}
-
-function playSpankAudio(context) {
-  if (context === null) {
-    return;
-  }
-  void context.resume().then(() => {
-    const now = context.currentTime;
-    const buffer = context.createBuffer(1, Math.floor(context.sampleRate * 0.12), context.sampleRate);
-    const samples = buffer.getChannelData(0);
-    for (let index = 0; index < samples.length; index += 1) {
-      samples[index] = Math.random() * 2 - 1;
-    }
-
-    const noise = context.createBufferSource();
-    noise.buffer = buffer;
-    const filter = context.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(1_800, now);
-    const noiseGain = context.createGain();
-    noiseGain.gain.setValueAtTime(0.42, now);
-    noiseGain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-    noise.connect(filter).connect(noiseGain).connect(context.destination);
-    noise.start(now);
-    noise.stop(now + 0.12);
-
-    const thump = context.createOscillator();
-    thump.type = 'sine';
-    thump.frequency.setValueAtTime(115, now);
-    thump.frequency.exponentialRampToValueAtTime(55, now + 0.09);
-    const thumpGain = context.createGain();
-    thumpGain.gain.setValueAtTime(0.34, now);
-    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-    thump.connect(thumpGain).connect(context.destination);
-    thump.onended = () => {
-      void context.close();
-    };
-    thump.start(now);
-    thump.stop(now + 0.09);
-  }).catch((error) => {
-    globalThis.console.warn('Could not play the Spank sound effect.', error);
-    void context.close();
-  });
-}
-
 export function showActionScene(scene, createElement, spellResult) {
   const dialog = createElement('dialog', 'action-scene');
   dialog.setAttribute('aria-label', scene.label);
@@ -186,17 +134,12 @@ export function createActionControls({
           globalThis.document.querySelector('.raider-tab-panel:not([hidden]) .progression-detail h3')?.focus({ preventScroll: true });
         }
       };
-      const isSpank = action.id === 'cast-spell' && action.payload?.spellId === 'spank';
-      const spankAudio = isSpank ? startSpankAudio() : null;
       button.disabled = true;
       wrapper.setAttribute('aria-busy', 'true');
       let result;
       try {
         result = await handler(action);
       } catch (error) {
-        if (spankAudio !== null) {
-          void spankAudio.close();
-        }
         showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
         try {
           await refresh();
@@ -209,7 +152,9 @@ export function createActionControls({
       }
 
       try {
-        if (result?.actionScene) showActionScene(result.actionScene, createElement, result.spellResult);
+        if (result?.actionScene && !['shadow-strike', 'sin-lust-act', 'urban-action'].includes(action.id)) {
+          showActionScene(result.actionScene, createElement, result.spellResult);
+        }
         const roomToast = ROOM_ACTION_TOASTS[action.id];
         if (roomToast !== undefined) {
           showToast(roomToast(action));
@@ -222,18 +167,19 @@ export function createActionControls({
           );
         } else if (action.id === 'start-game') {
           showToast('Votre personnage et vos premières défenses sont prêts.');
+        } else if (result?.combatResult) {
+          const outcome = result.combatResult;
+          const parts = [
+            outcome.damage ? `−${outcome.damage} PV` : '',
+            outcome.lustGained ? `Luxure ${outcome.lustGained > 0 ? '+' : '−'}${Math.abs(outcome.lustGained)}` : '',
+            outcome.manaStolen ? `+${outcome.manaStolen} mana` : '',
+            ...(outcome.statuses ?? []).map(status => ({ 'wrath-correction': 'Correction · −8 pp CTRL', 'wrath-mark': 'Marque · −5 pp CTRL, +5 % dégâts subis', stun: 'Entravé', debuff: 'Affaibli' })[status] ?? status),
+          ].filter(Boolean);
+          if (!parts.length) parts.push('Effet nul');
+          if (typeof outcome.resistance === 'number') parts.push(`Résistance ${outcome.resistance} %${typeof outcome.resistanceAfter === 'number' ? ` → ${outcome.resistanceAfter} %` : ''}`);
+          showToast(`${outcome.target} · ${parts.join(' · ')}`);
         } else if (action.id === 'cast-spell') {
-          if (isSpank) {
-            playSpankAudio(spankAudio);
-            const recovered = result.spellResult?.manaStolen ?? 0;
-            showToast(
-              recovered > 0
-                ? `Spank cast — recovered ${recovered} Mana.`
-                : 'Spank cast.',
-            );
-          } else {
           showToast('Sort lancé.');
-          }
         } else if (action.id === 'shadow-strike') {
           showToast('Frappe d’ombre infligée.');
         } else if (action.id === 'advance-raid') {
@@ -280,9 +226,6 @@ export function createActionControls({
           showToast(error instanceof Error ? `Action réussie, affichage à actualiser : ${error.message}` : 'Action réussie, affichage à actualiser.', 'warning');
         }
       } catch (error) {
-        if (spankAudio !== null) {
-          void spankAudio.close();
-        }
         showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
         try {
           await refresh();

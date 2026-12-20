@@ -138,7 +138,7 @@ describe('sessions de dialogue', () => {
     learnSinTalent(state, 'envy.trunk.gaze');
     state.player.mana = 5;
     const dto = openOnVillageoise(state);
-    expect(dto.actions.some((action) => action.id === 'lust-oral')).toBe(false);
+    expect(dto.actions.find((action) => action.id === 'lust-oral')).toMatchObject({ enabled: false });
 
     const result = dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'hypnotize' });
     expect(result.actionScene?.animation).toBe('geass');

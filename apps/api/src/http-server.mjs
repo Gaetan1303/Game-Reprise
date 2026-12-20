@@ -28,6 +28,8 @@ import { architectureQuote } from './game/soul/charge.ts';
 import { createPortraitStorage } from './portraitStorage.mjs';
 import { syncEncyclopediaKnowledge, encyclopediaDto } from './gameState.ts';
 import { npcAssetContentType, readNpcAsset } from './game/npc/assets.ts';
+import { CityError } from './game/city/state.ts';
+import { syncDiscoveredNpcs } from './game/npc/discovery.ts';
 
 const DEFAULT_PORT = 3001;
 const DEFAULT_HOST = '127.0.0.1';
@@ -130,6 +132,7 @@ export function createHttpServer({
       if (request.method === 'GET' && url.pathname === '/health') {
         return sendJson(response, 200, { status: 'ok' });
       }
+      syncDiscoveredNpcs(state);
       if (request.method === 'GET' && segments[0] === 'pnj-assets' && (segments.length === 4 || segments.length === 5)) {
         const decoded = segments.slice(1).map(decodeURIComponent);
         const filename = decoded.at(-1);
@@ -391,7 +394,7 @@ export function handleServerError(error, response) {
   }
   // Client-input validation errors (saves, portraits, payloads) and gameplay
   // refusals (plain Error with a player-facing message) are safe to expose.
-  if (error instanceof TypeError || error instanceof RangeError) {
+  if (error instanceof CityError || error instanceof TypeError || error instanceof RangeError) {
     return sendJson(response, 400, { error: error.message });
   }
   // Internal failures (filesystem errors, non-Error throws) must not leak.

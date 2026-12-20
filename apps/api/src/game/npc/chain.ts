@@ -4,9 +4,42 @@ import {
   type NpcBondDto,
   type NpcChainSnapshot,
 } from '../../../../../packages/lust/src/index.js';
-import { NPC_DEFINITIONS, type NpcServiceId } from '../../../../../packages/content/src/index.js';
+import { allNpcDefinitions, type NpcServiceId } from '../../../../../packages/content/src/index.js';
 import { sinSpendCoherence, sinTalentActiveRank } from '../sins/engine.js';
 import type { GameState } from '../state/types.js';
+import { NTR_TUNING, type InfiltrationAction } from '../../../../../packages/lust/src/bond.js';
+
+export const SEDUCE_COHERENCE_COST = 2;
+export const SEDUCE_TETE_A_TETE_EXTRA = 1;
+export const GIFT_GOLD_COST = 10n;
+export const HYPNOTIZE_COHERENCE_COST = 3;
+export const INFILTRATE_COHERENCE_COST = 2;
+export const BREAK_COHERENCE_COST = 4;
+
+/** Disponibilité des actions en fonction des ressources réellement dépensées. */
+export function npcActionResourceReason(state: GameState, action: string): string | undefined {
+  const coherenceCosts: Readonly<Record<string, number>> = {
+    seduce: SEDUCE_COHERENCE_COST,
+    gift: SEDUCE_COHERENCE_COST,
+    'private-meeting': SEDUCE_COHERENCE_COST + SEDUCE_TETE_A_TETE_EXTRA,
+    hypnotize: HYPNOTIZE_COHERENCE_COST,
+    infiltrate: INFILTRATE_COHERENCE_COST,
+    geass: NTR_TUNING.geass.coherenceCost,
+    break: BREAK_COHERENCE_COST,
+    purify: NTR_TUNING.geass.purifyCoherenceCost,
+  };
+  if (state.player.soul.coherence < (coherenceCosts[action] ?? 0)) return 'Pas assez de cohérence pour cet acte.';
+  if (action === 'gift' && state.dungeon.gold < GIFT_GOLD_COST) return `Un cadeau coûte ${GIFT_GOLD_COST} or.`;
+  if (action === 'geass' && state.player.mana < NTR_TUNING.geass.manaCost) return 'Mana insuffisant.';
+}
+
+export function availableInfiltrationActions(state: GameState, discretion: number): InfiltrationAction[] {
+  const tuning = NTR_TUNING.infiltration;
+  const rank = sinTalentActiveRank(state, 'envy.mirror.infiltration');
+  const discount = tuning.envyDiscountPerRank[Math.min(rank, tuning.envyDiscountPerRank.length - 1)] ?? 0;
+  return (Object.keys(tuning.discretionCost) as InfiltrationAction[]).filter(action =>
+    Math.max(1, Math.ceil(tuning.discretionCost[action] * (100 - discount) / 100)) <= discretion);
+}
 
 /** Réglage joueur : coupe la chaîne NTR, remplace par le recrutement par dette. */
 export const NTR_DISABLED_FLAG = 'ntr-disabled';
@@ -46,7 +79,7 @@ export function buildNpcChain(state: GameState): NpcBondChain {
       state.player.mana -= amount;
     },
   });
-  for (const def of NPC_DEFINITIONS) {
+  for (const def of allNpcDefinitions()) {
     chain.register({
       id: def.id,
       name: def.name,
@@ -94,8 +127,9 @@ export function npcsDto(state: GameState): NpcsDto {
   return {
     ntrEnabled: chain.settings.ntrEnabled,
     envyGazeOwned: chain.settings.envyGazeOwned,
-    npcs: NPC_DEFINITIONS.map((def) => ({
+    npcs: allNpcDefinitions().map((def) => ({
       ...chain.dto(def.id),
+      ...(def.assetDiscovered ? { assetDiscovered: true } : {}),
       role: def.role,
       locationId: def.locationId ?? null,
       tags: def.tags ?? [],

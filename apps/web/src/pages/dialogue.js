@@ -112,6 +112,7 @@ function render(dto, handlers, actionScene = null) {
 
   const actions = createElement('footer', 'dialogue-actions');
   for (const action of dto.actions) {
+    if (!action.enabled) continue;
     const button = createElement('button', `action-button dialogue-action dialogue-action-${action.category}`);
     button.type = 'button';
     const chance = action.chance === null ? '' : ` · ${action.chance} %`;

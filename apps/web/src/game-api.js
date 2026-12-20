@@ -12,6 +12,7 @@ const RECEIPTED_ACTION_IDS = new Set([
   'soul-action',
   'sin-pardon', 'sin-full-pardon', 'sin-nap',
   'battle-command', 'cast-spell', 'end-battle-turn', 'trigger-trap', 'continue-trap',
+  'shadow-strike', 'urban-action',
   'resolve-capture', 'advance-raid', 'continue-raid',
   'train-slave-lust', 'hold-scene', 'perform-domination', 'continue-domination',
   'sin-lust-act', 'sin-craft-mold', 'sin-craft-onahole', 'sin-use-onahole',

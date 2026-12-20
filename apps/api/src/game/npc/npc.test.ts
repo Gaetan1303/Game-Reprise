@@ -257,6 +257,28 @@ describe('pont NTR api', () => {
     expect(dungeonDto(state).npcs.npcs.find(npc => npc.npcId === 'neela')?.lust).toBe(result.lustAfter);
   });
 
+  it('projette la disponibilité selon la cohérence, l’or et la discrétion du moment', () => {
+    const state = readyState();
+    meetNeela(state);
+    const npc = () => dungeonDto(state).npcs.npcs.find(entry => entry.npcId === 'neela')!;
+    state.player.soul.coherence = 0;
+    expect(npc().actions.find(entry => entry.id === 'seduce')?.enabled).toBe(false);
+    expect(npc().actions.find(entry => entry.id === 'hypnotize')?.enabled).toBe(false);
+    expect(npc().giftAvailable).toBe(false);
+    state.player.soul.coherence = 2;
+    state.dungeon.gold = 9n;
+    expect(npc().actions.find(entry => entry.id === 'seduce')?.enabled).toBe(true);
+    expect(npc().giftAvailable).toBe(false);
+    expect(npc().privateMeetingAvailable).toBe(false);
+    state.player.soul.coherence = 3;
+    state.dungeon.gold = 10n;
+    expect(npc().giftAvailable).toBe(true);
+    expect(npc().privateMeetingAvailable).toBe(true);
+    expect(npc().actions.find(entry => entry.id === 'hypnotize')?.enabled).toBe(true);
+    stageNpc(state, 'neela', { discretion: 12 });
+    expect(npc().infiltrationOptions).toEqual(['trap']);
+  });
+
   it('une commande LUST refusée par le plafond quotidien ne consomme pas de mana', () => {
     const state = readyState();
     stageNpc(state, 'neela', { attachment: 30 });

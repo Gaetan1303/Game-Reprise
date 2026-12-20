@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test';
 
-const PORT = 3001;
+const PORT = process.env.GAME_REPRISE_E2E_PORT ?? '3001';
 
 export default defineConfig({
   testDir: './e2e',

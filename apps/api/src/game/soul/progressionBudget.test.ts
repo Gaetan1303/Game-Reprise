@@ -101,7 +101,7 @@ describe('PG — capacité de dépense', () => {
     expect(total).toBe(234);
   });
 
-  it('talents de péché : 42 talents, 84 PG au total dont 16 PG (8 talents) réellement ouverts', () => {
+  it('talents de péché : 42 talents, 84 PG au total dont 26 PG (13 talents) réellement ouverts', () => {
     let total = 0;
     let open = 0;
     let openCount = 0;
@@ -115,7 +115,7 @@ describe('PG — capacité de dépense', () => {
       }
     }
     expect(sinTalents).toHaveLength(42);
-    expect({ total, open, openCount }).toEqual({ total: 84, open: 16, openCount: 8 });
+    expect({ total, open, openCount }).toEqual({ total: 84, open: 26, openCount: 13 });
     expect(SIN_RANK_PG_COST.crossover).toBe(2);
   });
 

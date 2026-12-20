@@ -1,6 +1,6 @@
-﻿import { resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { expect, test } from './fixtures.mjs';
+import { expect, test, E2E_API } from './fixtures.mjs';
 
 test('Prologue V0.4 : introduction, questions, passage et reconstruction', async ({ page }) => {
   test.setTimeout(120_000);
@@ -76,13 +76,13 @@ test('Prologue V0.4 : apprentissage, raid et reconstruction', async ({ page }) =
   await page.getByRole('button', { name: /Terminer la journ/ }).click();
   await expect(overlay).toHaveAttribute('data-step-id', 'R01');
   for (let i=0;i<150;i++) {
-    const state = await (await page.request.get('http://127.0.0.1:3001/dungeons/demo')).json();
+    const state = await (await page.request.get(E2E_API + '/dungeons/demo')).json();
     await expect(page.locator('#screen')).toHaveAttribute('data-version', String(state.version));
     if (state.narrative) { await advance(state.narrative.stepId); continue; }
     if (state.onboardingStage === 'report') break;
     const button = page.locator('button[data-action-id="resolve-capture"]:enabled, button[data-action-id="continue-raid"]:enabled, button[data-action-id="advance-raid"]:enabled, button[data-action-id="trigger-trap"]:enabled, button[data-action-id="continue-trap"]:enabled, button[data-action-id="end-battle-turn"]:enabled').first();
     await button.click();
-    await expect.poll(async () => (await (await page.request.get('http://127.0.0.1:3001/dungeons/demo')).json()).version).not.toBe(state.version);
+    await expect.poll(async () => (await (await page.request.get(E2E_API + '/dungeons/demo')).json()).version).not.toBe(state.version);
     await expect(page.locator('#screen')).not.toHaveAttribute('data-version', String(state.version));
   }
   await page.locator('button[data-action-id="return-to-dungeon"]:enabled').click();

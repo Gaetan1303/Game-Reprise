@@ -1,8 +1,8 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { expect, test, startCampaign } from './fixtures.mjs';
+import { expect, test, startCampaign, E2E_API } from './fixtures.mjs';
 
-const api = 'http://127.0.0.1:3001';
+const api = E2E_API;
 
 test('arsenal tactique : choix, tour du piège, intervention et résultat', async ({ page, request }) => {
   test.setTimeout(120_000);

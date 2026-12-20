@@ -5,6 +5,12 @@ import type { DomainEvent } from './world.js';
 import {
   lustAdjusted,
   resistanceAdjusted,
+  effectiveControlResistance,
+  effectiveResistance,
+  type ResistanceAxis,
+  wrathMarkBonus,
+  applyWrathCorrection,
+  isWrathStatus,
   type Dungeon,
   type Occupant,
   type RaidActor,
@@ -213,7 +219,7 @@ export class RaidSim {
       raid.raider.lust < raid.raider.maxLust
     ) {
       for (let exchange = 0; exchange < 32; exchange += 1) {
-        const lust = lustAdjusted(demon.lustAttack, raid.raider);
+        const lust = lustAdjusted(demon.lustAttack, raid.raider, this.world.tick);
         raid.raider.lust = Math.min(raid.raider.maxLust, raid.raider.lust + lust);
         this.emit('DEMON_VIOLATES', {
           roomId: room.id,
@@ -256,7 +262,14 @@ export class RaidSim {
     this.checkCapture(room, raid);
     if (raid.complete) return;
     if (trap !== undefined) {
-      if (!raid.lordAway) raid.lordTurn++;
+      if (!raid.lordAway) {
+        raid.lordTurn++;
+        raid.raider.statuses = raid.raider.statuses.filter(status => {
+          if (!isWrathStatus(status)) return true;
+          status.remainingLordTurns = (status.remainingLordTurns ?? 0) - 1;
+          return status.remainingLordTurns > 0;
+        });
+      }
       this.encounter(raid).enterTrap(room.id);
       raid.trapPhase = 'selection';
       raid.selectedTrapId = null;
@@ -469,7 +482,7 @@ export class RaidSim {
       }
       target.lust = Math.min(
         target.maxLust,
-        target.lust + Math.round(resistanceAdjusted(magnitude, target.resistances.lust)),
+        target.lust + Math.round(resistanceAdjusted(magnitude, effectiveResistance(target, 'lust', this.world.tick))),
       );
     } else {
       const deferred = Math.min(target.lust, magnitude);
@@ -560,6 +573,7 @@ export class RaidSim {
     dungeon: Dungeon,
     raid: RaidState,
     magnitude: number,
+    correction?: { marked: boolean },
   ): void {
     if (raid.complete) {
       throw new Error('The invasion is already over.');
@@ -571,7 +585,7 @@ export class RaidSim {
       throw new RangeError('Shadow strike damage must be positive.');
     }
     if (raid.battle !== null) {
-      this.battles.shadowStrike(raid.battle, magnitude);
+      this.battles.shadowStrike(raid.battle, magnitude, correction);
       this.syncRaider(raid);
       raid.playerActionUsed = raid.battle.playerActionUsed;
       if (raid.battle.outcome !== null) {
@@ -589,9 +603,10 @@ export class RaidSim {
         throw new Error(`Raid references unknown room ${raid.trapEncounter}`);
       }
       raid.playerActionUsed = true;
-      const damage = resistanceAdjusted(magnitude, raid.raider.resistances.damage);
+      const damage = Math.floor(resistanceAdjusted(magnitude, effectiveResistance(raid.raider, 'damage', this.world.tick)) * (1 + wrathMarkBonus(raid.raider, this.world.tick)));
       raid.raider.hp = Math.max(0, raid.raider.hp - damage);
-      this.emit('SHADOW_STRIKE', {
+      if (correction) applyWrathCorrection(raid.raider, correction.marked);
+      this.emit(correction ? 'SIN_CORRECTION' : 'SHADOW_STRIKE', {
         roomId: room.id,
         damage,
       }, raid.raider);
@@ -601,6 +616,13 @@ export class RaidSim {
     throw new Error('A shadow strike requires an active room encounter.');
   }
 
+  breakResistance(dungeon: Dungeon, raid: RaidState, axis: ResistanceAxis, magnitude: number): void {
+    if (raid.complete || this.world.blocked !== null || raid.battle === null) throw new Error('Bris exige un combat actif.');
+    this.battles.breakResistance(raid.battle, axis, magnitude);
+    this.syncRaider(raid);
+    this.syncMonstersToRoom(dungeon.rooms.get(raid.battle.roomId)!, raid.battle);
+    raid.playerActionUsed = raid.battle.playerActionUsed;
+  }
   private fireTrap(
     room: Room,
     raid: RaidState,
@@ -785,7 +807,7 @@ export class RaidSim {
     }
     raid.raider.hp = actor.hp;
     raid.raider.lust = actor.lust;
-    raid.raider.statuses = actor.statuses.filter((status) => status.remainingLordTurns === undefined && status.endsAt > this.world.tick);
+    raid.raider.statuses = actor.statuses.filter((status) => (status.remainingLordTurns === undefined || isWrathStatus(status)) && status.endsAt > this.world.tick);
   }
 
   private syncAllies(dungeon: Dungeon, raid: RaidState): void {
@@ -814,7 +836,8 @@ export class RaidSim {
   private applySpellToRaider(spell: SpellDef, magnitude: number, raid: RaidState): void {
     if (spell.effect === 'damage') {
       const previousHp = raid.raider.hp;
-      const damage = spell.id==='void.conceptual-rupture' ? Math.floor(magnitude) : resistanceAdjusted(magnitude, raid.raider.resistances.damage);
+      const base = spell.id==='void.conceptual-rupture' ? Math.floor(magnitude) : resistanceAdjusted(magnitude, effectiveResistance(raid.raider, 'damage', this.world.tick));
+      const damage = Math.floor(base * (1 + wrathMarkBonus(raid.raider, this.world.tick)));
       raid.raider.hp = Math.max(0, previousHp - damage);
       this.emit('SPELL_CAST', {
         spellId: spell.id,
@@ -826,7 +849,7 @@ export class RaidSim {
     }
     if (spell.effect === 'lust') {
       const previousLust = raid.raider.lust;
-      const lust = resistanceAdjusted(magnitude, raid.raider.resistances.lust);
+      const lust = resistanceAdjusted(magnitude, effectiveResistance(raid.raider, 'lust', this.world.tick));
       raid.raider.lust = Math.min(raid.raider.maxLust, previousLust + lust);
       this.emit('SPELL_CAST', {
         spellId: spell.id,
@@ -837,7 +860,7 @@ export class RaidSim {
       return;
     }
     if (spell.effect === 'control') {
-      const control = magnitude * (100 - raid.raider.resistances.control) / 100;
+      const control = magnitude * (100 - effectiveControlResistance(raid.raider, this.world.tick)) / 100;
       if (control > 0) {
         raid.raider.statuses.push({
           id: spell.soulEffect === 'slow' ? 'slow' : 'stun',
@@ -853,7 +876,7 @@ export class RaidSim {
       }, raid.raider);
       return;
     }
-    const debuff = magnitude * (100 - raid.raider.resistances.control) / 100;
+    const debuff = magnitude * (100 - effectiveControlResistance(raid.raider, this.world.tick)) / 100;
     if (debuff > 0) {
       raid.raider.statuses.push({
         id: spell.soulEffect === 'marked' ? 'marked' : 'debuff',
@@ -880,7 +903,7 @@ export class RaidSim {
     const manaBefore = Math.max(0, raid.raider.mana ?? 0);
     const amount = Math.min(
       manaBefore,
-      resistanceAdjusted(spell.manaSteal, raid.raider.resistances.lust),
+      resistanceAdjusted(spell.manaSteal, effectiveResistance(raid.raider, 'lust', this.world.tick)),
       stealLimit,
     );
     if (amount <= 0) {

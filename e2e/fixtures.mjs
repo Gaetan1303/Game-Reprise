@@ -4,9 +4,9 @@ import { test as base, expect } from '@playwright/test';
 
 export { expect };
 
-// Port attendu par playwright.config.mjs : on neutralise tout PORT hérité de
-// l'environnement pour que le serveur de jeu écoute toujours sur 3001.
-const E2E_PORT = '3001';
+// Port dédié à la recette, distinct d'une éventuelle partie en cours.
+const E2E_PORT = process.env.GAME_REPRISE_E2E_PORT ?? '3001';
+export const E2E_API = 'http://127.0.0.1:' + E2E_PORT;
 
 async function withBuiltServer(entry, args, use) {
   const child = fork(entry, args, {
@@ -34,6 +34,16 @@ async function withBuiltServer(entry, args, use) {
 }
 
 export const test = base.extend({
+  page: async ({ page }, use) => {
+    if (E2E_PORT !== '3001') {
+      await page.route('http://127.0.0.1:3001/**', route => route.fulfill({ status: 302, headers: { location: route.request().url().replace('http://127.0.0.1:3001', E2E_API) } }));
+      await page.addInitScript(api => {
+        const originalFetch = window.fetch;
+        window.fetch = (input, options) => originalFetch(typeof input === 'string' ? input.replace('http://127.0.0.1:3001', api) : input, options);
+      }, E2E_API);
+    }
+    await use(page);
+  },
   gameServer: [async ({}, use) => {
     await withBuiltServer('build/apps/api/src/server.mjs', ['--play'], use);
   }, { auto: true }],

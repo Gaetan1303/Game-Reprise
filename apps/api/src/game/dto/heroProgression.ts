@@ -133,6 +133,7 @@ function spellDetails(spell: (typeof spells)[number], soul = false) {
     effects[0] += ` · valeur de base ${spell.magnitude}`;
   }
   if (spell.manaSteal !== undefined) effects.push(`Vol de mana · jusqu’à ${spell.manaSteal}`);
+  if (spell.id === 'spank') effects.push('Magnitude ×2 si la cible n’a plus de mana ; aucun mana volé dans ce cas.');
   const restrictions = [
     `Coût de base · ${spell.manaCost} mana`,
     `Recharge · ${spell.cooldownTicks} ${soul ? 'tours du héros' : 'ticks du raid'}`,
@@ -272,6 +273,11 @@ const sinEffects: Record<string, [string, string]> = {
   onaholeUses: ['Utilisations de l’objet fabriqué', ''],
   coherenceRecovery: ['Cohérence récupérée', ''],
   coherenceRestored: ['Cohérence restaurée par la sieste', ''],
+  restrainedDamagePercent: ['Dégâts sur cible entravée', ' %'],
+  correctionDamage: ['Dégâts de Correction', ' PV'],
+  markPenalty: ['Marque · résistance CTRL et dégâts subis', ' %'],
+  resistanceBreak: ['Réduction de la résistance choisie', ' pp'],
+  lustRagePercent: ['Bonus de dégâts par seuil de 25 de jauge', ' %'],
 };
 
 function sinEntries(state: GameState): HeroProgressionEntry[] {
@@ -297,7 +303,7 @@ function sinEntries(state: GameState): HeroProgressionEntry[] {
       family: 'lust', group: SIN_LABELS[talent.sinId], branch, kind: talentKinds[talent.kind], tier: `Palier ${talent.sinTier}`,
       rank, maxRank: talent.maxRank, owned: rank > 0, active,
       contexts: talent.contexts.map(context => contextLabels[context]),
-      availability: talent.featureFlag ? 'declared' : gaze ? 'partial' : effects(1).length ? 'functional' : 'declared',
+      availability: talent.featureFlag ? 'declared' : gaze || talent.id === 'wrath.break.break' ? 'partial' : effects(1).length ? 'functional' : 'declared',
       requirements: [
         { label: `Souillure · ${sin.taint[talent.sinId]}/${talent.taintRequired}`, met: sin.taint[talent.sinId] >= talent.taintRequired },
         { label: `Niveau ${SIN_TIER_LEVEL[talent.sinTier]}`, met: state.player.level >= SIN_TIER_LEVEL[talent.sinTier] },

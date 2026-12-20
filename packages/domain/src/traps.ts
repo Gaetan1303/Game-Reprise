@@ -1,4 +1,4 @@
-import { resistanceAdjusted, type RaidActor } from './models.js';
+import { resistanceAdjusted, effectiveResistance, wrathMarkBonus, type RaidActor } from './models.js';
 
 export type TrapFamily = 'mechanical' | 'alchemy' | 'monster' | 'physical' | 'magic' | 'lust';
 export type TrapEffect = 'damage' | 'slow' | 'stun' | 'lust';
@@ -36,9 +36,9 @@ export abstract class Trap {
 
   resolve(raider: RaidActor, tick: number, multiplier = 1): TrapResolution {
     const { effect, durationTicks } = this.definition;
-    const resistance = effect === 'damage' ? raider.resistances.damage
-      : effect === 'lust' ? raider.resistances.lust : raider.resistances.control;
-    const magnitude = resistanceAdjusted(this.definition.magnitude * multiplier, resistance);
+    const resistance = effectiveResistance(raider, effect === 'damage' || effect === 'lust' ? effect : 'control', tick);
+    const adjusted = resistanceAdjusted(this.definition.magnitude * multiplier, resistance);
+    const magnitude = effect === 'damage' ? Math.floor(adjusted * (1 + wrathMarkBonus(raider, tick))) : adjusted;
     if (effect === 'damage') raider.hp = Math.max(0, raider.hp - magnitude);
     else if (effect === 'lust') raider.lust = Math.min(raider.maxLust, raider.lust + magnitude);
     else if (magnitude > 0) raider.statuses.push({ id: effect, magnitude, endsAt: tick + durationTicks });

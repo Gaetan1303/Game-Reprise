@@ -7,7 +7,7 @@ import { getAvailableSlaveRoom } from '../state/rooms.js';
 import { sinSpendCoherence } from '../sins/engine.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 import type { ActTag } from '../../../../../packages/lust/src/domination.js';
-import { NTR_DISABLED_FLAG, buildNpcChain, commitNpcChain, ensureNpcSnapshot } from '../npc/chain.js';
+import { NTR_DISABLED_FLAG, buildNpcChain, commitNpcChain, ensureNpcSnapshot, SEDUCE_COHERENCE_COST, SEDUCE_TETE_A_TETE_EXTRA, GIFT_GOLD_COST, HYPNOTIZE_COHERENCE_COST, INFILTRATE_COHERENCE_COST, BREAK_COHERENCE_COST } from '../npc/chain.js';
 import { npcDefinitionById, npcServiceMinutes } from '../../../../../packages/content/src/index.js';
 import type { NpcServiceId } from '../../../../../packages/content/src/index.js';
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
@@ -174,12 +174,6 @@ function createGeassedSlave(state: GameState, npcId: string, name: string): Slav
 }
 
 /** Coûts COH des beats : séduction 2, hypnose 3, infiltration 2, break 4. */
-const SEDUCE_COHERENCE_COST = 2;
-const SEDUCE_TETE_A_TETE_EXTRA = 1;
-const GIFT_GOLD_COST = 10n;
-const HYPNOTIZE_COHERENCE_COST = 3;
-const INFILTRATE_COHERENCE_COST = 2;
-const BREAK_COHERENCE_COST = 4;
 
 function npcSeduceCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);

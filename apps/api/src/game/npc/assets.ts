@@ -1,12 +1,19 @@
-import { readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { extname, join } from 'node:path';
+import { basename, dirname, extname, join } from 'node:path';
 import type { Dirent } from 'node:fs';
 import { classImageRoot, preferredClassVariant } from '../assets/classes.js';
 import { stagePortrait } from '../raid/images.js';
+import { npcDefinitionById, registerDiscoveredNpc } from '../../../../../packages/content/src/npcs.js';
+import type { NpcDefinition } from '../../../../../packages/content/src/npcs.js';
 
-const pnjRoot = fileURLToPath(new URL('../../../../../PNJ/', import.meta.url));
+const packagedPnjRoot = fileURLToPath(new URL('../../../../../PNJ', import.meta.url));
+const gameRoot = dirname(packagedPnjRoot);
+const projectPnjRoot = join(dirname(gameRoot), 'PNJ');
+// Le build local suit aussi les ajouts faits dans le dossier PNJ du projet.
+const pnjRoot = basename(gameRoot) === 'build' && existsSync(projectPnjRoot) ? projectPnjRoot : packagedPnjRoot;
 const folders = new Map<string, string>();
+const folderRoots = new Map<string, string>();
 const files = new Map<string, string>();
 const scenes = new Map<string, { tag: string; url: string }[]>();
 const acts = new Map<string, { act: string; url: string }[]>();
@@ -72,9 +79,10 @@ function tagTokens(filename: string) {
     .split(/[^a-z]+/).filter((token) => token.length > 1);
 }
 
-function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse' : normalized(folder)) {
+function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse' : normalized(folder), assetRoot = pnjRoot) {
   folders.set(npcId, folder);
-  const root = join(pnjRoot, folder);
+  const root = join(assetRoot, folder);
+  folderRoots.set(folder, root);
   for (const section of ['calm', 'horny', 'edging', 'broken', 'acts']) {
     const sectionPath = join(root, section);
     let entries: string[];
@@ -106,20 +114,44 @@ function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse
   }
 }
 
-try {
-  for (const entry of readdirSync(pnjRoot, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    registerNpc(entry.name);
-    if (entry.name.toLowerCase() === 'taimanin') {
-      for (const randomGroup of readdirSync(join(pnjRoot, entry.name), { withFileTypes: true })) {
-        if (randomGroup.isDirectory()) {
-          registerNpc(`${entry.name}/${randomGroup.name}`, `${normalized(entry.name)}-${normalized(randomGroup.name)}`);
+function scanNpcFolders(assetRoot: string): void {
+  try {
+    for (const entry of readdirSync(assetRoot, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (!entry.isDirectory()) continue;
+      const id = normalized(entry.name);
+      if (!folders.has(id)) registerNpc(entry.name, id, assetRoot);
+      if (entry.name.toLowerCase() === 'taimanin') {
+        for (const randomGroup of readdirSync(join(assetRoot, entry.name), { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+          if (!randomGroup.isDirectory()) continue;
+          const nestedId = `${id}-${normalized(randomGroup.name)}`;
+          if (!folders.has(nestedId)) registerNpc(`${entry.name}/${randomGroup.name}`, nestedId, assetRoot);
         }
       }
     }
+  } catch {
+    // Personal PNJ folders are optional. Core/class assets remain usable.
   }
-} catch {
-  // Personal PNJ folders are optional. Core/class assets remain usable.
+}
+scanNpcFolders(pnjRoot);
+if (packagedPnjRoot !== pnjRoot) scanNpcFolders(packagedPnjRoot);
+
+/** Découvre les dossiers personnels, sans écraser un PNJ scénarisé. */
+export function discoverNpcAssets(assetRoot?: string): readonly NpcDefinition[] {
+  scanNpcFolders(assetRoot ?? pnjRoot);
+  if (assetRoot === undefined && packagedPnjRoot !== pnjRoot) scanNpcFolders(packagedPnjRoot);
+  const found: NpcDefinition[] = [];
+  for (const [rawId, folder] of folders) {
+    if (rawId.startsWith('asset-') || rawId === 'taimanin' || npcDefinitionById(rawId)) continue;
+    const slug = rawId.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    if (!slug) continue;
+    const id = `asset-${slug}`;
+    const existing = folders.get(id);
+    if (existing !== undefined) continue;
+    folders.set(id, folder);
+    const definition = registerDiscoveredNpc(id, folder.split('/').at(-1)!.replace(/[_-]+/g, ' '));
+    found.push(definition);
+  }
+  return found;
 }
 
 function folderFor(npcId: string) {
@@ -156,10 +188,13 @@ export type NpcPortraitSection = 'calm' | 'horny' | 'edging' | 'broken';
 
 /** Première image d'une section d'un dossier de PNJ (préférence aux fichiers « 0… »). */
 function personalPortrait(folder: string, section: NpcPortraitSection): string | null {
-  let files: string[];
-  try { files = readdirSync(join(pnjRoot, folder, section)).sort(); } catch { return null; }
-  const images = files.filter((name) => /\.(png|webp)$/i.test(name));
+  const root = folderRoots.get(folder);
+  if (!root) return null;
+  let entries: Dirent[];
+  try { entries = readdirSync(join(root, section), { withFileTypes: true }); } catch { return null; }
+  const images = entries.filter(entry => entry.isFile() && /\.(png|webp)$/i.test(entry.name)).map(entry => entry.name).sort();
   const portrait = images.find((name) => name.startsWith('0')) ?? images[0];
+  if (portrait) files.set(`${folder}/${section}/${portrait}`, join(root, section, portrait));
   return portrait
     ? `/pnj-assets/${folder.split('/').map(encodeURIComponent).join('/')}/${section}/${encodeURIComponent(portrait)}`
     : null;

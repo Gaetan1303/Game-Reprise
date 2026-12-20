@@ -637,7 +637,6 @@ export const sinTalents: readonly SinTalentDef[] = [
     maxRank: 3,
     effects: [{ axis: 'restrainedDamagePercent', values: [8, 12, 16] }],
     taintRequired: SIN_TIER_TAINT[1],
-    featureFlag: 'sin-punishment',
   },
   {
     id: 'wrath.correct.correction',
@@ -651,7 +650,6 @@ export const sinTalents: readonly SinTalentDef[] = [
     maxRank: 3,
     effects: [{ axis: 'correctionDamage', values: [10, 14, 18] }],
     taintRequired: SIN_TIER_TAINT[2],
-    featureFlag: 'sin-punishment',
   },
   {
     id: 'wrath.correct.mark',
@@ -665,7 +663,6 @@ export const sinTalents: readonly SinTalentDef[] = [
     maxRank: 3,
     effects: [{ axis: 'markPenalty', values: [5, 5, 5] }],
     taintRequired: SIN_TIER_TAINT[3],
-    featureFlag: 'sin-punishment',
   },
   {
     id: 'wrath.break.break',
@@ -679,7 +676,6 @@ export const sinTalents: readonly SinTalentDef[] = [
     maxRank: 3,
     effects: [{ axis: 'resistanceBreak', values: [10, 15, 20] }],
     taintRequired: SIN_TIER_TAINT[2],
-    featureFlag: 'sin-punishment',
   },
   {
     id: 'wrath.break.carnal-rage',
@@ -693,7 +689,6 @@ export const sinTalents: readonly SinTalentDef[] = [
     maxRank: 3,
     effects: [{ axis: 'lustRagePercent', values: [5, 5, 5] }],
     taintRequired: SIN_TIER_TAINT[3],
-    featureFlag: 'sin-punishment',
   },
   {
     id: 'wrath.crown.executioner',

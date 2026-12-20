@@ -1,6 +1,19 @@
-import { spells, type SpellDef } from '../../../../../packages/content/src/spells.js';
+import { spells, spellTargetMagnitudeMultiplier, type SpellDef } from '../../../../../packages/content/src/spells.js';
 import { soulSpells } from '../../../../../packages/content/src/soulSpells.js';
 import type { GameState } from '../state/types.js';
+import type { RaidStatus } from '../../../../../packages/domain/src/models.js';
+import { spellMagnitudeBonusPercent } from '../systems/hero.js';
+import { sinLustMagnitudeBonusPercent, sinCombatDamagePercent } from '../sins/engine.js';
+
+export function combatSpellBonusPercent(state: GameState, spell: SpellDef, target: { statuses: readonly RaidStatus[]; lust: number; mana?: number }, tick: number, inBattle = true): number {
+  const base = spellMagnitudeBonusPercent(state, spell.id);
+  if (spell.effect === 'lust') {
+    const bonus = base + sinLustMagnitudeBonusPercent(state);
+    return (100 + bonus) * spellTargetMagnitudeMultiplier(spell, target.mana ?? 0) - 100;
+  }
+  if (spell.effect === 'damage' && inBattle) return base + Math.min(sinCombatDamagePercent(state, target, tick), Math.max(0, 60 - base));
+  return base;
+}
 export const tutorialSpells: readonly SpellDef[] = [
   { ...spells.find(item => item.id === 'ember-bolt')!, id: 'tutorial-resonance', title: 'R\u00e9sonance r\u00e9siduelle' },
   { ...soulSpells.find(item => item.id === 'beasts.draconic-shell')!, id: 'tutorial-veil', title: 'Voile de la Cicatrice', tags: ['support', 'buff'] },

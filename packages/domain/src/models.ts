@@ -244,15 +244,50 @@ export function resistanceAdjusted(magnitude: number, resistancePercent: number)
 }
 
 export interface RaidStatus {
-  id: 'marked' | 'linked' | 'roar' | 'shell' | 'mirage' | 'summoned' | 'slow' | 'stun' | 'poison' | 'hypnosis' | 'horny' | 'entangled' | 'buff' | 'debuff' | 'edge-deferred';
+  id: 'marked' | 'linked' | 'roar' | 'shell' | 'mirage' | 'summoned' | 'slow' | 'stun' | 'poison' | 'hypnosis' | 'horny' | 'entangled' | 'buff' | 'debuff' | 'edge-deferred' | 'wrath-correction' | 'wrath-mark' | 'wrath-break-damage' | 'wrath-break-lust' | 'wrath-break-control';
   magnitude: number;
   endsAt: number;
   remainingLordTurns?: number;
 }
 
-export function lustAdjusted(magnitude: number, raider: RaidActor): number {
+export function isWrathStatus(status: RaidStatus): boolean {
+  return status.id === 'wrath-correction' || status.id === 'wrath-mark' || status.id.startsWith('wrath-break-');
+}
+
+export type ResistanceAxis = 'damage' | 'lust' | 'control';
+
+export function effectiveResistance(actor: { resistances: Record<ResistanceAxis, number>; statuses: RaidStatus[] }, axis: ResistanceAxis, tick: number): number {
+  const penalty = actor.statuses.filter(status => (status.id === `wrath-break-${axis}` ||
+    (axis === 'control' && (status.id === 'wrath-correction' || status.id === 'wrath-mark'))) && status.endsAt > tick &&
+    (status.remainingLordTurns ?? 0) > 0).reduce((sum, status) => sum + status.magnitude, 0);
+  return Math.max(0, Math.min(100, actor.resistances[axis] - Math.min(30, penalty)));
+}
+
+export function effectiveControlResistance(actor: { resistances: Record<ResistanceAxis, number>; statuses: RaidStatus[] }, tick: number): number {
+  return effectiveResistance(actor, 'control', tick);
+}
+
+export function wrathMarkBonus(actor: { statuses: RaidStatus[] }, tick: number): number {
+  return actor.statuses.some(status => status.id === 'wrath-mark' && status.endsAt > tick &&
+    (status.remainingLordTurns ?? 0) > 0) ? 0.05 : 0;
+}
+
+/** Une application rafraîchit la durée au lieu d'empiler le même affaiblissement. */
+export function applyWrathCorrection(actor: { hp: number; statuses: RaidStatus[] }, marked: boolean): void {
+  if (actor.hp <= 0) return;
+  const statuses: RaidStatus[] = [{ id: 'wrath-correction', magnitude: 8, endsAt: Number.MAX_SAFE_INTEGER, remainingLordTurns: 2 }];
+  if (marked) statuses.push({ id: 'wrath-mark', magnitude: 5, endsAt: Number.MAX_SAFE_INTEGER, remainingLordTurns: 2 });
+  actor.statuses = actor.statuses.filter(status => !statuses.some(next => next.id === status.id));
+  actor.statuses.push(...statuses);
+}
+
+export function applyWrathBreak(actor: { statuses: RaidStatus[] }, axis: ResistanceAxis, magnitude: number): void {
+  actor.statuses = actor.statuses.filter(status => !status.id.startsWith('wrath-break-'));
+  actor.statuses.push({ id: `wrath-break-${axis}`, magnitude, endsAt: Number.MAX_SAFE_INTEGER, remainingLordTurns: 2 });
+}
+export function lustAdjusted(magnitude: number, raider: RaidActor, tick = 0): number {
   const horny = raider.statuses.some((status) => status.id === 'horny');
-  return Math.floor(resistanceAdjusted(magnitude, raider.resistances.lust) * (horny ? 1.5 : 1));
+  return Math.floor(resistanceAdjusted(magnitude, effectiveResistance(raider, 'lust', tick)) * (horny ? 1.5 : 1));
 }
 
 export interface RaidTickContext {

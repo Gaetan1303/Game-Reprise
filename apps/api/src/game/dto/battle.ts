@@ -1,4 +1,4 @@
-import { spellClock } from '../../../../../packages/content/src/spells.js';
+import { spellClock, spellRequiresTargetMana } from '../../../../../packages/content/src/spells.js';
 import { SHADOW_STRIKE_ENERGY_COST } from '../state/definitions.js';
 import type { GameState } from '../state/types.js';
 import type {
@@ -15,9 +15,13 @@ import {
 } from '../../../../../packages/content/src/index.js';
 import { raiderActImage, raiderStatusImage } from '../raid/images.js';
 import { makeDungeonAction } from './actions.js';
-import { SIN_ACT_COHERENCE_COST, sinEdgeDeferLust, sinFingersLust } from '../sins/engine.js';
+import { SIN_ACT_COHERENCE_COST, sinEdgeDeferLust, sinFingersLust, sinCorrectionDamage, sinCorrectionMarks, sinCombatDamagePercent } from '../sins/engine.js';
+import { effectiveResistance } from '../../../../../packages/domain/src/models.js';
+import { SIN_BREAK_COHERENCE_COST, sinBreakMagnitude } from '../sins/engine.js';
+import { combatSpellBonusPercent } from '../soul/spellbook.js';
+import { shadowStrikeDamage } from '../systems/hero.js';
 
-export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'player'>): BattleDto | null {
+export function battleDto(state: GameState): BattleDto | null {
   const active = state.activeRaid;
   if (active === null || active.raid.battle === null) {
     return null;
@@ -42,7 +46,11 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
     combatStyle: actor.combatStyle,
     lust: actor.lust,
     maxLust: actor.maxLust,
-    resistances: { ...actor.resistances },
+    resistances: {
+      damage: effectiveResistance(actor, 'damage', active.world.tick),
+      lust: effectiveResistance(actor, 'lust', active.world.tick),
+      control: effectiveResistance(actor, 'control', active.world.tick),
+    },
     statuses: actor.statuses
       .filter((status) => status.endsAt > active.world.tick)
       .map((status) => ({
@@ -56,12 +64,14 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
   const actions: DungeonAction[] = [];
   if (battle.outcome === null && active.pendingCapture === null && !active.complete) {
     const lordActive = battle.activeActorId === battle.lord.id;
-    const canAct = lordActive && !battle.playerActionUsed;
+    const canAct = lordActive && !battle.playerActionUsed && !active.raid.lordAway;
     const shadowEnabled = canAct && state.player.energy >= SHADOW_STRIKE_ENERGY_COST;
+    const strikeTarget = battle.actors.find(actor => actor.kind === 'raider' && actor.hp > 0);
+    const strikeDamage = Math.floor(shadowStrikeDamage(state) * (1 + (strikeTarget ? sinCombatDamagePercent(state, strikeTarget, active.world.tick) : 0) / 100));
     actions.push(
       makeDungeonAction(
         'shadow-strike',
-        'Frappe de l’ombre · 1 énergie',
+        `Frappe de l’ombre · ${strikeDamage} PV de base · ${strikeTarget?.name ?? 'Adversaire'} · 1 énergie`,
         shadowEnabled,
         !lordActive
           ? `${state.player.name} n’est pas le personnage actif.`
@@ -72,6 +82,23 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
     );
     const coherence = state.player.soul.coherence;
     const sinTarget = battle.actors.find((actor) => actor.kind === 'raider' && actor.hp > 0);
+    const correctionDamage = sinCorrectionDamage(state);
+    if (sinTarget && correctionDamage > 0) {
+      const damage = Math.floor(correctionDamage * (1 + sinCombatDamagePercent(state, sinTarget, active.world.tick) / 100));
+      const reason = !canAct ? 'Attendez votre activation.' : coherence < SIN_ACT_COHERENCE_COST ? 'Pas assez de cohérence.' : '';
+      actions.push(makeDungeonAction('sin-lust-act',
+        `Correction · ${damage} PV · −8 pp CTRL${sinCorrectionMarks(state) ? ' · marque' : ''} · 2 tours · 2 Cohérence`,
+        !reason, reason, { act: 'correction', targetId: sinTarget.id }));
+    }
+    const breakMagnitude = sinBreakMagnitude(state);
+    if (sinTarget && breakMagnitude > 0) {
+      for (const [axis, label] of [['damage', 'PV'], ['lust', 'Luxure'], ['control', 'CTRL']] as const) {
+        const reason = !canAct ? 'Attendez votre activation.' : coherence < SIN_BREAK_COHERENCE_COST ? 'Pas assez de cohérence.' :
+          sinTarget.resistances[axis] <= 0 ? 'La cible ne possède pas cette résistance.' : '';
+        actions.push(makeDungeonAction('sin-lust-act', `Bris · ${label} −${breakMagnitude} pp · 2 tours · 3 Cohérence`,
+          !reason, reason, { act: 'break', targetId: sinTarget.id, resistance: axis }));
+      }
+    }
     const fingersLust = sinFingersLust(state);
     const edgeDefer = sinEdgeDeferLust(state);
     const fingersEnabled = canAct && coherence >= SIN_ACT_COHERENCE_COST && fingersLust > 0 &&
@@ -114,6 +141,7 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
     );
     for (const spell of active.raid.spells) {
       if (spell.tags.includes('soul') && !state.player.soul.prepared.includes(spell.id)) continue;
+      if (!spell.tags.includes('soul') && !spell.id.startsWith('tutorial-') && !state.preparedSpellIds.has(spell.id)) continue;
       const lastCastAt = active.raid.lastSpellAt.get(spell.id) ?? -spell.cooldownTicks;
       const coolingDown = spellClock(spell,active.world.tick,active.raid.lordTurn) - lastCastAt < spell.cooldownTicks;
       const defender = battle.actors.find(
@@ -124,7 +152,7 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
         (defender === undefined ||
           (spell.effect === 'heal' && defender.hp >= defender.maxHp));
       const needsManaToSteal =
-        spell.manaSteal !== undefined && (active.raid.raider.mana ?? 0) <= 0;
+        spellRequiresTargetMana(spell) && (active.raid.raider.mana ?? 0) <= 0;
       const noDispelTarget = spell.soulEffect === 'dispel' && !raider?.mana && !raider?.statuses.some(s=>s.id==='buff');
       const needsPartner=spell.soulEffect==='linked' && battle.actors.filter(a=>a.side==='dungeon' && a.hp>0).length<2;
       const enabled = !needsPartner && !noDispelTarget &&
@@ -157,8 +185,11 @@ export function battleDto(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'pla
             image: spell.image,
             manaCost: spell.manaCost,
             effect: spell.effect,
-            magnitude: spell.magnitude,
+            magnitude: Math.floor(spell.magnitude * (100 + combatSpellBonusPercent(state, spell, { ...(sinTarget ?? active.raid.raider), mana: active.raid.raider.mana }, active.world.tick)) / 100),
             durationTicks: spell.durationTicks,
+            cooldownTicks: spell.cooldownTicks,
+            target: spell.effect === 'heal' || spell.effect === 'buff' ? defender?.name ?? 'Allié' : sinTarget?.name ?? 'Adversaire',
+            ...(spell.effect === 'heal' || spell.effect === 'buff' ? (defender ? { targetId: defender.id } : {}) : { targetId: sinTarget?.id ?? 'raider' }),
             ...(spell.manaSteal === undefined ? {} : { manaSteal: spell.manaSteal }),
             ...(spell.soulEffect === undefined ? {} : { soulEffect: spell.soulEffect }),
           },

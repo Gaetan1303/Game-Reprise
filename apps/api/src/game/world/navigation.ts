@@ -7,6 +7,11 @@ import { CITY, HOME, NPC_LOCATIONS, WORLD_PLACES } from '../../../../../packages
 import { cityAccessReason, serviceReason, timeReason } from './rules.js';
 import { npcServiceMinutes } from '../../../../../packages/content/src/index.js';
 
+export function npcLustContextReason(state: GameState, npcId: string): string | undefined {
+  const session = state.dialogue;
+  if (session?.status === 'ACTIVE' && session.targetNpcId === npcId && session.contextType === 'PUBLIC') return 'Contexte privé requis.';
+}
+
 const GENERAL_ACTIONS = new Set([
   'open-world-map', 'world-open-place', 'open-hero', 'open-sanctuary', 'open-inventory', 'open-journal', 'quick-menu',
   'main-menu', 'open-dungeon-manager', 'open-slave-rooms', 'open-buildings', 'open-amenities', 'edit-layout',
@@ -88,6 +93,10 @@ export function assertSurfaceCommand(state: GameState, id: string, payload: Read
       : 0;
     const reason = npcAccessReason(state, payload.npcId, minutes);
     if (reason) throw new Error(reason);
+    if (id === 'npc-lust-act' && typeof payload.npcId === 'string') {
+      const contextReason = npcLustContextReason(state, payload.npcId);
+      if (contextReason) throw new Error(contextReason);
+    }
     return;
   }
   if (id === 'end-day' && state.surface.position !== HOME) {

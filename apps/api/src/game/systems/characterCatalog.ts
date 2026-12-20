@@ -1,5 +1,6 @@
 import type { Character } from '../../../../../packages/domain/src/models.js';
-import { NPC_DEFINITIONS, type NpcDefinition } from '../../../../../packages/content/src/index.js';
+import { allNpcDefinitions, type NpcDefinition } from '../../../../../packages/content/src/index.js';
+import { discoverNpcAssets, npcPortrait } from '../npc/assets.js';
 
 export interface MerchantCharacterDefinition {
   readonly id: string;
@@ -60,7 +61,7 @@ export function characterForNpcDefinition(definition: NpcDefinition, day: number
     id: `npc-${definition.id}`,
     name: definition.name,
     role: definition.role,
-    portrait: '',
+    portrait: definition.assetDiscovered ? npcPortrait(definition.id) ?? '' : '',
     factionId: definition.factionId,
     essential: definition.essential,
     originNpcId: definition.id,
@@ -81,8 +82,9 @@ export function characterForMerchant(definition: MerchantCharacterDefinition, da
 }
 
 export function catalogCharacters(day: number): Character[] {
+  discoverNpcAssets();
   return [
-    ...NPC_DEFINITIONS.filter((definition) => !DEFERRED_SURVIVOR_NPC_IDS.includes(definition.id as typeof DEFERRED_SURVIVOR_NPC_IDS[number]))
+    ...allNpcDefinitions().filter((definition) => !DEFERRED_SURVIVOR_NPC_IDS.includes(definition.id as typeof DEFERRED_SURVIVOR_NPC_IDS[number]))
       .map((definition) => characterForNpcDefinition(definition, day)),
     ...MERCHANT_CHARACTER_DEFINITIONS.map((definition) => characterForMerchant(definition, day)),
   ];

@@ -1,6 +1,6 @@
-import { expect, test, startCampaign } from './fixtures.mjs';
+import { expect, test, startCampaign, E2E_API } from './fixtures.mjs';
 
-const api = 'http://127.0.0.1:3001';
+const api = E2E_API;
 const dungeon = `${api}/dungeons/demo`;
 
 test('Skills et Talents avec l’API de production et une sauvegarde isolée', async ({ request, page }, testInfo) => {

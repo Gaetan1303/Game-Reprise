@@ -1,5 +1,6 @@
 import type { BattleState, BattleActor } from './battleSim.js';
 import type { SpellDef } from '../../content/src/spells.js';
+import { effectiveControlResistance } from '../../domain/src/models.js';
 
 export function spellExpiry(spell: SpellDef, tick: number) {
   return spell.tags.includes('soul')
@@ -45,7 +46,7 @@ export function applySoulEffect(battle: BattleState, target: BattleActor, spell:
     const allied = effect === 'shell' || effect === 'roar';
     const actor = allied ? ally : target;
     if (!actor) throw new Error('Un allié vivant est nécessaire.');
-    const magnitude = spell.magnitude * (allied ? 1 : (100-target.resistances.control)/100);
+    const magnitude = spell.magnitude * (allied ? 1 : (100-effectiveControlResistance(target, tick))/100);
     if (magnitude > 0) actor.statuses.push({id:effect, magnitude, ...spellExpiry(spell,tick)});
   }
   return true;

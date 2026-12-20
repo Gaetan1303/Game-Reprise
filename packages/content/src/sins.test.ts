@@ -104,6 +104,11 @@ describe('Sin catalogue integrity', () => {
       'envy.trunk.gaze',
       'sloth.trunk.abandon',
       'sloth.rest.nap',
+      'wrath.trunk.heavy-hand',
+      'wrath.correct.correction',
+      'wrath.correct.mark',
+      'wrath.break.break',
+      'wrath.break.carnal-rage',
     ]);
     for (const talent of sinTalents) {
       if (wired.has(talent.id)) {

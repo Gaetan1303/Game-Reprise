@@ -92,7 +92,7 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
       const categories = [['Attaques', action => action.id === 'shadow-strike'],
         ['Magie', action => action.payload?.category === 'magic'],
         ['Héritages', action => action.payload?.category === 'heritage'],
-        ['LUST', action => action.payload?.category === 'lust']];
+        ['LUST', action => action.payload?.category === 'lust' || action.id === 'sin-lust-act']];
       for (const [label, matches] of categories) {
         const available = dungeon.actions.filter(matches);
         if (available.length === 0) continue;
@@ -103,11 +103,11 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
       center.append(createArtwork(selected?.image ?? '/images/icons/trap_icon.webp', 'Piège déclenché', 'trap-context-art', '/images/icons/trap_icon.webp'));
     } else {
       center.append(createArtwork(raid.currentRaider.image, raid.currentRaider.name, 'trap-result-art', '/images/descendant/mission/raider.webp'));
-      const recent = raid.events.filter(item => ['TRAP_TRIGGERED', 'SPELL_CAST', 'SHADOW_STRIKE'].includes(item.type)).slice(-4);
+      const recent = raid.events.filter(item => ['TRAP_TRIGGERED', 'SPELL_CAST', 'SHADOW_STRIKE', 'SIN_CORRECTION'].includes(item.type)).slice(-4);
       for (const item of recent) {
         const payload = item.payload ?? {};
         const text = item.type === 'TRAP_TRIGGERED' ? `Piège : ${payload.effect ?? 'effet'} ${payload.magnitude ?? 0} (résistance ${payload.resistance ?? 0} %)`
-          : item.type === 'SHADOW_STRIKE' ? `Frappe d’ombre : ${payload.damage ?? 0} dégâts`
+          : item.type === 'SIN_CORRECTION' ? `Correction : ${payload.damage ?? 0} dégâts` : item.type === 'SHADOW_STRIKE' ? `Frappe d’ombre : ${payload.damage ?? 0} dégâts`
           : `Sort : ${payload.effect ?? 'effet'} ${payload.damage ?? payload.lust ?? ''}`;
         center.append(createElement('p', 'trap-result-line', text));
       }

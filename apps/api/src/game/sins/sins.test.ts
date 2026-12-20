@@ -21,6 +21,7 @@ import {
   sinTalentActiveRank,
   sinTalentPurchaseBlockers,
   sinDto,
+  resolveSinDayEnd,
 } from './engine.js';
 
 function readyState(level = 6) {
@@ -42,6 +43,25 @@ function saturate(state: ReturnType<typeof createGameState>, sinId: SinId, targe
 }
 
 describe('Sin taint engine', () => {
+  it('Abandon rend uniquement le bonus du rang actif et respecte le plafond et le pardon', () => {
+    for (const rank of [0, 1, 2, 3]) {
+      const state = readyState(10);
+      state.player.skillPoints = 10;
+      saturate(state, 'sloth', 25);
+      for (let learned = 1; learned <= rank; learned += 1) learnSinTalent(state, 'sloth.trunk.abandon', learned);
+      state.player.soul.coherence = 90;
+      resolveSinDayEnd(state);
+      expect(state.player.soul.coherence).toBe(90 + [0, 2, 3, 4][rank]!);
+      state.day += 1;
+      state.player.soul.coherence = 99;
+      resolveSinDayEnd(state);
+      expect(state.player.soul.coherence).toBe(rank ? 100 : 99);
+      pardonSin(state, 'sloth');
+      state.player.soul.coherence = 90;
+      resolveSinDayEnd(state);
+      expect(state.player.soul.coherence).toBe(90);
+    }
+  });
   it('attributes taint once per act and refuses repeats', () => {
     const state = readyState();
     expect(grantTaint(state, 'lust', SIN_TAINT_GAINS.scene, 'scene:s1:tender:3')).toBe(2);

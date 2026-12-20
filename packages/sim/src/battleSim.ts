@@ -1,6 +1,6 @@
 import { spellExpiry, advanceSoulDurations, applySoulEffect } from './soulCombat.js';
 import type { CombatStyle, RaidActor, RaidStatus } from '../../domain/src/models.js';
-import { lustAdjusted, resistanceAdjusted } from '../../domain/src/models.js';
+import { lustAdjusted, resistanceAdjusted, effectiveControlResistance, effectiveResistance, wrathMarkBonus, applyWrathCorrection, applyWrathBreak, type ResistanceAxis } from '../../domain/src/models.js';
 import type { Rng } from '../../domain/src/ports.js';
 import type { SpellDef } from '../../content/src/spells.js';
 import {
@@ -241,7 +241,7 @@ function damageStrategy(style: CombatStyle): CombatStyleStrategy {
   return {
     style,
     strike(battle, defender, invader, context) {
-      const amount = resistanceAdjusted(defender.attack, invader.resistances.damage);
+      const amount = resistanceAdjusted(defender.attack, effectiveResistance(invader, 'damage', context.tick));
       context.damageInvader(battle, invader, amount);
       context.emit('MONSTER_ATTACKED', {
         actorId: defender.id,
@@ -256,7 +256,7 @@ function damageStrategy(style: CombatStyle): CombatStyleStrategy {
 const lustStrategy: CombatStyleStrategy = {
   style: 'lust',
   strike(battle, defender, invader, context) {
-    const magnitude = lustAdjusted(defender.lustAttack, context.lustContextOf(invader));
+    const magnitude = lustAdjusted(defender.lustAttack, context.lustContextOf(invader), context.tick);
     const application = context.applyLust(battle, defender, invader, magnitude);
     const amount = application.applied;
     if (
@@ -397,7 +397,7 @@ export class BattleSim {
   private damageInvader(battle: BattleState, invader: BattleActor, amount: number): void {
     const previousHp = invader.hp;
     const mark = invader.statuses.find(s => s.id === 'marked' && s.endsAt > this.world.tick);
-    invader.hp = Math.max(0, previousHp - Math.floor(amount * (1 + (mark?.magnitude ?? 0))));
+    invader.hp = Math.max(0, previousHp - Math.floor(amount * (1 + (mark?.magnitude ?? 0) + wrathMarkBonus(invader, this.world.tick))));
     this.woundInvaderFromHit(battle, invader, amount, previousHp);
   }
 
@@ -601,7 +601,7 @@ export class BattleSim {
 
     battle.playerActionUsed = true;
     if (spell.effect === 'damage') {
-      const damage = spell.id==='void.conceptual-rupture' ? Math.floor(magnitude) : resistanceAdjusted(magnitude, target.resistances.damage);
+      const damage = spell.id==='void.conceptual-rupture' ? Math.floor(magnitude) : resistanceAdjusted(magnitude, effectiveResistance(target, 'damage', this.world.tick));
       const previousHp = target.hp;
       this.damageInvader(battle, target, damage);
       this.emit('SPELL_CAST', {
@@ -611,7 +611,7 @@ export class BattleSim {
         damage: previousHp - target.hp,
       });
     } else if (spell.effect === 'lust') {
-      const lust = resistanceAdjusted(magnitude, target.resistances.lust);
+      const lust = resistanceAdjusted(magnitude, effectiveResistance(target, 'lust', this.world.tick));
       const application = this.applyLust(battle, null, target, lust);
       this.emit('SPELL_CAST', {
         spellId: spell.id,
@@ -620,7 +620,7 @@ export class BattleSim {
         lust: application.applied,
       });
     } else if (spell.effect === 'control') {
-      const control = magnitude * (100 - target.resistances.control) / 100;
+      const control = magnitude * (100 - effectiveControlResistance(target, this.world.tick)) / 100;
       if (control > 0) {
         target.statuses.push({
           id: 'stun',
@@ -635,7 +635,7 @@ export class BattleSim {
         status: control > 0 ? 'stun' : 'resisted',
       });
     } else {
-      const debuff = magnitude * (100 - target.resistances.control) / 100;
+      const debuff = magnitude * (100 - effectiveControlResistance(target, this.world.tick)) / 100;
       if (debuff > 0) {
         target.statuses.push({
           id: 'debuff',
@@ -653,7 +653,7 @@ export class BattleSim {
     this.evaluate(battle);
   }
 
-  shadowStrike(battle: BattleState, magnitude: number): void {
+  shadowStrike(battle: BattleState, magnitude: number, correction?: { marked: boolean }): void {
     if (battle.outcome !== null) {
       throw new Error('The battle is already over.');
     }
@@ -670,12 +670,25 @@ export class BattleSim {
     if (target === undefined) {
       throw new Error('No raider is present in this battle.');
     }
-    const damage = resistanceAdjusted(magnitude, target.resistances.damage);
+    const damage = resistanceAdjusted(magnitude, effectiveResistance(target, 'damage', this.world.tick));
     const previousHp = target.hp;
     this.damageInvader(battle, target, damage);
     battle.playerActionUsed = true;
-    this.emit('SHADOW_STRIKE', { targetId: target.id, damage: previousHp - target.hp });
+    if (correction) applyWrathCorrection(target, correction.marked);
+    this.emit(correction ? 'SIN_CORRECTION' : 'SHADOW_STRIKE', { targetId: target.id, damage: previousHp - target.hp });
     this.evaluate(battle);
+  }
+
+  breakResistance(battle: BattleState, axis: ResistanceAxis, magnitude: number): void {
+    if (battle.outcome !== null || battle.activeActorId !== battle.lord.id || battle.playerActionUsed) {
+      throw new Error('Action de combat indisponible.');
+    }
+    const target = this.raider(battle);
+    if (!target || target.hp <= 0 || target.resistances[axis] <= 0) throw new Error('La cible ne possède pas cette résistance.');
+    if (!Number.isFinite(magnitude) || magnitude <= 0) throw new RangeError('Magnitude de Bris invalide.');
+    applyWrathBreak(target, axis, magnitude);
+    battle.playerActionUsed = true;
+    this.emit('SIN_BREAK', { targetId: target.id, resistance: axis, magnitude });
   }
 
   command(battle: BattleState, actorId: string, targetId: string): void {
@@ -759,7 +772,7 @@ export class BattleSim {
     battle.playerActionUsed = true;
     actor.commandedTargetId = targetId;
     if (act === 'attack') {
-      const damage = resistanceAdjusted(actor.attack, target.resistances.damage);
+      const damage = resistanceAdjusted(actor.attack, effectiveResistance(target, 'damage', this.world.tick));
       this.damageInvader(battle, target, damage);
       this.emit('MONSTER_COMMAND', {
         actorId,
@@ -770,7 +783,7 @@ export class BattleSim {
     } else if (act === 'magic') {
       const damage = resistanceAdjusted(
         Math.max(actor.attack, options.magicMagnitude ?? 0),
-        target.resistances.damage,
+        effectiveResistance(target, 'damage', this.world.tick),
       );
       const previousHp = target.hp;
       this.damageInvader(battle, target, damage);
@@ -790,7 +803,7 @@ export class BattleSim {
       actor.lust = Math.max(0, actor.lust - cost);
       const effect = options.specialEffect ?? 'debuff';
       if (effect === 'stun') {
-        const control = Math.max(0, 100 - target.resistances.control);
+        const control = Math.max(0, 100 - effectiveControlResistance(target, this.world.tick));
         if (control > 0) {
           target.statuses.push({
             id: 'stun',
@@ -806,7 +819,7 @@ export class BattleSim {
           lustSpent: cost,
         });
       } else {
-        const damage = resistanceAdjusted(actor.attack, target.resistances.damage);
+        const damage = resistanceAdjusted(actor.attack, effectiveResistance(target, 'damage', this.world.tick));
         const previousHp = target.hp;
         this.damageInvader(battle, target, damage);
         if (effect === 'debuff') {
@@ -832,7 +845,7 @@ export class BattleSim {
       }
     } else if (act === 'limit') {
       const lordDamage = Math.max(0, options.limitDamage ?? 0);
-      const magnitude = resistanceAdjusted(actor.attack + lordDamage, target.resistances.damage);
+      const magnitude = resistanceAdjusted(actor.attack + lordDamage, effectiveResistance(target, 'damage', this.world.tick));
       const previousHp = target.hp;
       this.damageInvader(battle, target, magnitude);
       this.emit('MONSTER_COMMAND', {
@@ -998,7 +1011,7 @@ export class BattleSim {
     const weakenedDamage = Math.floor(invader.attack * (1 - this.weaknessOf(invader)));
     const damageAfterResistance = resistanceAdjusted(
       weakenedDamage,
-      target.resistances.damage,
+      effectiveResistance(target, 'damage', this.world.tick),
     );
     const damage = Math.max(1, damageAfterResistance - target.defense - (shell?.magnitude ?? 0));
     const bond = target.statuses.find(s=>s.id==='linked');

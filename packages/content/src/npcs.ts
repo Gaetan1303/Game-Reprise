@@ -28,6 +28,8 @@ export interface NpcDefinition {
   readonly tags?: readonly string[];
   /** Services narratifs disponibles auprès de ce PNJ. */
   readonly services?: readonly NpcServiceId[];
+  /** Une identité générique issue d'un dossier d'assets, sans rôle spécialisé appris. */
+  readonly assetDiscovered?: true;
 }
 
 export type NpcServiceId =
@@ -509,6 +511,25 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
   },
 ]);
 
+const discoveredNpcDefinitions = new Map<string, NpcDefinition>();
+
+export function allNpcDefinitions(): readonly NpcDefinition[] {
+  return [...NPC_DEFINITIONS, ...discoveredNpcDefinitions.values()];
+}
+
 export function npcDefinitionById(id: string): NpcDefinition | undefined {
-  return NPC_DEFINITIONS.find((entry) => entry.id === id);
+  return NPC_DEFINITIONS.find((entry) => entry.id === id) ?? discoveredNpcDefinitions.get(id);
+}
+
+export function registerDiscoveredNpc(id: string, name: string): NpcDefinition {
+  const existing = npcDefinitionById(id);
+  if (existing) return existing;
+  const definition: NpcDefinition = {
+    id, name, role: 'Habitant des Marches', adult: true, cha: 8, ment: 8, rank: 1,
+    oath: null, factionId: null, holderId: null, holderPresent: false,
+    essential: true, questActive: false, locationId: 'city-streets',
+    services: ['chat'], assetDiscovered: true,
+  };
+  discoveredNpcDefinitions.set(id, definition);
+  return definition;
 }

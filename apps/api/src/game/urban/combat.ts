@@ -1,7 +1,11 @@
 import { createBattle, BattleSim, MAX_BATTLE_ROUNDS, type BattleState } from '../../../../../packages/sim/src/battleSim.js';
 import { SeededRandom } from '../../../../../packages/sim/src/rng/seeded.js';
 import { World, type WorldSnapshot } from '../../../../../packages/sim/src/world.js';
-import { raidSpellbook } from '../soul/spellbook.js';
+import { raidSpellbook, combatSpellBonusPercent } from '../soul/spellbook.js';
+import { resistanceAdjusted, effectiveControlResistance, effectiveResistance } from '../../../../../packages/domain/src/models.js';
+import { spellRequiresTargetMana, type SpellDef } from '../../../../../packages/content/src/spells.js';
+import { grantTaint, SIN_ACT_COHERENCE_COST, SIN_BREAK_COHERENCE_COST, sinBreakMagnitude, sinCorrectionDamage, sinCorrectionMarks, sinCombatDamagePercent, sinSpendCoherence } from '../sins/engine.js';
+import { SIN_TAINT_GAINS } from '../../../../../packages/content/src/sins.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
 import { heroClassArtwork } from '../../../../../packages/content/src/portraits.js';
 import { slaveAlly } from '../systems/allies.js';
@@ -71,7 +75,9 @@ export function urbanBattleBlockReason(state: GameState, npcId: string): string 
     return 'Un autre événement est en cours.';
   }
   if (state.surface.position === 'helliyard') return 'Le combat urbain se déroule en ville ou au village.';
-  if (!npcDefinitionById(npcId)) return 'PNJ inconnu.';
+  const definition = npcDefinitionById(npcId);
+  if (!definition) return 'PNJ inconnu.';
+  if (definition.assetDiscovered) return 'Profil de combat non défini.';
   const access = npcAccessReason(state, npcId);
   if (access) return access;
   if (!urbanCompanionReady(state)) return 'Choisissez un esclave accompagnateur disponible à Helliyard.';
@@ -142,8 +148,28 @@ function finishUrbanBattle(state: GameState, urban: UrbanBattle): void {
   pushCityLog(state.city, state.day, 'urban-combat', `${urban.locationId} · ${urban.cause} contre ${urban.npcId} : ${label}.`, () => state.nextId());
 }
 
-export function urbanBattleAction(state: GameState, payload: Readonly<Record<string, unknown>>): void {
-  runInTransaction(state, () => {
+function urbanSpells(state: GameState) {
+  return raidSpellbook(state).filter(spell =>
+    spell.soulEffect !== 'summon' && spell.soulEffect !== 'linked' &&
+    (!spell.tags.includes('soul') || state.player.soul.prepared.includes(spell.id)));
+}
+
+function urbanSpellBlockReason(state: GameState, urban: UrbanBattle, spell: SpellDef): string | undefined {
+  if (urban.battle.playerActionUsed) return 'Action déjà utilisée.';
+  if (state.player.mana < spell.manaCost) return 'Mana insuffisant.';
+  const clock = urban.world.tick;
+  if (clock - (urban.lastSpellAt[spell.id] ?? -spell.cooldownTicks) < spell.cooldownTicks) return 'Sort en recharge.';
+  const npc = urban.battle.actors.find(actor => actor.id === `npc-${urban.npcId}` && actor.hp > 0);
+  if (!npc) return 'Aucune cible vivante.';
+  if (spellRequiresTargetMana(spell) && (npc.mana ?? 0) <= 0) return 'La cible n’a plus de mana à voler.';
+  const ally = urban.battle.actors.find(actor => actor.id === urban.companionId && actor.hp > 0);
+  if ((spell.effect === 'heal' || spell.effect === 'buff') && !ally) return 'Un allié vivant est nécessaire.';
+  if (spell.effect === 'heal' && ally && ally.hp >= ally.maxHp) return 'L’allié est déjà en pleine santé.';
+  if (spell.soulEffect === 'dispel' && !(npc.mana || npc.statuses.some(status => status.id === 'buff' && status.endsAt > urban.world.tick))) return 'Aucun effet ou mana à dissiper.';
+}
+
+export function urbanBattleAction(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  return runInTransaction(state, () => {
     const urban = state.urbanBattle;
     if (!urban || urban.result !== null || payload.battleId !== urban.id || payload.round !== urban.battle.round || payload.turnIndex !== urban.battle.turnIndex) throw new Error('Combat obsolète ou terminé.');
     if (urban.battle.activeActorId !== urban.battle.lord.id) throw new Error('Attendez le tour du héros.');
@@ -152,24 +178,62 @@ export function urbanBattleAction(state: GameState, payload: Readonly<Record<str
     const sim = new BattleSim(world, rng);
     const before = world.events.length;
     const action = payload.action;
+    const enemy = urban.battle.actors.find(actor => actor.id === `npc-${urban.npcId}`)!;
+    const enemyBefore = { hp: enemy.hp, lust: enemy.lust };
+    let combatResult: { target: string; damage: number; lustGained: number; manaStolen: number; resistance: number; resistanceAfter?: number; statuses: string[] } | undefined;
     if (action === 'attack') {
       if (state.player.energy < SHADOW_STRIKE_ENERGY_COST) throw new Error('Énergie insuffisante.');
-      sim.shadowStrike(urban.battle, shadowStrikeDamage(state));
+      const bonus = sinCombatDamagePercent(state, enemy, world.tick);
+      sim.shadowStrike(urban.battle, shadowStrikeDamage(state) * (1 + bonus / 100));
       state.player.energy -= SHADOW_STRIKE_ENERGY_COST;
+      combatResult = { target: enemy.name, damage: enemyBefore.hp - enemy.hp, lustGained: 0,
+        manaStolen: 0, resistance: effectiveResistance(enemy, 'damage', world.tick), statuses: [] };
+    } else if (action === 'correction') {
+      const magnitude = sinCorrectionDamage(state);
+      if (magnitude <= 0) throw new Error('Le talent Correction doit être appris et actif.');
+      if (payload.targetId !== enemy.id || enemy.hp <= 0 || urban.battle.playerActionUsed) throw new Error('Action ou cible de Correction invalide.');
+      const bonus = sinCombatDamagePercent(state, enemy, world.tick);
+      sinSpendCoherence(state, SIN_ACT_COHERENCE_COST);
+      sim.shadowStrike(urban.battle, magnitude * (1 + bonus / 100), { marked: sinCorrectionMarks(state) });
+      const damage = enemyBefore.hp - enemy.hp;
+      if (damage > 0) grantTaint(state, 'wrath', SIN_TAINT_GAINS.correction, `correction:${urban.id}:${urban.battle.round}`);
+      combatResult = { target: enemy.name, damage, lustGained: 0, manaStolen: 0, resistance: effectiveResistance(enemy, 'damage', world.tick),
+        statuses: enemy.statuses.filter(status => status.id === 'wrath-correction' || status.id === 'wrath-mark').map(status => status.id) };
+    } else if (action === 'break') {
+      const axis = payload.resistance;
+      if (axis !== 'damage' && axis !== 'lust' && axis !== 'control') throw new Error('Choisissez une résistance valide.');
+      if (payload.targetId !== enemy.id || enemy.hp <= 0) throw new Error('Cible de Bris invalide.');
+      if (enemy.resistances[axis] <= 0) throw new Error('La cible ne possède pas cette résistance.');
+      const magnitude = sinBreakMagnitude(state);
+      if (magnitude <= 0) throw new Error('Le talent Bris doit être appris et actif.');
+      const resistance = effectiveResistance(enemy, axis, world.tick);
+      sinSpendCoherence(state, SIN_BREAK_COHERENCE_COST);
+      sim.breakResistance(urban.battle, axis, magnitude);
+      combatResult = { target: enemy.name, damage: 0, lustGained: 0, manaStolen: 0, resistance,
+        resistanceAfter: effectiveResistance(enemy, axis, world.tick), statuses: [`wrath-break-${axis}`] };
     } else if (action === 'spell') {
-      const spell = raidSpellbook(state).find(item => item.id === payload.spellId && item.soulEffect !== 'summon' && item.soulEffect !== 'linked');
+      const spell = urbanSpells(state).find(item => item.id === payload.spellId);
       if (!spell) throw new Error('Sort urbain indisponible.');
-      if (state.player.mana < spell.manaCost) throw new Error('Mana insuffisant.');
-      if (world.tick - (urban.lastSpellAt[spell.id] ?? -spell.cooldownTicks) < spell.cooldownTicks) throw new Error('Sort en recharge.');
-      sim.castSpell(urban.battle, spell);
+      const blocked = urbanSpellBlockReason(state, urban, spell);
+      if (blocked) throw new Error(blocked);
+      const targetId = spell.effect === 'heal' || spell.effect === 'buff' ? urban.companionId : enemy.id;
+      if (payload.targetId !== undefined && payload.targetId !== targetId) throw new Error('Cible de sort invalide.');
+      const statusBefore = new Set(enemy.statuses.map(status => status.id));
+      const resistance = effectiveResistance(enemy, spell.effect === 'damage' || spell.effect === 'lust' ? spell.effect : 'control', world.tick);
+      sim.castSpell(urban.battle, spell, { magnitudeBonusPercent: combatSpellBonusPercent(state, spell, enemy, world.tick) });
       state.player.mana -= spell.manaCost;
+      let manaStolen = 0;
       if (spell.manaSteal) {
-        const npc = urban.battle.actors.find(item => item.id === `npc-${urban.npcId}`)!;
-        const drained = Math.min(spell.manaSteal, npc.mana ?? 0, PLAYER_MANA_CAP - state.player.mana);
-        npc.mana = (npc.mana ?? 0) - drained;
-        state.player.mana += drained;
+        manaStolen = Math.min(resistanceAdjusted(spell.manaSteal, effectiveResistance(enemy, 'lust', world.tick)), enemy.mana ?? 0, PLAYER_MANA_CAP - state.player.mana);
+        enemy.mana = (enemy.mana ?? 0) - manaStolen;
+        state.player.mana += manaStolen;
       }
       urban.lastSpellAt[spell.id] = world.tick;
+      if (spell.effect === 'damage' || spell.effect === 'lust' || spell.effect === 'control' || spell.effect === 'debuff') {
+        combatResult = { target: enemy.name, damage: enemyBefore.hp - enemy.hp, lustGained: enemy.lust - enemyBefore.lust,
+          manaStolen, resistance,
+          statuses: enemy.statuses.filter(status => !statusBefore.has(status.id)).map(status => status.id) };
+      }
     } else if (action === 'item') {
       if (urban.battle.playerActionUsed) throw new Error('Action déjà utilisée.');
       useConsumableCommand(state, { itemId: MANA_PHIAL_ID });
@@ -190,6 +254,7 @@ export function urbanBattleAction(state: GameState, payload: Readonly<Record<str
     urban.rng = rng.snapshot();
     if (urban.battle.round > MAX_BATTLE_ROUNDS) urban.result = 'stalemate';
     finishUrbanBattle(state, urban);
+    return combatResult;
   });
 }
 
@@ -231,16 +296,49 @@ export function urbanBattleDto(state: GameState) {
   if (!urban) return null;
   const active = urban.result === null && urban.battle.activeActorId === urban.battle.lord.id && !urban.battle.playerActionUsed;
   const ally = urban.battle.actors.find(item => item.id === urban.companionId)!;
-  const availableSpells = raidSpellbook(state).filter(item => item.soulEffect !== 'summon' && item.soulEffect !== 'linked' &&
-    (item.effect !== 'heal' || ally.hp < ally.maxHp) && state.player.mana >= item.manaCost &&
-    urban.world.tick - (urban.lastSpellAt[item.id] ?? -item.cooldownTicks) >= item.cooldownTicks);
+  const enemy = urban.battle.actors.find(item => item.id === `npc-${urban.npcId}`)!;
+  const availableSpells = urbanSpells(state);
   const payload = { battleId: urban.id, round: urban.battle.round, turnIndex: urban.battle.turnIndex };
+  const correctionDamage = sinCorrectionDamage(state);
+  const breakMagnitude = sinBreakMagnitude(state);
+  const correctionReason = !active ? 'Attendez votre tour.' : state.player.soul.coherence < SIN_ACT_COHERENCE_COST ? 'Pas assez de cohérence.' : undefined;
   return { id: urban.id, npcId: urban.npcId, companionId: urban.companionId, locationId: urban.locationId,
-    witnesses: urban.witnesses, battle: urban.battle, result: urban.result, log: urban.log,
+    witnesses: urban.witnesses, tick: urban.world.tick,
+    battle: { ...urban.battle, actors: urban.battle.actors.map(actor => ({
+      ...actor,
+      statuses: actor.statuses.filter(status => status.endsAt > urban.world.tick),
+      resistances: { damage: effectiveResistance(actor, 'damage', urban.world.tick), lust: effectiveResistance(actor, 'lust', urban.world.tick), control: effectiveControlResistance(actor, urban.world.tick) },
+    })) }, result: urban.result, log: urban.log,
     hero: { name: state.player.name, energy: state.player.energy, mana: state.player.mana, portrait: state.player.customPortraitUrl ?? heroClassArtwork(state.player.originId ?? 'dimensional-architect') },
     actions: urban.result ? [{ id: 'urban-leave', label: 'Retour au lieu', enabled: true }] : [
-      { id: 'urban-action', label: 'Attaquer', enabled: active && state.player.energy >= SHADOW_STRIKE_ENERGY_COST, payload: { ...payload, action: 'attack' } },
-      ...availableSpells.map(spell => ({ id: 'urban-action', label: `${spell.tags.includes('soul') ? 'Héritage' : spell.effect === 'lust' ? 'LUST' : 'Magie'} · ${spell.title}`, enabled: active, payload: { ...payload, action: 'spell', spellId: spell.id } })),
+      { id: 'urban-action', label: `Attaquer · ${Math.floor(shadowStrikeDamage(state) * (1 + sinCombatDamagePercent(state, enemy, urban.world.tick) / 100))} PV de base · ${enemy.name} · 1 énergie`,
+        enabled: active && state.player.energy >= SHADOW_STRIKE_ENERGY_COST, payload: { ...payload, action: 'attack' } },
+      ...(correctionDamage > 0 ? [{
+        id: 'urban-action',
+        label: `Correction · ${Math.floor(correctionDamage * (1 + sinCombatDamagePercent(state, enemy, urban.world.tick) / 100))} PV · −8 pp CTRL${sinCorrectionMarks(state) ? ' · marque' : ''} · 2 tours · 2 Cohérence`,
+        enabled: correctionReason === undefined, ...(correctionReason ? { disabledReason: correctionReason } : {}),
+        payload: { ...payload, action: 'correction', targetId: enemy.id },
+      }] : []),
+      ...(breakMagnitude > 0 ? (['damage', 'lust', 'control'] as const).map(axis => {
+        const reason = !active ? 'Attendez votre tour.' : state.player.soul.coherence < SIN_BREAK_COHERENCE_COST ?
+          'Pas assez de cohérence.' : enemy.resistances[axis] <= 0 ? 'La cible ne possède pas cette résistance.' : undefined;
+        const label = { damage: 'PV', lust: 'Luxure', control: 'CTRL' }[axis];
+        return { id: 'urban-action', label: `Bris · ${label} −${breakMagnitude} pp · 2 tours · 3 Cohérence`,
+          enabled: reason === undefined, ...(reason ? { disabledReason: reason } : {}),
+          payload: { ...payload, action: 'break', targetId: enemy.id, resistance: axis } };
+      }) : []),
+      ...availableSpells.map(spell => {
+        const reason = active ? urbanSpellBlockReason(state, urban, spell) : 'Attendez votre tour.';
+        return { id: 'urban-action', label:
+          `${spell.tags.includes('soul') ? 'Héritage' : spell.effect === 'lust' ? 'LUST' : 'Magie'} · ${spell.title} · ${spell.manaCost} PM`,
+          enabled: reason === undefined, ...(reason ? { disabledReason: reason } : {}),
+          payload: { ...payload, action: 'spell', spellId: spell.id, effect: spell.effect,
+            magnitude: Math.floor(spell.magnitude * (100 + combatSpellBonusPercent(state, spell, enemy, urban.world.tick)) / 100),
+            durationTicks: spell.durationTicks, cooldownTicks: spell.cooldownTicks,
+            target: spell.effect === 'heal' || spell.effect === 'buff' ? ally.name : enemy.name,
+            targetId: spell.effect === 'heal' || spell.effect === 'buff' ? ally.id : enemy.id,
+            ...(spell.manaSteal === undefined ? {} : { manaSteal: spell.manaSteal }) } };
+      }),
       ...((state.itemStock[MANA_PHIAL_ID] ?? 0) > 0 ? [{ id: 'urban-action', label: 'Objet · Fiole de mana', enabled: active && state.player.mana < PLAYER_MANA_CAP, payload: { ...payload, action: 'item' } }] : []),
       { id: 'urban-action', label: 'Commander l’esclave', enabled: active, payload: { ...payload, action: 'command' } },
       { id: 'urban-action', label: 'Fuir', enabled: active, payload: { ...payload, action: 'flee' } },

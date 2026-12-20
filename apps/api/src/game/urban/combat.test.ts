@@ -7,6 +7,9 @@ import { currentDialogue } from '../dialogue/state.js';
 import { triggerGuardBattle } from '../dialogue/engine.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { applyGlobalAction } from '../commands/global.js';
+import { ensureSinState, sinCombatDamagePercent } from '../sins/engine.js';
+import { effectiveControlResistance, effectiveResistance } from '../../../../../packages/domain/src/models.js';
+import { shadowStrikeDamage } from '../systems/hero.js';
 
 function readyState() {
   const state = createGameState();
@@ -23,6 +26,165 @@ function readyState() {
 }
 
 describe('combat urbain', () => {
+  it('applique Main lourde uniquement au rang actif et sur une cible entravée', () => {
+    for (const rank of [0, 1, 2, 3]) {
+      const state = readyState();
+      state.player.level = 10;
+      state.player.skillPoints = 10;
+      ensureSinState(state.player).taint.wrath = 45;
+      for (let learned = 1; learned <= rank; learned += 1) {
+        applyGlobalAction(state, 'sin-learn', { id: 'wrath.trunk.heavy-hand', rank: learned });
+      }
+      const urban = startUrbanBattle(state, 'villageoise');
+      const npc = urban.battle.actors.find(actor => actor.id === 'npc-villageoise')!;
+      npc.hp = npc.maxHp = 200;
+      npc.statuses.push({ id: 'entangled', magnitude: 1, endsAt: urban.world.tick + 2 });
+      const base = shadowStrikeDamage(state);
+      const action = { battleId: urban.id, round: urban.battle.round, turnIndex: urban.battle.turnIndex, action: 'attack', commandId: `hit-${rank}` };
+      const expected = Math.floor(base * (100 + [0, 8, 12, 16][rank]!) / 100);
+      expect(applyGlobalAction(state, 'urban-action', action)).toMatchObject({ combatResult: { damage: expected, lustGained: 0 } });
+      expect(npc.hp).toBe(200 - expected);
+      expect(state.player).not.toHaveProperty('hp');
+      const beforeReplay = exportSave(state);
+      expect(applyGlobalAction(state, 'urban-action', action)).toMatchObject({ combatResult: { damage: expected } });
+      expect(exportSave(state)).toBe(beforeReplay);
+    }
+  });
+
+  it('Correction débite 2 de cohérence, marque et expire après deux activations du héros', () => {
+    const state = readyState();
+    state.player.level = 10;
+    state.player.skillPoints = 10;
+    ensureSinState(state.player).taint.wrath = 45;
+    for (const id of ['wrath.trunk.heavy-hand', 'wrath.correct.correction', 'wrath.correct.mark']) {
+      applyGlobalAction(state, 'sin-learn', { id, rank: 1 });
+    }
+    const urban = startUrbanBattle(state, 'villageoise');
+    const enemy = urban.battle.actors.find(actor => actor.id === 'npc-villageoise')!;
+    enemy.hp = enemy.maxHp = 200;
+    enemy.resistances.control = 50;
+    enemy.resistances.damage = 20;
+    const action = { battleId: urban.id, round: urban.battle.round, turnIndex: urban.battle.turnIndex,
+      action: 'correction', targetId: enemy.id, commandId: 'correction-1' };
+    const coherence = state.player.soul.coherence;
+    const beforeInvalid = exportSave(state);
+    expect(() => applyGlobalAction(state, 'urban-action', { ...action, targetId: urban.companionId })).toThrow(/invalide/);
+    expect(exportSave(state)).toBe(beforeInvalid);
+    expect(applyGlobalAction(state, 'urban-action', action)).toMatchObject({
+      combatResult: { damage: 8, lustGained: 0, statuses: ['wrath-correction', 'wrath-mark'] },
+    });
+    expect(state.player.soul.coherence).toBe(coherence - 2);
+    expect(effectiveControlResistance(enemy, urban.world.tick)).toBe(37);
+    const restored = restoreSave(createGameState(), exportSave(state));
+    const beforeReplay = exportSave(restored);
+    expect(applyGlobalAction(restored, 'urban-action', action)).toMatchObject({ combatResult: { damage: 8 } });
+    expect(exportSave(restored)).toBe(beforeReplay);
+    const resumed = restored.urbanBattle!;
+    const target = resumed.battle.actors.find(actor => actor.id === enemy.id)!;
+    const endTurn = () => urbanBattleAction(restored, { battleId: resumed.id, round: resumed.battle.round, turnIndex: resumed.battle.turnIndex, action: 'end-turn' });
+    endTurn();
+    expect(target.statuses.find(status => status.id === 'wrath-correction')?.remainingLordTurns).toBe(1);
+    endTurn();
+    expect(effectiveControlResistance(target, resumed.world.tick)).toBe(50);
+  });
+
+  it('respecte le rang du sort, la résistance et le refus sans nouvelle mutation en ville', () => {
+    const state = readyState();
+    state.player.level = 10;
+    state.player.spellRanks['siren-call'] = 2;
+    state.knownSpellIds.add('siren-call');
+    state.preparedSpellIds.add('siren-call');
+    const urban = startUrbanBattle(state, 'villageoise');
+    const enemy = urban.battle.actors.find(actor => actor.id === 'npc-villageoise')!;
+    enemy.resistances.lust = 100;
+    const action = { battleId: urban.id, round: urban.battle.round, turnIndex: urban.battle.turnIndex,
+      action: 'spell', spellId: 'siren-call', commandId: 'resisted-cast' };
+    const mana = state.player.mana;
+    const hp = enemy.hp;
+    const invalidBefore = exportSave(state);
+    expect(() => applyGlobalAction(state, 'urban-action', { ...action, targetId: urban.companionId })).toThrow(/Cible de sort/);
+    expect(exportSave(state)).toBe(invalidBefore);
+    expect(applyGlobalAction(state, 'urban-action', action)).toMatchObject({ combatResult: { damage: 0, lustGained: 0, resistance: 100 } });
+    expect(state.player.mana).toBe(mana - 1);
+    expect(enemy.hp).toBe(hp);
+    const saved = exportSave(state);
+    expect(() => applyGlobalAction(state, 'urban-action', { ...action, commandId: 'another-cast' })).toThrow(/Action déjà utilisée/);
+    expect(exportSave(state)).toBe(saved);
+  });
+
+  it('utilise le même bonus actif de sort en combat urbain sans toucher à la relation du PNJ', () => {
+    for (const learned of [false, true]) {
+      const state = readyState();
+      state.player.level = 10;
+      state.player.skillPoints = 10;
+      state.knownSpellIds.add('siren-call');
+      state.preparedSpellIds.add('siren-call');
+      ensureSinState(state.player).taint.lust = 45;
+      if (learned) applyGlobalAction(state, 'sin-learn', { id: 'lust.trunk.appetite' });
+      const urban = startUrbanBattle(state, 'villageoise');
+      const enemy = urban.battle.actors.find(actor => actor.id === 'npc-villageoise')!;
+      enemy.lust = 0;
+      enemy.resistances.lust = 0;
+      dungeonDto(state);
+      const npcState = structuredClone(state.npcs);
+      const gain = Math.floor(22 * (learned ? 1.1 : 1));
+      expect(applyGlobalAction(state, 'urban-action', {
+        battleId: urban.id, round: urban.battle.round, turnIndex: urban.battle.turnIndex,
+        action: 'spell', spellId: 'siren-call', targetId: enemy.id,
+      })).toMatchObject({ combatResult: { lustGained: gain, damage: 0 } });
+      expect(state.npcs).toEqual(npcState);
+    }
+  });
+
+  it('Bris réduit uniquement la résistance choisie et Rage applique le seuil et son plafond', () => {
+    const state = readyState();
+    state.player.level = 10;
+    state.player.skillPoints = 10;
+    ensureSinState(state.player).taint.wrath = 45;
+    applyGlobalAction(state, 'sin-learn', { id: 'wrath.trunk.heavy-hand' });
+    for (let rank = 1; rank <= 3; rank += 1) applyGlobalAction(state, 'sin-learn', { id: 'wrath.break.break', rank });
+    applyGlobalAction(state, 'sin-learn', { id: 'wrath.break.carnal-rage' });
+    const urban = startUrbanBattle(state, 'villageoise');
+    const enemy = urban.battle.actors.find(actor => actor.id === 'npc-villageoise')!;
+    enemy.hp = enemy.maxHp = 200;
+    enemy.resistances = { damage: 30, control: 50, lust: 0 };
+    enemy.lust = 75;
+    expect(sinCombatDamagePercent(state, { lust: 24, statuses: [] }, 0)).toBe(0);
+    expect(sinCombatDamagePercent(state, { lust: 25, statuses: [] }, 0)).toBe(5);
+    expect(sinCombatDamagePercent(state, { lust: 125, statuses: [] }, 0)).toBe(20);
+    const payload = { battleId: urban.id, round: urban.battle.round, turnIndex: urban.battle.turnIndex,
+      action: 'break', targetId: enemy.id, resistance: 'damage', commandId: 'break-1' };
+    const before = exportSave(state);
+    expect(() => applyGlobalAction(state, 'urban-action', { ...payload, resistance: 'lust' })).toThrow(/résistance/);
+    expect(exportSave(state)).toBe(before);
+    const coherence = state.player.soul.coherence;
+    expect(applyGlobalAction(state, 'urban-action', payload)).toMatchObject({
+      combatResult: { damage: 0, resistance: 30, resistanceAfter: 10, statuses: ['wrath-break-damage'] },
+    });
+    expect(state.player.soul.coherence).toBe(coherence - 3);
+    expect(effectiveResistance(enemy, 'control', urban.world.tick)).toBe(50);
+    const saved = exportSave(state);
+    expect(applyGlobalAction(state, 'urban-action', payload)).toMatchObject({ combatResult: { resistanceAfter: 10 } });
+    expect(exportSave(state)).toBe(saved);
+    urbanBattleAction(state, { battleId: urban.id, round: urban.battle.round, turnIndex: urban.battle.turnIndex, action: 'end-turn' });
+    const damage = Math.floor(shadowStrikeDamage(state) * 1.15 * 0.9);
+    expect(applyGlobalAction(state, 'urban-action', { battleId: urban.id, round: urban.battle.round,
+      turnIndex: urban.battle.turnIndex, action: 'attack' })).toMatchObject({ combatResult: { damage, lustGained: 0, resistance: 10 } });
+  });
+
+  it('refuse la commande de combat hors rencontre sans modifier le personnage ou ses ressources', () => {
+    const state = readyState();
+    state.player.level = 10;
+    state.player.skillPoints = 10;
+    ensureSinState(state.player).taint.wrath = 45;
+    applyGlobalAction(state, 'sin-learn', { id: 'wrath.trunk.heavy-hand' });
+    applyGlobalAction(state, 'sin-learn', { id: 'wrath.correct.correction' });
+    const before = exportSave(state);
+    expect(() => applyGlobalAction(state, 'sin-lust-act', { act: 'correction', targetId: 'npc-villageoise' })).toThrow();
+    expect(exportSave(state)).toBe(before);
+    expect(() => applyGlobalAction(state, 'urban-action', { action: 'correction', targetId: 'npc-villageoise' })).toThrow();
+    expect(exportSave(state)).toBe(before);
+  });
   it('impose un accompagnateur disponible choisi à Helliyard', () => {
     const state = createGameState();
     state.setupComplete = true;

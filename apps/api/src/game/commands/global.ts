@@ -120,7 +120,7 @@ type RaidCommand = (
 const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
   'advance-raid': (state) => advanceRaid(state),
   'continue-raid': (state) => continueRaid(state),
-  'cast-spell': (state, payload) => castRaidSpell(state, payload.spellId),
+  'cast-spell': (state, payload) => castRaidSpell(state, payload.spellId, payload.targetId),
   'shadow-strike': (state) => shadowStrike(state),
   'end-battle-turn': (state) => resolveBattleEndTurn(state),
   'trigger-trap': (state, payload) => triggerRaidTrap(state, payload.trapId),
@@ -156,6 +156,7 @@ const VERSIONED_PROGRESSION_ACTIONS = new Set([
 const RECEIPTED_ACTIONS = new Set([
   'unlock-skill', 'upgrade-skill', 'purchase-spell', 'purchase-trap', 'upgrade-spell', 'sin-learn', 'allocate-stat',
   'sin-pardon', 'sin-full-pardon', 'sin-nap', 'battle-command', 'cast-spell', 'end-battle-turn',
+  'shadow-strike', 'urban-action',
   'trigger-trap', 'continue-trap', 'resolve-capture', 'advance-raid', 'continue-raid',
   'train-slave-lust', 'hold-scene', 'perform-domination', 'continue-domination',
   'sin-lust-act', 'sin-craft-mold', 'sin-craft-onahole', 'sin-use-onahole',
@@ -217,7 +218,7 @@ export function applyGlobalAction(
     payload,
     operation,
     feedback => ({ ...feedback, dungeon: dungeonDto(state) }),
-    actionId.startsWith('npc-')
+    actionId.startsWith('npc-') || ['cast-spell', 'shadow-strike', 'urban-action', 'sin-lust-act'].includes(actionId)
       ? result => Object.fromEntries(Object.entries(result ?? {}).filter(([key]) => key !== 'dungeon'))
       : undefined,
   );
@@ -687,7 +688,13 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['end-dialogue', endDialogueCommand],
   ['urban-select-companion', (state, payload) => { selectUrbanCompanion(state, payload.slaveId); }],
   ['urban-start', (state, payload) => { runInTransaction(state, () => startUrbanBattle(state, payload.npcId)); }],
-  ['urban-action', (state, payload) => { urbanBattleAction(state, payload); }],
+  ['urban-action', (state, payload) => {
+    const combatResult = urbanBattleAction(state, payload);
+    if (combatResult) {
+      state.dungeon.version += 1;
+      return { dungeon: dungeonDto(state), combatResult };
+    }
+  }],
   ['urban-leave', (state) => { leaveUrbanBattle(state); }],
   ['npc-seduce', npcSeduceCommand],
   ['npc-hypnotize', npcHypnotizeCommand],

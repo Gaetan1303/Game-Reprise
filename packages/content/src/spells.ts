@@ -30,3 +30,11 @@ export const spells: readonly SpellDef[] = [
 export function spellClock(spell: SpellDef, worldTick: number, lordTurn: number): number {
   return spell.tags.includes('soul') ? lordTurn : worldTick;
 }
+
+export function spellRequiresTargetMana(spell: SpellDef): boolean {
+  return spell.manaSteal !== undefined && spell.id !== 'spank';
+}
+
+export function spellTargetMagnitudeMultiplier(spell: SpellDef, targetMana: number): number {
+  return spell.id === 'spank' && targetMana <= 0 ? 2 : 1;
+}

@@ -26,6 +26,7 @@ import {
 import { consumeDayMinutes } from '../city/state.js';
 import { grantProgressionReward } from '../progression/rewards.js';
 import { spendProgressionPoints } from '../progression/spending.js';
+import type { RaidStatus } from '../../../../../packages/domain/src/models.js';
 
 export function ensureSinState(player: { sin?: SinState }): SinState {
   if (player.sin === undefined) {
@@ -321,6 +322,34 @@ export function sinNap(state: GameState): number {
 /** Appétit sans fond : lust générée par You +10/15/20 %. */
 export function sinLustMagnitudeBonusPercent(state: Pick<GameState, 'player'>): number {
   return sinTalentEffectValue(state, 'lust.trunk.appetite', 'lustMagnitudePercent');
+}
+
+/** Bonus de dégâts du héros, calculé sur les statuts réellement actifs de sa cible. */
+export function sinCombatDamagePercent(
+  state: Pick<GameState, 'player'>,
+  target: { statuses: readonly RaidStatus[]; lust: number },
+  tick: number,
+): number {
+  const restrained = target.statuses.some(status => status.endsAt > tick &&
+    (status.remainingLordTurns === undefined || status.remainingLordTurns > 0) &&
+    ['entangled', 'stun', 'hypnosis'].includes(status.id));
+  const heavyHand = restrained ? sinTalentEffectValue(state, 'wrath.trunk.heavy-hand', 'restrainedDamagePercent') : 0;
+  const rage = Math.min(20, Math.floor(target.lust / 25) * sinTalentEffectValue(state, 'wrath.break.carnal-rage', 'lustRagePercent'));
+  return heavyHand + rage;
+}
+
+export const SIN_BREAK_COHERENCE_COST = 3;
+
+export function sinBreakMagnitude(state: Pick<GameState, 'player'>): number {
+  return sinTalentEffectValue(state, 'wrath.break.break', 'resistanceBreak');
+}
+
+export function sinCorrectionDamage(state: Pick<GameState, 'player'>): number {
+  return sinTalentEffectValue(state, 'wrath.correct.correction', 'correctionDamage');
+}
+
+export function sinCorrectionMarks(state: Pick<GameState, 'player'>): boolean {
+  return sinTalentEffectValue(state, 'wrath.correct.mark', 'markPenalty') > 0;
 }
 
 export function sinFingersLust(state: Pick<GameState, 'player'>): number {

@@ -32,7 +32,7 @@ export function createActionPopup(title, actions, createDungeonAction, { spellCa
     choices.append(createElement('p', 'battle-action-empty', `Aucune action disponible dans « ${title} » pour cette rencontre.`));
   }
   for (const action of actions) {
-    if (!spellCards) {
+    if (!spellCards || action.id !== 'cast-spell') {
       choices.append(createDungeonAction(action));
       continue;
     }
@@ -51,6 +51,8 @@ export function createActionPopup(title, actions, createDungeonAction, { spellCa
     identity.append(createElement('span', 'battle-spell-cost', `${typeof payload.manaCost === 'number' ? payload.manaCost : 0} PM`));
     top.append(identity);
     card.append(top, createElement('p', 'battle-spell-effect', spellEffectText(payload)));
+    if (payload.target) card.append(createElement('p', 'battle-spell-effect', `Cible · ${payload.target}`));
+    if (typeof payload.cooldownTicks === 'number') card.append(createElement('p', 'battle-spell-effect', `Recharge · ${payload.cooldownTicks} ticks`));
     const control = createDungeonAction(action);
     const button = control.querySelector('button');
     if (button !== null) {
@@ -89,7 +91,7 @@ export function renderBattleActions(actions, createDungeonAction) {
     {
       id: 'spells',
       title: 'Magie',
-      actions: actions.filter((action) => action.id === 'cast-spell'),
+      actions: actions.filter((action) => action.id === 'cast-spell' && action.payload?.effect !== 'lust'),
     },
     {
       id: 'command',
@@ -99,7 +101,7 @@ export function renderBattleActions(actions, createDungeonAction) {
     {
       id: 'lust',
       title: 'LUST',
-      actions: actions.filter((action) => action.id === 'sin-lust-act'),
+      actions: actions.filter((action) => action.id === 'sin-lust-act' || (action.id === 'cast-spell' && action.payload?.effect === 'lust')),
     },
     {
       id: 'items',
@@ -110,7 +112,7 @@ export function renderBattleActions(actions, createDungeonAction) {
   const actionGrid = createElement('div', 'battle-action-grid');
   for (const category of categories) {
     actionGrid.append(createActionPopup(category.title, category.actions, createDungeonAction,
-      { spellCards: category.id === 'spells' }));
+      { spellCards: category.id === 'spells' || category.id === 'lust' }));
   }
   panel.append(actionGrid);
   const endTurn = actions.find((action) => action.id === 'end-battle-turn');

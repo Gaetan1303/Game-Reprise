@@ -1,6 +1,6 @@
-import { expect, test, startCampaign } from './fixtures.mjs';
+import { expect, test, startCampaign, E2E_API } from './fixtures.mjs';
 
-const api = 'http://127.0.0.1:3001';
+const api = E2E_API;
 
 // Parcours e2e P0-1 : une raider mise à terre par les défenseurs est capturée
 // par sa santé (cause `health`), résolue en `resurrect`, puis l'alliée

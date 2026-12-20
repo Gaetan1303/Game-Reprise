@@ -4,6 +4,7 @@ import { CITY, HOME, DISTRICTS, CITY_SERVICE_DISTRICT, GUILD_CONTRACTS, NPC_LOCA
 import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city.js';
 import { createWorldProgress, type WorldProgress } from '../../../../../packages/domain/src/worldProgress.js';
 import { placeUnlocked, returnMinutes, routeBetween } from './rules.js';
+import { isDiscoveredNpcId } from '../npc/discovery.js';
 
 export function validateWorldProgress(value: unknown): WorldProgress {
   if (!isRecord(value) || value.version !== 1 || typeof value.position !== 'string' ||
@@ -13,7 +14,7 @@ export function validateWorldProgress(value: unknown): WorldProgress {
       (value.service !== null && (value.position !== CITY || typeof value.service !== 'string' ||
         !Object.hasOwn(CITY_SERVICE_DISTRICT, value.service) || CITY_SERVICE_DISTRICT[value.service] !== value.district)) ||
       !isRecord(value.knownNpcs) || Object.entries(value.knownNpcs).some(([id, district]) =>
-        !Object.hasOwn(NPC_LOCATIONS, id) || (!DISTRICTS.some((entry) => entry.id === district) && !Object.hasOwn(CITY_SERVICE_DISTRICT, String(district)) && district !== HOME && !WORLD_PLACES.some((place) => place.kind === 'village' && place.id === district))) ||
+        (!Object.hasOwn(NPC_LOCATIONS, id) && !(isDiscoveredNpcId(id) && district === 'city-streets')) || (!DISTRICTS.some((entry) => entry.id === district) && !Object.hasOwn(CITY_SERVICE_DISTRICT, String(district)) && district !== HOME && !WORLD_PLACES.some((place) => place.kind === 'village' && place.id === district))) ||
       !isRecord(value.investigation) || !['unknown', 'discovered', 'active', 'confirmed', 'resolved'].includes(String(value.investigation.stage)) ||
       typeof value.investigation.observed !== 'boolean' || typeof value.investigation.interviewed !== 'boolean' ||
       !isRecord(value.guild) || !['unknown', 'introduced', 'member'].includes(String(value.guild.status)) ||
