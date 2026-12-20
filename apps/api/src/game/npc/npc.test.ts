@@ -176,6 +176,9 @@ describe('pont NTR api', () => {
 
     const infiltrated = npcInfiltrateCommand(state, { npcId: 'neela', action: 'trap' });
     expect(infiltrated.infiltrated).toBe(true);
+    expect(infiltrated.blown).toBe(false);
+    expect(infiltrated.lines).toHaveLength(3);
+    expect(infiltrated.line).toBe(infiltrated.lines.join(' '));
     expect(buildNpcChain(state).dto('neela').suspicion).toBeGreaterThan(0);
 
     state.player.mana = 5;

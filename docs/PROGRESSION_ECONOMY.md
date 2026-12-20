@@ -18,7 +18,7 @@ Le maximum théorique accessible des sources actuelles est de 140 PG et 200 PS. 
 
 | Profil illustratif | Niveaux | Paliers atteints | Maîtrise | PG | PS |
 |---|---|---|---|---:|---:|
-| Minimaliste | 10 | 3 paliers I | 1 voie à 300 | 24 | 3 |
+| Minimaliste | 10 | 3 paliers I | 1 voie à 300 | 24 | 6 |
 | Moyen | 30 | 7 paliers I, 4 paliers II, 2 paliers III | 3 voies à 700 | 84 | 36 |
 | Complétionniste | 50 | 21 paliers | 8 voies à 2500 | 140 | 200 |
 

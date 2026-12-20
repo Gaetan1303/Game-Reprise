@@ -255,7 +255,7 @@ function npcInfiltrateCommandUnsafe(state: GameState, payload: NpcPayload) {
   sinSpendCoherence(state, INFILTRATE_COHERENCE_COST);
   commitNpcChain(state, chain);
   state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), line: result.line, infiltrated: result.infiltrated };
+  return { dungeon: dungeonDto(state), line: result.line, lines: [...result.lines], infiltrated: result.infiltrated, blown: result.blown };
 }
 
 function npcGeassCommandUnsafe(state: GameState, payload: NpcPayload) {

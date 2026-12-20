@@ -119,3 +119,52 @@ describe('idempotence des achats de talents (PROG-04)', () => {
     expect(exportSave(state)).toBe(before);
   });
 });
+
+describe('rejeu des réponses PNJ', () => {
+  const service = { npcId: 'ino', service: 'sell-information', commandId: 'information-1' };
+
+  function meetIno() {
+    const state = campaign();
+    state.dungeon.gold = 1000n;
+    state.surface.position = 'city';
+    if (!state.surface.visited.includes('city')) state.surface.visited.push('city');
+    state.surface.district = 'city-streets';
+    state.surface.service = null;
+    state.surface.knownNpcs.ino = 'city-streets';
+    return state;
+  }
+
+  it('restitue le retour métier perdu après sauvegarde, avec le donjon courant', () => {
+    const state = meetIno();
+    const goldBefore = state.dungeon.gold;
+    const cluesBefore = state.storyClues;
+    const original = applyGlobalAction(state, 'npc-service', service)!;
+    expect(original).toMatchObject({ npcId: 'ino', service: 'sell-information', line: expect.any(String) });
+    expect(state.dungeon.gold).toBeLessThan(goldBefore);
+    expect(state.storyClues).toBe(cluesBefore + 1);
+    const feedback = Object.fromEntries(Object.entries(original).filter(([key]) => key !== 'dungeon'));
+    expect(state.player.soul.receipts.at(-1)?.feedback).toEqual(feedback);
+
+    // La réponse initiale est perdue ; une autre commande avance l'état avant la reprise.
+    applyGlobalAction(state, 'open-dungeon-manager');
+    const restored = restoreSave(createGameState(), exportSave(state));
+    const currentDungeon = dungeonDto(restored);
+    const beforeReplay = exportSave(restored);
+    const replay = applyGlobalAction(restored, 'npc-service', service);
+
+    expect(replay).toEqual({ ...feedback, dungeon: currentDungeon });
+    expect(replay?.dungeon).not.toEqual(original.dungeon);
+    expect(exportSave(restored)).toBe(beforeReplay);
+  });
+
+  it('rejoue un ancien reçu sans retour métier et sans appliquer à nouveau le service', () => {
+    const state = meetIno();
+    applyGlobalAction(state, 'npc-service', service);
+    const receipt = state.player.soul.receipts.find(entry => entry.id === 'npc-service:information-1')!;
+    delete receipt.feedback;
+    const restored = restoreSave(createGameState(), exportSave(state));
+    const beforeReplay = exportSave(restored);
+    expect(applyGlobalAction(restored, 'npc-service', service)).toEqual({ dungeon: dungeonDto(restored) });
+    expect(exportSave(restored)).toBe(beforeReplay);
+  });
+});

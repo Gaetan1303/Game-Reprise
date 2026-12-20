@@ -3,6 +3,7 @@ import { createElement, createArtwork, createHeading } from './ui/dom.js';
 import { createActionControls, showActionScene } from './ui/action-controls.js';
 import { createToastHost } from './ui/feedback.js';
 import { createCommandRunner } from './ui/command-runner.js';
+import { infiltrationToast } from './ui/npc-feedback.js';
 import { createGameApi, DUNGEON_ID } from './game-api.js';
 import { createCombatRenderer } from './ui/combat.js';
 import { createNarrativeOverlay } from './ui/narrative.js';
@@ -60,8 +61,8 @@ const roomDetail = globalThis.document.querySelector('#room-detail');
 
 const toast = createToastHost();
 
-function showToast(message, kind = 'success') {
-  toast.show(message, kind);
+function showToast(message, kind = 'success', options) {
+  toast.show(message, kind, options);
 }
 
 const runCommand = createCommandRunner({ showToast, refresh });
@@ -316,6 +317,10 @@ async function runNpcAction(id, payload = {}) {
     { send: () => handler({ id, payload }) },
     { feedback: (result) => {
       if (result?.actionScene) showActionScene(result.actionScene, createElement);
+      if (id === 'npc-infiltrate') {
+        const scene = infiltrationToast(result);
+        if (scene) showToast(scene.message, scene.kind, { duration: scene.duration });
+      }
       return '';
     } },
   );

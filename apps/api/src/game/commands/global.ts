@@ -160,7 +160,7 @@ const RECEIPTED_ACTIONS = new Set([
   'train-slave-lust', 'hold-scene', 'perform-domination', 'continue-domination',
   'sin-lust-act', 'sin-craft-mold', 'sin-craft-onahole', 'sin-use-onahole',
   'npc-seduce', 'npc-hypnotize', 'npc-lust-act', 'npc-infiltrate', 'npc-geass',
-  'npc-purify', 'npc-break', 'npc-satisfy', 'npc-corrupt', 'npc-recruit-dette', 'npc-service',
+  'npc-purify', 'npc-break', 'npc-satisfy', 'npc-corrupt', 'npc-recruit-dette', 'npc-setting', 'npc-service',
 ]);
 
 function skipLearning(state: GameState) {
@@ -211,7 +211,16 @@ export function applyGlobalAction(
   if (!RECEIPTED_ACTIONS.has(actionId) && actionId !== 'soul-action') return operation();
   if (actionId === 'soul-action') return runInTransaction(state, operation);
 
-  return runReceiptedCommand(state, actionId, payload, operation, () => ({ dungeon: dungeonDto(state) }));
+  return runReceiptedCommand(
+    state,
+    actionId,
+    payload,
+    operation,
+    feedback => ({ ...feedback, dungeon: dungeonDto(state) }),
+    actionId.startsWith('npc-')
+      ? result => Object.fromEntries(Object.entries(result ?? {}).filter(([key]) => key !== 'dungeon'))
+      : undefined,
+  );
 }
 
 function applyGlobalActionInternal(

@@ -10,7 +10,7 @@ import {
   type NpcChainContext,
   type NpcEntity,
 } from '../bond.js';
-import { pickLine, STAGE_LINES } from './catalogue.js';
+import { infiltrationScene } from './infiltrationLines.js';
 import { assertNtrEnabled } from './seduce.js';
 
 export interface InfiltrationOptions {
@@ -27,6 +27,9 @@ export interface InfiltrationResult {
   readonly suspicion: number;
   readonly blown: boolean;
   readonly infiltrated: boolean;
+  /** Scène de la tentative (approche, issue propre à l'action, tension si réussite). */
+  readonly lines: readonly string[];
+  /** Les mêmes lignes, jointes : conservé pour les appelants qui attendent une chaîne. */
   readonly line: string;
 }
 
@@ -89,7 +92,7 @@ export function infiltrate(
       suspicion: state.suspicion,
       blown: true,
       infiltrated: false,
-      line: pickLine(STAGE_LINES[stageFor(state.attachment).id], options.roll),
+      ...sceneOf(npc, state, options, 'blown'),
     };
   }
 
@@ -103,6 +106,22 @@ export function infiltrate(
     suspicion: state.suspicion,
     blown: false,
     infiltrated: true,
-    line: pickLine(STAGE_LINES[stageFor(state.attachment).id], options.roll),
+    ...sceneOf(npc, state, options, 'success'),
   };
+}
+
+function sceneOf(
+  npc: NpcEntity,
+  state: NpcBondState,
+  options: InfiltrationOptions,
+  outcome: 'success' | 'blown',
+): { readonly lines: readonly string[]; readonly line: string } {
+  const lines = infiltrationScene({
+    action: options.action,
+    outcome,
+    holderPresent: Boolean(npc.holderPresent),
+    suspicion: state.suspicion,
+    roll: options.roll,
+  });
+  return { lines, line: lines.join(' ') };
 }
