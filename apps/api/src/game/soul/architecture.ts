@@ -1,6 +1,8 @@
 import { soulFactions } from '../../../../../packages/content/src/soulFactions.js';
 import { powerContext, slotLimits, fitsTrap } from '../../../../../packages/content/src/soulContexts.js';
 import { soulPaths, soulPowers, soulSignatures } from '../../../../../packages/content/src/soul.js';
+import type { GameState } from '../state/types.js';
+import { grantProgressionReward } from '../progression/rewards.js';
 
 import { mutations, type MutationRecord } from './mutations.js';
 export { mutations } from './mutations.js';
@@ -82,7 +84,9 @@ export function awaken(soul: SoulState, id: unknown) {
   soul.prepared = availablePowers(soul).map(p => p.id);
   soul.trapPrepared = soul.prepared.filter(fitsTrap);
 }
-export function gainMastery(soul: SoulState, path: string, gain: number) {
+export function gainMastery(target: SoulState | Pick<GameState, 'player' | 'day' | 'progression'>, path: string, gain: number) {
+  const state = 'player' in target ? target : null;
+  const soul = 'player' in target ? target.player.soul : target;
   const before = soul.mastery[path] ?? 0;
   const after = before + gain;
   soul.mastery[path] = after;
@@ -90,7 +94,20 @@ export function gainMastery(soul: SoulState, path: string, gain: number) {
   const contributor = soul.active.find(id => pathOf(id) === path);
   if (contributor) soul.instanceMastery[contributor] = (soul.instanceMastery[contributor] ?? 0) + gain;
   for (const [threshold, points] of [[100,2],[200,1],[300,3],[450,2],[700,4],[950,2],[1200,2],[1500,5],[2000,2],[2500,2]] as const) {
-    if (before < threshold && after >= threshold) soul.specialization[path] = (soul.specialization[path] ?? 0) + points;
+    if (before >= threshold || after < threshold) continue;
+    if (state) {
+      grantProgressionReward(state, {
+        id: `mastery-${path}-${threshold}`,
+        sourceId: `${path}:${threshold}`,
+        sourceType: 'maîtrise',
+        budgetId: 'mastery',
+        generalPoints: 0,
+        specializationPoints: points,
+        targetPathId: path,
+      });
+    } else {
+      soul.specialization[path] = (soul.specialization[path] ?? 0) + points;
+    }
   }
 }
 export function validateSoul(value: unknown): value is SoulState {
@@ -108,7 +125,7 @@ export function validateSoul(value: unknown): value is SoulState {
     (entry.removed===null || Number.isSafeInteger(entry.removed) && entry.removed>=entry.acquired)) &&
     Number.isInteger(s.sanctuaryLevel) && s.sanctuaryLevel>=1 && s.sanctuaryLevel<=5 && Number.isSafeInteger(s.lastAudienceDay) && s.lastAudienceDay >= 0 && record(s.factionStanding) &&
     Object.entries(s.factionStanding).every(([id,n])=>soulFactions.includes(id) && Number.isInteger(n) && n>=0 && n<=100) && unique(s.milestones,new Set(['prologue','conquest'])) &&
-    Array.isArray(s.receipts) && s.receipts.length<=64 && s.receipts.every(r=>record(r) && typeof r.id==='string' && typeof r.fingerprint==='string') &&
+    Array.isArray(s.receipts) && s.receipts.every(r=>record(r) && typeof r.id==='string' && typeof r.fingerprint==='string') &&
     unique(s.analyzed, signatures) && record(s.quality) && Object.entries(s.quality).every(([k,n])=>signatures.has(k) && Number.isInteger(n) && n>=1 && n<=6) &&
     (s.ritual === null || record(s.ritual) && ['configure','stabilize','pact','analyze-mutation','treat'].includes(s.ritual.mode) &&
       Array.isArray(s.assimilated) && unique(s.ritual.ids,new Set(s.assimilated)) && Number.isSafeInteger(s.ritual.due) && s.ritual.due>=0 &&

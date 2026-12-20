@@ -36,6 +36,7 @@ const roomSelection = { id: null };
 const {
   request,
   post,
+  postDungeonAction,
   roomActionHandlers: ROOM_ACTION_HANDLERS,
   dungeonActionHandlers: DUNGEON_ACTION_HANDLERS,
 } = createGameApi({
@@ -403,7 +404,7 @@ async function refresh() {
 }
 
 async function runDungeonAction(action) {
-  return runCommand({ send: () => post(`/dungeons/${DUNGEON_ID}/actions/${action.id}`, action.payload) });
+  return runCommand({ send: () => postDungeonAction(action) });
 }
 
 globalThis.document.querySelector('#close-room-dialog').addEventListener('click', () => {

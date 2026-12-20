@@ -70,7 +70,7 @@ export function advanceRaid(state: GameState) {
     }
   }
   if ((active.raid.trapMultiplier ?? 1) > 1 && steppedEvents.some(e=>e.type === 'TRAP_TRIGGERED')) {
-    gainMastery(state.player.soul,'laws',5);
+    gainMastery(state,'laws',5);
   }
   active.demonAlly = active.raid.demonAlly;
   state.pendingDemon = active.demonAlly;
@@ -131,7 +131,7 @@ export function castRaidSpell(state: GameState, rawSpellId: unknown) {
     manaStealLimit,
   });
   if (spell.tags.includes('soul') && (spell.effect !== 'control' && spell.effect !== 'debuff' || active.raid.raider.resistances.control < 100)) {
-    gainMastery(state.player.soul, pathOf(spell.id), 5);
+    gainMastery(state, pathOf(spell.id), 5);
   }
   const manaStolen = spell.manaSteal ? Math.max(0, raiderManaBefore - (active.raid.raider.mana ?? 0)) : 0;
   const spellResult = { manaStolen, lustGained: active.raid.raider.lust - lustBefore };
@@ -170,7 +170,7 @@ export function resolveBattleEndTurn(state: GameState) {
   }
   const before = active.world.events.length;
   active.sim.endTurn(state.dungeon, active.raid);
-  if ((active.raid.trapMultiplier ?? 1)>1 && active.world.events.slice(before).some(e=>e.type==='TRAP_TRIGGERED')) gainMastery(state.player.soul,'laws',5);
+  if ((active.raid.trapMultiplier ?? 1)>1 && active.world.events.slice(before).some(e=>e.type==='TRAP_TRIGGERED')) gainMastery(state,'laws',5);
   active.demonAlly = active.raid.demonAlly;
   state.pendingDemon = active.demonAlly;
   state.raidEvents.set(active.id, [...active.world.events]);
@@ -200,7 +200,7 @@ function triggerRaidTrapUnsafe(state: GameState, rawTrapId: unknown) {
     }
   }
   if ((active.raid.trapMultiplier ?? 1) > 1 && active.world.events.slice(before).some(e => e.type === 'TRAP_TRIGGERED')) {
-    gainMastery(state.player.soul, 'laws', 5);
+    gainMastery(state, 'laws', 5);
   }
   state.raidEvents.set(active.id, [...active.world.events]);
   state.dungeon.version += 1;

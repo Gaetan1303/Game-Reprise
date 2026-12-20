@@ -95,7 +95,7 @@ function resolveCaptureUnsafe(state: GameState, choice: unknown) {
   }
   active.captured += 1;
   active.experienceEarned += experienceReward;
-  addPlayerExperience(state, experienceReward);
+  addPlayerExperience(state, experienceReward, { id: `raid:${active.id}:${pending.id}`, sourceType: 'raid' });
   const resolvedCapture: RaidDefeatedRaiderDto = {
     ...pending,
     image: choice === 'kiss' ? raiderActImage(active, 'kiss') : DEFEAT_IMAGE,

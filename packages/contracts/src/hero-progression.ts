@@ -38,9 +38,11 @@ export interface HeroProgressionEntry {
 export interface ProgressionRewardDto {
   id: string;
   sourceType: string;
+  sourceId?: string;
   budgetId: string;
   generalPoints: number;
   specializationPoints: number;
+  statPoints?: number;
   targetPathId: string | null;
   day: number;
 }
@@ -51,5 +53,19 @@ export interface HeroProgressionDto {
   /** PG investis par famille (rangs déjà payés) ; absent des vieilles parties. */
   invested?: { general: number; sins: number; powersPg: number; powersPs: number };
   /** Registre des récompenses : totaux versés et derniers reçus (borné). */
-  ledger?: { totalGeneral: number; totalSpecialization: number; recent: ProgressionRewardDto[] };
+  ledger?: {
+    totalGeneral: number;
+    totalSpecialization: number;
+    recent: ProgressionRewardDto[];
+    experience?: { id: string; sourceType: string; amount: number; day: number }[];
+    spending?: {
+      sourceId: string;
+      category: 'talent' | 'sin' | 'power' | 'stat';
+      generalPoints: number;
+      specializationPoints: number;
+      statPoints: number;
+      targetPathId: string | null;
+      day: number;
+    }[];
+  };
 }

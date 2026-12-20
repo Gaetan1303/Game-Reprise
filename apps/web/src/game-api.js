@@ -10,6 +10,13 @@ const RECEIPTED_ACTION_IDS = new Set([
   'sin-learn',
   'allocate-stat',
   'soul-action',
+  'sin-pardon', 'sin-full-pardon', 'sin-nap',
+  'battle-command', 'cast-spell', 'end-battle-turn', 'trigger-trap', 'continue-trap',
+  'resolve-capture', 'advance-raid', 'continue-raid',
+  'train-slave-lust', 'hold-scene', 'perform-domination', 'continue-domination',
+  'sin-lust-act', 'sin-craft-mold', 'sin-craft-onahole', 'sin-use-onahole',
+  'npc-seduce', 'npc-hypnotize', 'npc-lust-act', 'npc-infiltrate', 'npc-geass',
+  'npc-purify', 'npc-break', 'npc-satisfy', 'npc-corrupt', 'npc-recruit-dette', 'npc-service',
 ]);
 
 export const DUNGEON_ID = 'demo';
@@ -95,7 +102,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'train-slave': (roomId, action) =>
       post(`/rooms/${roomId}/actions/train-slave`, action.payload),
     'train-slave-lust': (roomId, action) =>
-      post(`/rooms/${roomId}/actions/train-slave-lust`, action.payload),
+      post(`/rooms/${roomId}/actions/train-slave-lust`, withCommandReceipt(action).payload),
     'post-slave': (roomId, action) =>
       post(`/rooms/${roomId}/actions/post-slave`, action.payload),
     'recall-slave': (roomId, action) =>

@@ -1,4 +1,6 @@
 import { levelCap } from '../soul/architecture.js';
+import { grantProgressionReward, progressionLedgerOf } from '../progression/rewards.js';
+import type { ExperienceRecord } from '../progression/types.js';
 import {
   MAX_UPKEEP_DISCOUNT_PERCENT,
   BASE_STAT_VALUE,
@@ -222,7 +224,17 @@ export function updateHero(state: Pick<GameState, 'player' | 'dungeon'>, payload
   state.dungeon.version += 1;
 }
 
-export function addPlayerExperience(state: Pick<GameState, 'player'>, amount: number): void {
+export function addPlayerExperience(
+  state: Pick<GameState, 'player' | 'day' | 'progression'>,
+  amount: number,
+  source?: Pick<ExperienceRecord, 'id' | 'sourceType'>,
+): void {
+  if (!Number.isSafeInteger(amount) || amount < 0) throw new Error('Expérience invalide.');
+  if (source && state.progression?.experience?.some(record => record.id === source.id)) return;
+  if (source && amount > 0) {
+    const ledger = progressionLedgerOf(state);
+    (ledger.experience ??= []).push({ ...source, amount, day: state.day });
+  }
   state.player.experience += amount;
   const cap = levelCap(state.player.level, state.player.soul.chapter);
   for (let levelsGained = 0; levelsGained < cap; levelsGained += 1) {
@@ -236,7 +248,14 @@ export function addPlayerExperience(state: Pick<GameState, 'player'>, amount: nu
     }
     state.player.experience -= threshold;
     state.player.level += 1;
-    state.player.statPoints += STAT_POINTS_PER_LEVEL;
-    state.player.skillPoints += SKILL_POINTS_PER_LEVEL;
+    grantProgressionReward(state, {
+      id: `hero-level-${state.player.level}`,
+      sourceId: String(state.player.level),
+      sourceType: 'niveau',
+      budgetId: 'hero.levels',
+      generalPoints: SKILL_POINTS_PER_LEVEL,
+      specializationPoints: 0,
+      statPoints: STAT_POINTS_PER_LEVEL,
+    });
   }
 }

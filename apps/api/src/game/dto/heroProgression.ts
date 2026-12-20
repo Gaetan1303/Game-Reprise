@@ -341,6 +341,7 @@ function investedTotals(state: GameState) {
     const rank = sin.learned[talent.id] ?? 0;
     for (let current = 1; current <= rank; current += 1) sins += sinTalentPgCost(talent, current);
   }
+  sins += sin.crossovers.length * SIN_RANK_PG_COST.crossover;
   const powerById = new Map<string, (typeof soulPowers)[number]>(soulPowers.map(power => [power.id, power]));
   let powersPg = 0;
   let powersPs = 0;
@@ -372,12 +373,16 @@ export function heroProgressionDto(state: GameState, general: HeroSkillDto[]): H
       recent: ledger.recent.map(record => ({
         id: record.id,
         sourceType: record.sourceType,
+        sourceId: record.sourceId,
         budgetId: record.budgetId,
         generalPoints: record.generalPoints,
         specializationPoints: record.specializationPoints,
+        ...(record.statPoints ? { statPoints: record.statPoints } : {}),
         targetPathId: record.targetPathId,
         day: record.day,
       })),
+      ...(ledger.spending ? { spending: ledger.spending.slice(-50).reverse().map(record => ({ ...record })) } : {}),
+      ...(ledger.experience ? { experience: ledger.experience.slice(-50).reverse().map(record => ({ ...record })) } : {}),
     } : undefined,
   };
 }

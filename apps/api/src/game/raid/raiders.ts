@@ -262,9 +262,9 @@ export function advanceRaider(state: GameState, active: ActiveRaid): void {
   discoverFragment(state);
   const soul = state.player.soul;
   if (soul.active.includes('beasts.gold-trace')) addMaterials(state,2);
-  if (soul.active.length && active.defeated > 0) gainMastery(soul,pathOf(soul.active[0]!),15);
+  if (soul.active.length && active.defeated > 0) gainMastery(state,pathOf(soul.active[0]!),15);
   if (prepared(soul,'void.existential-anchor') && soul.coherence<100) {
-    soul.coherence=Math.min(100,soul.coherence+3); gainMastery(soul,'void',5);
+    soul.coherence=Math.min(100,soul.coherence+3); gainMastery(state,'void',5);
   }
   resetCityClock(state.city);
   resolveSoulOperation(state);

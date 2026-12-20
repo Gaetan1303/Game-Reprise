@@ -90,10 +90,29 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
         const amount = [
           record.generalPoints ? `${record.generalPoints} PG` : null,
           record.specializationPoints ? `${record.specializationPoints} PS` : null,
+          record.statPoints ? `${record.statPoints} points de caractéristiques` : null,
         ].filter(Boolean).join(' + ');
         list.append(createElement('li', undefined, `Jour ${record.day} · ${record.sourceType || 'jalon'} · +${amount || '0'}`));
       }
       summary.append(title, list);
+    }
+    if (ledger?.experience?.length) {
+      const list = createElement('ul', 'progression-rewards');
+      for (const record of ledger.experience.slice(0, 5)) {
+        list.append(createElement('li', undefined, `Jour ${record.day} · ${record.sourceType} · +${record.amount} XP`));
+      }
+      summary.append(createElement('h3', undefined, 'Expérience récente'), list);
+    }
+    if (ledger?.spending?.length) {
+      const list = createElement('ul', 'progression-rewards');
+      for (const record of ledger.spending.slice(0, 5)) {
+        const label = hero.progression.entries.find(entry => entry.id === record.sourceId)?.title ?? record.sourceId;
+        const costs = [
+          [record.generalPoints, 'PG'], [record.specializationPoints, 'PS'], [record.statPoints, 'carac.'],
+        ].filter(([value]) => value !== 0).map(([value, unit]) => `${value > 0 ? '−' : '+'}${Math.abs(value)} ${unit}`);
+        list.append(createElement('li', undefined, `Jour ${record.day} · ${label} · ${costs.join(' / ')}`));
+      }
+      summary.append(createElement('h3', undefined, 'Dernières dépenses et remboursements'), list);
     }
     if (summary.childNodes.length) section.append(summary);
   }
