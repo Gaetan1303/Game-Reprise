@@ -227,5 +227,7 @@ export interface ActiveRaid {
   demonAlly: DemonAlly | null;
   demonSummoned: boolean;
   raiderProfileId: string;
+  /** Variante tirée à l'apparition ; toutes les scènes de cette raider la réutilisent. */
+  raiderVariantId: string;
   allies: RaidActor[];
 }

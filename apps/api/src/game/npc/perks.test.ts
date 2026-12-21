@@ -90,11 +90,14 @@ describe('taverne : dormir sur place', () => {
     function slipRate(patch: Record<string, unknown>): number {
       let slips = 0;
       const nights = 200;
+      const state = readyState();
       for (let night = 1; night <= nights; night += 1) {
-        const state = readyState();
         state.day = night;
-        stageNpc(state, 'ysolt', patch);
+        state.city.minuteOfDay = 600;
+        state.city.rngCounter = 0;
+        state.dungeon.gold = 1_000n;
         state.player.soul.coherence = 10;
+        stageNpc(state, 'ysolt', patch);
         const line = runPerkService(state, 'ysolt', 'sleep-over');
         if (/se glisse/.test(line)) slips += 1;
       }

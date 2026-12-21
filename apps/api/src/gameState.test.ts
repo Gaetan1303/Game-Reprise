@@ -548,6 +548,7 @@ describe('game state and room actions', () => {
     state.activeRaid!.raid.raider.resistances.lust = 0;
 
     state.activeRaid!.raiderProfileId = 'knight';
+    state.activeRaid!.raiderVariantId = '0';
     state.activeRaid!.raid.raider.image = '/images/classes/knight/0/calm/0_00001_.webp';
     prepareHeroTrapTurn(state);
     expect(applyGlobalAction(state, 'cast-spell', { spellId: 'spank' })).toMatchObject({

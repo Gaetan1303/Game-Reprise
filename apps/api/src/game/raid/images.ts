@@ -50,7 +50,11 @@ function preferredVariant(classId: string, requested?: string) {
 export function classVariantIds(classId: string) {
   const folder = classProfileFolder(classId);
   const indexed = variants.get(folder) ?? [];
-  return [...(indexed.length > 0 ? indexed : classImageVariants(folder))];
+  const available = indexed.length > 0 ? indexed : classImageVariants(folder);
+  // A variant is an identity only when it has its own calm portrait. Act-only
+  // folders must not be selected as raider identities.
+  const portraits = available.filter((variant) => scenes.has(`${folder}/${variant}/calm`));
+  return [...(portraits.length > 0 ? portraits : available)];
 }
 
 export function classVariantFromPortrait(portrait: string | null | undefined) {
@@ -61,7 +65,10 @@ export function stagePortraitForVariant(classId: string, stage: LustStage, fallb
   const folder = classProfileFolder(classId);
   const selected = preferredVariant(classId, variantId);
   return scenes.get(`${folder}/${selected}/${stage}`)?.[0]
-    ?? scenes.get(`${folder}/${preferredVariant(classId)}/${stage}`)?.[0]
+    // Keep the selected raider recognizable when this identity has no image
+    // for the current lust stage. Falling across to another variant changes
+    // the character mid-raid.
+    ?? scenes.get(`${folder}/${selected}/calm`)?.[0]
     ?? fallback;
 }
 
@@ -76,14 +83,14 @@ export function actImages(classId: string, act: string, variantId?: string) {
 }
 
 export function raiderActImage(active: ActiveRaid, act: string) {
-  return actImages(active.raiderProfileId, act, classVariantFromPortrait(active.raid.raider.image))[0] ??
+  return actImages(active.raiderProfileId, act, active.raiderVariantId ?? classVariantFromPortrait(active.raid.raider.image))[0] ??
     raiderStatusImage(active, active.raid.raider.lust, active.raid.raider.maxLust);
 }
 
 /** Stable visual lookup; missing art never changes the encounter outcome. */
 export function trapResultImage(active: ActiveRaid, tags: readonly string[]): string {
   const classId = classProfileFolder(active.raiderProfileId);
-  const variant = classVariantFromPortrait(active.raid.raider.image) ?? preferredVariant(classId);
+  const variant = active.raiderVariantId ?? classVariantFromPortrait(active.raid.raider.image) ?? preferredVariant(classId);
   for (const tag of tags) {
     if (!/^[\w-]+$/.test(tag)) continue;
     const image = scenes.get(`${classId}/${variant}/acts/${tag}`)?.[0];
@@ -94,7 +101,8 @@ export function trapResultImage(active: ActiveRaid, tags: readonly string[]): st
 }
 
 export function raiderStatusImage(active: ActiveRaid, lust: number, maxLust: number) {
-  return stagePortraitForVariant(active.raiderProfileId, Lust.of(lust, maxLust).stage, active.raid.raider.image ?? RAIDER_IMAGE, classVariantFromPortrait(active.raid.raider.image));
+  return stagePortraitForVariant(active.raiderProfileId, Lust.of(lust, maxLust).stage, active.raid.raider.image ?? RAIDER_IMAGE,
+    active.raiderVariantId ?? classVariantFromPortrait(active.raid.raider.image));
 }
 
 export function residentActImage(portrait: string | null | undefined, stage: LustStage, act: string) {

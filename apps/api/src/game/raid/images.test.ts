@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actImages, trapResultImage } from './images.js';
+import { actImages, raiderActImage, raiderStatusImage, trapResultImage } from './images.js';
 import { imageTagsForAct } from '../assets/actTags.js';
 import type { ActiveRaid } from '../state/types.js';
 
@@ -19,6 +19,13 @@ describe('trap result assets', () => {
     const result = trapResultImage(active, ['absent', 'tentacle']);
     expect(result).toBe('/images/classes/cultivatrice/0/acts/tentacle/scene_00001_.webp');
     expect(trapResultImage(active, ['absent', 'tentacle'])).toBe(result);
+  });
+
+  it('keeps alchemist scenes on the variant selected when the raider appeared', () => {
+    const active = { ...raid('/images/classes/alchemist/2/calm/0_00001_.webp'), raiderProfileId: 'alchemist', raiderVariantId: '2' };
+    expect(raiderActImage(active, 'tease')).toBe('/images/classes/alchemist/2/acts/tease/scene_00001_.webp');
+    expect(raiderStatusImage(active, 60, 100)).toBe('/images/classes/alchemist/2/horny/0_00001_.webp');
+    expect(trapResultImage(active, ['vaginal'])).toBe('/images/classes/alchemist/2/acts/vaginal/scene_00001_.webp');
   });
 
   it('rejects unsafe tags and does not borrow art from another variant', () => {

@@ -127,6 +127,7 @@ export function startNightRaid(state: GameState): ActiveRaid {
     demonAlly: state.pendingDemon,
     demonSummoned: state.pendingDemon !== null,
     raiderProfileId: '',
+    raiderVariantId: '0',
     allies: equippedSlaveAllies(state),
   };
   createRaider(state, active);

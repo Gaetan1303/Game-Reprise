@@ -21,7 +21,7 @@ import { buildingLevel, GUARD_POST_RAIDER_HP_REDUCTION_PER_LEVEL } from '../syst
 import { createRaidState } from '../../../../../packages/sim/src/index.js';
 import { emitRaidEvent } from './events.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
-import { actImages, classVariantFromPortrait, classVariantIds, raiderActImage, raiderStatusImage, stagePortraitForVariant } from './images.js';
+import { actImages, classVariantIds, raiderActImage, raiderStatusImage, stagePortraitForVariant } from './images.js';
 import { MASTER_DOMINATION_ACTS } from './dominationActs.js';
 import { prologueNarrativeEnabled, hasStoryFlag, setNarrativeStep } from '../systems/narrative.js';
 import { resetCityClock, pushCityLog } from '../city/state.js';
@@ -39,6 +39,7 @@ function identifyRaider(active: ActiveRaid, profileIndex: number, levelBonus: nu
   const variants = classVariantIds(profile.id);
   const variantId = variants[Math.min(variants.length - 1, Math.floor(variantRoll * variants.length))] ?? '0';
   active.raiderProfileId = profile.id;
+  active.raiderVariantId = variantId;
   active.raid.raider.id = `${active.id}-raider-${number}`;
   active.raid.raider.name = `${profile.title} ${number}`;
   active.raid.raider.image = stagePortraitForVariant(profile.id, 'calm', profile.image, variantId);
@@ -154,7 +155,7 @@ export function finishCurrentRaider(state: GameState, active: ActiveRaid): void 
         name: raider.name ?? `Raider ${active.raiderIndex + 1}`,
         classId: active.raiderProfileId,
         assets: Object.fromEntries([...MASTER_DOMINATION_ACTS, 'bondage', 'cum', 'tentacle'].map(tag => {
-          const images = actImages(active.raiderProfileId, tag, classVariantFromPortrait(raider.image));
+          const images = actImages(active.raiderProfileId, tag, active.raiderVariantId);
           return [tag, images.length ? images : [raiderActImage(active, tag)]];
         })),
         lust: raider.lust,

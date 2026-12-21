@@ -93,6 +93,9 @@ export const NPC_LOCATIONS: Readonly<Record<string, string>> = {
   taverniere: 'tavern', tsunade: 'tavern', ysolt: 'tavern', joran: 'tavern',
   villageoise: 'city-streets', ino: 'city-streets', neela: 'city-streets',
   maitreespion: 'city-streets', darknight: 'city-streets', forgeronne: 'dragonscale-forge',
+  'villagere-ferry': FERRY, 'villagere-stone': STONE,
+  'villagere-comptoir': 'comptoir-des-invoques', 'villagere-bete': 'hameau-de-la-bete',
+  'villagere-lignee': 'fief-de-lignee', 'villagere-val-putride': 'val-putride',
 };
 
 export const INVESTIGATION_STEPS = [

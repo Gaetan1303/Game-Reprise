@@ -83,7 +83,16 @@ function arrive(state: GameState, to: string) {
     world.knownNpcs.olivier = world.district;
   }
   if (WORLD_PLACES.find((place) => place.id === to)?.kind === 'village') {
-    world.knownNpcs.villageoise = to;
+    const villageNpcIds: Readonly<Record<string, string>> = {
+      'hameau-des-passeurs': 'villagere-ferry',
+      'pierre-muette': 'villagere-stone',
+      'comptoir-des-invoques': 'villagere-comptoir',
+      'hameau-de-la-bete': 'villagere-bete',
+      'fief-de-lignee': 'villagere-lignee',
+      'val-putride': 'villagere-val-putride',
+    };
+    const npcId = villageNpcIds[to];
+    if (npcId) world.knownNpcs[npcId] = to;
   }
   state.activeTownLocationId = null;
   state.activeView = to === HOME ? 'main-menu' : to === CITY ? 'town' : 'settlement';
