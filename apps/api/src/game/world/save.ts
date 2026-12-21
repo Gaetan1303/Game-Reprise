@@ -3,6 +3,7 @@ import { isRecord } from '../state/validation.js';
 import { CITY, HOME, DISTRICTS, CITY_SERVICE_DISTRICT, GUILD_CONTRACTS, NPC_LOCATIONS, WORLD_PLACES } from '../../../../../packages/content/src/worldMap.js';
 import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city.js';
 import { createWorldProgress, type WorldProgress } from '../../../../../packages/domain/src/worldProgress.js';
+import { monsters } from '../../../../../packages/content/src/monsters.js';
 import { placeUnlocked, returnMinutes, routeBetween } from './rules.js';
 import { isDiscoveredNpcId } from '../npc/discovery.js';
 
@@ -25,6 +26,27 @@ export function validateWorldProgress(value: unknown): WorldProgress {
       (value.travel !== null && (!isRecord(value.travel) || typeof value.travel.id !== 'string' ||
         typeof value.travel.to !== 'string' || !routeBetween(value.position, value.travel.to)))) {
     throw new TypeError('Progression du monde invalide dans cette sauvegarde.');
+  }
+  // Captures : le transit doit pointer un contrat de capture et son monstre annoncé.
+  const captured = (value as { capturedMonster?: unknown }).capturedMonster;
+  if (captured !== undefined && captured !== null) {
+    const capture = captured as { monsterId?: unknown; contractId?: unknown };
+    if (typeof capture.monsterId !== 'string' || typeof capture.contractId !== 'string' ||
+        !monsters.some((monster) => monster.id === capture.monsterId) ||
+        !GUILD_CONTRACTS.some((contract) => contract.id === capture.contractId && contract.captureMonsterId === capture.monsterId)) {
+      throw new TypeError('Capture en transit invalide dans cette sauvegarde.');
+    }
+  }
+  const captures = (value as { guild?: { captures?: unknown } }).guild?.captures;
+  if (captures !== undefined) {
+    if (!isRecord(captures)) throw new TypeError('Captures de la guilde invalides dans cette sauvegarde.');
+    for (const [contractId, monsterId] of Object.entries(captures)) {
+      const contract = GUILD_CONTRACTS.find((entry) => entry.id === contractId);
+      if (!contract || typeof monsterId !== 'string' || contract.captureMonsterId !== monsterId ||
+          !monsters.some((monster) => monster.id === monsterId)) {
+        throw new TypeError('Captures de la guilde invalides dans cette sauvegarde.');
+      }
+    }
   }
   const world = value as unknown as WorldProgress;
   if (!world.visited.every((id) => placeUnlocked(world, id)) ||

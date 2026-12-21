@@ -6,9 +6,16 @@ export interface WorldProgress {
   service: string | null;
   knownNpcs: Record<string, string>;
   investigation: { stage: 'unknown' | 'discovered' | 'active' | 'confirmed' | 'resolved'; observed: boolean; interviewed: boolean };
-  guild: { status: 'unknown' | 'introduced' | 'member'; contracts: Record<string, 'active' | 'ready' | 'claimed'>; renown: number };
+  guild: { status: 'unknown' | 'introduced' | 'member'; contracts: Record<string, 'active' | 'ready' | 'claimed'>; renown: number;
+    /** Contrats de capture résolus : contractId → monsterId capturé vivant. */
+    captures?: Record<string, string> };
   legacyReturn?: true;
   travel: { id: string; to: string } | null;
+  /**
+   * Capture en transit : monstre capturé vivant pas encore déposé au donjon
+   * (conservé jusqu’au retour à Helliyard, puis versé dans monsterReserve).
+   */
+  capturedMonster?: { monsterId: string; contractId: string } | null;
 }
 
 export function createWorldProgress(position = 'helliyard'): WorldProgress {
