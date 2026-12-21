@@ -20,7 +20,13 @@ export function advanceSoulDurations(battle: BattleState) {
   }
 }
 
-export function applySoulEffect(battle: BattleState, target: BattleActor, spell: SpellDef, tick: number) {
+export function applySoulEffect(
+  battle: BattleState,
+  target: BattleActor,
+  spell: SpellDef,
+  tick: number,
+  options: Readonly<{ summonAttackBonusPercent?: number }> = {},
+) {
   const effect = spell.soulEffect;
   if (!effect) return false;
   const ally = battle.actors.find(a => a.side === 'dungeon' && a.hp > 0);
@@ -38,8 +44,10 @@ export function applySoulEffect(battle: BattleState, target: BattleActor, spell:
   } else if (effect === 'summon') {
     if (!ally) throw new Error('Invocation impossible sans défenseur.');
     const id = 'echo-' + tick + '-' + battle.round;
+    // Héritage Nécromancien : +15 % aux dégâts des invocations spectrales.
+    const summonBonus = options.summonAttackBonusPercent ?? 0;
     battle.actors.push({ ...ally, id, name: spell.title, kind: 'ally', combatStyle: 'physical',
-      hp: 12, maxHp: 12, attack: spell.magnitude, attackInterval: 1, lustAttack: 0,
+      hp: 12, maxHp: 12, attack: Math.max(1, Math.round(spell.magnitude * (100 + summonBonus) / 100)), attackInterval: 1, lustAttack: 0,
       statuses: [{id:'summoned', magnitude:1, ...spellExpiry(spell,tick)}], tags:[], commandedTargetId:null });
     battle.turnOrder.push(id);
   } else {

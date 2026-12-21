@@ -4,6 +4,7 @@ import { Domination } from '../../../../../packages/lust/src/domination.js';
 import { scenes, allNpcDefinitions } from '../../../../../packages/content/src/index.js';
 import { restoreDiscoveredNpcDefinitions } from '../npc/discovery.js';
 import { restoreWorld } from '../world/save.js';
+import { heritageBattleModifiers } from '../soul/heritages.js';
 import type { GameState } from '../state/types.js';
 import { BUILDING_DEFINITIONS, MAX_BUILDING_LEVEL, buildingFor, itemFor } from '../../../../../packages/content/src/index.js';
 import { readSnapshot, type SaveSnapshot } from './snapshot.js';
@@ -250,7 +251,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
     const { world: worldSnapshot, rng: rngSnapshot, domination, ...raid } = snapshot.activeRaid;
     const world = World.restore({ next: state.nextId }, worldSnapshot);
     const rng = SeededRandom.restore(rngSnapshot);
-    state.activeRaid = { ...raid, world, rng, sim: new RaidSim(world, state.services.policies, rng, scenes), domination: domination ? Domination.restore(domination) : null };
+    state.activeRaid = { ...raid, world, rng, sim: new RaidSim(world, state.services.policies, rng, scenes, heritageBattleModifiers(state)), domination: domination ? Domination.restore(domination) : null };
     migrateLegacyTrapPhase(state, state.activeRaid.raid, world.events);
     state.activeView = raid.complete ? 'raid-result' : raid.pendingCapture ? 'capture-resolution' : 'raid';
   }
