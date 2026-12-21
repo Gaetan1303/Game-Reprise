@@ -11,7 +11,8 @@ import {
 import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
 import { runInTransaction } from '../state/rollback.js';
 import { cityChannelRandom } from '../../../../../packages/sim/src/index.js';
-import { openTurnInDialogue } from '../dialogue/turnIn.js';
+import { npcRemovedFromCity } from './navigation.js';
+import { counterScene, finishCounterScene, openTurnInDialogue, TURN_IN_NPC_ID } from '../dialogue/turnIn.js';
 import { consumeDayMinutes, pushCityLog } from '../city/state.js';
 import { effectiveSocialPresence, sinNap, sinTalentActiveRank } from '../sins/engine.js';
 import { cityAccessReason, placeUnlocked, returnMinutes, routeBetween, serviceReason, surfaceBlock, timeReason, travelReason, travelMinutes } from './rules.js';
@@ -190,7 +191,8 @@ function logMission(state: GameState, contractId: string, beat: MissionBeat): vo
   const text = GUILD_MISSION_TEXTS[contractId];
   const line = beat === 'briefing' ? text?.briefing[0] : beat === 'claim' ? text?.onClaim[0] : text?.onSurvey;
   if (!text || !line) return;
-  const giver = npcDefinitionById(text.giverId)?.name ?? text.giverId;
+  const giver = text.giverId === TURN_IN_NPC_ID && npcRemovedFromCity(state, text.giverId)
+    ? 'Comptoir' : npcDefinitionById(text.giverId)?.name ?? text.giverId;
   pushCityLog(state.city, state.day, 'world-guild', beat === 'survey' ? line : `${giver} : ${line}`, state.nextId);
 }
 
@@ -207,6 +209,22 @@ function openContractTurnIn(state: GameState, contract: (typeof GUILD_CONTRACTS)
     ...(contract.evidence ? { evidence: contract.evidence } : {}),
   }, state.surface.knownNpcs.receptionist ?? guildId, roll);
   logMission(state, contract.id, 'claim');
+}
+
+export function guildCounter(state: GameState) {
+  const scene = counterScene(state);
+  if (!scene || state.surface.position !== CITY || state.surface.service !== guildId ||
+      state.surface.guild.status !== 'member' || state.surface.guild.contracts[scene.contractId] !== 'claimed') return;
+  const reason = serviceReason(state, guildId) ?? timeReason(state, 0) ??
+    (state.urbanBattle || state.dialogue?.status === 'ACTIVE' ? 'Terminez la scène en cours.' : undefined);
+  return {
+    contractId: scene.contractId,
+    title: GUILD_CONTRACTS.find(c => c.id === scene.contractId)!.title,
+    lines: scene.lines,
+    actions: scene.choices.map(choice => worldAction('world-guild', choice.label, reason, {
+      step: 'counter', contractId: scene.contractId, dialogueId: scene.dialogueId, choiceId: choice.id,
+    }, 0)),
+  };
 }
 
 export function guildActions(state: GameState): Activity[] {
@@ -292,6 +310,16 @@ export function restActions(state: GameState): Activity[] {
 }
 
 export function applyWorldActivity(state: GameState, id: string, payload: Readonly<Record<string, unknown>>) {
+  if (id === 'world-guild' && payload.step === 'counter') {
+    const action = guildCounter(state)?.actions.find(({ payload: offered }) =>
+      offered?.contractId === payload.contractId && offered?.dialogueId === payload.dialogueId &&
+      offered?.choiceId === payload.choiceId);
+    if (!action?.enabled || typeof payload.dialogueId !== 'string' || typeof payload.choiceId !== 'string')
+      throw new Error(action?.disabledReason ?? 'Ce rapport n’est plus disponible.');
+    const reply = finishCounterScene(state, payload.dialogueId, payload.choiceId);
+    pushCityLog(state.city, state.day, 'guild-counter', reply, state.nextId);
+    return;
+  }
   const candidates = id === 'world-investigate' ? investigationActions(state) : id === 'world-guild' ? guildActions(state) : restActions(state);
   const selected = candidates.find(({ action }) => action.payload?.step === payload.step &&
     action.payload?.contractId === payload.contractId);

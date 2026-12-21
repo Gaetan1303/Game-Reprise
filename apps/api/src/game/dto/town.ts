@@ -5,6 +5,7 @@ import type {
   TownOfferDto,
 } from '../../../../../packages/contracts/src/rooms.js';
 import { SURFACE_BALANCE } from '../../../../../packages/content/src/worldMap.js';
+import { npcRemovedFromCity } from '../world/navigation.js';
 import { serviceReason, timeReason } from '../world/rules.js';
 import { cityDto } from '../city/dto.js';
 import { makeDungeonAction } from './actions.js';
@@ -222,7 +223,9 @@ export function townLocationDto(state: GameState): TownLocationDetailDto {
             ? 'Olga garde les ouvrages licites en vitrine et vous propose désormais les sorts de son catalogue au noir.'
             : 'Olga tient les ouvrages licites en vitrine. Ses sorts au noir restent cachés jusqu’à ce qu’elle vous fasse confiance.'
           : location.id === 'adventurers-guild'
-            ? 'La réceptionniste accueille les voyageurs et tient le registre des contrats.'
+            ? npcRemovedFromCity(state, 'receptionist')
+              ? 'Le comptoir de la Guilde reçoit les rapports de mission.'
+              : 'La réceptionniste accueille les voyageurs et tient le registre des contrats.'
             : location.id === 'treasure-shop'
               ? 'Purchase a Mana Phial to restore Mana before the next raid.'
               : location.id === 'dragonscale-forge'

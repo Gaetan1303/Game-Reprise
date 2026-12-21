@@ -35,20 +35,21 @@ const MARKET_SERVICES: Readonly<Record<string, string>> = {
   'purchase-trap': 'treasure-shop',
 };
 
+export function npcRemovedFromCity(state: GameState, id: string): string | undefined {
+  const status = state.dungeon.characters.get(`npc-${id}`)?.status;
+  if (status === 'dead' || state.npcs?.deadIds.includes(id)) return 'Ce personnage est décédé.';
+  if (status === 'resident' || status === 'recruited') return 'Ce personnage a rejoint Helliyard.';
+  if (status === 'captured' || status === 'detained' || status === 'enslaved') return 'Ce personnage est retenu dans votre donjon.';
+}
+
 export function npcAccessReason(state: GameState, id: unknown, minutes = 0): string | undefined {
   const npc = typeof id === 'string' ? npcDefinitionById(id) : undefined;
   if (!npc) return 'Personnage inconnu.';
   if (isCharacterOnMission(state, `npc-${npc.id}`)) return 'Ce personnage est actuellement en mission.';
-  // Capturée, détenue ou réduite en esclavage : elle ne tient plus son rôle en ville.
-  const characterStatus = state.dungeon.characters.get(`npc-${npc.id}`)?.status;
-  if (characterStatus === 'dead') return 'Ce personnage est décédé.';
-  if (characterStatus === 'resident' || characterStatus === 'recruited') return 'Ce personnage a rejoint Helliyard.';
-  if (characterStatus === 'captured' || characterStatus === 'detained' || characterStatus === 'enslaved') {
-    return 'Ce personnage est retenu dans votre donjon.';
-  }
+  const removed = npcRemovedFromCity(state, npc.id);
+  if (removed) return removed;
   const location = state.surface.knownNpcs[npc.id] ?? (NPC_LOCATIONS[npc.id] === HOME ? HOME : undefined);
   if (!location) return 'Découvrez ce personnage avant de le rencontrer.';
-  if (state.npcs?.deadIds.includes(npc.id)) return 'Ce personnage est décédé.';
   // Refus ou expulsion après un incident de dialogue : le PNJ ne veut plus vous parler pour l'instant.
   const lockedUntil = getRelation(state, YOU_CHARACTER_ID, `npc-${npc.id}`)?.lockedUntilDay ?? null;
   if (lockedUntil !== null && lockedUntil > state.day) return `${npc.name} refuse de vous parler pour le moment.`;

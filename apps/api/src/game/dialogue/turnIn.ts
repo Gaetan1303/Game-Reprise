@@ -4,6 +4,7 @@ import type { DialogueActionDto } from '../../../../../packages/contracts/src/di
 import { applyRelationDelta, recordInteraction } from '../relations/engine.js';
 import type { RelationDimension } from '../relations/types.js';
 import type { GameState } from '../state/types.js';
+import { npcRemovedFromCity } from '../world/navigation.js';
 import { runInTransaction } from '../state/rollback.js';
 import {
   appendLine,
@@ -55,7 +56,8 @@ export function openTurnInDialogue(
   const scene = buildTurnIn(contractId, context, roll);
   const [first, ...rest] = scene.lines;
   if (first === undefined) return null;
-  const session = createDialogueSession(state, TURN_IN_NPC_ID, locationId, first.text);
+  const present = !npcRemovedFromCity(state, TURN_IN_NPC_ID);
+  const session = createDialogueSession(state, TURN_IN_NPC_ID, locationId, first.text, present);
   session.history[0]!.speaker = speakerName(state, first.speaker);
   for (const line of rest) appendLine(state, session, speakerName(state, line.speaker), line.text);
   session.currentNodeId = 'turn-in';
@@ -70,10 +72,7 @@ export function openTurnInDialogue(
     // Les adieux ne sont pas dans la scène d'ouverture : ils suivent le choix.
     farewell: scene.farewell.map((line) => ({ speaker: line.speaker, text: line.text })),
   };
-  const current = state.dialogue ?? null;
-  const currentPendingTurnIn = current !== null && current.status === 'SUSPENDED' &&
-    current.targetNpcId === TURN_IN_NPC_ID && (current.turnIn?.choices.length ?? 0) > 0;
-  if (currentPendingTurnIn) {
+  if (pendingTurnIn(state)) {
     // Keep the already pending remise current; newer remises go behind it.
     queueDialogue(state, session);
   } else {
@@ -82,13 +81,44 @@ export function openTurnInDialogue(
   return session;
 }
 
-/** Une remise attend d'être jouée avec la Réceptionniste. */
+export function firstPendingTurnIn(state: GameState) {
+  return [state.dialogue, ...(state.dialogueQueue ?? [])].find(session =>
+    session?.status === 'SUSPENDED' && session.targetNpcId === TURN_IN_NPC_ID && session.turnIn?.choices.length);
+}
+
 export function pendingTurnIn(state: GameState): boolean {
-  const current = state.dialogue;
-  const currentPending = current !== undefined && current !== null && current.status === 'SUSPENDED' &&
-    current.targetNpcId === TURN_IN_NPC_ID && (current.turnIn?.choices.length ?? 0) > 0;
-  return currentPending || (state.dialogueQueue ?? []).some((session) =>
-    session.targetNpcId === TURN_IN_NPC_ID && (session.turnIn?.choices.length ?? 0) > 0);
+  return !!firstPendingTurnIn(state);
+}
+
+/** Le comptoir reprend les textes déjà tirés, sans activer de session sociale. */
+export function counterScene(state: GameState) {
+  if (!npcRemovedFromCity(state, TURN_IN_NPC_ID)) return;
+  const session = firstPendingTurnIn(state);
+  if (!session?.turnIn) return;
+  const name = speakerName(state, 'receptionist');
+  return {
+    contractId: session.turnIn.contractId,
+    dialogueId: session.dialogueId,
+    lines: session.history.map(({ speaker, text }) => ({
+      speaker: speaker === name ? 'Comptoir' : speaker, text,
+    })),
+    choices: session.turnIn.choices.map(({ id, label }) => ({ id, label })),
+  };
+}
+
+export function finishCounterScene(state: GameState, dialogueId: string, choiceId: string): string {
+  const session = firstPendingTurnIn(state);
+  const choice = session?.turnIn?.choices.find(entry => entry.id === choiceId);
+  if (!session?.turnIn || session.dialogueId !== dialogueId || !choice ||
+      !npcRemovedFromCity(state, TURN_IN_NPC_ID)) throw new Error('Ce rapport n’est plus disponible.');
+  const reply = [...choice.lines, ...(session.turnIn.farewell ?? [])].map(line => {
+    const speaker = turnInSpeakerName(line.speaker, 'Comptoir', state.player.name);
+    return speaker === 'narration' ? line.text : speaker + ' — ' + line.text;
+  });
+  state.dialogueQueue = state.dialogueQueue?.filter(entry => entry.dialogueId !== dialogueId) ?? [];
+  session.turnIn = null;
+  closeDialogue(state, session);
+  return reply.join(' ');
 }
 
 /** Ferme visuellement la conversation tout en conservant une remise ouverte. */
@@ -100,26 +130,12 @@ export function suspendOpenTurnIn(state: GameState, session: DialogueSession): b
 
 /** Reprend la conversation de remise en attente (courante ou dans la file). */
 export function resumeTurnIn(state: GameState): DialogueSession | null {
-  const current = state.dialogue ?? null;
-  if (current !== null && current.status === 'ACTIVE') return null;
-  if (
-    current !== null &&
-    current.status === 'SUSPENDED' &&
-    current.targetNpcId === TURN_IN_NPC_ID &&
-    (current.turnIn?.choices.length ?? 0) > 0
-  ) {
-    activateDialogue(state, current);
-    return current;
-  }
-  const queue = state.dialogueQueue ?? [];
-  const index = queue.findIndex((queued) =>
-    queued.targetNpcId === TURN_IN_NPC_ID && (queued.turnIn?.choices.length ?? 0) > 0);
-  if (index !== -1) {
-    const [session] = queue.splice(index, 1);
-    activateDialogue(state, session);
-    return session;
-  }
-  return null;
+  if (state.dialogue?.status === 'ACTIVE' || npcRemovedFromCity(state, TURN_IN_NPC_ID)) return null;
+  const session = firstPendingTurnIn(state);
+  if (!session) return null;
+  if (session !== state.dialogue) state.dialogueQueue = state.dialogueQueue?.filter(entry => entry !== session);
+  activateDialogue(state, session);
+  return session;
 }
 
 export function turnInActions(session: DialogueSession): DialogueActionDto[] {

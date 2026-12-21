@@ -102,7 +102,7 @@ function resolveSuspicionIncident(state: GameState, session: DialogueSession): v
   appendLine(state, session, npcNameOf(session.targetNpcId), resolution.line);
   recordInteraction(state, relation, 'incident', `Incident : ${resolution.reaction}.`, () => state.nextId());
   session.pendingIncident = { line: resolution.line, closesDialogue: resolution.closesDialogue };
-  if (resolution.closesDialogue) closeDialogue(state, session);
+  if (resolution.closesDialogue && !suspendOpenTurnIn(state, session)) closeDialogue(state, session);
   if (resolution.reaction === 'guard-call') triggerGuardBattle(state, session);
   else triggerNpcSuspicionAttack(state, session);
 }

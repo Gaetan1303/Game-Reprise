@@ -162,7 +162,17 @@ export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction,
       const rank = createElement('p', undefined, `${world.guild.rank} · ${world.guild.renown} renommée${next}`);
       const actions = world.guild.actions;
       const turnIn = [];
-      if (world.guild.pendingTurnIn) {
+      const { counter, counterReply } = world.guild;
+      if (counterReply) turnIn.push(createElement('p', 'jrpg-panel', counterReply));
+      if (counter) {
+        const report = createElement('article', 'jrpg-panel guild-counter');
+        report.append(createElement('h3', undefined, 'Remise au comptoir · ' + counter.title));
+        for (const { speaker, text } of counter.lines) {
+          report.append(createElement('p', undefined, speaker === 'narration' ? text : speaker + ' — ' + text));
+        }
+        report.append(actionGroupBody(counter.actions, action => surfaceControl(world, action)));
+        turnIn.push(report);
+      } else if (world.guild.pendingTurnIn && !world.guild.receptionistAbsent) {
         const talk = createElement('button', 'action-button', 'Parler à la Réceptionniste · remise du rapport');
         talk.type = 'button';
         talk.addEventListener('click', () => openDialogue('receptionist'));
@@ -179,7 +189,8 @@ export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction,
     if (location.id !== 'adventurers-guild') block.append(...contractSteps(world, (action) => surfaceControl(world, action)));
     const rest = world.actions.filter((action) => action.id === 'world-rest');
     if (rest.length) block.append(actionGroup('Repos', rest, (action) => surfaceControl(world, action)));
-    const present = dungeon.npcs.npcs.filter((npc) => npc.lastLocation === location.id);
+    const present = dungeon.npcs.npcs.filter(npc => npc.lastLocation === location.id &&
+      !(npc.npcId === 'receptionist' && world.guild.receptionistAbsent));
     if (present.length) block.append(group('Interlocuteurs', [
       renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: present } }, { runNpcAction, openDialogue }),
     ]));

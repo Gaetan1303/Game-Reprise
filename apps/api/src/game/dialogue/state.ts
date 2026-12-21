@@ -97,6 +97,7 @@ export function createDialogueSession(
   targetNpcId: string,
   locationId: string,
   openingText: string,
+  encounter = true,
 ): DialogueSession {
   const context = contextForLocation(locationId);
   const session: DialogueSession = {
@@ -126,8 +127,10 @@ export function createDialogueSession(
     day: state.day,
     minute: state.city?.minuteOfDay ?? 0,
   });
-  ensureRelation(state, 'you', session.targetCharacterId);
-  recordEncounter(state, 'you', session.targetCharacterId, `Rencontre dans ${locationId}.`, () => state.nextId());
+  if (encounter) {
+    ensureRelation(state, 'you', session.targetCharacterId);
+    recordEncounter(state, 'you', session.targetCharacterId, `Rencontre dans ${locationId}.`, () => state.nextId());
+  }
   return session;
 }
 
@@ -183,6 +186,16 @@ export function advanceDialogue(state: GameState): DialogueSession | null {
     return next;
   }
   return current;
+}
+
+/** Un combat interrompt la conversation, mais le rapport payé reste en tête. */
+export function interruptForBattle(state: GameState): void {
+  const session = state.dialogue;
+  if (session?.turnIn?.choices.length) suspendDialogue(state, session);
+  else {
+    state.dialogue = null;
+    advanceDialogue(state);
+  }
 }
 
 export function suspendDialogue(state: GameState, session: DialogueSession): void {

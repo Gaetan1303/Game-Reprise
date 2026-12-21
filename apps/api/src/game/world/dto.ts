@@ -4,13 +4,14 @@ import { CITY, FERRY, STONE, DISTRICTS, GUILD_CONTRACTS, INVESTIGATION_STEPS, SU
 import { itemFor } from '../../../../../packages/content/src/index.js';
 import { GUILD_MISSION_TEXTS, guildRankTitle, nextGuildRank } from '../../../../../packages/content/src/city/guildMissions.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
-import { pendingTurnIn } from '../dialogue/turnIn.js';
+import { npcRemovedFromCity } from './navigation.js';
+import { pendingTurnIn, TURN_IN_NPC_ID } from '../dialogue/turnIn.js';
 import { formatCityClock } from '../../../../../packages/domain/src/city.js';
 import { MANA_PHIAL_ID, MANA_PHIAL_RECOVERY, PLAYER_MANA_CAP } from '../state/definitions.js';
 import { gamePhaseOf } from '../lifecycle/gamePhase.js';
 import { explorationMinutes } from '../soul/context.js';
 import { cityAccessReason, placeUnlocked, routeBetween, surfaceBlock, timeReason, travelMinutes, travelReason } from './rules.js';
-import { guildActions, investigationActions, restActions, worldAction } from './activities.js';
+import { guildCounter, guildActions, investigationActions, restActions, worldAction } from './activities.js';
 import { cityAdventureDtos, cityLogDtos } from '../city/dto.js';
 
 export function journalDto(state: GameState): QuestEntryDto[] {
@@ -42,7 +43,8 @@ export function journalDto(state: GameState): QuestEntryDto[] {
     const status = guild.contracts[contract.id];
     if (!status) continue;
     const text = GUILD_MISSION_TEXTS[contract.id];
-    const giver = text ? npcDefinitionById(text.giverId)?.name : undefined;
+    const giver = text?.giverId === TURN_IN_NPC_ID && npcRemovedFromCity(state, TURN_IN_NPC_ID)
+      ? 'Comptoir de la Guilde' : text && npcDefinitionById(text.giverId)?.name;
     quests.push({ id: contract.id, type: 'Contrat', title: contract.title, done: status === 'claimed',
       ...(giver ? { giver } : {}), ...(text ? { hint: text.tip } : {}),
       status: status === 'claimed' ? 'Récompensé' : status === 'ready' ? 'Rapport à remettre' : 'En cours',
@@ -117,6 +119,9 @@ export function worldDto(state: GameState): WorldDto & { recent: ReturnType<type
     guild: { status: guild.status, rank: guild.status !== 'member' ? 'Sans affiliation' : guildRankTitle(guild.renown), renown: guild.renown,
       nextRank: guild.status === 'member' && nextRank ? { title: nextRank.title, renown: nextRank.minRenown } : null,
       pendingTurnIn: pendingTurnIn(state),
+      receptionistAbsent: !!npcRemovedFromCity(state, TURN_IN_NPC_ID),
+      counter: guildCounter(state),
+      counterReply: state.city.history.at(-1)?.type === 'guild-counter' ? state.city.history.at(-1)?.message : undefined,
       actions: guildActions(state).map(({ action }) => action) },
     journal: journalDto(state),
     travel: activeTravel ? {

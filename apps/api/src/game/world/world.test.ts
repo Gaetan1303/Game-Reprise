@@ -433,6 +433,70 @@ describe('contrats de guilde par rang', () => {
     expect(state.dialogue).toMatchObject({ status: 'SUSPENDED', targetNpcId: 'receptionist' });
   });
 
+  it.each(['execute', 'capture', 'recruit'] as const)('reprend deux rapports puis un troisième au comptoir après %s', choice => {
+    const { state } = claimedRegistreContract();
+    const guild = 'adventurers-guild';
+    const enter = (game: State) => applyGlobalAction(game, 'enter-town-location', { locationId: guild });
+    state.surface.guild.renown = 3;
+    command(state, 'world-guild', { step: 'accept', contractId: 'ronde-de-nuit' });
+    visit(state, 'city-streets');
+    command(state, 'world-guild', { step: 'survey', contractId: 'ronde-de-nuit' });
+    enter(state);
+    command(state, 'world-guild', { step: 'claim', contractId: 'ronde-de-nuit' });
+    const reports = [state.dialogue!, state.dialogueQueue![0]!].map(session => structuredClone(session.turnIn!));
+    expect(dungeonDto(state).world.guild.counter).toBeUndefined();
+    if (choice === 'execute') {
+      applyGlobalAction(state, 'start-dialogue', { npcId: 'receptionist' });
+      const { dialogueId, revision } = state.dialogue!;
+      command(state, 'dialogue-action', { dialogueId, revision, actionId: 'attack' });
+    } else applyGlobalAction(state, 'urban-start', { npcId: 'receptionist' });
+    const battle = state.urbanBattle!;
+    const enemy = battle.battle.actors.find(actor => actor.id === 'npc-receptionist')!;
+    if (choice === 'recruit') enemy.lust = enemy.maxLust - 1;
+    else enemy.hp = 1;
+    applyGlobalAction(state, 'urban-action', { battleId: battle.id, round: battle.battle.round,
+      turnIndex: battle.battle.turnIndex, action: choice === 'recruit' ? 'lust-impulse' : 'simple-attack' });
+    expect(battle.phase).toBe('awaiting-resolution');
+    applyGlobalAction(state, 'urban-resolve', { battleId: battle.id, revision: 1, choice });
+    applyGlobalAction(state, 'urban-leave');
+    const restored = restoreSave(campaign(), exportSave(state));
+    expect(dungeonDto(restored).world.guild.counter).toBeUndefined();
+    enter(restored);
+    expect(() => applyGlobalAction(restored, 'start-dialogue', { npcId: 'receptionist' })).toThrow();
+    const relation = structuredClone(getRelation(restored, 'you', 'npc-receptionist'));
+    const finish = (report: typeof reports[number]) => {
+      const counter = dungeonDto(restored).world.guild.counter!;
+      expect(counter.contractId).toBe(report.contractId);
+      expect(counter.actions.map(action => action.label)).toEqual(report.choices.map(c => c.label));
+      const gold = restored.dungeon.gold;
+      const renown = restored.surface.guild.renown;
+      const payload = counter.actions[1]!.payload!;
+      expect(() => command(restored, 'world-guild', { ...payload, dialogueId: 'autre' })).toThrow();
+      command(restored, 'world-guild', payload);
+      expect(() => command(restored, 'world-guild', payload)).toThrow();
+      expect(dungeonDto(restored).world.guild.counterReply).toContain(report.choices[1]!.lines[0]!.text);
+      expect(restored.dungeon.gold).toBe(gold);
+      expect(restored.surface.guild.renown).toBe(renown);
+      expect(restored.dialogue?.status).not.toBe('ACTIVE');
+    };
+    reports.forEach(finish);
+    expect(dungeonDto(restored).world.guild.pendingTurnIn).toBe(false);
+    const contractId = 'pli-du-comptoir';
+    command(restored, 'world-guild', { step: 'accept', contractId });
+    journey(restored, 'comptoir-des-invoques');
+    command(restored, 'world-guild', { step: 'survey', contractId });
+    journey(restored, CITY);
+    enter(restored);
+    const gold = restored.dungeon.gold;
+    command(restored, 'world-guild', { step: 'claim', contractId });
+    expect(restored.dungeon.gold - gold).toBe(40n);
+    expect(restored.surface.guild.renown).toBe(5);
+    finish(restored.dialogue!.turnIn!);
+    expect(dungeonDto(restored).world.guild.pendingTurnIn).toBe(false);
+    expect(getRelation(restored, 'you', 'npc-receptionist')).toEqual(relation);
+    expect(restored.surface.capturedMonster ?? null).toBeNull();
+  });
+
   it('plusieurs remises successives : or exact et une seule conversation à la fois', () => {
     const state = memberAtGuild();
     // L'or est mesuré par remise : une éventuelle amende d'événement de rue ne fausse pas le bilan.

@@ -24,6 +24,7 @@ import { npcPortrait } from '../npc/assets.js';
 import { contextForLocation, SOCIAL_CONTEXTS } from '../relations/context.js';
 import { pushCityLog } from '../city/state.js';
 import { runInTransaction } from '../state/rollback.js';
+import { interruptForBattle } from '../dialogue/state.js';
 import { isCharacterOnMission } from '../missions/runtime.js';
 import type { GameState } from '../state/types.js';
 
@@ -158,7 +159,7 @@ export function startUrbanBattle(state: GameState, rawNpcId: unknown, cause: Urb
     world: world.snapshot(), rng: rng.snapshot(), lastSpellAt: {}, result: null, consequencesApplied: false,
     log: [selected ? `${state.player.name} et ${selected.slave.name} affrontent ${npc.name}.` : `${state.player.name} affronte ${npc.name} seul.`] };
   state.urbanBattle = urban;
-  state.dialogue = null;
+  interruptForBattle(state);
   state.activeView = 'urban-combat';
   finishUrbanBattle(state, urban);
   return urban;
@@ -227,7 +228,7 @@ export function startContractBattle(state: GameState, rawContractId: unknown): U
     world: world.snapshot(), rng: rng.snapshot(), lastSpellAt: {}, result: null, consequencesApplied: false,
     log: [`${state.player.name} et ${selected.slave.name} descendent sur les lieux du contrat et affrontent ${definition.title}.`] };
   state.urbanBattle = urban;
-  state.dialogue = null;
+  interruptForBattle(state);
   state.activeView = 'urban-combat';
   finishUrbanBattle(state, urban);
   return urban;

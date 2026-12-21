@@ -51,8 +51,15 @@ export interface WorldDto {
     renown: number;
     /** Prochain rang et renommée requise ; `null` au rang maximal. */
     nextRank: { title: string; renown: number } | null;
-    /** Une conversation de remise attend la Réceptionniste. */
+    counter?: {
+      contractId: string;
+      title: string;
+      lines: { speaker: string; text: string }[];
+      actions: WorldActionDto[];
+    };
+    counterReply?: string;
     pendingTurnIn: boolean;
+    receptionistAbsent: boolean;
     actions: WorldActionDto[];
   };
   journal: QuestEntryDto[];
