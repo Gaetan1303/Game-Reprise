@@ -1,5 +1,7 @@
 import type { SoulPathId } from '../../../../../packages/content/src/soul.js';
+import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 import type { GameState } from '../state/types.js';
+import { SLAVE_CARE_COST } from '../state/definitions.js';
 import type { MissionKind } from '../missions/engine.js';
 import { pathOf } from './architecture.js';
 
@@ -99,15 +101,38 @@ export function heritageMissionSuccessBonus(state: Pick<GameState, 'player'>, ki
   return heritageFlatBonus(state, 'espionage-success');
 }
 
-/** Modificateurs de combat transmis au BattleSim (monstres ordonnés, invocations). */
+/**
+ * Modificateurs de combat transmis au BattleSim (monstres ordonnés). Le bonus
+ * des invocations spectrales (Nécromancien) n'est PAS transmis ici : il est
+ * appliqué une seule fois, à la création de l'invocation.
+ */
 export function heritageBattleModifiers(state: Pick<GameState, 'player'>): {
   commandedMonsterDamageMultiplier: number;
-  spectralSummonDamageMultiplier: number;
 } {
   return {
     commandedMonsterDamageMultiplier: heritageMultiplier(state, 'commanded-monster-damage'),
-    spectralSummonDamageMultiplier: heritageMultiplier(state, 'spectral-summon-damage'),
   };
+}
+
+/**
+ * Hypnose PNJ : l'avantage de base (55 %) reste l'apanage de l'héritage
+ * d'origine Marionnettiste. Les autres héritages démarrent à 35 % avec un
+ * plafond de 85 %. Les pouvoirs équipés (soul.active) n'y changent rien.
+ */
+export function heritageHypnosisTuning(state: Pick<GameState, 'player'>): {
+  baseChance: number;
+  maxChance: number;
+} {
+  return state.player.heritageBonusOrigin === 'mind'
+    ? { baseChance: NTR_TUNING.hypnosis.baseChance, maxChance: NTR_TUNING.hypnosis.maxChance }
+    : { baseChance: 35, maxChance: 85 };
+}
+
+/** Coût de soins d'un captif (or), réduit par l'héritage Dominateur draconique. */
+export function captiveCareCost(state: Pick<GameState, 'player'>): bigint {
+  return BigInt(
+    Math.max(1, Math.round(Number(SLAVE_CARE_COST) * heritageMultiplier(state, 'captive-healing-cost'))),
+  );
 }
 
 /** Coût en matériaux réduit par l'héritage (jamais gratuit : minimum 1). */

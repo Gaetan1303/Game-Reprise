@@ -29,8 +29,8 @@ import {
 } from '../../../../../packages/content/src/index.js';
 import { ACT_LABELS } from '../../../../../packages/lust/src/domination.js';
 import { makeDungeonAction } from './actions.js';
+import { captiveCareCost } from '../soul/heritages.js';
 import {
-  SLAVE_CARE_COST,
   SLAVE_TASKS,
   SLAVE_JOBS,
   SLAVE_JOB_LABELS,
@@ -143,16 +143,16 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
         ),
         makeDungeonAction(
           'recover-slave',
-          `Recover (${SLAVE_CARE_COST} Gold)`,
+          `Recover (${captiveCareCost(state)} Gold)`,
           slave.raidEquipped === true &&
             !managementLocked &&
-            state.dungeon.gold >= SLAVE_CARE_COST &&
+            state.dungeon.gold >= captiveCareCost(state) &&
             (slave.raidHp ?? slaveMaxHp(slave)) < (slave.raidMaxHp ?? slaveMaxHp(slave)),
           slave.raidEquipped !== true
             ? 'Equip this slave for defense first.'
             : managementLocked
               ? 'Recovery is not available during an invasion.'
-              : state.dungeon.gold < SLAVE_CARE_COST
+              : state.dungeon.gold < captiveCareCost(state)
                 ? 'Not enough Gold.'
                 : 'This slave does not need recovery.',
           { slaveId: slave.id },

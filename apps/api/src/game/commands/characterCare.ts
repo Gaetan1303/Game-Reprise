@@ -4,13 +4,12 @@ import type { GameState } from '../state/types.js';
 import { slaveMaxHp } from '../systems/allies.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import {
-  SLAVE_CARE_COST,
   SLAVE_LUST_TRAIN_AMOUNT,
   SLAVE_LUST_TRAIN_XP,
   SLAVE_TASKS,
 } from '../state/definitions.js';
 import { SIN_ACT_COHERENCE_COST, sinSpendCoherence } from '../sins/engine.js';
-import { heritageMultiplier } from '../soul/heritages.js';
+import { captiveCareCost } from '../soul/heritages.js';
 import {
   slaveLustStage,
   slaveEquipmentEffects,
@@ -71,7 +70,8 @@ export function recoverSlaveCommand(state: GameState, payload: Readonly<Record<s
     throw new Error('This slave does not need recovery.');
   }
   // Héritage Dominateur draconique : −15 % au coût de soins de ses captifs.
-  const careCost = BigInt(Math.max(1, Math.round(Number(SLAVE_CARE_COST) * heritageMultiplier(state, 'captive-healing-cost'))));
+  // Coût partagé avec la fiche du captif (dto/characters.ts).
+  const careCost = captiveCareCost(state);
   if (state.dungeon.gold < careCost) {
     throw new Error('Not enough Gold.');
   }

@@ -21,6 +21,7 @@ import {
   hypnotize,
   hypnosisChance,
   npcLustAct,
+  type HeritageHypnosisTuning,
   type HypnosisOptions,
   type HypnosisResult,
   type NpcLustActOptions,
@@ -42,7 +43,12 @@ export interface NpcBondChainOptions {
   readonly day?: number;
   readonly settings?: Partial<NtrSettings>;
   /** Stats de You : alimente les chances affichées de la fiche PNJ. */
-  readonly hero?: { readonly cha: number; readonly ment: number };
+  readonly hero?: {
+    readonly cha: number;
+    readonly ment: number;
+    /** Réglages d'hypnose issus de l'héritage d'origine (fiche ET jet serveur). */
+    readonly hypnosisTuning?: HeritageHypnosisTuning;
+  };
   /**
    * Débit des ressources de You (geass, purification) : les callbacks jettent
    * eux-mêmes en cas d'insuffisance, avant toute mutation de la chaîne.
@@ -267,7 +273,11 @@ export class NpcBondChain {
   #dailyAttachment = new Map<string, number>();
   #dailyConvoitise = new Map<string, number>();
   #visitedToday = new Set<string>();
-  #hero: { readonly cha: number; readonly ment: number } | null = null;
+  #hero: {
+    readonly cha: number;
+    readonly ment: number;
+    readonly hypnosisTuning?: HeritageHypnosisTuning;
+  } | null = null;
   #spendCoherence: ((amount: number) => void) | undefined;
   #spendMana: ((amount: number) => void) | undefined;
   #mana: number | undefined;
@@ -332,7 +342,7 @@ export class NpcBondChain {
     this.#settings = { ...this.#settings, ...settings };
   }
 
-  setHero(hero: { cha: number; ment: number }): void {
+  setHero(hero: { cha: number; ment: number; hypnosisTuning?: HeritageHypnosisTuning }): void {
     this.#hero = hero;
   }
 
@@ -396,7 +406,11 @@ export class NpcBondChain {
   }
 
   hypnotize(npcId: string, options: HypnosisOptions): HypnosisResult {
-    return hypnotize(this.#context(), this.entity(npcId), this.state(npcId), options);
+    // Fiche et jet serveur partagent les mêmes réglages d'héritage.
+    return hypnotize(this.#context(), this.entity(npcId), this.state(npcId), {
+      ...options,
+      heritageTuning: options.heritageTuning ?? this.#hero?.hypnosisTuning,
+    });
   }
 
   lustAct(npcId: string, options: Omit<NpcLustActOptions, 'machine'>): NpcLustActResult {
@@ -589,7 +603,7 @@ export class NpcBondChain {
       why: dead ? 'Elle est morte.' : this.#settings.ntrEnabled ? '' : 'Vol de PNJ désactivé : recrutement par dette.',
     }));
     views.push(this.#actionView('hypnotize', 'Hypnotiser', {
-      chance: this.#hero === null ? null : hypnosisChance(npc, state.attachment, this.#hero.ment, state.hypnoUntilTick > this.#tick, state.hypnosisSuccesses ?? (this.#everHypnotized.has(npc.id) ? 1 : 0)),
+      chance: this.#hero === null ? null : hypnosisChance(npc, state.attachment, this.#hero.ment, state.hypnoUntilTick > this.#tick, state.hypnosisSuccesses ?? (this.#everHypnotized.has(npc.id) ? 1 : 0), this.#hero.hypnosisTuning),
       cost: '1 action',
       enabled: !dead && this.#settings.ntrEnabled,
       why: dead ? 'Elle est morte.' : this.#settings.ntrEnabled ? '' : 'Vol de PNJ désactivé : recrutement par dette.',

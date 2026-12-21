@@ -316,6 +316,25 @@ describe('pont NTR api', () => {
     expect(npc().infiltrationOptions).toEqual(['trap']);
   });
 
+  it('la chance d’hypnose de la fiche suit l’héritage d’origine, pas les pouvoirs équipés', () => {
+    const state = readyState();
+    meetNeela(state);
+    const chance = () => dungeonDto(state).npcs.npcs.find(entry => entry.npcId === 'neela')!.actions
+      .find(entry => entry.id === 'hypnotize')!.chance;
+    state.player.heritageBonusOrigin = 'mind';
+    const mindChance = chance();
+    expect(mindChance).toBeGreaterThan(0);
+    state.player.heritageBonusOrigin = 'blood';
+    const bloodChance = chance();
+    expect(bloodChance).toBe(mindChance - 20);
+    // Équiper un pouvoir Marionnettiste ne confère pas l’avantage d’hypnose.
+    state.player.soul.active = ['mind.psychic-resonance'];
+    expect(chance()).toBe(bloodChance);
+    state.player.soul.active = [];
+    state.player.heritageBonusOrigin = 'mind';
+    expect(chance()).toBe(mindChance);
+  });
+
   it('une commande LUST refusée par le plafond quotidien ne consomme pas de mana', () => {
     const state = readyState();
     stageNpc(state, 'neela', { attachment: 30 });
