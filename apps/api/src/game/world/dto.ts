@@ -22,6 +22,14 @@ export function journalDto(state: GameState): QuestEntryDto[] {
     { id: 'visit-ferry', type: 'Découverte', title: 'Les routes des Marches', done: visited.includes(FERRY),
       status: visited.includes(FERRY) ? 'Terminé' : 'À découvrir', objectives: [{ text: 'Atteindre le Hameau des Passeurs.', done: visited.includes(FERRY) }] },
   ];
+  for (const event of state.urbanRegistry?.resolutions ?? []) {
+    const person = state.dungeon.characters.get(event.personId);
+    const description = person?.history.find(entry => entry.id === event.receiptId)?.description;
+    if (!description) continue;
+    const done = event.transfer !== 'waiting';
+    quests.push({ id: event.receiptId, type: 'Secondaire', title: 'Combat · ' + person?.identity.name,
+      done, status: done ? 'Résolu' : 'Transfert en attente', objectives: [{ text: description, done }] });
+  }
   if (investigation.stage !== 'unknown') {
     const confirmed = investigation.stage === 'confirmed' || investigation.stage === 'resolved';
     const flags = [true, investigation.interviewed, investigation.observed, confirmed, investigation.stage === 'resolved'];

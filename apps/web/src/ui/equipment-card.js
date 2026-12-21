@@ -13,6 +13,7 @@ const SLOT_LABELS = {
 
 const EFFECT_LABELS = {
   shadowStrikeDamage: 'Dégâts Frappe Ombre',
+  defenseHp: 'PV supplémentaires en combat urbain solo',
   spellMagnitudePercent: 'Puissance des sorts',
   captureExperienceBonusPercent: 'Bonus XP de capture',
 };

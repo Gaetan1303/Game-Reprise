@@ -242,6 +242,8 @@ describe('contrat de capture « Gelée dans la cave »', () => {
     expect(state.surface.guild.contracts[CONTRACT]).toBe('active');
     expect(state.surface.capturedMonster ?? null).toBeNull();
     expect(() => applyGlobalAction(state, 'urban-capture', { battleId: state.urbanBattle!.id, commandId: 'cap-npc' })).toThrow();
+    expect(() => command(state, 'urban-leave')).toThrow();
+    applyGlobalAction(state, 'urban-resolve', { battleId: state.urbanBattle!.id, revision: 1, choice: 'decline' });
     command(state, 'urban-leave');
     expect(state.surface.guild.contracts[CONTRACT]).toBe('active');
   });

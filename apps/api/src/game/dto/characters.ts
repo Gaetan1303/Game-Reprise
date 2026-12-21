@@ -1,3 +1,4 @@
+import { urbanDutyAllowed } from '../urban/registry.js';
 import { residentPortrait } from '../raid/images.js';
 import type { GameState } from '../state/types.js';
 import type { SlaveDto } from '../../../../../packages/contracts/src/rooms.js';
@@ -55,11 +56,12 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       const character = slave.characterId
         ? state.dungeon.characters.get(slave.characterId)
         : undefined;
+      const urbanResident = state.urbanRegistry?.resolutions.some(e => e.personId === slave.characterId && e.transfer === 'housed');
       const missionLocked = isCharacterOnMission(state, character?.id ?? slave.characterId ?? slave.id);
       return {
       id: slave.id,
       characterId: character?.id ?? slave.characterId ?? slave.id,
-      characterType: character?.type ?? (slave.originRaiderId ? 'raider' : 'unique'),
+      characterType: urbanResident && character?.status === 'resident' ? 'raider' : character?.type ?? (slave.originRaiderId ? 'raider' : 'unique'),
       status: character?.status ?? (slave.originRaiderId ? 'enslaved' : 'resident'),
       factionId: character?.factionId ?? null,
       affiliations: [...(character?.affiliations ?? [])],
@@ -108,8 +110,8 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       ...(slave.charmed === undefined ? {} : { charmed: slave.charmed }),
       ...(slave.originRaiderId === undefined ? {} : { originRaiderId: slave.originRaiderId }),
       ...characterSheetDto(state, slave),
-      scenes: slaveSceneDtos(state, slave),
-      lustActs: Object.entries(ACT_LABELS).map(([id, title]) => ({
+      scenes: urbanResident ? [] : slaveSceneDtos(state, slave),
+      lustActs: urbanResident ? [] : Object.entries(ACT_LABELS).map(([id, title]) => ({
         id,
         title,
         action: makeDungeonAction(
@@ -144,11 +146,11 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
         makeDungeonAction(
           'recover-slave',
           `Recover (${captiveCareCost(state)} Gold)`,
-          slave.raidEquipped === true &&
+          (slave.raidEquipped === true || !!urbanResident) &&
             !managementLocked &&
             state.dungeon.gold >= captiveCareCost(state) &&
             (slave.raidHp ?? slaveMaxHp(slave)) < (slave.raidMaxHp ?? slaveMaxHp(slave)),
-          slave.raidEquipped !== true
+          slave.raidEquipped !== true && !urbanResident
             ? 'Equip this slave for defense first.'
             : managementLocked
               ? 'Recovery is not available during an invasion.'
@@ -239,7 +241,10 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
             { slaveId: slave.id, job },
           ),
         ),
-      ].map((action) => missionLocked
+      ].filter(action => {
+        if (action.id === 'toggle-slave-raid' && !slave.raidEquipped) return urbanDutyAllowed(state, slave.characterId, 'defense');
+        return !urbanResident || action.id !== 'train-slave-lust';
+      }).map((action) => missionLocked
         ? { ...action, enabled: false, disabledReason: 'Ce personnage est actuellement en mission.' }
         : action),
       };

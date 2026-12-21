@@ -44,6 +44,9 @@ export function renderSinSummary(sin, progression) {
   const cards = new Map();
   for (const [index, [id, label]] of Object.entries(sin.labels).entries()) {
     const card = createElement('article', 'info-card');
+    const experience = sin.experience?.[id];
+    if (experience) card.append(createElement('p', undefined,
+      `${experience.xp} XP · Activités ${experience.activity} · Missions ${experience.mission} · ${experience.mastered ? 'Maîtrise acquise' : 'Maîtrise à 100 XP'}`));
     card.hidden = index !== 0;
     cards.set(id, card);
     const choice = createElement('button', 'sin-tree-choice');

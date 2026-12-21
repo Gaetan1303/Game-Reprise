@@ -1,39 +1,50 @@
-# Combat urbain V0.1
+# Combat urbain V2
 
-## État du HEAD audité
+Base auditée `559aaf8852a161bca7167ffb18e0677fbab8566b`. Les changements sont locaux.
 
-Le combat de raid repose sur `packages/sim/src/battleSim.ts` : initiative, tours automatiques, dégâts, résistances, statuts, sorts et issue. Le héros agit hors de la liste des acteurs et conserve Énergie, Mana et Cohérence. Les esclaves disposent déjà d'une projection de combat dans `apps/api/src/game/systems/allies.ts`. Les PNJ du catalogue disposent de `rank`, `cha` et `ment`, mais n'ont pas encore de fiche de combat, d'équipement ou de compétences de combat persistants.
+## Combat et équipement
 
-## Fonctionnalités raccordées
+Le combat normal accepte un héros seul ou un accompagnateur disponible. En solo, la Cotte des Marches ajoute 15 PV et une défaite ramène à Helliyard. Les armes renforcent la Frappe Ombre, les sceaux et reliques la puissance des sorts. Les objets des résidents utilisent la projection partagée des raids. La guilde conserve son accompagnateur obligatoire et sa capture de monstre vivant par LUST.
 
-| Fonction | Raccordement |
+Les attaques gratuites occupent une action. Le profil serveur choisit Force ou Magie et transmet le style au moteur. Les deux styles utilisent la résistance aux dégâts. L'impulsion utilise Commandement et la résistance LUST. Les multiplicateurs des héritages sont calculés dans les profils et le grimoire.
+
+## Capacités urbaines
+
+Pour chaque pouvoir actif préparé, le catalogue `packages/content/src/soulSpells.ts` porte la puissance, les PM, la recharge et la durée. Le grimoire applique les mutations et signatures. Les soins et protections ciblent le défenseur, les autres effets visent l'adversaire. La disponibilité, les ressources et les recharges sont contrôlées dans `urbanSpellBlockReason`. Le moteur partagé résout les effets.
+
+| Voie | Pouvoirs du catalogue | Traitement |
+| --- | --- | --- |
+| Sang | crimson-mark, vital-transfer, blood-fracture | marque, soin, dégâts |
+| Sang | crimson-pact | indisponible, lien entre défenseurs |
+| Vide | conceptual-rupture, void-silence, arcane-denial | dégâts, dissipation |
+| Bêtes | abyssal-roar, draconic-shell, frost-breath | renforcement, protection, ralentissement |
+| Âmes | spectral-echo, dead-guardian | indisponibles, invocation |
+| Esprit | mental-mirage, confusion | mirage, contrôle |
+| Lois | binding-rune, prohibition-seal | ralentissement, contrôle |
+| Ombres | veil-strike | dégâts |
+| Surface | kinetic-pulse, aegis-jammer | dégâts, affaiblissement |
+| Hybride | vital-seal, draconic-adaptation, organic-implant | soin, protection, renforcement |
+
+## Résolution et identité
+
+Le moteur donne priorité à raider-captured quand les deux seuils sont simultanés. Un PNJ vaincu par LUST propose un recrutement volontaire. Le joueur peut décliner. Une victoire physique laisse le choix entre élimination et capture. Le reçu de résolution reprend l'identité Character et sert au journal. Le registre de guilde reste réservé aux monstres.
+
+Le transfert affecte la première chambre disponible. La file persistante est traitée à la prise en charge et au règlement quotidien. Les captifs arrivent à zéro PV et utilisent recover-slave. Les recrutés disposent de la même fiche de résident et conservent leur identité unique. Les interactions intimes sont exclues de ce parcours.
+
+Les anciennes victoires sont clôturées, y compris si l'issue historique est ambiguë. Un combat actif reprend son tour. Les nouvelles décisions en attente bloquent la sortie. Les reçus, la phase, le registre versionné et les statuts sont vérifiés à la restauration.
+
+## Contrats et expérience
+
+Dans Hébergement, un recruté disponible peut signer gratuitement. Le choix de spécialité est définitif. La rupture ferme le contrat et bloque une nouvelle signature. Les trois rôles sont compatibles et chaque rôle ne peut figurer qu'une fois.
+
+| Degré | Droit |
 | --- | --- |
-| Accompagnateur | Sélection d'un esclave disponible à Helliyard, conservée dans la sauvegarde. Un esclave blessé à 0 PV ou occupé ne peut pas être choisi. |
-| Composition | Héros sans PV, un esclave allié, un PNJ adverse. La projection de l'esclave est partagée avec les raids. Ses blessures restent sur l'esclave après le combat. |
-| Déclenchement | Attaque depuis la fiche PNJ, attaque dans un dialogue actif, incident de suspicion publique qui appelle la garde à la porte de la ville : Kaede devient l'adversaire si elle est présente. |
-| Tours | `createBattle` et `BattleSim` règlent l'initiative et les tours automatiques. Le héros peut attaquer avec l'action et le coût Énergie du raid, lancer ses sorts préparés (dont LUST et certains pouvoirs d'Héritage), utiliser une fiole de mana, commander l'esclave, fuir ou terminer son tour. Les sorts conservent leurs coûts et délais de recharge. |
-| Résolution | Victoire, défaite, fuite ou limite de tours ; retour au lieu urbain. Le combat inscrit un événement dans le journal de ville. Un combat public en ville hors duel augmente la pression des recherches, comme les dénonciations existantes. |
-| Persistance | Le combat, le tour, les acteurs, les statuts, l'horloge du moteur, le RNG, les sorts en recharge et l'issue sont sauvegardés. La restauration valide la composition et reprend le même tour. Les conséquences sont appliquées une seule fois ; aucune récompense n'est créée. Les anciennes sauvegardes prennent un accompagnateur et un combat nuls. |
-| Interface | Écran JRPG avec héros et esclave à gauche, PNJ à droite, portraits existants, PV de l'esclave et du PNJ, ressources du héros, statuts, initiative, commandes disponibles, journal compact et écran de résolution. |
+| I | rôle principal et spécialité |
+| II | premier rôle secondaire |
+| III | branche SIN secondaire si rôle Péché |
+| IV | second rôle secondaire |
+| V | accès aux deux fonctions du rôle Combat principal |
 
-## Points d'entrée techniques
+Une journée disponible après la signature fait avancer le degré. L'escorte et la défense demandent la fonction correspondante. Combat et Péché donnent accès aux missions. Compagnie réduit la fatigue de 10 en fin de journée, sur soi pour Repos ou sur la personne disponible la plus fatiguée pour Soutien. La spécialisation Missions du Péché permet aussi une progression de degré sur mission réussie.
 
-- `apps/api/src/game/urban/combat.ts` : état, adaptation des personnages, transitions, validation, DTO et conséquences urbaines.
-- `apps/api/src/game/commands/global.ts` : commandes `urban-select-companion`, `urban-start`, `urban-action`, `urban-leave`. Les commandes de combat actives bloquent les autres transitions.
-- `apps/api/src/game/commands/dialogue.ts`, `apps/api/src/game/dialogue/engine.ts` : dialogue hostile et suspicion.
-- `apps/api/src/game/persistence/{save,snapshot}.ts`, `apps/api/src/game/state/rollback.ts` : sauvegarde, reprise et transactions.
-- `apps/web/src/pages/urban-combat.js`, `apps/web/src/styles/urban-combat.css` : sélection et écran de combat.
-
-## Tests et vérifications
-
-- `apps/api/src/game/urban/combat.test.ts` : sélection, composition, initiative, commande obsolète, commandes API, dialogue hostile, sauvegarde/reprise, rejeu des conséquences et sauvegarde corrompue.
-- `apps/web/src/pages/urban-combat.test.js` : disposition, actions et sélection de l'accompagnateur.
-- Vérifications exécutées : `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`.
-
-## Limitations restantes
-
-- Le vol générique raté ne nomme aucun PNJ opposant dans l'événement existant ; il conserve donc sa résolution actuelle. L'infiltration de ville actuelle cherche un dossier et n'a pas d'échec de confrontation. L'échec de l'infiltration NTR concerne un PNJ envoyé à distance et ne place pas le héros face à l'adversaire. Les quêtes et duels ne disposent pas encore d'un événement qui transmet un adversaire et un contexte au combat.
-- Le catalogue PNJ n'a ni statistiques de combat complètes, ni équipement, ni compétences, ni résistances persistantes. La V0.1 projette provisoirement `rank`, `cha` et `ment` avec les formules existantes de PV et d'attaque des esclaves ; les résistances initiales sont nulles. Il faut créer des fiches de combat PNJ explicites avant d'affirmer que ces données sont prises en compte.
-- Les invocations et le pouvoir lié à deux défenseurs sont exclus, car la composition de cette version n'a qu'un esclave. Le moteur de combat peut produire une issue de capture par LUST, mais cette issue ne crée pas encore de captif PNJ ni de récompense.
-- Les conséquences restent limitées au journal, aux blessures de l'esclave et à la pression des recherches en ville publique. Il manque les réactions de faction, la réputation, les sanctions, les suites de quête et une résolution détaillée selon chaque village.
-- L'interface a des tests de rendu structurel, mais aucun contrôle visuel dans un navigateur n'a été exécuté.
+Un jour d'activité donne 2 XP et une mission réussie 4 XP, avec moitié au secondaire. La limite est de 10 XP par branche et par jour pour tout le domaine. Le bilan LUST indique la maîtrise à 100 XP. Les reçus utilisent le jour du monde ou l'identifiant de mission, le contrat et la branche. Une mission suspend l'activité du jour. Ces crédits sont indépendants des budgets de Souillure, PG et PS.

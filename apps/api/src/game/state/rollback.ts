@@ -56,6 +56,7 @@ export interface StateRollback {
   readonly narrativeStepId: string | null;
   readonly activeRaid: ActiveRaidRollback | null;
   readonly urbanCompanionId: GameState['urbanCompanionId'];
+  readonly urbanRegistry: GameState['urbanRegistry'];
   readonly urbanBattle: GameState['urbanBattle'];
   readonly pendingDemon: GameState['pendingDemon'];
   readonly marketStock: GameState['marketStock'];
@@ -138,6 +139,7 @@ export function captureRollback(state: GameState): StateRollback {
     narrativeStepId: state.narrativeStepId,
     activeRaid: captureActiveRaid(state),
     urbanCompanionId: state.urbanCompanionId,
+    urbanRegistry: structuredClone(state.urbanRegistry),
     urbanBattle: structuredClone(state.urbanBattle ?? null),
     pendingDemon: state.pendingDemon === null ? null : structuredClone(state.pendingDemon),
     marketStock: structuredClone(state.marketStock),
@@ -191,6 +193,7 @@ export function restoreRollback(state: GameState, snapshot: StateRollback): void
   state.narrativeStepId = snapshot.narrativeStepId;
   state.activeRaid = snapshot.activeRaid === null ? null : restoreActiveRaid(state, snapshot.activeRaid);
   state.urbanCompanionId = snapshot.urbanCompanionId;
+  state.urbanRegistry = snapshot.urbanRegistry;
   state.urbanBattle = snapshot.urbanBattle;
   state.pendingDemon = snapshot.pendingDemon;
   state.marketStock = snapshot.marketStock;

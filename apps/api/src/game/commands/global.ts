@@ -110,6 +110,7 @@ import {
   npcServiceCommand,
 } from './npc.js';
 import { startDialogueCommand, dialogueActionCommand, dialogueChoiceCommand, endDialogueCommand } from './dialogue.js';
+import { resolveUrban, manageContract } from '../urban/registry.js';
 import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle, confirmContractCapture } from '../urban/combat.js';
 import { runInTransaction } from '../state/rollback.js';
 import { runReceiptedCommand } from '../progression/receipts.js';
@@ -160,7 +161,7 @@ const VERSIONED_PROGRESSION_ACTIONS = new Set([
 const RECEIPTED_ACTIONS = new Set([
   'unlock-skill', 'upgrade-skill', 'purchase-spell', 'purchase-trap', 'upgrade-spell', 'sin-learn', 'allocate-stat',
   'sin-pardon', 'sin-full-pardon', 'sin-nap', 'battle-command', 'cast-spell', 'end-battle-turn',
-  'shadow-strike', 'simple-strike', 'lust-impulse', 'urban-action', 'urban-capture',
+  'shadow-strike', 'simple-strike', 'lust-impulse', 'urban-action', 'urban-capture', 'urban-resolve', 'urban-contract',
   'trigger-trap', 'continue-trap', 'resolve-capture', 'advance-raid', 'continue-raid',
   'train-slave-lust', 'hold-scene', 'perform-domination', 'continue-domination',
   'sin-lust-act', 'sin-craft-mold', 'sin-craft-onahole', 'sin-use-onahole',
@@ -234,7 +235,13 @@ function applyGlobalActionInternal(
   payload: Readonly<Record<string, unknown>> = {},
 ) {
   assertSurfaceCommand(state, actionId, payload);
-  if (state.urbanBattle && !['urban-action', 'urban-capture', 'urban-leave', 'save-load'].includes(actionId)) throw new Error('Résolvez le combat urbain en cours.');
+  if (typeof payload.slaveId === 'string' && ['train-slave-lust', 'hold-scene', 'sell-slave'].includes(actionId)) {
+    const personId = state.dungeon.slaves.get(payload.slaveId)?.characterId;
+    if (state.urbanRegistry?.resolutions.some(e => e.personId === personId && e.transfer === 'housed')) {
+      throw new Error('Cette action est indisponible pour ce résident.');
+    }
+  }
+  if (state.urbanBattle && !['urban-action', 'urban-capture', 'urban-resolve', 'urban-leave', 'save-load'].includes(actionId)) throw new Error('Résolvez le combat urbain en cours.');
 
   if (VERSIONED_PROGRESSION_ACTIONS.has(actionId) && Object.hasOwn(payload, 'version') && payload.version !== state.dungeon.version) {
     throw new Error('Actualisez la fiche avant de confirmer.');
@@ -700,6 +707,8 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
     }
   }],
   ['urban-leave', (state) => { leaveUrbanBattle(state); }],
+  ['urban-resolve', (state, payload) => { resolveUrban(state, payload); }],
+  ['urban-contract', (state, payload) => { manageContract(state, payload); }],
   ['urban-capture', (state) => { confirmContractCapture(state); }],
   ['npc-seduce', npcSeduceCommand],
   ['npc-hypnotize', npcHypnotizeCommand],

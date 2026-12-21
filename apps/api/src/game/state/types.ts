@@ -165,6 +165,7 @@ export interface GameState {
   narrativeStepId: string | null;
   activeRaid: ActiveRaid | null;
   urbanCompanionId?: string | null;
+  urbanRegistry?: import('../urban/registry.js').UrbanRegistry;
   urbanBattle?: import('../urban/combat.js').UrbanBattle | null;
   pendingDemon: DemonAlly | null;
   marketStock: MarketSlaveOffer[];

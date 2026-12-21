@@ -1,6 +1,7 @@
 import { missionsDto } from '../missions/commands.js';
 import { worldDto, inventoryDto } from '../world/dto.js';
 import { npcAccessReason, npcLustContextReason } from '../world/navigation.js';
+import { contractsDto } from '../urban/registry.js';
 import { urbanBattleDto, urbanCompanions, urbanBattleBlockReason } from '../urban/combat.js';
 import { HOME, NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
 import { tutorialSpells } from '../soul/spellbook.js';
@@ -260,6 +261,7 @@ export function dungeonDto(state: GameState) {
     npcs: visibleNpcs(state),
     systemAction: null,
     raid: state.activeRaid === null ? null : raidView(state),
+    urbanContracts: contractsDto(state),
     urbanBattle: urbanBattleDto(state),
     urbanCompanions: urbanCompanions(state),
     capturePending:

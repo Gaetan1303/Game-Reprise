@@ -5,9 +5,10 @@ import { CITY_INFAMY_THEFT_FAILURE, CITY_INFAMY_THEFT_SUCCESS } from '../../../.
 import type { CityEffect } from '../../../../../packages/domain/src/city.js';
 import { applyCityEffects } from '../city/lifecycle.js';
 import { missionLoot } from './economy.js';
+import { creditMission, urbanDutyAllowed } from '../urban/registry.js';
 import { missionMinute, resolveDueMissions, type MissionRegistry } from './engine.js';
 
-type AvailabilityState = Pick<GameState, 'missions' | 'dungeon' | 'dialogue'>;
+type AvailabilityState = Pick<GameState, 'missions' | 'dungeon' | 'dialogue' | 'urbanRegistry'>;
 type MissionState = Pick<GameState, 'missions'>;
 
 export function missionRegistry(state: Pick<GameState, 'missions'>): MissionRegistry {
@@ -32,9 +33,11 @@ function residentAvailable(state: AvailabilityState, id: string): boolean {
   const slave = [...state.dungeon.slaves.values()].find(entry => entry.characterId === id);
   const eligibleStatus = character?.status === 'resident' ||
     (character?.status === 'enslaved' && slave !== undefined);
+  const recruited = state.urbanRegistry?.resolutions.some(e => e.personId === id && e.choice === 'recruit' && e.transfer === 'housed');
+  if (recruited && (!slave || !urbanDutyAllowed(state, id, 'mission') || (slave.raidHp ?? 1) <= 0)) return false;
   const unassigned = slave === undefined ||
-    (slave.job === 'idle' && slave.roomId === null && slave.raidEquipped !== true);
-  return character?.adult === true && eligibleStatus && !character.essential && unassigned &&
+    (slave.job === 'idle' && (slave.roomId === null || (recruited && state.dungeon.rooms.get(slave.roomId)?.kind === 'slave_room')) && slave.raidEquipped !== true);
+  return character?.adult === true && eligibleStatus && !character.essential && !!unassigned &&
     !(state.dialogue?.status === 'ACTIVE' && state.dialogue.targetCharacterId === id);
 }
 
@@ -50,6 +53,7 @@ export function syncMissions(state: GameState) {
     if (!mission) throw new Error('Missing mission during settlement.');
     const reward = mission.goldReward ?? 0;
     if (result.outcome === 'success') {
+      creditMission(state, mission.id, mission.agentIds ?? [mission.agentId], Math.floor(mission.dueAt / 1440) + 1);
       const offer = missionLoot(mission.kind, result.eventId !== null);
       const materialsBefore = dungeonMaterials(state);
       const materials = Math.min(offer.materials, Math.max(0, materialsCap(state) - materialsBefore));

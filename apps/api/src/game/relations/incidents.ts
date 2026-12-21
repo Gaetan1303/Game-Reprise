@@ -34,6 +34,7 @@ export function resolveIncident(
   npcName: string,
   _temperament: string,
 ): IncidentResolution {
+  void _temperament;
   const reaction: IncidentReaction = context.guardsPresent ? 'guard-call' : 'attack';
   const line = reaction === 'guard-call'
     ? `« ${npcName} » appelle la garde !`

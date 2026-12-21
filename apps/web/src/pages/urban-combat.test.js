@@ -34,6 +34,18 @@ describe('écran de combat urbain', () => {
     expect(flatten(screen).some(node => node.textContent === 'Journal du combat')).toBe(true);
   });
 
+  it('confirme les décisions physiques et présente une offre distincte après LUST', () => {
+    const battle = { actors: [], turnOrder: [], round: 1 };
+    const urban = { phase: 'awaiting-resolution', result: 'victory', battle, hero: { name: 'You' }, log: [] };
+    const render = action => ({ textContent: action.label, children: [] });
+    const actions = ['Capturer', 'Éliminer'].map(label => ({ id: 'urban-resolve', label }));
+    const hp = flatten(renderUrbanCombat({ ...urban, detail: 'hp-victory', actions }, render));
+    expect(hp.filter(n => n.textContent === 'Confirmer ce choix définitif ?')).toHaveLength(2);
+    const lust = flatten(renderUrbanCombat({ ...urban, detail: 'lust-victory', actions: [{ id: 'urban-resolve', label: 'Décliner' }] }, render));
+    expect(lust.some(n => n.textContent === 'Décliner')).toBe(true);
+    expect(lust.some(n => n.textContent?.includes('volontaire'))).toBe(true);
+  });
+
   it('ne propose que les accompagnateurs disponibles', () => {
     const renderAction = vi.fn(item => ({ tag: 'button', textContent: item.label, children: [] }));
     renderUrbanCompanionSelect({ urbanCompanions: [{ id: 'a', name: 'Nina', available: true, selected: true }, { id: 'b', name: 'Luna', available: false, selected: false }] }, renderAction);

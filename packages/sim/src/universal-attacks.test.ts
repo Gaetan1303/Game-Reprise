@@ -54,6 +54,16 @@ function monsterSeed(overrides: Partial<BattleSeedActor> = {}): BattleSeedActor 
 }
 
 describe('attaque simple universelle (moteur)', () => {
+  it('conserve la priorité du moteur aux seuils simultanés en ville', () => {
+    const { battle, sim } = setup([raiderSeed(), monsterSeed()]);
+    battle.urbanNpc = true;
+    const target = battle.actors.find(a => a.kind === 'raider')!;
+    target.hp = 0;
+    target.lust = target.maxLust;
+    sim.evaluate(battle);
+    expect(battle.outcome?.type).toBe('raider-captured');
+    expect(target.dominated).toBeFalsy();
+  });
   it('applique la résistance aux dégâts et consomme exactement une action', () => {
     const { world, sim, battle } = setup([
       raiderSeed({ resistances: { damage: 50, lust: 0, control: 0 } }),

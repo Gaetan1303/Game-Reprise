@@ -131,18 +131,25 @@ function heroBonus(state: Pick<GameState, 'player'>): HeroBonus {
   return bonus;
 }
 
-function heroEquipmentBonus(state: Pick<GameState, 'player'>) {
+export function activeHeroEquipment(state: Pick<GameState, 'player'>) {
+  const loadout = activeEquipmentLoadout(state.player.equipmentState);
+  if (loadout === null) return [];
+  return Object.values(loadout.slots).flatMap(instanceId => {
+    const instance = instanceById(state.player.equipmentState, instanceId);
+    const item = instance ? equipmentById(instance.definitionId) : undefined;
+    return item ? [item] : [];
+  });
+}
+
+export function heroEquipmentBonus(state: Pick<GameState, 'player'>) {
   const bonus = {
     shadowStrikeDamage: 0,
+    defenseHp: 0,
     spellMagnitudePercent: 0,
     captureExperienceBonusPercent: 0,
   };
-  const loadout = activeEquipmentLoadout(state.player.equipmentState);
-  if (loadout === null) return bonus;
-  for (const instanceId of Object.values(loadout.slots)) {
-    const instance = instanceById(state.player.equipmentState, instanceId);
-    const item = instance ? equipmentById(instance.definitionId) : undefined;
-    if (item === undefined) continue;
+  for (const item of activeHeroEquipment(state)) {
+    bonus.defenseHp += item.effects.defenseHp ?? 0;
     bonus.shadowStrikeDamage += item.effects.shadowStrikeDamage ?? 0;
     bonus.spellMagnitudePercent += item.effects.spellMagnitudePercent ?? 0;
     bonus.captureExperienceBonusPercent += item.effects.captureExperienceBonusPercent ?? 0;

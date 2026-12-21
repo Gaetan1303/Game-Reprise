@@ -9,6 +9,9 @@ import { dungeonDto } from '../dto/dungeon.js';
 import { applyGlobalAction } from '../commands/global.js';
 import { ensureSinState, sinCombatDamagePercent } from '../sins/engine.js';
 import { effectiveControlResistance, effectiveResistance } from '../../../../../packages/domain/src/models.js';
+import { eligibleMissionAgents, syncMissions, missionRegistry } from '../missions/runtime.js';
+import { startMission, missionMinute } from '../missions/engine.js';
+import { contractDay, contractsDto, creditMission, manageContract, resolveUrban, settleTransfers, sinExperience } from './registry.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
 
 function readyState() {
@@ -25,7 +28,147 @@ function readyState() {
   return state;
 }
 
+function won(lust = false) {
+  const state = readyState();
+  const urban = startUrbanBattle(state, 'villageoise');
+  const npc = urban.battle.actors.find(a => a.side === 'invader')!;
+  if (lust) npc.lust = npc.maxLust - 1;
+  else npc.hp = 1;
+  urbanBattleAction(state, { battleId: urban.id, round: urban.battle.round, turnIndex: urban.battle.turnIndex,
+    action: lust ? 'lust-impulse' : 'simple-attack' });
+  return state;
+}
+
 describe('combat urbain', () => {
+  it('conserve le choix et la prise en charge sans chambre libre', () => {
+    const state = restoreSave(createGameState(), exportSave(won()));
+    const dto = urbanBattleDto(state)!;
+    expect(dto.detail).toBe('hp-victory');
+    expect(dto.actions.map(a => a.label)).toEqual(['Éliminer', 'Capturer']);
+    expect(() => leaveUrbanBattle(state)).toThrow();
+    const payload = { battleId: dto.id, revision: 1, choice: 'capture' };
+    expect(() => resolveUrban(state, { ...payload, revision: 2 })).toThrow();
+    const slots = state.slaveRooms;
+    state.slaveRooms = [];
+    applyGlobalAction(state, 'urban-resolve', payload);
+    expect(state.urbanRegistry?.resolutions[0]?.transfer).toBe('waiting');
+    expect(() => resolveUrban(state, payload)).toThrow();
+    state.slaveRooms = slots;
+    settleTransfers(state);
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(restored.urbanBattle?.phase).toBe('resolved');
+    expect(restored.urbanRegistry?.resolutions).toHaveLength(1);
+    expect(restored.dungeon.characters.get('npc-villageoise')?.status).toMatch(/captured|detained/);
+  });
+
+  it('ferme une victoire historique sans décision rétroactive, même après deux migrations', () => {
+    const old = JSON.parse(exportSave(won()));
+    delete old.urbanRegistry;
+    delete old.urbanBattle.phase;
+    delete old.urbanBattle.detail;
+    const first = restoreSave(createGameState(), JSON.stringify(old));
+    const second = restoreSave(createGameState(), exportSave(first));
+    expect(urbanBattleDto(second)?.actions.map(a => a.id)).toEqual(['urban-leave']);
+  });
+
+  it('annule le transfert si une affectation échoue', () => {
+    const state = won();
+    const before = exportSave(state);
+    state.services.assignment.assign = () => { throw new Error('affectation refusée'); };
+    expect(() => resolveUrban(state, { battleId: state.urbanBattle!.id, revision: 1, choice: 'capture' })).toThrow(/affectation/);
+    expect(exportSave(state)).toBe(before);
+  });
+
+  it('élimine seulement après décision', () => {
+    const state = won();
+    expect(state.npcs?.deadIds ?? []).not.toContain('villageoise');
+    resolveUrban(state, { battleId: state.urbanBattle!.id, revision: 1, choice: 'execute' });
+    expect(state.npcs?.deadIds).toContain('villageoise');
+    expect(state.dungeon.characters.get('npc-villageoise')?.status).toBe('dead');
+  });
+
+  it('propose le recrutement sans signature automatique et permet le refus', () => {
+    const state = won(true);
+    expect(urbanBattleDto(state)?.detail).toBe('lust-victory');
+    resolveUrban(state, { battleId: state.urbanBattle!.id, revision: 1, choice: 'decline' });
+    expect(contractsDto(state)).toEqual([]);
+  });
+
+  it('crédite une mission réussie une seule fois après reprise et suspend la journée automatique', () => {
+    const state = won(true);
+    const id = 'npc-villageoise';
+    applyGlobalAction(state, 'urban-resolve', { battleId: state.urbanBattle!.id, revision: 1, choice: 'recruit' });
+    leaveUrbanBattle(state);
+    state.surface.position = 'helliyard';
+    for (const key of ['sign/sin/Missions', 'sin/envy']) {
+      const offer = contractsDto(state)[0]!.actions.find(a => a.payload.key === key)!;
+      applyGlobalAction(state, 'urban-contract', offer.payload);
+    }
+    const eligible = eligibleMissionAgents(state);
+    expect(eligible.has(id)).toBe(true);
+    const mission = startMission(missionRegistry(state), { id: 'urban-test', kind: 'local-recon',
+      agentId: id, now: missionMinute(state.day, state.city.minuteOfDay), seed: 'urban' }, eligible, 3);
+    mission.parameters = { ...mission.parameters, success: 100 };
+    const resumed = restoreSave(createGameState(), exportSave(state));
+    resumed.city.minuteOfDay += mission.parameters.minutes;
+    const before = structuredClone(resumed.player.sin);
+    expect(syncMissions(resumed)[0]?.outcome).toBe('success');
+    const settled = restoreSave(createGameState(), exportSave(resumed));
+    expect(syncMissions(settled)).toEqual([]);
+    contractDay(settled);
+    expect(sinExperience(settled).envy).toMatchObject({ xp: 4, activity: 0 });
+    expect(settled.player.sin).toEqual(before);
+  });
+
+  it('verrouille le contrat et plafonne les crédits de mission et activité', () => {
+    const state = won(true);
+    resolveUrban(state, { battleId: state.urbanBattle!.id, revision: 1, choice: 'recruit' });
+    leaveUrbanBattle(state);
+    state.surface.position = 'helliyard';
+    const action = (key: string) => contractsDto(state)[0]!.actions.find(a => a.payload.key === key)!.payload;
+    const sign = action('sign/sin/Activités');
+    manageContract(state, sign);
+    expect(() => manageContract(state, sign)).toThrow();
+    manageContract(state, action('sin/wrath'));
+    state.day++;
+    contractDay(state);
+    contractDay(state);
+    expect(sinExperience(state).wrath?.xp).toBe(2);
+    for (const id of ['a','a','b','c']) creditMission(state, id, ['npc-villageoise'], state.day);
+    expect(sinExperience(state).wrath?.xp).toBe(10);
+    const resumed = restoreSave(createGameState(), exportSave(state));
+    expect(resumed.urbanRegistry?.contracts[0]?.degree).toBe(2);
+    expect(resumed.dungeon.characters.get('npc-villageoise')?.status).toBe('resident');
+    state.day++;
+    contractDay(state);
+    manageContract(state, action('sin/pride'));
+    state.day++;
+    contractDay(state);
+    creditMission(state, 'd', ['npc-villageoise'], state.day);
+    expect(sinExperience(state).pride?.xp).toBe(3);
+    const invalid = JSON.parse(exportSave(state));
+    invalid.urbanRegistry.contracts[0].specialty = 'Missions';
+    expect(() => restoreSave(createGameState(), JSON.stringify(invalid))).toThrow();
+    manageContract(state, action('end'));
+    expect(contractsDto(state)[0]?.actions).toEqual([]);
+  });
+  it('applique les équipements actifs au héros solo et conserve ses PV en sauvegarde', () => {
+    const state = readyState();
+    state.urbanCompanionId = null;
+    const baseDamage = shadowStrikeDamage(state);
+    applyGlobalAction(state, 'equip-equipment', { equipmentId: 'marches-sword' });
+    applyGlobalAction(state, 'equip-equipment', { equipmentId: 'marches-mail' });
+    expect(shadowStrikeDamage(state)).toBe(baseDamage + 2);
+    startUrbanBattle(state, 'villageoise');
+    const maxHp = 50 + state.player.level * 10 + state.player.stats.strength * 2 + 15;
+    expect(urbanBattleDto(state)!.hero).toMatchObject({ maxHp, equipment: expect.arrayContaining([
+      expect.objectContaining({ id: 'marches-mail' }), expect.objectContaining({ id: 'marches-sword' }),
+    ]) });
+    expect(() => applyGlobalAction(state, 'unequip-equipment', { equipmentId: 'marches-mail' })).toThrow();
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(urbanBattleDto(restored)!.hero).toMatchObject({ maxHp });
+  });
+
   it('applique Main lourde uniquement au rang actif et sur une cible entravée', () => {
     for (const rank of [0, 1, 2, 3]) {
       const state = readyState();

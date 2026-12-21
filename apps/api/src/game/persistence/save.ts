@@ -1,3 +1,4 @@
+import { restoreUrbanRegistry } from '../urban/registry.js';
 import { restoreMissionRegistry } from '../missions/persistence.js';
 import { SeededRandom, World, RaidSim, type RaidState } from '../../../../../packages/sim/src/index.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
@@ -106,6 +107,7 @@ export function exportSave(state: GameState): string {
     dialogue: state.dialogue ?? null,
     dialogueQueue: state.dialogueQueue ?? [],
     urbanCompanionId: state.urbanCompanionId ?? null,
+    urbanRegistry: state.urbanRegistry,
     urbanBattle: state.urbanBattle ?? null,
     idSequence: state.idSequence(),
     clockTick: state.clockTick(),
@@ -150,6 +152,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
     : [];
   state.urbanCompanionId = typeof snapshot.urbanCompanionId === 'string' && state.dungeon.slaves.has(snapshot.urbanCompanionId)
     ? snapshot.urbanCompanionId : null;
+  state.urbanRegistry = restoreUrbanRegistry(snapshot.urbanRegistry, state);
   state.urbanBattle = normalizeUrbanBattle(snapshot.urbanBattle, state);
   state.day = snapshot.day;
   state.reputationGoal = snapshot.reputationGoal;

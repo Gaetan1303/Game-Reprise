@@ -1,3 +1,4 @@
+import { urbanDutyAllowed } from '../urban/registry.js';
 import { residentActImage } from '../raid/images.js';
 import { requireString } from './validation.js';
 import type { GameState } from '../state/types.js';
@@ -38,6 +39,7 @@ export function toggleSlaveRaidCommand(state: GameState, payload: Readonly<Recor
     throw new Error('Slave not found.');
   }
   assertSlaveNotOnMission(state, slaveId);
+  if (!slave.raidEquipped && !urbanDutyAllowed(state, slave.characterId, 'defense')) throw new Error('Contrat de défense requis.');
   slave.raidEquipped = slave.raidEquipped !== true;
   if (slave.raidEquipped) {
     const previousMaxHp = slave.raidMaxHp;
@@ -63,7 +65,7 @@ export function recoverSlaveCommand(state: GameState, payload: Readonly<Record<s
   }
   assertSlaveNotOnMission(state, slaveId);
   const maxHp = slave.raidMaxHp ?? slaveMaxHp(slave);
-  if (slave.raidEquipped !== true) {
+  if (slave.raidEquipped !== true && !state.urbanRegistry?.resolutions.some(e => e.personId === slave.characterId && e.transfer === 'housed')) {
     throw new Error('Equip this slave for defense before caring for her.');
   }
   if ((slave.raidHp ?? maxHp) >= maxHp) {

@@ -74,6 +74,7 @@ export interface BattleViolation {
 }
 
 export interface BattleState {
+  urbanNpc?: boolean;
   id: string;
   roomId: string;
   round: number;
@@ -495,7 +496,7 @@ export class BattleSim {
     raider: BattleActor,
     dominator: Pick<BattleActor, 'id' | 'name' | 'tags'>,
   ): void {
-    if (raider.dominated || raider.lust < raider.maxLust) {
+    if (battle.urbanNpc || raider.dominated || raider.lust < raider.maxLust) {
       return;
     }
     raider.dominated = true;
@@ -699,7 +700,7 @@ export class BattleSim {
    * La puissance est calculée côté serveur (max(Force, Magie) et héritage applicables)
    * avant l'appel : le moteur n'applique aucun multiplicateur supplémentaire.
    */
-  simpleStrike(battle: BattleState, magnitude: number): void {
+  simpleStrike(battle: BattleState, magnitude: number, style: 'physical' | 'arcane' = 'physical'): void {
     if (battle.outcome !== null) {
       throw new Error('The battle is already over.');
     }
@@ -720,7 +721,7 @@ export class BattleSim {
     const previousHp = target.hp;
     this.damageInvader(battle, target, damage);
     battle.playerActionUsed = true;
-    this.emit('SIMPLE_STRIKE', { targetId: target.id, damage: previousHp - target.hp });
+    this.emit('SIMPLE_STRIKE', { style, targetId: target.id, damage: previousHp - target.hp });
     this.evaluate(battle);
   }
 

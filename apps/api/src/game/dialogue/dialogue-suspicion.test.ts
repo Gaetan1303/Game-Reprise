@@ -1,6 +1,6 @@
 ﻿import { describe, expect, it, vi } from 'vitest';
 
-// Tirage social forcÃ© Ã  l'Ã©chec : le plafond des chances est 95 %, donc 0,999 Ã©choue toujours.
+// Tirage social forcÃ© à l'Ã©chec : le plafond des chances est 95 %, donc 0,999 Ã©choue toujours.
 vi.mock('../commands/npc.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../commands/npc.js')>();
   return { ...actual, npcRoll: vi.fn(() => 0.999) };
@@ -77,7 +77,7 @@ describe('incidents de suspicion aprÃ¨s un Ã©chec', () => {
     failDiscuss(state);
     expect(incidents(state)).toBe(1);
 
-    // Suspicion maintenue Ã  100 : un nouvel Ã©chec ne rejoue pas l'incident.
+    // Suspicion maintenue à 100 : un nouvel Ã©chec ne rejoue pas l'incident.
     failDiscuss(state);
     expect(incidents(state)).toBe(1);
 

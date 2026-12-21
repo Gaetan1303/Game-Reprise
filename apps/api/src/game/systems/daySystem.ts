@@ -10,6 +10,7 @@ import { startNightRaid } from '../raid/start.js';
 import { resolveCityDay } from '../city/lifecycle.js';
 import { ensureCityState } from '../city/state.js';
 import { dungeonDto } from '../dto/dungeon.js';
+import { contractDay } from '../urban/registry.js';
 import { resolveSinDayEnd } from '../sins/engine.js';
 import { buildNpcChain, commitNpcChain } from '../npc/chain.js';
 import { resolveNpcPsycheDay } from './npcPsyche.js';
@@ -170,6 +171,7 @@ export function resolveDaily(state: GameState) {
     state.dungeon,
     heroUpkeepDiscountPercent(state) + buildingLevel(state, 'storeroom') * STOREROOM_UPKEEP_DISCOUNT_PER_LEVEL,
   );
+  contractDay(state);
   recoverDefenders(state);
   runAssignedTasks(state);
   const eventIncome = payIncomeBonuses(state, economy.income, state.dayEvent);

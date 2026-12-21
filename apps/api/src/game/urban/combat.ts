@@ -1,3 +1,4 @@
+import { outcomeOf, resolutionActions, urbanDutyAllowed } from './registry.js';
 import { createBattle, BattleSim, MAX_BATTLE_ROUNDS, type BattleState } from '../../../../../packages/sim/src/battleSim.js';
 import { SeededRandom } from '../../../../../packages/sim/src/rng/seeded.js';
 import { World, type WorldSnapshot } from '../../../../../packages/sim/src/world.js';
@@ -7,12 +8,13 @@ import { resistanceAdjusted, effectiveControlResistance, effectiveResistance } f
 import { spellRequiresTargetMana, type SpellDef } from '../../../../../packages/content/src/spells.js';
 import { grantTaint, SIN_ACT_COHERENCE_COST, SIN_BREAK_COHERENCE_COST, sinBreakMagnitude, sinCorrectionDamage, sinCorrectionMarks, sinCombatDamagePercent, sinSpendCoherence } from '../sins/engine.js';
 import { SIN_TAINT_GAINS } from '../../../../../packages/content/src/sins.js';
+import { itemFor } from '../../../../../packages/content/src/items.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
 import { monsters } from '../../../../../packages/content/src/monsters.js';
 import { CITY, GUILD_CONTRACTS, HOME } from '../../../../../packages/content/src/worldMap.js';
 import { heroClassArtwork } from '../../../../../packages/content/src/portraits.js';
 import { slaveAlly } from '../systems/allies.js';
-import { shadowStrikeDamage } from '../systems/hero.js';
+import { activeHeroEquipment, heroEquipmentBonus, shadowStrikeDamage } from '../systems/hero.js';
 import { lustImpulseProfile, simpleAttackProfile } from '../systems/universalAttacks.js';
 import { SHADOW_STRIKE_ENERGY_COST } from '../state/definitions.js';
 import { MANA_PHIAL_ID, PLAYER_MANA_CAP } from '../state/definitions.js';
@@ -44,6 +46,10 @@ export interface UrbanBattle {
   rng: number[];
   lastSpellAt: Record<string, number>;
   result: 'victory' | 'defeat' | 'fled' | 'stalemate' | null;
+  phase?: 'fighting' | 'awaiting-resolution' | 'resolved';
+  detail?: 'hp-victory' | 'lust-victory' | 'defeat' | 'fled' | 'stalemate' | null;
+  receiptId?: string;
+  legacyVictory?: true;
   consequencesApplied: boolean;
   log: string[];
 }
@@ -51,7 +57,7 @@ export interface UrbanBattle {
 function availableCompanion(state: GameState, id: string) {
   const slave = state.dungeon.slaves.get(id);
   const ally = slave ? slaveAlly(slave) : null;
-  return slave && ally && ally.hp > 0 && slave.job === 'idle' &&
+  return slave && urbanDutyAllowed(state, slave.characterId, 'escort') && ally && ally.hp > 0 && slave.job === 'idle' &&
     !isCharacterOnMission(state, slave.characterId ?? slave.id) ? { slave, ally } : null;
 }
 
@@ -118,7 +124,7 @@ export function startUrbanBattle(state: GameState, rawNpcId: unknown, cause: Urb
   const world = new World({ next: () => state.nextId() });
   const rng = new SeededRandom(state.idSequence() + state.day * 137 + state.clockTick());
   const id = state.nextId();
-  const heroHp = 50 + state.player.level * 10 + state.player.stats.strength * 2;
+  const heroHp = 50 + state.player.level * 10 + state.player.stats.strength * 2 + heroEquipmentBonus(state).defenseHp;
   const heroActor = {
     id: URBAN_HERO_ACTOR_ID, name: state.player.name, kind: 'ally' as const, side: 'dungeon' as const,
     image: state.player.customPortraitUrl ?? heroClassArtwork(state.player.originId ?? 'dimensional-architect'),
@@ -136,6 +142,7 @@ export function startUrbanBattle(state: GameState, rawNpcId: unknown, cause: Urb
       initiative: npc.rank + Math.floor(npc.cha / 2),
     },
   ], rng, { id: 'lord', name: state.player.name });
+  battle.urbanNpc = true;
   if (selected === null) {
     // The hero is represented as a defender so incoming attacks can reduce his
     // HP; his actions still use the Lord turn and the normal urban controls.
@@ -270,7 +277,11 @@ function finishUrbanBattle(state: GameState, urban: UrbanBattle): void {
     urban.result = urban.battle.outcome.type === 'raider-down' || urban.battle.outcome.type === 'raider-captured'
       ? 'victory' : urban.battle.outcome.type === 'room-cleared' ? 'defeat' : 'stalemate';
   }
-  if (urban.result === null || urban.consequencesApplied) return;
+  if (urban.consequencesApplied) return;
+  urban.detail = outcomeOf(urban);
+  urban.phase = urban.result === null ? 'fighting' :
+    urban.npcId && urban.result === 'victory' ? 'awaiting-resolution' : 'resolved';
+  if (urban.result === null) return;
   urban.consequencesApplied = true;
   const label = urban.result === 'victory' ? 'victoire' : urban.result === 'fled' ? 'fuite' : 'défaite';
   urban.log.push(`Combat terminé : ${label}.`);
@@ -331,7 +342,7 @@ export function urbanBattleAction(state: GameState, payload: Readonly<Record<str
       // Attaque simple universelle : gratuite, puissance serveur (héritage
       // déjà inclus), aucune ressource débitée.
       const profile = simpleAttackProfile(state);
-      sim.simpleStrike(urban.battle, profile.power);
+      sim.simpleStrike(urban.battle, profile.power, profile.style);
       combatResult = { target: enemy.name, damage: enemyBefore.hp - enemy.hp, lustGained: 0,
         manaStolen: 0, resistance: effectiveResistance(enemy, 'damage', world.tick), statuses: [] };
     } else if (action === 'lust-impulse') {
@@ -417,7 +428,7 @@ export function urbanBattleAction(state: GameState, payload: Readonly<Record<str
     urban.log = urban.log.slice(-24);
     urban.world = world.snapshot();
     urban.rng = rng.snapshot();
-    if (urban.battle.round > MAX_BATTLE_ROUNDS) urban.result = 'stalemate';
+    if (!urban.battle.outcome && urban.battle.round > MAX_BATTLE_ROUNDS) urban.result = 'stalemate';
     finishUrbanBattle(state, urban);
     return combatResult;
   });
@@ -425,6 +436,7 @@ export function urbanBattleAction(state: GameState, payload: Readonly<Record<str
 
 export function leaveUrbanBattle(state: GameState): void {
   const urban = state.urbanBattle;
+  if (urban?.phase === 'awaiting-resolution') throw new Error('Choisissez le sort du personnage.');
   if (!urban?.result) throw new Error('Terminez le combat avant de partir.');
   state.urbanBattle = null;
   openCurrentPlace(state);
@@ -476,7 +488,25 @@ export function normalizeUrbanBattle(raw: unknown, state: GameState): UrbanBattl
   battle.npcId = monsterBattle ? null : battle.npcId!;
   battle.monsterId = monsterBattle ? battle.monsterId! : null;
   battle.contractId = battle.contractId ?? null;
-  return battle as UrbanBattle;
+  if (!monsterBattle) battle.battle.urbanNpc = true;
+  const restored = battle as UrbanBattle;
+  const detail = outcomeOf(restored);
+  if (battle.phase === undefined && battle.detail === undefined) {
+    restored.phase = battle.result === null ? 'fighting' : 'resolved';
+    restored.detail = detail;
+    if (battle.result === 'victory' && battle.npcId) restored.legacyVictory = true;
+  } else {
+    const event = state.urbanRegistry?.resolutions.find(e => e.battleId === battle.id);
+    const pending = battle.npcId && battle.result === 'victory' && !event && !battle.legacyVictory;
+    const phase = battle.result === null ? 'fighting' : pending ? 'awaiting-resolution' : 'resolved';
+    if ((battle.legacyVictory !== undefined && (battle.legacyVictory !== true || event || !battle.npcId || battle.result !== 'victory')) ||
+        battle.phase !== phase || battle.detail !== detail || (battle.result === 'victory' && battle.phase !== 'resolved' && (!detail || battle.battle.outcome?.raiderId !== enemyId)) ||
+        battle.receiptId !== event?.receiptId || (event && (event.personId !== 'npc-' + battle.npcId ||
+          (detail === 'hp-victory') !== ['capture', 'execute'].includes(event.choice)))) {
+      throw new TypeError('Résolution urbaine invalide.');
+    }
+  }
+  return restored;
 }
 
 export function urbanBattleDto(state: GameState) {
@@ -485,22 +515,35 @@ export function urbanBattleDto(state: GameState) {
   const active = urban.result === null && urban.battle.activeActorId === urban.battle.lord.id && !urban.battle.playerActionUsed;
   const ally = urban.battle.actors.find(item => item.id === (urban.companionId ?? URBAN_HERO_ACTOR_ID))!;
   const enemy = urban.battle.actors.find(item => item.id === enemyActorId(urban))!;
+  const companion = urban.companionId ? state.dungeon.slaves.get(urban.companionId) : undefined;
+  const equipment = (companion?.equipment ?? []).flatMap(id => {
+    const item = itemFor(id);
+    return item ? [{ id, title: item.title }] : [];
+  });
   const availableSpells = urbanSpells(state);
   const payload = { battleId: urban.id, round: urban.battle.round, turnIndex: urban.battle.turnIndex };
   const correctionDamage = sinCorrectionDamage(state);
   const breakMagnitude = sinBreakMagnitude(state);
   const correctionReason = !active ? 'Attendez votre tour.' : state.player.soul.coherence < SIN_ACT_COHERENCE_COST ? 'Pas assez de cohérence.' : undefined;
   return { id: urban.id, npcId: urban.npcId, monsterId: urban.monsterId, contractId: urban.contractId, companionId: urban.companionId, locationId: urban.locationId,
+    unavailablePowers: raidSpellbook(state).filter(s => state.player.soul.prepared.includes(s.id) &&
+      (s.soulEffect === 'summon' || s.soulEffect === 'linked')).map(s => ({
+      title: s.title, reason: s.soulEffect === 'summon' ? 'Aucune place pour une invocation en ville.' : 'Le pacte exige deux défenseurs.',
+    })),
+    phase: urban.phase, detail: urban.detail,
+    resolution: state.urbanRegistry?.resolutions.find(e => e.battleId === urban.id),
     witnesses: urban.witnesses, tick: urban.world.tick,
     battle: { ...urban.battle, actors: urban.battle.actors.map(actor => ({
       ...actor,
+      ...(actor.id === urban.companionId ? { equipment } : {}),
       statuses: actor.statuses.filter(status => status.endsAt > urban.world.tick),
       resistances: { damage: effectiveResistance(actor, 'damage', urban.world.tick), lust: effectiveResistance(actor, 'lust', urban.world.tick), control: effectiveControlResistance(actor, urban.world.tick) },
     })) }, result: urban.result, log: urban.log,
     hero: { name: state.player.name, energy: state.player.energy, mana: state.player.mana,
       portrait: state.player.customPortraitUrl ?? heroClassArtwork(state.player.originId ?? 'dimensional-architect'),
+      equipment: activeHeroEquipment(state).map(item => ({ id: item.id, title: item.title })),
       ...(urban.companionId === null ? { hp: ally.hp, maxHp: ally.maxHp } : {}) },
-    actions: urban.result ? [
+    actions: urban.phase === 'awaiting-resolution' ? resolutionActions(urban) : urban.result ? [
       ...(captureBlockReason(state) === null ? [{
         id: 'urban-capture', label: `Capturer · ${enemy.name} vivant`, enabled: true, payload: { battleId: urban.id },
       }] : []),

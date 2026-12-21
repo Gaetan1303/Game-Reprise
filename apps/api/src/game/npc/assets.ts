@@ -84,7 +84,9 @@ function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse
       return `${info.mtimeMs}:${info.size}`;
     } catch { return '-'; }
   }).join('|');
-  if (folderRoots.get(folder) === root && folderScanStamps.get(root) === stamp) return;
+  // Un scan explicite doit voir deux ajouts dans le même tick du système de fichiers.
+  if ((assetRoot === pnjRoot || assetRoot === packagedPnjRoot) &&
+      folderRoots.get(folder) === root && folderScanStamps.get(root) === stamp) return;
   folderScanStamps.set(root, stamp);
   folders.set(npcId, folder);
   folderRoots.set(folder, root);

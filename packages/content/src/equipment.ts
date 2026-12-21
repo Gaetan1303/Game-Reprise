@@ -5,6 +5,7 @@ export type EquipmentSlot = EquipmentSlotId;
 
 export interface EquipmentEffects {
   shadowStrikeDamage?: number;
+  defenseHp?: number;
   spellMagnitudePercent?: number;
   captureExperienceBonusPercent?: number;
 }
@@ -37,7 +38,7 @@ export const equipment: readonly EquipmentDef[] = [
   { id: 'oathblade', title: 'Lame du Serment', description: 'Une épée ancienne portant le serment des sentinelles.', image: '/images/icons/knight_icon.webp', rarity: 'Épique', rarityTier: 'SR', slot: 'weapon', slots: ['weapon'], category: 'equipment', itemLevel: 5, requiredLevel: 4, stackable: false, value: 520, affixes: [], effects: { shadowStrikeDamage: 8 }, explicitEffects: [] },
   { id: 'nexus-focus', title: 'Focaliseur du Nexus', description: 'Un cristal accordé aux flux de magie.', image: '/images/icons/spell_icon.webp', rarity: 'Rare', rarityTier: 'R', slot: 'seal', slots: ['seal'], category: 'equipment', itemLevel: 3, requiredLevel: 2, stackable: false, value: 280, affixes: [], effects: { spellMagnitudePercent: 8 }, explicitEffects: [] },
   { id: 'scarlet-focus', title: 'Focaliseur écarlate', description: 'Un foyer cristallin qui amplifie les sorts.', image: '/images/icons/fiery.webp', rarity: 'Épique', rarityTier: 'SR', slot: 'seal', slots: ['seal'], category: 'equipment', itemLevel: 5, requiredLevel: 4, stackable: false, value: 560, affixes: [], effects: { spellMagnitudePercent: 14 }, explicitEffects: [] },
-  { id: 'marches-mail', title: 'Cotte des Marches', description: 'Une armure solide conçue pour les longues campagnes.', image: '/images/icons/heroic.webp', rarity: 'Commun', rarityTier: 'N', slot: 'chest', slots: ['chest'], category: 'equipment', itemLevel: 1, requiredLevel: 1, stackable: false, value: 130, affixes: [], effects: {}, explicitEffects: [] },
+  { id: 'marches-mail', title: 'Cotte des Marches', description: 'Une armure solide conçue pour les longues campagnes.', image: '/images/icons/heroic.webp', rarity: 'Commun', rarityTier: 'N', slot: 'chest', slots: ['chest'], category: 'equipment', itemLevel: 1, requiredLevel: 1, stackable: false, value: 130, affixes: [], effects: { defenseHp: 15 }, explicitEffects: [] },
   { id: 'relic-of-echoes', title: 'Relique des Échos', description: 'Une relique qui conserve la mémoire des résonances.', image: '/images/icons/ascended_icon.webp', rarity: 'Légendaire', rarityTier: 'UR', slot: 'relic', slots: ['relic'], category: 'equipment', itemLevel: 7, requiredLevel: 6, stackable: false, value: 900, affixes: [], effects: { spellMagnitudePercent: 18 }, explicitEffects: [] },
 ];
 

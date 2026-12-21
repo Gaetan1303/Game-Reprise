@@ -23,7 +23,7 @@ const GENERAL_ACTIONS = new Set([
   'set-portrait', 'allocate-stat', 'unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill',
   'equip-equipment', 'unequip-equipment', 'use-consumable', 'upgrade-spell', 'toggle-prepared-spell', 'sin-learn', 'npc-setting',
   'start-dialogue', 'dialogue-action', 'dialogue-choice', 'end-dialogue',
-  'urban-select-companion', 'urban-start', 'urban-action', 'urban-capture', 'urban-leave',
+  'urban-select-companion', 'urban-start', 'urban-action', 'urban-capture', 'urban-resolve', 'urban-leave',
 ]);
 const CITY_VIEWS = new Set(['open-town', 'back-to-town', 'open-church', 'open-merchants',
   'open-factions', 'open-faction-war', 'open-sewer', 'open-npcs', 'enter-town-location']);
@@ -41,6 +41,8 @@ export function npcAccessReason(state: GameState, id: unknown, minutes = 0): str
   if (isCharacterOnMission(state, `npc-${npc.id}`)) return 'Ce personnage est actuellement en mission.';
   // Capturée, détenue ou réduite en esclavage : elle ne tient plus son rôle en ville.
   const characterStatus = state.dungeon.characters.get(`npc-${npc.id}`)?.status;
+  if (characterStatus === 'dead') return 'Ce personnage est décédé.';
+  if (characterStatus === 'resident' || characterStatus === 'recruited') return 'Ce personnage a rejoint Helliyard.';
   if (characterStatus === 'captured' || characterStatus === 'detained' || characterStatus === 'enslaved') {
     return 'Ce personnage est retenu dans votre donjon.';
   }

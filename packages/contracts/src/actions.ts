@@ -115,6 +115,8 @@ export type DungeonActionId =
   | 'urban-start'
   | 'urban-action'
   | 'urban-capture'
+  | 'urban-resolve'
+  | 'urban-contract'
   | 'urban-leave'
   | 'city-explore'
   | 'city-resolve-event'

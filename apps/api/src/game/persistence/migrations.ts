@@ -196,7 +196,8 @@ export function migrateCharacterRegistry(dungeon: Dungeon, day = 1): void {
     links.set(characterId, slave.id);
     slave.characterId = characterId;
     if (characters.has(characterId) && (slave.originRaiderId || slave.originNpcId)) {
-      characters.get(characterId)!.status = 'enslaved';
+      const existing = characters.get(characterId)!;
+      if (!slave.originNpcId || !['detained', 'resident'].includes(existing.status)) existing.status = 'enslaved';
     }
     if (!characters.has(characterId)) {
       characters.set(characterId, {

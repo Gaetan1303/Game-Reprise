@@ -2,6 +2,7 @@ import { powerContext, slotLimits, fitsTrap } from '../../../../../packages/cont
 import { rankCosts, trainablePowers } from '../soul/progression.js';
 import { soulPaths, soulSignatures, soulPowers } from '../../../../../packages/content/src/soul.js';
 import { activeHybrids, hybrids, mutations, levelCap, availablePowers, pathOf, architectureLoad } from '../soul/architecture.js';
+import { sinExperience } from '../urban/registry.js';
 import { sinDto } from '../sins/engine.js';
 import { heritageBonuses, recommendedAllocation } from '../onboarding/heritage.js';
 import type { GameState } from '../state/types.js';
@@ -193,7 +194,7 @@ export function heroDto(state: GameState) {
       hybrids: activeHybrids(soul), hybridsSeen: [...soul.hybridsSeen], title:soul.title, operation: soul.operation && {kind:soul.operation.kind,signature: soul.operation.signature, due: soul.operation.due}, capacity: architecture.baseCapacity, load: architecture.used, architecture,
       rankCosts, trainable: detailed ? [...trainablePowers] : [], paths: detailed ? soulPaths.map(path => ({ ...path, icon: `/images/icons/paths/${path.id}.webp`, artwork: heroClassArtwork(path.id), bonus: heritageBonuses[path.id], recommendedAllocation: recommendedAllocation[path.id] })) : [], signatures: detailed ? soulSignatures : [], powers: detailed ? soulPowers.filter(p=>(p.rank==='I' || trainablePowers.has(p.id) || p.id.startsWith('hybrid.')) && (!p.id.startsWith('hybrid.') || activeHybrids(soul).some(h=>h.power===p.id))) : [], available: availablePowers(soul).map(p => p.id),
       sanctuary: sanctuary === undefined, sanctuaryReason: sanctuary, minute: state.city.minuteOfDay },
-    sin: sinDto(state),
+    sin: { ...sinDto(state), experience: sinExperience(state) },
     combatSummary: {
       shadowStrike: { damage: shadowStrikeDamage(state), energy: SHADOW_STRIKE_ENERGY_COST },
       monsterMagicMana: MONSTER_MAGIC_MANA_COST,

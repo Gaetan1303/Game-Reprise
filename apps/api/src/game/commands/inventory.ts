@@ -40,7 +40,7 @@ export function giveSlaveItemCommand(state: GameState, payload: Readonly<Record<
     state.services.ledger.apply(state.dungeon, -BigInt(item.cost), `give-item:${slave.id}:${itemId}`);
   }
   slave.equipment = [...equipment, itemId];
-  if (slave.raidEquipped === true) {
+  if (slave.raidEquipped === true || slave.raidMaxHp !== undefined) {
     slave.raidMaxHp = slaveMaxHp(slave);
     slave.raidHp = Math.min(slave.raidHp ?? slave.raidMaxHp, slave.raidMaxHp);
   }
@@ -64,7 +64,7 @@ export function removeSlaveItemCommand(state: GameState, payload: Readonly<Recor
     throw new Error('This slave does not wear this item.');
   }
   slave.equipment = equipment.filter((id) => id !== itemId);
-  if (slave.raidEquipped === true) {
+  if (slave.raidEquipped === true || slave.raidMaxHp !== undefined) {
     slave.raidMaxHp = slaveMaxHp(slave);
     slave.raidHp = Math.min(slave.raidHp ?? slave.raidMaxHp, slave.raidMaxHp);
   }

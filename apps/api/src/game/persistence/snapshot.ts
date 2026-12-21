@@ -83,6 +83,7 @@ export interface SaveSnapshot {
   /** File des remises narratives en attente ; absent des vieilles sauvegardes. */
   dialogueQueue?: unknown;
   urbanCompanionId?: unknown;
+  urbanRegistry?: unknown;
   urbanBattle?: unknown;
   encyclopedia?: {
     levels?: Record<string, unknown>;
