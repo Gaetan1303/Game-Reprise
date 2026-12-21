@@ -20,6 +20,7 @@ import { effectiveResistance } from '../../../../../packages/domain/src/models.j
 import { SIN_BREAK_COHERENCE_COST, sinBreakMagnitude } from '../sins/engine.js';
 import { combatSpellBonusPercent } from '../soul/spellbook.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
+import { lustImpulseProfile, simpleAttackProfile } from '../systems/universalAttacks.js';
 
 export function battleDto(state: GameState): BattleDto | null {
   const active = state.activeRaid;
@@ -67,6 +68,46 @@ export function battleDto(state: GameState): BattleDto | null {
     const canAct = lordActive && !battle.playerActionUsed && !active.raid.lordAway;
     const shadowEnabled = canAct && state.player.energy >= SHADOW_STRIKE_ENERGY_COST;
     const strikeTarget = battle.actors.find(actor => actor.kind === 'raider' && actor.hp > 0);
+    const simpleProfile = simpleAttackProfile(state);
+    const simpleStyleLabel = simpleProfile.style === 'physical' ? 'physique' : 'magique';
+    const simpleHeritage = simpleProfile.heritagePercent !== 0
+      ? ` · héritage ${simpleProfile.heritagePercent > 0 ? '+' : ''}${simpleProfile.heritagePercent} %`
+      : '';
+    const simpleReason = !lordActive
+      ? `${state.player.name} n’est pas le personnage actif.`
+      : !canAct
+        ? `L’action de ${state.player.name} est déjà utilisée pour cette activation.`
+        : '';
+    // Attaque simple : première position du menu Attaque, gratuite (0 ressource).
+    actions.push(
+      makeDungeonAction(
+        'simple-strike',
+        `Attaque simple · ${simpleProfile.power} PV de base · ${simpleStyleLabel} (${simpleProfile.statLabel})${simpleHeritage} · ${strikeTarget?.name ?? 'Adversaire'} · 0 ressource`,
+        simpleReason === '' && strikeTarget !== undefined,
+        strikeTarget === undefined ? 'Aucun adversaire présent.' : simpleReason,
+      ),
+    );
+    // Impulsion LUST : première position du menu LUST, gratuite (0 ressource).
+    const lustProfile = lustImpulseProfile(state);
+    const lustTarget = battle.actors.find(actor => actor.kind === 'raider' && actor.hp > 0);
+    const lustFull = lustTarget !== undefined && lustTarget.lust >= lustTarget.maxLust;
+    const lustReason = !lordActive
+      ? `${state.player.name} n’est pas le personnage actif.`
+      : !canAct
+        ? `L’action de ${state.player.name} est déjà utilisée pour cette activation.`
+        : lustTarget === undefined
+          ? 'Aucun adversaire présent.'
+          : lustFull
+            ? 'La cible a atteint sa limite de luxure.'
+            : '';
+    actions.push(
+      makeDungeonAction(
+        'lust-impulse',
+        `Impulsion LUST · ${lustProfile.power} Luxure · ${lustProfile.statLabel} · ${lustTarget?.name ?? 'Adversaire'} · 0 ressource`,
+        lustReason === '',
+        lustReason,
+      ),
+    );
     const strikeDamage = Math.floor(shadowStrikeDamage(state) * (1 + (strikeTarget ? sinCombatDamagePercent(state, strikeTarget, active.world.tick) : 0) / 100));
     actions.push(
       makeDungeonAction(

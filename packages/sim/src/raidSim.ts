@@ -620,6 +620,107 @@ export class RaidSim {
     throw new Error('A shadow strike requires an active room encounter.');
   }
 
+  /**
+   * Attaque simple universelle de You : gratuite, consomme exactement l'action de
+   * You. Même résolution que la Frappe de l'ombre, sans correction ni coût.
+   */
+  simpleStrike(
+    dungeon: Dungeon,
+    raid: RaidState,
+    magnitude: number,
+  ): void {
+    if (raid.complete) {
+      throw new Error('The invasion is already over.');
+    }
+    if (this.world.blocked !== null) {
+      throw new Error('The raid is paused by a scene.');
+    }
+    if (!Number.isFinite(magnitude) || magnitude <= 0) {
+      throw new RangeError('Simple strike power must be positive.');
+    }
+    if (raid.battle !== null) {
+      this.battles.simpleStrike(raid.battle, magnitude);
+      this.syncRaider(raid);
+      raid.playerActionUsed = raid.battle.playerActionUsed;
+      if (raid.battle.outcome !== null) {
+        this.applyOutcome(dungeon, raid);
+      }
+      return;
+    }
+    if (raid.trapEncounter !== null) {
+      if (raid.trapPhase !== 'hero') throw new Error('You ne peut intervenir qu’après le piège.');
+      if (raid.playerActionUsed) {
+        throw new Error('You have already taken an action this turn.');
+      }
+      const room = dungeon.rooms.get(raid.trapEncounter);
+      if (room === undefined) {
+        throw new Error(`Raid references unknown room ${raid.trapEncounter}`);
+      }
+      raid.playerActionUsed = true;
+      const damage = Math.floor(resistanceAdjusted(magnitude, effectiveResistance(raid.raider, 'damage', this.world.tick)) * (1 + wrathMarkBonus(raid.raider, this.world.tick)));
+      raid.raider.hp = Math.max(0, raid.raider.hp - damage);
+      this.emit('SIMPLE_STRIKE', {
+        roomId: room.id,
+        damage,
+      }, raid.raider);
+      this.checkCapture(room, raid);
+      return;
+    }
+    throw new Error('A simple strike requires an active room encounter.');
+  }
+
+  /**
+   * Impulsion LUST universelle de You : gratuite, consomme exactement l'action de
+   * You. Résolution LUST canonique (lustAdjusted) : résistance à la Luxure et
+   * modificateur horny. Aucune hypnose ni contrôle natif ; la capture éventuelle
+   * suit exclusivement les règles normales du moteur (checkCapture).
+   */
+  lustImpulse(
+    dungeon: Dungeon,
+    raid: RaidState,
+    magnitude: number,
+  ): void {
+    if (raid.complete) {
+      throw new Error('The invasion is already over.');
+    }
+    if (this.world.blocked !== null) {
+      throw new Error('The raid is paused by a scene.');
+    }
+    if (!Number.isFinite(magnitude) || magnitude <= 0) {
+      throw new RangeError('LUST impulse power must be positive.');
+    }
+    if (raid.battle !== null) {
+      this.battles.lustImpulse(raid.battle, magnitude);
+      this.syncRaider(raid);
+      raid.playerActionUsed = raid.battle.playerActionUsed;
+      if (raid.battle.outcome !== null) {
+        this.applyOutcome(dungeon, raid);
+      }
+      return;
+    }
+    if (raid.trapEncounter !== null) {
+      if (raid.trapPhase !== 'hero') throw new Error('You ne peut intervenir qu’après le piège.');
+      if (raid.playerActionUsed) {
+        throw new Error('You have already taken an action this turn.');
+      }
+      const room = dungeon.rooms.get(raid.trapEncounter);
+      if (room === undefined) {
+        throw new Error(`Raid references unknown room ${raid.trapEncounter}`);
+      }
+      raid.playerActionUsed = true;
+      const previousLust = raid.raider.lust;
+      const lust = lustAdjusted(magnitude, raid.raider, this.world.tick);
+      raid.raider.lust = Math.min(raid.raider.maxLust, previousLust + lust);
+      this.emit('LUST_IMPULSE', {
+        roomId: room.id,
+        lust: raid.raider.lust - previousLust,
+      }, raid.raider);
+      this.checkCapture(room, raid);
+      return;
+    }
+    throw new Error('A LUST impulse requires an active room encounter.');
+  }
+
   breakResistance(dungeon: Dungeon, raid: RaidState, axis: ResistanceAxis, magnitude: number): void {
     if (raid.complete || this.world.blocked !== null || raid.battle === null) throw new Error('Bris exige un combat actif.');
     this.battles.breakResistance(raid.battle, axis, magnitude);

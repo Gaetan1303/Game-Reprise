@@ -15,6 +15,7 @@ import { monsters, traps } from '../../../../../packages/content/src/index.js';
 import { combatSpellBonusPercent } from '../soul/spellbook.js';
 import { SIN_ACT_COHERENCE_COST, sinCorrectionDamage, sinCombatDamagePercent } from '../sins/engine.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
+import { lustImpulseProfile, simpleAttackProfile } from '../systems/universalAttacks.js';
 
 export function raidView(state: GameState): RaidViewDto {
   const active = state.activeRaid;
@@ -205,6 +206,43 @@ export function raidActions(state: GameState): DungeonAction[] {
   const shadowEnabled = encounterActive && hasRoom && canTakeBonusAction && state.player.energy >= SHADOW_STRIKE_ENERGY_COST;
   const strikeTarget = active.raid.battle?.actors.find(actor => actor.kind === 'raider') ?? active.raid.raider;
   const strikeDamage = Math.floor(shadowStrikeDamage(state) * (1 + (active.raid.battle ? sinCombatDamagePercent(state, strikeTarget, active.world.tick) : 0) / 100));
+  // Attaque simple : première position du menu Attaque, gratuite (0 ressource),
+  // disponible aussi pendant la phase « héros » d'une rencontre de piège.
+  const simpleProfile = simpleAttackProfile(state);
+  const simpleStyleLabel = simpleProfile.style === 'physical' ? 'physique' : 'magique';
+  const simpleHeritage = simpleProfile.heritagePercent !== 0
+    ? ` · héritage ${simpleProfile.heritagePercent > 0 ? '+' : ''}${simpleProfile.heritagePercent} %`
+    : '';
+  const simpleEnabled = encounterActive && hasRoom && canTakeBonusAction;
+  actions.push(
+    makeDungeonAction(
+      'simple-strike',
+      `Attaque simple · ${simpleProfile.power} PV de base · ${simpleStyleLabel} (${simpleProfile.statLabel})${simpleHeritage} · ${strikeTarget.name ?? 'Adversaire'} · 0 ressource`,
+      simpleEnabled,
+      !hasRoom
+        ? 'Advance the raider into a room first.'
+        : !canTakeBonusAction
+          ? 'Your bonus action is already spent this round.'
+          : '',
+    ),
+  );
+  // Impulsion LUST : première position du menu LUST, gratuite (0 ressource).
+  const lustProfile = lustImpulseProfile(state);
+  const lustTargetFull = strikeTarget.lust >= strikeTarget.maxLust;
+  actions.push(
+    makeDungeonAction(
+      'lust-impulse',
+      `Impulsion LUST · ${lustProfile.power} Luxure · ${lustProfile.statLabel} · ${strikeTarget.name ?? 'Adversaire'} · 0 ressource`,
+      simpleEnabled && !lustTargetFull,
+      !hasRoom
+        ? 'Advance the raider into a room first.'
+        : !canTakeBonusAction
+          ? 'Your bonus action is already spent this round.'
+          : lustTargetFull
+            ? 'La cible a atteint sa limite de luxure.'
+            : '',
+    ),
+  );
   actions.push(
     makeDungeonAction(
       'shadow-strike',

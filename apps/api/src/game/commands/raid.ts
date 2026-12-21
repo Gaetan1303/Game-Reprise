@@ -14,6 +14,7 @@ import { finishCurrentRaider } from '../raid/raiders.js';
 import { updatePrologueNarrativeFromRaid } from '../systems/narrative.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
+import { lustImpulseProfile, simpleAttackProfile } from '../systems/universalAttacks.js';
 import { combatSpellBonusPercent } from '../soul/spellbook.js';
 import { heritagePercentBonus } from '../soul/heritages.js';
 import { battleDto } from '../dto/battle.js';
@@ -181,6 +182,66 @@ export function shadowStrike(state: GameState) {
   const combatResult = { target: target.name, damage: hpBefore - target.hp, lustGained: 0,
     manaStolen: 0, resistance: effectiveResistance(target, 'damage', active.world.tick), statuses: [] };
   state.player.energy -= SHADOW_STRIKE_ENERGY_COST;
+  active.demonAlly = active.raid.demonAlly;
+  state.pendingDemon = active.demonAlly;
+  state.raidEvents.set(active.id, [...active.world.events]);
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { dungeon: dungeonDto(state), combatResult };
+}
+
+/**
+ * Attaque simple universelle de You : gratuite (0 mana, 0 énergie, 0 cohérence),
+ * consomme exactement l'action de You. La puissance vient de
+ * `simpleAttackProfile` (max(Force, Magie), héritage déjà appliqué une seule
+ * fois, aucun passif non autorisé).
+ */
+export function simpleStrikeCommand(state: GameState) {
+  const active = state.activeRaid;
+  if (active === null || active.complete) {
+    throw new Error('There is no active raid for a simple strike.');
+  }
+  if (active.raid.lordAway) throw new Error('You est occupé au Sanctuaire.');
+  if (active.raid.playerActionUsed) {
+    throw new Error('You have already taken a bonus action this round.');
+  }
+  const target = active.raid.battle?.actors.find(actor => actor.kind === 'raider') ?? active.raid.raider;
+  const profile = simpleAttackProfile(state);
+  const hpBefore = target.hp;
+  active.sim.simpleStrike(state.dungeon, active.raid, profile.power);
+  const combatResult = { target: target.name, damage: hpBefore - target.hp, lustGained: 0,
+    manaStolen: 0, resistance: effectiveResistance(target, 'damage', active.world.tick), statuses: [] };
+  active.demonAlly = active.raid.demonAlly;
+  state.pendingDemon = active.demonAlly;
+  state.raidEvents.set(active.id, [...active.world.events]);
+  state.dungeon.version += 1;
+  resolveCurrentRaidStep(state);
+  return { dungeon: dungeonDto(state), combatResult };
+}
+
+/**
+ * Impulsion LUST universelle de You : gratuite (0 mana, 0 énergie, 0 cohérence),
+ * consomme exactement l'action de You. Puissance = Commandement (statistique
+ * offensive LUST canonique retenue), résolution par le moteur LUST
+ * (lustAdjusted). Aucune hypnose, capture ou contrôle natif en sus des règles
+ * normales du moteur.
+ */
+export function lustImpulseCommand(state: GameState) {
+  const active = state.activeRaid;
+  if (active === null || active.complete) {
+    throw new Error('There is no active raid for a LUST impulse.');
+  }
+  if (active.raid.lordAway) throw new Error('You est occupé au Sanctuaire.');
+  if (active.raid.playerActionUsed) {
+    throw new Error('You have already taken a bonus action this round.');
+  }
+  const target = active.raid.battle?.actors.find(actor => actor.kind === 'raider') ?? active.raid.raider;
+  const profile = lustImpulseProfile(state);
+  const hpBefore = target.hp;
+  const lustBefore = target.lust;
+  active.sim.lustImpulse(state.dungeon, active.raid, profile.power);
+  const combatResult = { target: target.name, damage: hpBefore - target.hp, lustGained: target.lust - lustBefore,
+    manaStolen: 0, resistance: effectiveResistance(target, 'lust', active.world.tick), statuses: [] };
   active.demonAlly = active.raid.demonAlly;
   state.pendingDemon = active.demonAlly;
   state.raidEvents.set(active.id, [...active.world.events]);

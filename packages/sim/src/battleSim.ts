@@ -693,6 +693,68 @@ export class BattleSim {
     this.evaluate(battle);
   }
 
+  /**
+   * Attaque simple universelle de You : gratuite (0 mana, 0 énergie, 0 cohérence),
+   * consomme exactement l'action de You et applique la résistance de dégâts de la cible.
+   * La puissance est calculée côté serveur (max(Force, Magie) et héritage applicables)
+   * avant l'appel : le moteur n'applique aucun multiplicateur supplémentaire.
+   */
+  simpleStrike(battle: BattleState, magnitude: number): void {
+    if (battle.outcome !== null) {
+      throw new Error('The battle is already over.');
+    }
+    if (battle.activeActorId !== battle.lord.id) {
+      throw new Error('Wait for the Dungeon Lord activation to act.');
+    }
+    if (battle.playerActionUsed) {
+      throw new Error('You have already taken an action this turn.');
+    }
+    if (!Number.isFinite(magnitude) || magnitude <= 0) {
+      throw new RangeError('Simple strike power must be positive.');
+    }
+    const target = this.raider(battle);
+    if (target === undefined) {
+      throw new Error('No raider is present in this battle.');
+    }
+    const damage = resistanceAdjusted(magnitude, effectiveResistance(target, 'damage', this.world.tick));
+    const previousHp = target.hp;
+    this.damageInvader(battle, target, damage);
+    battle.playerActionUsed = true;
+    this.emit('SIMPLE_STRIKE', { targetId: target.id, damage: previousHp - target.hp });
+    this.evaluate(battle);
+  }
+
+  /**
+   * Impulsion LUST universelle de You : gratuite (0 mana, 0 énergie, 0 cohérence),
+   * consomme exactement l'action de You et suit la résolution canonique du moteur
+   * LUST (lustAdjusted : résistance à la Luxure, modificateur horny ×1,5).
+   * Aucune hypnose, capture ou contrôle natif : seuls les effets normaux du moteur
+   * LUST (jauge de luxure de la cible) s'appliquent.
+   */
+  lustImpulse(battle: BattleState, magnitude: number): void {
+    if (battle.outcome !== null) {
+      throw new Error('The battle is already over.');
+    }
+    if (battle.activeActorId !== battle.lord.id) {
+      throw new Error('Wait for the Dungeon Lord activation to act.');
+    }
+    if (battle.playerActionUsed) {
+      throw new Error('You have already taken an action this turn.');
+    }
+    if (!Number.isFinite(magnitude) || magnitude <= 0) {
+      throw new RangeError('LUST impulse power must be positive.');
+    }
+    const target = this.raider(battle);
+    if (target === undefined) {
+      throw new Error('No raider is present in this battle.');
+    }
+    const lust = lustAdjusted(magnitude, target, this.world.tick);
+    const application = this.applyLust(battle, null, target, lust);
+    battle.playerActionUsed = true;
+    this.emit('LUST_IMPULSE', { targetId: target.id, lust: application.applied });
+    this.evaluate(battle);
+  }
+
   breakResistance(battle: BattleState, axis: ResistanceAxis, magnitude: number): void {
     if (battle.outcome !== null || battle.activeActorId !== battle.lord.id || battle.playerActionUsed) {
       throw new Error('Action de combat indisponible.');
