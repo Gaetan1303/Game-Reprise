@@ -13,15 +13,37 @@ import {
 import { pickLine, STAGE_LINES } from './catalogue.js';
 import { assertNtrEnabled } from './seduce.js';
 
+/**
+ * Réglages d'hypnose propres à l'héritage d'origine de You. L'avantage de
+ * base (55 %) reste l'apanage de l'héritage Marionnettiste ; les autres
+ * héritages démarrent à 35 % avec un plafond à 85 %.
+ */
+export interface HeritageHypnosisTuning {
+  readonly baseChance: number;
+  readonly maxChance: number;
+}
+
+const DEFAULT_TUNING: HeritageHypnosisTuning = {
+  baseChance: NTR_TUNING.hypnosis.baseChance,
+  maxChance: NTR_TUNING.hypnosis.maxChance,
+};
+
 /** Chance d'hypnose pure : clamp(15, 95, 55 + (MENT − MENT_cible) × 3 + bonus attachement). */
-export function hypnosisChance(npc: NpcEntity, attachment: number, heroMent: number, hypnoActive = false, previousSuccesses = 0): number {
+export function hypnosisChance(
+  npc: NpcEntity,
+  attachment: number,
+  heroMent: number,
+  hypnoActive = false,
+  previousSuccesses = 0,
+  heritageTuning: HeritageHypnosisTuning = DEFAULT_TUNING,
+): number {
   const tuning = NTR_TUNING.hypnosis;
-  const raw = tuning.baseChance
+  const raw = heritageTuning.baseChance
     + (heroMent - npc.ment) * tuning.mentWeight
     + (attachment >= tuning.highAttachmentAt ? tuning.highAttachmentBonus : 0)
     + (hypnoActive ? tuning.activeHypnosisBonus : 0)
     + previousSuccesses * tuning.successBonus;
-  return clampChance(raw, tuning.minChance, tuning.maxChance);
+  return clampChance(raw, tuning.minChance, heritageTuning.maxChance);
 }
 
 export interface HypnosisOptions {
@@ -31,6 +53,8 @@ export interface HypnosisOptions {
   readonly tick: number;
   /** Tirage ∈ [0,1[ injecté (déterministe). */
   readonly roll: number;
+  /** Réglages d'héritage (base 55 %/plafond 100 % par défaut). */
+  readonly heritageTuning?: HeritageHypnosisTuning;
 }
 
 export interface HypnosisResult {
@@ -57,7 +81,7 @@ export function hypnotize(
   assertNtrEnabled(ctx);
   requireField(options.heroMent, npc, 'heroMent');
   const tuning = NTR_TUNING.hypnosis;
-  const chance = hypnosisChance(npc, state.attachment, options.heroMent, state.hypnoUntilTick > options.tick, state.hypnosisSuccesses ?? (ctx.everHypnotized.has(npc.id) ? 1 : 0));
+  const chance = hypnosisChance(npc, state.attachment, options.heroMent, state.hypnoUntilTick > options.tick, state.hypnosisSuccesses ?? (ctx.everHypnotized.has(npc.id) ? 1 : 0), options.heritageTuning);
   const stage = stageFor(state.attachment);
   if (options.roll * 100 >= chance) {
     return {

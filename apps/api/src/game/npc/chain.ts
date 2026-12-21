@@ -8,6 +8,7 @@ import { allNpcDefinitions, type NpcServiceId } from '../../../../../packages/co
 import { effectiveSocialPresence, sinOralLustBonusPercent, sinSpendCoherence, sinTalentActiveRank } from '../sins/engine.js';
 import type { GameState } from '../state/types.js';
 import { NTR_TUNING, type InfiltrationAction } from '../../../../../packages/lust/src/bond.js';
+import { heritageHypnosisTuning } from '../soul/heritages.js';
 
 export const SEDUCE_COHERENCE_COST = 2;
 export const SEDUCE_TETE_A_TETE_EXTRA = 1;
@@ -64,6 +65,9 @@ export function buildNpcChain(state: GameState): NpcBondChain {
     hero: {
       cha: effectiveSocialPresence(state),
       ment: state.player.stats.magic,
+      // Hypnose PNJ : l'avantage de base reste lié à l'héritage d'origine
+      // (Marionnettiste 55 %, autres 35 %, plafond 85 %), pas aux pouvoirs.
+      hypnosisTuning: heritageHypnosisTuning(state),
     },
     mana: state.player.mana,
     settings: {

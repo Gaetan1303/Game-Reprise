@@ -310,12 +310,11 @@ export const COMBAT_STYLE_STRATEGIES: Readonly<Record<CombatStyle, CombatStyleSt
  * Modificateurs de dégâts défensifs, injectés par la couche jeu (héritages).
  * - `commandedMonsterDamageMultiplier` : dégâts d'une attaque physique/arcane
  *   d'un monstre du donjon ayant reçu un ordre ce tour-ci.
- * - `spectralSummonDamageMultiplier` : dégâts des invocations spectrales
- *   (acteurs portant le statut `summoned` actif).
+ * Les invocations spectrales ne passent PAS ici : leur bonus (Nécromancien)
+ * est appliqué une seule fois, à la création de l'acteur.
  */
 export interface BattleModifiers {
   commandedMonsterDamageMultiplier?: number;
-  spectralSummonDamageMultiplier?: number;
 }
 
 export class BattleSim {
@@ -1096,14 +1095,10 @@ export class BattleSim {
       return;
     }
     // Héritages : dégâts des attaques ordonnées aux monstres (Dominateur
-    // draconique +10 %, Tisseur du Voile −10 %) et des invocations spectrales
-    // (Nécromancien +15 %).
-    const summoned = defender.statuses.some(
-      (status) => status.id === 'summoned' && status.endsAt > this.world.tick,
-    );
-    const damageMultiplier = summoned
-      ? (this.modifiers.spectralSummonDamageMultiplier ?? 1)
-      : defender.commandedTargetId !== null && defender.kind === 'monster'
+    // draconique +10 %, Tisseur du Voile −10 %). Le bonus des invocations
+    // spectrales (Nécromancien +15 %) est appliqué à leur création.
+    const damageMultiplier =
+      defender.commandedTargetId !== null && defender.kind === 'monster'
         ? (this.modifiers.commandedMonsterDamageMultiplier ?? 1)
         : 1;
     COMBAT_STYLE_STRATEGIES[defender.combatStyle].strike(
