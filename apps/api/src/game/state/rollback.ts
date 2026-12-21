@@ -3,6 +3,7 @@ import { scenes } from '../../../../../packages/content/src/index.js';
 import { Domination } from '../../../../../packages/lust/src/domination.js';
 import { RaidSim, SeededRandom, World } from '../../../../../packages/sim/src/index.js';
 import type { ActiveRaid, GameState } from './types.js';
+import { heritageBattleModifiers } from '../soul/heritages.js';
 
 type ActiveRaidRollback = {
   readonly fields: Omit<ActiveRaid, 'world' | 'rng' | 'sim' | 'raid' | 'domination'>;
@@ -94,7 +95,7 @@ function restoreActiveRaid(state: GameState, snapshot: ActiveRaidRollback): Acti
     raid: structuredClone(snapshot.raid),
     world,
     rng,
-    sim: new RaidSim(world, state.services.policies, rng, scenes),
+    sim: new RaidSim(world, state.services.policies, rng, scenes, heritageBattleModifiers(state)),
     domination: snapshot.domination === null ? null : Domination.restore(snapshot.domination),
   };
 }

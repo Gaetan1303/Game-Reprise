@@ -15,6 +15,7 @@ import { updatePrologueNarrativeFromRaid } from '../systems/narrative.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
 import { combatSpellBonusPercent } from '../soul/spellbook.js';
+import { heritagePercentBonus } from '../soul/heritages.js';
 import { battleDto } from '../dto/battle.js';
 import { SIN_TAINT_GAINS, sinOfTrapEffect } from '../../../../../packages/content/src/index.js';
 import { grantTaint, sinCombatDamagePercent } from '../sins/engine.js';
@@ -139,6 +140,7 @@ export function castRaidSpell(state: GameState, rawSpellId: unknown, rawTargetId
   const raiderManaBefore = active.raid.raider.mana ?? 0;
   active.sim.castSpell(state.dungeon, active.raid, spellId, {
     magnitudeBonusPercent: combatSpellBonusPercent(state, spell, { ...target, mana: active.raid.raider.mana }, active.world.tick, active.raid.battle !== null),
+    summonAttackBonusPercent: heritagePercentBonus(state, 'spectral-summon-damage'),
     manaStealLimit,
   });
   if (spell.tags.includes('soul') && (spell.effect !== 'control' && spell.effect !== 'debuff' || effectiveControlResistance(target, active.world.tick) < 100)) {

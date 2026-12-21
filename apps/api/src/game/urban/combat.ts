@@ -2,6 +2,7 @@ import { createBattle, BattleSim, MAX_BATTLE_ROUNDS, type BattleState } from '..
 import { SeededRandom } from '../../../../../packages/sim/src/rng/seeded.js';
 import { World, type WorldSnapshot } from '../../../../../packages/sim/src/world.js';
 import { raidSpellbook, combatSpellBonusPercent } from '../soul/spellbook.js';
+import { heritageBattleModifiers, heritagePercentBonus } from '../soul/heritages.js';
 import { resistanceAdjusted, effectiveControlResistance, effectiveResistance } from '../../../../../packages/domain/src/models.js';
 import { spellRequiresTargetMana, type SpellDef } from '../../../../../packages/content/src/spells.js';
 import { grantTaint, SIN_ACT_COHERENCE_COST, SIN_BREAK_COHERENCE_COST, sinBreakMagnitude, sinCorrectionDamage, sinCorrectionMarks, sinCombatDamagePercent, sinSpendCoherence } from '../sins/engine.js';
@@ -130,7 +131,7 @@ export function startUrbanBattle(state: GameState, rawNpcId: unknown, cause: Urb
   const npcActor = battle.actors.find(actor => actor.id === `npc-${npcId}`)!;
   npcActor.mana = npc.ment;
   npcActor.maxMana = npc.ment;
-  const sim = new BattleSim(world, rng);
+  const sim = new BattleSim(world, rng, heritageBattleModifiers(state));
   sim.begin(battle);
   const urban: UrbanBattle = { id, npcId, monsterId: null, contractId: null, companionId, cause, locationId, witnesses, battle,
     world: world.snapshot(), rng: rng.snapshot(), lastSpellAt: {}, result: null, consequencesApplied: false,
@@ -198,7 +199,7 @@ export function startContractBattle(state: GameState, rawContractId: unknown): U
       violationLines: definition.violationLines,
     },
   ], rng, { id: 'lord', name: state.player.name });
-  const sim = new BattleSim(world, rng);
+  const sim = new BattleSim(world, rng, heritageBattleModifiers(state));
   sim.begin(battle);
   const urban: UrbanBattle = { id, npcId: null, monsterId: definition.id, contractId, companionId,
     cause: 'quest', locationId, witnesses: 0, battle,
@@ -296,7 +297,7 @@ export function urbanBattleAction(state: GameState, payload: Readonly<Record<str
     if (urban.battle.activeActorId !== urban.battle.lord.id) throw new Error('Attendez le tour du héros.');
     const world = World.restore({ next: () => state.nextId() }, urban.world);
     const rng = SeededRandom.restore(urban.rng);
-    const sim = new BattleSim(world, rng);
+    const sim = new BattleSim(world, rng, heritageBattleModifiers(state));
     const before = world.events.length;
     const action = payload.action;
     const enemy = urban.battle.actors.find(actor => actor.id === enemyActorId(urban))!;
@@ -341,7 +342,10 @@ export function urbanBattleAction(state: GameState, payload: Readonly<Record<str
       if (payload.targetId !== undefined && payload.targetId !== targetId) throw new Error('Cible de sort invalide.');
       const statusBefore = new Set(enemy.statuses.map(status => status.id));
       const resistance = effectiveResistance(enemy, spell.effect === 'damage' || spell.effect === 'lust' ? spell.effect : 'control', world.tick);
-      sim.castSpell(urban.battle, spell, { magnitudeBonusPercent: combatSpellBonusPercent(state, spell, enemy, world.tick) });
+      sim.castSpell(urban.battle, spell, {
+        magnitudeBonusPercent: combatSpellBonusPercent(state, spell, enemy, world.tick),
+        summonAttackBonusPercent: heritagePercentBonus(state, 'spectral-summon-damage'),
+      });
       state.player.mana -= spell.manaCost;
       let manaStolen = 0;
       if (spell.manaSteal) {

@@ -1,6 +1,7 @@
 import { syncMissions } from '../missions/runtime.js';
 import { raidSpellbook } from '../soul/spellbook.js';
 import { gainMastery, pathOf, prepared } from '../soul/architecture.js';
+import { heritageMultiplier } from '../soul/heritages.js';
 import { addMaterials } from '../systems/materials.js';
 import { resolveSoulOperation, discoverFragment } from '../soul/sanctuary.js';
 import type { ActiveRaid, GameState } from '../state/types.js';
@@ -72,6 +73,11 @@ export function createRaider(state: GameState, active: ActiveRaid): void {
   active.raid.trapMultiplier = prepared(state.player.soul,'laws.rune-enhancement')
     ? (state.player.soul.active.includes('laws.runic-matrix') ? 1.3 : 1.2) : 1;
   if (prepared(state.player.soul,'laws.seal-network') && [...state.dungeon.rooms.values()].filter(room=>room.occupants.some(o=>o.kind==='trap' && o.armed)).length>=2) active.raid.trapMultiplier+=0.2;
+  // Héritages : Architecte runique +15 % (puissance des pièges runiques),
+  // Sanguinaire −15 % (dégâts des pièges). Cumul multiplicatif avec les
+  // pouvoirs de la voie laws déjà pris en compte ci-dessus.
+  active.raid.trapMultiplier *=
+    heritageMultiplier(state, 'runic-trap-power') * heritageMultiplier(state, 'trap-damage');
   active.raid.incubation=prepared(state.player.soul,'beasts.primordial-incubation');
   active.raid.lordAway = (state.player.soul.operation ?? state.player.soul.ritual)?.attending ?? false;
   active.raid.demonAlly = active.demonAlly;

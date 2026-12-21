@@ -306,6 +306,18 @@ export const COMBAT_STYLE_STRATEGIES: Readonly<Record<CombatStyle, CombatStyleSt
     control: controlStrategy,
   });
 
+/**
+ * Modificateurs de dégâts défensifs, injectés par la couche jeu (héritages).
+ * - `commandedMonsterDamageMultiplier` : dégâts d'une attaque physique/arcane
+ *   d'un monstre du donjon ayant reçu un ordre ce tour-ci.
+ * - `spectralSummonDamageMultiplier` : dégâts des invocations spectrales
+ *   (acteurs portant le statut `summoned` actif).
+ */
+export interface BattleModifiers {
+  commandedMonsterDamageMultiplier?: number;
+  spectralSummonDamageMultiplier?: number;
+}
+
 export class BattleSim {
   readonly #lustMachines = new WeakMap<BattleState, Map<string, LustMachine>>();
   readonly #dominations = new WeakMap<BattleState, Domination>();
@@ -315,6 +327,7 @@ export class BattleSim {
   constructor(
     private readonly world: World,
     private readonly rng: Rng,
+    private readonly modifiers: BattleModifiers = {},
   ) {}
 
   raider(battle: BattleState): BattleActor | undefined {
@@ -543,7 +556,7 @@ export class BattleSim {
   castSpell(
     battle: BattleState,
     spell: SpellDef,
-    options: Readonly<{ magnitudeBonusPercent?: number }> = {},
+    options: Readonly<{ magnitudeBonusPercent?: number; summonAttackBonusPercent?: number }> = {},
   ): void {
     if (battle.outcome !== null) {
       throw new Error('The battle is already over.');
@@ -559,7 +572,9 @@ export class BattleSim {
     if (target === undefined) {
       throw new Error('No raider is present in this battle.');
     }
-    if (applySoulEffect(battle, target, spell, this.world.tick)) {
+    if (applySoulEffect(battle, target, spell, this.world.tick, {
+      summonAttackBonusPercent: options.summonAttackBonusPercent,
+    })) {
       battle.playerActionUsed = true;
       this.emit('SPELL_CAST', {spellId: spell.id, effect: spell.soulEffect!, target: target.id});
       return;
@@ -1080,11 +1095,22 @@ export class BattleSim {
       battle.outcome = { type: 'room-cleared', raiderId: null };
       return;
     }
+    // Héritages : dégâts des attaques ordonnées aux monstres (Dominateur
+    // draconique +10 %, Tisseur du Voile −10 %) et des invocations spectrales
+    // (Nécromancien +15 %).
+    const summoned = defender.statuses.some(
+      (status) => status.id === 'summoned' && status.endsAt > this.world.tick,
+    );
+    const damageMultiplier = summoned
+      ? (this.modifiers.spectralSummonDamageMultiplier ?? 1)
+      : defender.commandedTargetId !== null && defender.kind === 'monster'
+        ? (this.modifiers.commandedMonsterDamageMultiplier ?? 1)
+        : 1;
     COMBAT_STYLE_STRATEGIES[defender.combatStyle].strike(
       battle,
       defender,
       invader,
-      this.combatStyleContext(),
+      this.combatStyleContext(damageMultiplier),
     );
     this.evaluate(battle);
   }
@@ -1107,13 +1133,18 @@ export class BattleSim {
     return target;
   }
 
-  private combatStyleContext(): CombatStyleContext {
+  private combatStyleContext(damageMultiplier = 1): CombatStyleContext {
     return {
       tick: this.world.tick,
       lustContextOf: (invader) => lustContext(invader),
       applyLust: (battle, defender, invader, magnitude) =>
         this.applyLust(battle, defender, invader, magnitude),
-      damageInvader: (battle, invader, amount) => this.damageInvader(battle, invader, amount),
+      damageInvader: (battle, invader, amount) =>
+        this.damageInvader(
+          battle,
+          invader,
+          damageMultiplier === 1 ? amount : Math.max(1, Math.round(amount * damageMultiplier)),
+        ),
       violationTextOf: (defender, invader) => this.violationText(defender, invader),
       emit: (type, payload) => this.emit(type, payload),
     };

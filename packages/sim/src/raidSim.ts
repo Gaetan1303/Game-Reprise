@@ -25,6 +25,7 @@ import {
   BattleSim,
   LORD_ID,
   createBattle,
+  type BattleModifiers,
   type BattleSeedActor,
   type BattleState,
 } from './battleSim.js';
@@ -146,8 +147,9 @@ export class RaidSim {
     private readonly policies: OccupantPolicyRegistry,
     private readonly rng: Rng,
     private readonly sceneRules: readonly SceneRule[],
+    modifiers: BattleModifiers = {},
   ) {
-    this.battles = new BattleSim(world, rng);
+    this.battles = new BattleSim(world, rng, modifiers);
   }
 
   step(dungeon: Dungeon, raid: RaidState): void {
@@ -509,6 +511,7 @@ export class RaidSim {
     options: Readonly<{
       magnitudeBonusPercent?: number;
       manaStealLimit?: number;
+      summonAttackBonusPercent?: number;
     }> = {},
   ): void {
     if (raid.complete) {
@@ -532,6 +535,7 @@ export class RaidSim {
       if (target && spell.soulEffect === 'dispel') target.mana = raid.raider.mana ?? 0;
       this.battles.castSpell(raid.battle, spell, {
         magnitudeBonusPercent: options.magnitudeBonusPercent,
+        summonAttackBonusPercent: options.summonAttackBonusPercent,
       });
       this.syncRaider(raid);
       if (target && spell.soulEffect === 'dispel') raid.raider.mana = target.mana ?? 0;

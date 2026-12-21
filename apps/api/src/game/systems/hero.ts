@@ -1,4 +1,5 @@
 import { levelCap } from '../soul/architecture.js';
+import { heritageMultiplier } from '../soul/heritages.js';
 import { grantProgressionReward, progressionLedgerOf } from '../progression/rewards.js';
 import type { ExperienceRecord } from '../progression/types.js';
 import {
@@ -202,7 +203,12 @@ export function shadowStrikeDamage(state: GameState): number {
   const damage = Math.floor(
     (SHADOW_STRIKE_BASE_DAMAGE + mightBonus) * (1 + (skillBonus) / 100),
   );
-  return damage + heroEquipmentBonus(state).shadowStrikeDamage;
+  // Héritages (Dominateur draconique +15 %, Marionnettiste −15 %,
+  // Nécromancien/Architecte runique −10 %) sur les dégâts physiques de You.
+  return Math.round(
+    (damage + heroEquipmentBonus(state).shadowStrikeDamage) *
+      heritageMultiplier(state, 'hero-physical-damage'),
+  );
 }
 
 export function updateHero(state: Pick<GameState, 'player' | 'dungeon'>, payload: Readonly<Record<string, unknown>>): void {

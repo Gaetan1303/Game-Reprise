@@ -5,6 +5,7 @@ import { LOCAL_MISSIONS, TEAM_SUCCESS_BONUS, archiveMission, effectiveMissionSuc
 import { agentProgress, missionEventSummary } from './progression.js';
 import { urbanReports } from './intelligence.js';
 import { NETWORK_IDS, controlledNetworkBonus, underworldDto } from './underworld.js';
+import { heritageMissionSuccessBonus } from '../soul/heritages.js';
 import { counterintelligenceDto } from './counterintelligence.js';
 import { eligibleMissionAgents, missionRegistry } from './runtime.js';
 
@@ -30,7 +31,7 @@ export function missionsDto(state: GameState) {
     }),
     catalogue: Object.entries(LOCAL_MISSIONS).map(([kind, def]) => {
       const networkBonus = controlledNetworkBonus({ missions }, kind as MissionKind, now);
-      return { kind, ...def, baseSuccess: def.success, networkBonus, success: effectiveMissionSuccess(kind as MissionKind, networkBonus), ...MISSION_ECONOMY[kind as MissionKind], loot: missionLoot(kind as MissionKind, true) };
+      return { kind, ...def, baseSuccess: def.success, networkBonus, success: effectiveMissionSuccess(kind as MissionKind, networkBonus + heritageMissionSuccessBonus(state, kind as MissionKind)), ...MISSION_ECONOMY[kind as MissionKind], loot: missionLoot(kind as MissionKind, true) };
     }),
    missions: missions.map(mission => ({
   id: mission.id,
@@ -70,7 +71,7 @@ export function missionCommand(state: GameState, actionId: string, payload: Read
       throw new Error('Cette mission n’a pas de cible.');
     }
     const id = `mission-${state.nextId()}`;
-    const mission = startMission(registry, { id, kind: kind as MissionKind, agentId, agentIds, now, seed: `${state.dungeon.id}:${now}`, ...(typeof targetId === 'string' ? { targetId } : {}), successBonus: controlledNetworkBonus(registry, kind as MissionKind, now) }, eligible, CAPACITY);
+    const mission = startMission(registry, { id, kind: kind as MissionKind, agentId, agentIds, now, seed: `${state.dungeon.id}:${now}`, ...(typeof targetId === 'string' ? { targetId } : {}), successBonus: controlledNetworkBonus(registry, kind as MissionKind, now) + heritageMissionSuccessBonus(state, kind as MissionKind) }, eligible, CAPACITY);
     mission.goldReward = economy.reward;
     if (economy.cost > 0) state.services.ledger.apply(state.dungeon, -BigInt(economy.cost), `mission-cost:${id}`);
   } else if (actionId === 'mission-archive') {

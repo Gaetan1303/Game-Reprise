@@ -10,6 +10,7 @@ import {
   SLAVE_TASKS,
 } from '../state/definitions.js';
 import { SIN_ACT_COHERENCE_COST, sinSpendCoherence } from '../sins/engine.js';
+import { heritageMultiplier } from '../soul/heritages.js';
 import {
   slaveLustStage,
   slaveEquipmentEffects,
@@ -69,10 +70,12 @@ export function recoverSlaveCommand(state: GameState, payload: Readonly<Record<s
   if ((slave.raidHp ?? maxHp) >= maxHp) {
     throw new Error('This slave does not need recovery.');
   }
-  if (state.dungeon.gold < SLAVE_CARE_COST) {
+  // Héritage Dominateur draconique : −15 % au coût de soins de ses captifs.
+  const careCost = BigInt(Math.max(1, Math.round(Number(SLAVE_CARE_COST) * heritageMultiplier(state, 'captive-healing-cost'))));
+  if (state.dungeon.gold < careCost) {
     throw new Error('Not enough Gold.');
   }
-  state.services.ledger.apply(state.dungeon, -SLAVE_CARE_COST, `recover-slave:${slave.id}`);
+  state.services.ledger.apply(state.dungeon, -careCost, `recover-slave:${slave.id}`);
   slave.raidMaxHp = maxHp;
   slave.raidHp = maxHp;
   state.dungeon.version += 1;

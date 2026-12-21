@@ -530,7 +530,9 @@ describe('game state and room actions', () => {
     expect(events[triggered]?.payload).toMatchObject({
       trapId: 'dart-wall',
       effect: 'damage',
-      magnitude: Math.floor(12 * (100 - damageResistance) / 100),
+      // La partie démarre sur la signature blood.vital-trace : le malus
+      // Sanguinaire (−15 % aux dégâts des pièges) s'applique.
+      magnitude: Math.floor(12 * 0.85 * (100 - damageResistance) / 100),
     });
     expect(events.some((event) => event.type === 'SPELL_CAST')).toBe(true);
     expect(events.find((event) => event.type === 'SPELL_CAST')?.payload).toMatchObject({

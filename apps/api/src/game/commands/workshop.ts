@@ -26,9 +26,9 @@ export function craftItemCommand(state: GameState, payload: Readonly<Record<stri
   if (recipe === undefined) {
     throw new Error('Unknown recipe.');
   }
-  const { goldCost, reason } = craftQuote(state, recipe);
+  const { goldCost, materialCost, reason } = craftQuote(state, recipe);
   if (reason) throw new Error(reason);
   state.services.ledger.apply(state.dungeon, -goldCost, `craft:${recipe.itemId}`);
-  spendMaterials(state, recipe.materialCost);
+  spendMaterials(state, materialCost);
   state.itemStock[recipe.itemId] = (state.itemStock[recipe.itemId] ?? 0) + 1;
 }

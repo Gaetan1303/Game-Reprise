@@ -1,4 +1,5 @@
 import { raidSpellbook } from '../soul/spellbook.js';
+import { heritageBattleModifiers } from '../soul/heritages.js';
 import type { GameState, ActiveRaid } from '../state/types.js';
 import { refreshSlaveRaidVitals, equippedSlaveAllies } from '../systems/allies.js';
 import { getRoom } from '../state/rooms.js';
@@ -101,7 +102,7 @@ export function startNightRaid(state: GameState): ActiveRaid {
     id,
     day: state.day,
     world,
-    sim: new RaidSim(world, state.services.policies, rng, scenes),
+    sim: new RaidSim(world, state.services.policies, rng, scenes, heritageBattleModifiers(state)),
     rng,
     raid,
     raiderCount,

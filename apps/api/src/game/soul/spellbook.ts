@@ -4,6 +4,7 @@ import type { GameState } from '../state/types.js';
 import type { RaidStatus } from '../../../../../packages/domain/src/models.js';
 import { spellMagnitudeBonusPercent } from '../systems/hero.js';
 import { sinLustMagnitudeBonusPercent, sinCombatDamagePercent } from '../sins/engine.js';
+import { heritagePercentBonus } from './heritages.js';
 
 export function combatSpellBonusPercent(state: GameState, spell: SpellDef, target: { statuses: readonly RaidStatus[]; lust: number; mana?: number }, tick: number, inBattle = true): number {
   const base = spellMagnitudeBonusPercent(state, spell.id);
@@ -11,7 +12,29 @@ export function combatSpellBonusPercent(state: GameState, spell: SpellDef, targe
     const bonus = base + sinLustMagnitudeBonusPercent(state);
     return (100 + bonus) * spellTargetMagnitudeMultiplier(spell, target.mana ?? 0) - 100;
   }
-  if (spell.effect === 'damage' && inBattle) return base + Math.min(sinCombatDamagePercent(state, target, tick), Math.max(0, 60 - base));
+  if (spell.effect === 'control') {
+    // Marionnettiste +15 % (avant résistance), Dominateur draconique −15 %,
+    // Technomancien −10 %. L'hypnose des PNJ (dialogue) n'est pas concernée.
+    return base + heritagePercentBonus(state, 'control-spell-power');
+  }
+  if (spell.effect === 'heal') {
+    // Sanguinaire : +15 % aux soins reçus par les alliés blessés.
+    // Héritier du Vide : −15 % aux soins qu'il lance.
+    return base + heritagePercentBonus(state, 'ally-healing-received') +
+      heritagePercentBonus(state, 'heal-shield-power');
+  }
+  if (spell.effect === 'buff') {
+    // Héritier du Vide : −15 % aux protections qu'il lance.
+    return base + heritagePercentBonus(state, 'heal-shield-power');
+  }
+  if (spell.effect === 'damage' && inBattle) {
+    const sinBonus = Math.min(sinCombatDamagePercent(state, target, tick), Math.max(0, 60 - base));
+    // Héritier du Vide : +15 % sur ses sorts de Vide offensifs (id `void.*`).
+    const voidBonus = spell.id.startsWith('void.')
+      ? heritagePercentBonus(state, 'void-spell-damage')
+      : 0;
+    return base + sinBonus + voidBonus;
+  }
   return base;
 }
 export const tutorialSpells: readonly SpellDef[] = [
