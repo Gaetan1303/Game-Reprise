@@ -86,7 +86,8 @@ export function renderBattleActions(actions, createDungeonAction) {
     {
       id: 'skills',
       title: 'Attaques',
-      actions: actions.filter((action) => action.id === 'shadow-strike'),
+      // Attaque simple (universelle, gratuite) en première position du menu.
+      actions: actions.filter((action) => action.id === 'simple-strike' || action.id === 'shadow-strike'),
     },
     {
       id: 'spells',
@@ -101,7 +102,8 @@ export function renderBattleActions(actions, createDungeonAction) {
     {
       id: 'lust',
       title: 'LUST',
-      actions: actions.filter((action) => action.id === 'sin-lust-act' || (action.id === 'cast-spell' && action.payload?.effect === 'lust')),
+      // Impulsion LUST (universelle, gratuite) en première position du menu.
+      actions: actions.filter((action) => action.id === 'lust-impulse' || action.id === 'sin-lust-act' || (action.id === 'cast-spell' && action.payload?.effect === 'lust')),
     },
     {
       id: 'items',

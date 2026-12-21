@@ -16,6 +16,8 @@ import {
   continueRaid,
   castRaidSpell,
   shadowStrike,
+  simpleStrikeCommand,
+  lustImpulseCommand,
   applyBattleCommand,
   triggerRaidTrap,
   continueRaidTrap,
@@ -122,6 +124,8 @@ const RAID_COMMANDS: Readonly<Record<string, RaidCommand>> = Object.freeze({
   'continue-raid': (state) => continueRaid(state),
   'cast-spell': (state, payload) => castRaidSpell(state, payload.spellId, payload.targetId),
   'shadow-strike': (state) => shadowStrike(state),
+  'simple-strike': (state) => simpleStrikeCommand(state),
+  'lust-impulse': (state) => lustImpulseCommand(state),
   'end-battle-turn': (state) => resolveBattleEndTurn(state),
   'trigger-trap': (state, payload) => triggerRaidTrap(state, payload.trapId),
   'continue-trap': (state) => continueRaidTrap(state),
@@ -156,7 +160,7 @@ const VERSIONED_PROGRESSION_ACTIONS = new Set([
 const RECEIPTED_ACTIONS = new Set([
   'unlock-skill', 'upgrade-skill', 'purchase-spell', 'purchase-trap', 'upgrade-spell', 'sin-learn', 'allocate-stat',
   'sin-pardon', 'sin-full-pardon', 'sin-nap', 'battle-command', 'cast-spell', 'end-battle-turn',
-  'shadow-strike', 'urban-action', 'urban-capture',
+  'shadow-strike', 'simple-strike', 'lust-impulse', 'urban-action', 'urban-capture',
   'trigger-trap', 'continue-trap', 'resolve-capture', 'advance-raid', 'continue-raid',
   'train-slave-lust', 'hold-scene', 'perform-domination', 'continue-domination',
   'sin-lust-act', 'sin-craft-mold', 'sin-craft-onahole', 'sin-use-onahole',
@@ -218,7 +222,7 @@ export function applyGlobalAction(
     payload,
     operation,
     feedback => ({ ...feedback, dungeon: dungeonDto(state) }),
-    actionId.startsWith('npc-') || ['cast-spell', 'shadow-strike', 'urban-action', 'sin-lust-act'].includes(actionId)
+    actionId.startsWith('npc-') || ['cast-spell', 'shadow-strike', 'simple-strike', 'lust-impulse', 'urban-action', 'sin-lust-act'].includes(actionId)
       ? result => Object.fromEntries(Object.entries(result ?? {}).filter(([key]) => key !== 'dungeon'))
       : undefined,
   );

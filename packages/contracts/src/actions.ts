@@ -63,6 +63,8 @@ export type DungeonActionId =
   | 'resolve-capture'
   | 'advance-raid'
   | 'cast-spell'
+  | 'simple-strike'
+  | 'lust-impulse'
   | 'shadow-strike'
   | 'continue-raid'
   | 'return-to-dungeon'

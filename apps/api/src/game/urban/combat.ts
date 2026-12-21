@@ -13,6 +13,7 @@ import { CITY, GUILD_CONTRACTS } from '../../../../../packages/content/src/world
 import { heroClassArtwork } from '../../../../../packages/content/src/portraits.js';
 import { slaveAlly } from '../systems/allies.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
+import { lustImpulseProfile, simpleAttackProfile } from '../systems/universalAttacks.js';
 import { SHADOW_STRIKE_ENERGY_COST } from '../state/definitions.js';
 import { MANA_PHIAL_ID, PLAYER_MANA_CAP } from '../state/definitions.js';
 import { useConsumableCommand } from '../commands/market.js';
@@ -303,7 +304,23 @@ export function urbanBattleAction(state: GameState, payload: Readonly<Record<str
     const enemy = urban.battle.actors.find(actor => actor.id === enemyActorId(urban))!;
     const enemyBefore = { hp: enemy.hp, lust: enemy.lust };
     let combatResult: { target: string; damage: number; lustGained: number; manaStolen: number; resistance: number; resistanceAfter?: number; statuses: string[] } | undefined;
-    if (action === 'attack') {
+    if (action === 'simple-attack') {
+      if (urban.battle.playerActionUsed) throw new Error('Action déjà utilisée.');
+      // Attaque simple universelle : gratuite, puissance serveur (héritage
+      // déjà inclus), aucune ressource débitée.
+      const profile = simpleAttackProfile(state);
+      sim.simpleStrike(urban.battle, profile.power);
+      combatResult = { target: enemy.name, damage: enemyBefore.hp - enemy.hp, lustGained: 0,
+        manaStolen: 0, resistance: effectiveResistance(enemy, 'damage', world.tick), statuses: [] };
+    } else if (action === 'lust-impulse') {
+      if (urban.battle.playerActionUsed) throw new Error('Action déjà utilisée.');
+      // Impulsion LUST universelle : gratuite, résolution canonique du moteur
+      // LUST (Commandement), aucune hypnose ni capture native.
+      const profile = lustImpulseProfile(state);
+      sim.lustImpulse(urban.battle, profile.power);
+      combatResult = { target: enemy.name, damage: 0, lustGained: enemy.lust - enemyBefore.lust,
+        manaStolen: 0, resistance: effectiveResistance(enemy, 'lust', world.tick), statuses: [] };
+    } else if (action === 'attack') {
       if (state.player.energy < SHADOW_STRIKE_ENERGY_COST) throw new Error('Énergie insuffisante.');
       const bonus = sinCombatDamagePercent(state, enemy, world.tick);
       sim.shadowStrike(urban.battle, shadowStrikeDamage(state) * (1 + bonus / 100));
@@ -461,6 +478,22 @@ export function urbanBattleDto(state: GameState) {
       }] : []),
       { id: 'urban-leave', label: 'Retour au lieu', enabled: true },
     ] : [
+      ...(() => {
+        const simpleProfile = simpleAttackProfile(state);
+        const simpleStyleLabel = simpleProfile.style === 'physical' ? 'physique' : 'magique';
+        const simpleHeritage = simpleProfile.heritagePercent !== 0
+          ? ` · héritage ${simpleProfile.heritagePercent > 0 ? '+' : ''}${simpleProfile.heritagePercent} %`
+          : '';
+        const lustProfile = lustImpulseProfile(state);
+        const lustFull = enemy.lust >= enemy.maxLust;
+        return [
+          { id: 'urban-action', label: `Attaque simple · ${simpleProfile.power} PV de base · ${simpleStyleLabel} (${simpleProfile.statLabel})${simpleHeritage} · ${enemy.name} · 0 ressource`,
+            enabled: active, payload: { ...payload, action: 'simple-attack' } },
+          { id: 'urban-action', label: `Impulsion LUST · ${lustProfile.power} Luxure · ${lustProfile.statLabel} · ${enemy.name} · 0 ressource`,
+            enabled: active && !lustFull, ...(lustFull ? { disabledReason: 'La cible a atteint sa limite de luxure.' } : {}),
+            payload: { ...payload, action: 'lust-impulse' } },
+        ];
+      })(),
       { id: 'urban-action', label: `Attaquer · ${Math.floor(shadowStrikeDamage(state) * (1 + sinCombatDamagePercent(state, enemy, urban.world.tick) / 100))} PV de base · ${enemy.name} · 1 énergie`,
         enabled: active && state.player.energy >= SHADOW_STRIKE_ENERGY_COST, payload: { ...payload, action: 'attack' } },
       ...(correctionDamage > 0 ? [{

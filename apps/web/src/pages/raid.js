@@ -89,10 +89,10 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
       center.append(filters, cards);
     } else if (phase === 'hero') {
       center.append(createArtwork(selected?.image ?? '/images/icons/trap_icon.webp', 'Piège déclenché', 'trap-context-art', '/images/icons/trap_icon.webp'));
-      const categories = [['Attaques', action => action.id === 'shadow-strike'],
+      const categories = [['Attaques', action => action.id === 'simple-strike' || action.id === 'shadow-strike'],
         ['Magie', action => action.payload?.category === 'magic'],
         ['Héritages', action => action.payload?.category === 'heritage'],
-        ['LUST', action => action.payload?.category === 'lust' || action.id === 'sin-lust-act']];
+        ['LUST', action => action.payload?.category === 'lust' || action.id === 'lust-impulse' || action.id === 'sin-lust-act']];
       for (const [label, matches] of categories) {
         const available = dungeon.actions.filter(matches);
         if (available.length === 0) continue;
