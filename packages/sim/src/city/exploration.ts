@@ -83,11 +83,14 @@ function hasEligibleOutcome(event: CityEventDef, context: EligibilityContext): b
   );
 }
 
-/** Draws an event within a category; ids are sorted first for reproducibility. */
-export function drawEvent(
-  events: readonly CityEventDef[],
+/**
+ * Draws an event within a category; ids are sorted first for reproducibility.
+ * Generic: any `{ id, weight }` definition can be drawn (city events, suspicion events…).
+ */
+export function drawEvent<T extends { readonly id: string; readonly weight: number }>(
+  events: readonly T[],
   rng: () => number,
-): CityEventDef | undefined {
+): T | undefined {
   const sorted = [...events].sort((left, right) => left.id.localeCompare(right.id));
   const total = sorted.reduce((sum, event) => sum + Math.max(0, event.weight), 0);
   if (sorted.length === 0 || total <= 0) return undefined;

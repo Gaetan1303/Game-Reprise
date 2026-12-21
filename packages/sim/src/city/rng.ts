@@ -12,7 +12,8 @@ export type CityChannel =
   | 'world-travel'
   | 'action-event'
   | 'npc-psyche'
-  | 'npc-perk';
+  | 'npc-perk'
+  | 'suspicion-event';
 
 export interface CityRngSource {
   rngSeed: number;
@@ -30,6 +31,7 @@ const CHANNEL_SALT: Record<CityChannel, number> = {
   'action-event': 0x7081_92a3,
   'npc-psyche': 0x81a2_b3c4,
   'npc-perk': 0x92b3_c4d5,
+  'suspicion-event': 0xa3c4_d5e6,
 };
 
 /** Stable channel RNG: same day, same counter and channel always replay identically. */

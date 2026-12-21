@@ -35,6 +35,7 @@ export interface RelationEvent {
     | 'memory'
     | 'power'
     | 'incident'
+    | 'suspicion'
     | 'limit'
     | 'quest';
   description: string;

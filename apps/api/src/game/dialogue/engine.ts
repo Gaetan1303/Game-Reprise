@@ -6,6 +6,7 @@ import { npcHypnotizeCommand, npcLustActCommand, npcRoll, npcSeduceCommand, npcS
 import { applyRelationDelta, recordGift, recordInteraction } from '../relations/engine.js';
 import { detectSuspicionTierCrossing } from '../relations/suspicion.js';
 import { resolveIncident } from '../relations/incidents.js';
+import { resolveSuspicionTierEvent } from '../relations/suspicionEvents.js';
 import { startUrbanBattle, urbanBattleBlockReason, urbanCompanionReady } from '../urban/combat.js';
 import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
 import { pickNpcLine, pickServiceLine } from './voices.js';
@@ -82,7 +83,13 @@ function gainPublicSuspicion(state: GameState, session: DialogueSession, publicS
 function resolveSuspicionIncident(state: GameState, session: DialogueSession): void {
   const relation = sessionRelation(state, session);
   const crossing = detectSuspicionTierCrossing(relation);
-  if (crossing === null || !crossing.escalated) return;
+  if (crossing === null) return;
+  if (!crossing.escalated) {
+    // Paliers 1 à 4 : un événement de contenu (rumeur, distance, avertissement…), pas un incident.
+    const event = resolveSuspicionTierEvent(state, relation, contextOf(session), npcNameOf(session.targetNpcId), crossing.index);
+    if (event !== null) appendLine(state, session, 'narration', event.line);
+    return;
+  }
   const context = contextOf(session);
   const character = state.dungeon.characters.get(session.targetCharacterId);
   const resolution = resolveIncident(

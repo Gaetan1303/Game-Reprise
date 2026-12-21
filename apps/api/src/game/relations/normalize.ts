@@ -2,7 +2,7 @@ import { DIMENSION_BOUNDS, isRelationDimension, relationKeyOf, type RelationDime
 
 const EVENT_TYPES = new Set([
   'encounter', 'conversation', 'gift', 'seduction', 'promise',
-  'conflict', 'memory', 'power', 'incident', 'limit', 'quest',
+  'conflict', 'memory', 'power', 'incident', 'suspicion', 'limit', 'quest',
 ]);
 
 function clamp(dimension: RelationDimension, value: unknown): number {

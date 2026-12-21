@@ -36,8 +36,31 @@ Raccordée aux systèmes existants : un incident de dénonciation augmente `sear
 | 5 | 100 | Incident |
 
 - `detectSuspicionTierCrossing` : un palier ne se déclenche **qu'une seule fois** (`suspicionTierCrossed` persisté sur la relation). Dès que la suspicion baisse (excuses via `applyRelationDelta`, détente quotidienne), le palier franchi est rabaissé (`syncSuspicionTier`) : revenir sous un palier puis le franchir à nouveau le redéclenche.
-- Seul le palier 5 (« Incident ») produit un événement. Les paliers 1 à 4 changent le libellé exposé et le poids `suspicion` des probabilités ; ils ne déclenchent rien d'autre.
+- Le palier 5 (« Incident ») produit une réaction du PNJ (voir plus bas). Les paliers 1 à 4 produisent chacun un **événement de palier** (section suivante), en plus du libellé exposé et du poids `suspicion` des probabilités.
 - Le libellé du palier courant est exposé au frontend (`relation.suspicionLabel`) et module les chances via le poids `suspicion` de `SOCIAL_TUNING`.
+
+## Événements de palier (paliers 1 à 4)
+
+Quand une action ratée fait franchir un palier, un événement est tiré dans le catalogue de contenu
+`packages/content/src/dialogue/suspicionEvents.ts` (`SUSPICION_EVENT_DEFINITIONS`), puis résolu par
+`relations/suspicionEvents.ts`. Même vocabulaire que les événements de ville : définitions déclaratives, effets
+`CityEffect`, tirage pondéré (`drawEvent`) sur un canal aléatoire dédié (`suspicion-event`, rejouable : même jour, même
+compteur, même résultat).
+
+| Palier | Visibilité | Événements | Conséquences |
+|---|---|---|---|
+| 1 · Intrigué | toujours | un regard de trop ; une question anodine | narration seule |
+| 2 · Méfiant | toujours | une distance prudente ; des réponses évasives | confiance −3, ou confiance −2 et familiarité −2 |
+| 3 · Sur ses gardes | avec témoins | des chuchotements | confiance −3 ; **infamie de la ville +1** et journal de rumeur |
+| 3 · Sur ses gardes | sans témoin | une porte vérifiée | confiance −4 |
+| 4 · Alarmé | avec témoins | les passants sont prévenus (poids 10) ; un garde est prévenu (poids 6) | confiance −5 / −3 ; infamie +2 / +1 et journal |
+| 4 · Alarmé | sans témoin | un dernier avertissement | confiance −5, respect −2 |
+
+- **Une fois par franchissement** : `suspicionTierCrossed` empêche de rejouer l'événement tant que la suspicion reste dans le palier ; il se rouvre quand elle redescend (excuses, détente quotidienne).
+- Si un échec fait sauter plusieurs paliers d'un coup, seul l'événement du palier atteint est joué.
+- **Effets de ville** : l'infamie réutilise `applyCityEffects`, donc la règle existante « un incident d'infamie en ville met les gardes en alerte » s'applique : `searchHeat` +1, une fois par jour. Les rumeurs exigent des témoins ; en privé, aucun effet de ville.
+- **Traces** : une ligne de narration dans la conversation, une entrée `suspicion-event` dans l'historique de la ville et un événement relationnel de type `suspicion` (qui ne compte pas comme un incident pour la récidive).
+- Pour ajouter un événement, il suffit d'ajouter une définition au catalogue : le test `suspicionEvents.test.ts` vérifie que chaque palier reste couvert avec et sans témoins, que les poids sont positifs, que la jauge de suspicion n'est jamais modifiée par un événement et que seuls `infamy` et `log` sont utilisés.
 
 ## Incidents (`relations/incidents.ts`)
 
@@ -68,6 +91,7 @@ Réactions, évaluées dans cet ordre (première règle qui s'applique, voir `re
 - `relations.test.ts` : franchissement unique, détente quotidienne.
 - `suspicion-lifecycle.test.ts` : palier rabaissé quand la suspicion baisse, `relaxAllSuspicion`, détente de −4 par journée résolue (une seule fois), plafond ±35 % des modificateurs.
 - `dialogue-suspicion.test.ts` : incident après un échec sans suspicion publique (public et privé), pas d'incident sous le palier, un seul incident par franchissement puis nouvel incident après apaisement ; expulsion, refus et pression territoriale de bout en bout.
+- `suspicion-events.test.ts` (API) et `suspicionEvents.test.ts` (contenu) : tirage par palier et par visibilité, conséquences, journaux, déterminisme, persistance du type `suspicion` ; `dialogue-suspicion.test.ts` couvre aussi les événements de palier en dialogue.
 - `incident-reactions.test.ts` : échelle de décision des 8 réactions, verrou (jamais raccourci), `searchHeat` plafonné, persistance de `lockedUntilDay`.
 - `dialogue.test.ts` : incident unique déclenché par le franchissement lors d'une action à suspicion publique, suspicion publique nulle en privé.
 

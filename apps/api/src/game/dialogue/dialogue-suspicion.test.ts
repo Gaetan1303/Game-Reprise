@@ -155,3 +155,96 @@ describe('réactions d’incident de bout en bout', () => {
     expect(state.searchHeat).toBe(1);
   });
 });
+
+const tierEvents = (state: GameState) => state.city.history.filter((entry) => entry.type === 'suspicion-event');
+const lowerTo = (state: GameState, value: number) =>
+  applyRelationDelta(state, 'you', 'npc-villageoise', { dimension: 'suspicion', delta: value - suspicionOf(state), reason: 'test' });
+
+describe('événements des paliers de suspicion pendant un dialogue', () => {
+  it('un échec qui franchit le palier « Méfiant » produit un événement, pas un incident', () => {
+    const state = readyState();
+    session(state);
+    raise(state, 38);
+
+    const result = failDiscuss(state); // +2 → 40
+    expect(suspicionOf(state)).toBe(40);
+    expect(result.incidentTriggered).toBe(false);
+    expect(incidents(state)).toBe(0);
+    expect(tierEvents(state)).toHaveLength(1);
+    expect(currentDialogue(state)!.status).toBe('ACTIVE');
+    const lines = currentDialogue(state)!.history.filter((line) => line.speaker === 'narration');
+    expect(lines.some((line) => line.text === tierEvents(state)[0]!.message)).toBe(true);
+    const relation = getRelation(state, 'you', 'npc-villageoise')!;
+    expect(relation.events.at(-1)).toMatchObject({ type: 'suspicion' });
+    expect(relation.events.at(-1)!.description).toContain('Méfiant');
+  });
+
+  it('ne rejoue pas l’événement tant que la suspicion reste dans le même palier', () => {
+    const state = readyState();
+    session(state);
+    raise(state, 38);
+    failDiscuss(state); // 40 : palier 2
+    failDiscuss(state); // 42 : même palier
+    failDiscuss(state); // 44 : même palier
+    expect(tierEvents(state)).toHaveLength(1);
+  });
+
+  it('le rejoue après un apaisement, quand le palier est franchi à nouveau', () => {
+    const state = readyState();
+    session(state);
+    raise(state, 38);
+    failDiscuss(state);
+    expect(tierEvents(state)).toHaveLength(1);
+
+    lowerTo(state, 10); // détente : on repasse sous le palier 1
+    raise(state, 28); // 38
+    failDiscuss(state); // 40 : franchissement
+    expect(tierEvents(state)).toHaveLength(2);
+  });
+
+  it('palier 1 : un simple regard, sans conséquence sur la relation', () => {
+    const state = readyState();
+    session(state);
+    const before = { ...getRelation(state, 'you', 'npc-villageoise')! };
+    raise(state, 18);
+    failDiscuss(state); // 20
+    expect(tierEvents(state)).toHaveLength(1);
+    const after = getRelation(state, 'you', 'npc-villageoise')!;
+    expect(after.trust).toBeGreaterThanOrEqual(before.trust);
+    expect(incidents(state)).toBe(0);
+  });
+
+  it('en privé, un palier 3 donne une réaction discrète : ni rumeur ni infamie', () => {
+    const state = readyState();
+    session(state);
+    currentDialogue(state)!.contextType = 'PRIVATE';
+    const infamy = state.city.infamy;
+    raise(state, 58);
+
+    failDiscuss(state); // 60
+    expect(tierEvents(state)).toHaveLength(1);
+    expect(tierEvents(state)[0]!.message).toMatch(/personne n’écoute/);
+    expect(state.city.infamy).toBe(infamy);
+    expect(state.city.history.some((entry) => /rumeurs/.test(entry.message))).toBe(false);
+  });
+
+  it('devant des témoins, un palier 3 ou 4 peut faire jaser la ville', () => {
+    const state = readyState();
+    session(state);
+    currentDialogue(state)!.contextType = 'PUBLIC';
+    raise(state, 78);
+    failDiscuss(state); // 80 : palier 4
+    expect(tierEvents(state)).toHaveLength(1);
+    expect(tierEvents(state)[0]!.message).toMatch(/passants|garde/);
+    expect(state.city.infamy).toBeGreaterThan(0);
+  });
+
+  it('atteindre directement 100 produit l’incident, pas un événement de palier', () => {
+    const state = readyState();
+    session(state);
+    raise(state, 99);
+    const result = failDiscuss(state);
+    expect(result.incidentTriggered).toBe(true);
+    expect(tierEvents(state)).toHaveLength(0);
+  });
+});
