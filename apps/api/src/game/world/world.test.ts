@@ -251,8 +251,8 @@ describe('contrats de guilde par rang', () => {
   it('montre les contrats du rang courant et du suivant, verrouille le combat, masque les autres', () => {
     const state = memberAtGuild();
     expect(accept(state, 'registre-egare')?.enabled).toBe(true);
-    // Les contrats de combat restent visibles mais explicitement refusés.
-    expect(accept(state, 'cave-de-la-taverne')?.disabledReason).toMatch(/combat/);
+    // Le contrat de capture est acceptable ; les autres contrats de combat restent refusés.
+    expect(accept(state, 'cave-de-la-taverne')?.enabled).toBe(true);
     expect(accept(state, 'gobelins-du-bac')).toMatchObject({ enabled: false, disabledReason: 'Rang Éclaireur requis.' });
     expect(accept(state, 'toile-de-la-route')).toBeUndefined();
     state.surface.guild.renown = 3;
@@ -263,15 +263,30 @@ describe('contrats de guilde par rang', () => {
 
   it('ne paie pas un contrat de combat déjà ready dans une ancienne sauvegarde', () => {
     const state = memberAtGuild();
+    state.surface.guild.contracts['toile-de-la-route'] = 'ready';
+    const gold = state.dungeon.gold;
+    const claim = guildActionsOf(state).find((action) =>
+      action.payload?.step === 'claim' && action.payload?.contractId === 'toile-de-la-route');
+    expect(claim).toMatchObject({ enabled: false, disabledReason: expect.stringMatching(/combat/) });
+    expect(() => command(state, 'world-guild', {
+      step: 'claim',
+      contractId: 'toile-de-la-route',
+    })).toThrow(/combat/);
+    expect(state.surface.guild.contracts['toile-de-la-route']).toBe('ready');
+    expect(state.dungeon.gold).toBe(gold);
+  });
+
+  it('ne paie pas un contrat de capture prêt sans monstre capturé (ancienne sauvegarde)', () => {
+    const state = memberAtGuild();
     state.surface.guild.contracts['cave-de-la-taverne'] = 'ready';
     const gold = state.dungeon.gold;
     const claim = guildActionsOf(state).find((action) =>
       action.payload?.step === 'claim' && action.payload?.contractId === 'cave-de-la-taverne');
-    expect(claim).toMatchObject({ enabled: false, disabledReason: expect.stringMatching(/combat/) });
+    expect(claim).toMatchObject({ enabled: false, disabledReason: expect.stringMatching(/Capture requise/) });
     expect(() => command(state, 'world-guild', {
       step: 'claim',
       contractId: 'cave-de-la-taverne',
-    })).toThrow(/combat/);
+    })).toThrow(/Capture requise/);
     expect(state.surface.guild.contracts['cave-de-la-taverne']).toBe('ready');
     expect(state.dungeon.gold).toBe(gold);
   });
