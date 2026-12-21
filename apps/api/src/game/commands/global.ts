@@ -108,7 +108,7 @@ import {
   npcServiceCommand,
 } from './npc.js';
 import { startDialogueCommand, dialogueActionCommand, dialogueChoiceCommand, endDialogueCommand } from './dialogue.js';
-import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle } from '../urban/combat.js';
+import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle, confirmContractCapture } from '../urban/combat.js';
 import { runInTransaction } from '../state/rollback.js';
 import { runReceiptedCommand } from '../progression/receipts.js';
 
@@ -156,7 +156,7 @@ const VERSIONED_PROGRESSION_ACTIONS = new Set([
 const RECEIPTED_ACTIONS = new Set([
   'unlock-skill', 'upgrade-skill', 'purchase-spell', 'purchase-trap', 'upgrade-spell', 'sin-learn', 'allocate-stat',
   'sin-pardon', 'sin-full-pardon', 'sin-nap', 'battle-command', 'cast-spell', 'end-battle-turn',
-  'shadow-strike', 'urban-action',
+  'shadow-strike', 'urban-action', 'urban-capture',
   'trigger-trap', 'continue-trap', 'resolve-capture', 'advance-raid', 'continue-raid',
   'train-slave-lust', 'hold-scene', 'perform-domination', 'continue-domination',
   'sin-lust-act', 'sin-craft-mold', 'sin-craft-onahole', 'sin-use-onahole',
@@ -230,7 +230,7 @@ function applyGlobalActionInternal(
   payload: Readonly<Record<string, unknown>> = {},
 ) {
   assertSurfaceCommand(state, actionId, payload);
-  if (state.urbanBattle && !['urban-action', 'urban-leave', 'save-load'].includes(actionId)) throw new Error('Résolvez le combat urbain en cours.');
+  if (state.urbanBattle && !['urban-action', 'urban-capture', 'urban-leave', 'save-load'].includes(actionId)) throw new Error('Résolvez le combat urbain en cours.');
 
   if (VERSIONED_PROGRESSION_ACTIONS.has(actionId) && Object.hasOwn(payload, 'version') && payload.version !== state.dungeon.version) {
     throw new Error('Actualisez la fiche avant de confirmer.');
@@ -696,6 +696,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
     }
   }],
   ['urban-leave', (state) => { leaveUrbanBattle(state); }],
+  ['urban-capture', (state) => { confirmContractCapture(state); }],
   ['npc-seduce', npcSeduceCommand],
   ['npc-hypnotize', npcHypnotizeCommand],
   ['npc-lust-act', npcLustActCommand],

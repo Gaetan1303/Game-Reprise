@@ -23,7 +23,7 @@ const GENERAL_ACTIONS = new Set([
   'set-portrait', 'allocate-stat', 'unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill',
   'equip-equipment', 'unequip-equipment', 'use-consumable', 'upgrade-spell', 'toggle-prepared-spell', 'sin-learn', 'npc-setting',
   'start-dialogue', 'dialogue-action', 'dialogue-choice', 'end-dialogue',
-  'urban-select-companion', 'urban-start', 'urban-action', 'urban-leave',
+  'urban-select-companion', 'urban-start', 'urban-action', 'urban-capture', 'urban-leave',
 ]);
 const CITY_VIEWS = new Set(['open-town', 'back-to-town', 'open-church', 'open-merchants',
   'open-factions', 'open-faction-war', 'open-sewer', 'open-npcs', 'enter-town-location']);
