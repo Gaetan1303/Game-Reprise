@@ -16,6 +16,8 @@ import { consumeDayMinutes, pushCityLog } from '../city/state.js';
 import { effectiveSocialPresence, sinNap, sinTalentActiveRank } from '../sins/engine.js';
 import { cityAccessReason, placeUnlocked, returnMinutes, routeBetween, serviceReason, surfaceBlock, timeReason, travelReason, travelMinutes } from './rules.js';
 import { syncDiscoveredNpcs } from '../npc/discovery.js';
+import { contractBattleBlockReason, startContractBattle } from '../urban/combat.js';
+import { monsters } from '../../../../../packages/content/src/monsters.js';
 
 type Activity = { action: WorldActionDto; apply: () => void };
 const guildId = 'adventurers-guild';
@@ -28,6 +30,14 @@ const guildId = 'adventurers-guild';
  */
 const COMBAT_CATEGORIES: ReadonlySet<string> = new Set(COMBAT_GUILD_CATEGORIES);
 const COMBAT_LOCK_REASON = 'Résolution par combat requise : les affrontements de surface ne sont pas encore reliés aux contrats de guilde.';
+
+/**
+ * Contrats de capture : le monstre annoncé doit être ramené vivant. Ces contrats
+ * sont exemptés du verrou générique de combat — leur résolution passe par le
+ * combat de surface, jamais par la consommation du temps.
+ */
+const captureContractMonster = (contract: (typeof GUILD_CONTRACTS)[number]): string | null =>
+  typeof contract.captureMonsterId === 'string' && contract.captureMonsterId !== '' ? contract.captureMonsterId : null;
 
 export function worldAction(id: WorldActionDto['id'], label: string, reason?: string, payload?: WorldActionDto['payload'], minutes?: number, description?: string): WorldActionDto {
   return { id, label, enabled: reason === undefined, ...(reason ? { disabledReason: reason } : {}), ...(payload ? { payload } : {}), ...(minutes !== undefined ? { minutes } : {}), ...(description ? { description } : {}) };
@@ -78,6 +88,21 @@ function arrive(state: GameState, to: string) {
   state.activeTownLocationId = null;
   state.activeView = to === HOME ? 'main-menu' : to === CITY ? 'town' : 'settlement';
   if (to === STONE && world.investigation.stage === 'confirmed') world.investigation.stage = 'resolved';
+  // Capture en transit : à l'arrivée à Helliyard, le monstre rejoint la réserve du
+  // donjon (place-monster le placera sans coût d'invocation) ; le transit s'efface.
+  if (to === HOME && world.capturedMonster) {
+    const capture = world.capturedMonster;
+    world.capturedMonster = null;
+    const definition = monsters.find((monster) => monster.id === capture.monsterId);
+    if (definition) {
+      (state.dungeon.monsterReserve ??= []).push({
+        kind: 'monster', id: state.nextId(), monsterId: definition.id, level: 1, experience: 0,
+        evolutionId: null, hp: definition.hp, maxHp: definition.hp, attack: Math.max(1, definition.attack),
+        combatStyle: definition.combatStyle, lustAttack: definition.lustAttack, effects: [],
+      });
+      pushCityLog(state.city, state.day, 'world-guild', `${definition.title} capturé rejoint la réserve du donjon.`, state.nextId);
+    }
+  }
   pushCityLog(state.city, state.day, 'travel', `Arrivée à ${WORLD_PLACES.find((place) => place.id === to)!.name}.`, state.nextId);
 }
 
@@ -198,7 +223,7 @@ export function guildActions(state: GameState): Activity[] {
     if (inGuild && !status) {
       const locked = guild.renown < contract.renown ? `Rang ${guildRankTitle(contract.renown)} requis.` :
         !placeUnlocked(world, contract.place) ? 'Reconnaissez la route avant d’accepter ce contrat.' :
-        COMBAT_CATEGORIES.has(contract.category) ? COMBAT_LOCK_REASON : undefined;
+        COMBAT_CATEGORIES.has(contract.category) && captureContractMonster(contract) === null ? COMBAT_LOCK_REASON : undefined;
       add('accept', `Accepter · ${contract.title}`, 0, () => {
         guild.contracts[contract.id] = 'active';
         logMission(state, contract.id, 'briefing');
@@ -206,12 +231,25 @@ export function guildActions(state: GameState): Activity[] {
     } else if (world.position === contract.place && status === 'active' && (!contract.district || world.district === contract.district)) {
       // Sauvegarde ancienne : un contrat de combat déjà accepté ne peut plus passer
       // à « prêt » par le temps ; l'action reste visible, explicitement refusée.
+      const captureMonsterId = captureContractMonster(contract);
       add('survey', contract.action, contract.minutes, () => {
+        if (captureMonsterId !== null) {
+          // Contrat de capture : la rencontre se joue en combat de surface ; le
+          // passage à « prêt » n'arrivera qu'à la confirmation de capture.
+          startContractBattle(state, contract.id);
+          return;
+        }
         guild.contracts[contract.id] = 'ready';
         logMission(state, contract.id, 'survey');
       }, contract.district ? contract.objective : undefined, contract.id,
-      COMBAT_CATEGORIES.has(contract.category) ? COMBAT_LOCK_REASON : undefined);
+      captureMonsterId !== null ? contractBattleBlockReason(state, contract.id) ?? undefined :
+        COMBAT_CATEGORIES.has(contract.category) ? COMBAT_LOCK_REASON : undefined);
     } else if (inGuild && status === 'ready') {
+      const claimCaptureMonsterId = captureContractMonster(contract);
+      // Ancienne sauvegarde ou refus : un contrat de capture sans capture enregistrée
+      // (guild.captures) ne paie pas — seul le monstre vivant valide la remise.
+      const captureMissing = claimCaptureMonsterId !== null && guild.captures?.[contract.id] !== claimCaptureMonsterId
+        ? 'Capture requise : ce contrat exige le monstre vivant, pas un simple rapport.' : undefined;
       add('claim', `Remettre le rapport · ${contract.title}`, 0, () => {
         const handedIn = Object.values(guild.contracts).filter((entry) => entry === 'claimed').length;
         const renownBefore = guild.renown;
@@ -220,7 +258,7 @@ export function guildActions(state: GameState): Activity[] {
         guild.contracts[contract.id] = 'claimed';
         openContractTurnIn(state, contract, handedIn, renownBefore);
       }, `${contract.gold} or et ${balance.contractStanding} renommée de guilde.`, contract.id,
-      COMBAT_CATEGORIES.has(contract.category) ? COMBAT_LOCK_REASON : undefined);
+      captureMissing ?? (COMBAT_CATEGORIES.has(contract.category) && claimCaptureMonsterId === null ? COMBAT_LOCK_REASON : undefined));
     }
   }
   if (inGuild) {

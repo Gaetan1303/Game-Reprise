@@ -23,7 +23,7 @@ function fighter(actor, label, tick = 0) {
 
 export function renderUrbanCombat(urban, createDungeonAction) {
   const section = createElement('section', 'jrpg-page urban-combat');
-  const npc = urban.battle.actors.find(actor => actor.id === `npc-${urban.npcId}`);
+  const npc = urban.battle.actors.find(actor => actor.id === (urban.monsterId ? `monster-${urban.monsterId}` : `npc-${urban.npcId}`));
   const slave = urban.battle.actors.find(actor => actor.id === urban.companionId);
   section.append(createHeading(`Combat · ${urban.locationId}`, `Manche ${urban.battle.round} · ${urban.witnesses} témoin(s)`));
   const order = createElement('div', 'battle-turn-order');

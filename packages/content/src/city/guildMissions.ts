@@ -38,6 +38,12 @@ export interface GuildContractDef {
   readonly evidence?: string;
   /** Quartier de la ville requis pour l’action sur place (contrats `place: CITY`). */
   readonly district?: string;
+  /**
+   * Monstre du catalogue à capturer vivant pour résoudre le contrat (contrat de
+   * capture). Présent, le contrat ne passe jamais « prêt » par consommation
+   * du temps : seule la confirmation de capture valide le contrat.
+   */
+  readonly captureMonsterId?: string;
 }
 
 export interface GuildRank {
@@ -70,8 +76,9 @@ const BETE = 'hameau-de-la-bete';
 export const EXTRA_GUILD_CONTRACTS: readonly GuildContractDef[] = Object.freeze([
   // ───────────── Rang Aspirant (renommée 0) ─────────────
   { id: 'cave-de-la-taverne', category: 'Extermination', title: 'Gelée dans la cave',
-    objective: 'Nettoyer la cave de la taverne, envahie par des gelées.', action: 'Descendre dans la cave',
-    place: CITY, minutes: 40, gold: 30n, renown: 0, evidence: 'Gelée de cave', district: 'tavern' },
+    objective: 'Capturer vivante la gélée qui envahit la cave de la taverne.', action: 'Descendre dans la cave',
+    place: CITY, minutes: 40, gold: 30n, renown: 0, evidence: 'Gelée de cave', district: 'tavern',
+    captureMonsterId: 'slime' },
   { id: 'registre-egare', category: 'Enquête', title: 'Le registre égaré',
     objective: 'Retrouver dans les rues basses le registre volé à la Guilde.', action: 'Fouiller les ruelles',
     place: CITY, minutes: 45, gold: 35n, renown: 0, evidence: 'Registre de la Guilde', district: 'city-streets' },
