@@ -285,7 +285,10 @@ export function applyWrathBreak(actor: { statuses: RaidStatus[] }, axis: Resista
   actor.statuses = actor.statuses.filter(status => !status.id.startsWith('wrath-break-'));
   actor.statuses.push({ id: `wrath-break-${axis}`, magnitude, endsAt: Number.MAX_SAFE_INTEGER, remainingLordTurns: 2 });
 }
-export function lustAdjusted(magnitude: number, raider: RaidActor, tick = 0): number {
+/** Structure minimale requise pour la résolution LUST canonique. */
+export type LustTarget = Pick<RaidActor, 'statuses' | 'resistances'>;
+
+export function lustAdjusted(magnitude: number, raider: LustTarget, tick = 0): number {
   const horny = raider.statuses.some((status) => status.id === 'horny');
   return Math.floor(resistanceAdjusted(magnitude, effectiveResistance(raider, 'lust', tick)) * (horny ? 1.5 : 1));
 }
