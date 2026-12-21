@@ -15,6 +15,7 @@ import { turnInActions } from './turnIn.js';
 import type { GameState } from '../state/types.js';
 import { urbanBattleBlockReason } from '../urban/combat.js';
 import type { DialogueDto, DialogueActionDto } from '../../../../../packages/contracts/src/dialogue.js';
+import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 
 /**
  * DTO léger de dialogue : portraits résolus, jauges visibles, actions avec
@@ -77,14 +78,21 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
       };
     }
     const odds = socialOdds({ actionId: action.id, relation, context, attemptsToday: attemptsOf(session, action.id) });
-    const deterministic = action.delegate === 'none' || action.category === 'social';
+    let chance = Math.round(odds.chance * 100);
+    if (action.delegate.startsWith('npc-seduce') && chainAction?.chance !== null && chainAction?.chance !== undefined) {
+      const bonus = action.delegate === 'npc-seduce-gift' ? NTR_TUNING.seduce.giftBonus
+        : action.delegate === 'npc-seduce-tete' ? NTR_TUNING.seduce.teteATeteBonus : 0;
+      chance = Math.min(NTR_TUNING.seduce.maxChance, chainAction.chance + bonus);
+    } else if (action.delegate === 'npc-hypnotize' && chainAction?.chance !== null && chainAction?.chance !== undefined) {
+      chance = chainAction.chance;
+    }
     return {
       id: action.id,
       label: action.label,
       category: action.category,
       cost: action.costLabel,
       minutes: action.minutes,
-      chance: deterministic ? Math.round(odds.chance * 100) : Math.round(odds.chance * 100),
+      chance,
       enabled: true,
       disabledReason: '',
       requiresConfirmation: action.requiresConfirmation,

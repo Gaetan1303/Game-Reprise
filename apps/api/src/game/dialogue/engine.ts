@@ -7,7 +7,7 @@ import { applyRelationDelta, recordGift, recordInteraction } from '../relations/
 import { detectSuspicionTierCrossing } from '../relations/suspicion.js';
 import { resolveIncident } from '../relations/incidents.js';
 import { resolveSuspicionTierEvent } from '../relations/suspicionEvents.js';
-import { startUrbanBattle, urbanBattleBlockReason, urbanCompanionReady } from '../urban/combat.js';
+import { startUrbanBattle, urbanBattleBlockReason } from '../urban/combat.js';
 import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
 import { pickNpcLine, pickServiceLine } from './voices.js';
 import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn, suspendOpenTurnIn } from './turnIn.js';
@@ -103,32 +103,34 @@ function resolveSuspicionIncident(state: GameState, session: DialogueSession): v
   recordInteraction(state, relation, 'incident', `Incident : ${resolution.reaction}.`, () => state.nextId());
   session.pendingIncident = { line: resolution.line, closesDialogue: resolution.closesDialogue };
   if (resolution.closesDialogue) closeDialogue(state, session);
-  if (resolution.expelsPlayer) leaveEstablishment(state);
   if (resolution.reaction === 'guard-call') triggerGuardBattle(state, session);
+  else triggerNpcSuspicionAttack(state, session);
 }
 
 /** Expulsion : le joueur est reconduit de l'établissement (taverne, guilde…) au quartier de la ville. */
-function leaveEstablishment(state: GameState): void {
-  if (state.surface.service === null) return;
-  state.surface.service = null;
-  state.activeView = 'town';
-  state.activeTownLocationId = null;
-}
-
 /**
- * Appel de la garde à la porte : combat contre Kaede si le héros peut réellement se battre.
- * Ne lève jamais : un refus (accompagnateur indisponible, autre événement…) laisse l'incident
+ * Appel de la garde : combat contre Kaede si le héros peut réellement se battre.
+ * Ne lève jamais : un refus (autre événement en cours…) laisse l'incident
  * résolu tel quel au lieu d'annuler toute l'action de dialogue dans la transaction.
  */
 export function triggerGuardBattle(state: GameState, session: DialogueSession): void {
-  if (!state.urbanCompanionId || state.surface.position !== 'city' || state.surface.district !== 'city-gate') return;
+  if (state.surface.position !== 'city') return;
+  const guardLocation = state.surface.service ?? state.surface.district;
+  if (!guardLocation) return;
+  state.surface.knownNpcs.kaede = guardLocation;
   if (urbanBattleBlockReason(state, 'kaede') === null) {
     startUrbanBattle(state, 'kaede', 'suspicion');
     return;
   }
-  if (!urbanCompanionReady(state)) {
-    appendLine(state, session, 'narration', 'La garde vous encercle, mais votre accompagnateur n’est plus en état de vous couvrir : vous devez vous soumettre à ses questions.');
+  appendLine(state, session, 'narration', 'La garde arrive, mais un autre événement empêche le combat.');
+}
+
+function triggerNpcSuspicionAttack(state: GameState, session: DialogueSession): void {
+  if (urbanBattleBlockReason(state, session.targetNpcId) === null) {
+    startUrbanBattle(state, session.targetNpcId, 'suspicion');
+    return;
   }
+  appendLine(state, session, 'narration', 'Elle passe à l’attaque, mais un autre événement empêche le combat.');
 }
 
 /** Conséquences sociales d'un échec : suspicion publique (selon le contexte), puis incident éventuel. */

@@ -285,13 +285,14 @@ describe('combat urbain', () => {
       expect(startUrbanBattle(state, 'villageoise').npcId).toBe('villageoise');
     });
 
-    it('un accompagnateur devenu indisponible bloque les trois de la même façon', () => {
+    it('permet au héros de combattre seul si son accompagnateur devient indisponible', () => {
       const state = readyState();
       (state.dungeon.slaves.get('slave-1') as { job: string }).job = 'working';
-      const reason = urbanBattleBlockReason(state, 'villageoise');
-      expect(reason).toMatch(/accompagnateur/);
-      expect(buttonOf(state)).toBe(false);
-      expect(() => startUrbanBattle(state, 'villageoise')).toThrow(reason!);
+      expect(urbanBattleBlockReason(state, 'villageoise')).toBeNull();
+      expect(buttonOf(state)).toBe(true);
+      const battle = startUrbanBattle(state, 'villageoise');
+      expect(battle.companionId).toBeNull();
+      expect(battle.battle.actors.find(actor => actor.id === 'urban-hero')?.hp).toBeGreaterThan(0);
     });
 
     it('un combat déjà en cours bloque le bouton comme la commande (il restait affiché avant)', () => {
@@ -319,21 +320,18 @@ describe('combat urbain', () => {
       expect(state.urbanBattle).toMatchObject({ npcId: 'kaede', cause: 'suspicion' });
     });
 
-    it('ne lève pas et explique la situation quand l’accompagnateur est indisponible', () => {
+    it('lance un combat solo quand l’accompagnateur est indisponible', () => {
       const { state, session } = atGate();
       (state.dungeon.slaves.get('slave-1') as { job: string }).job = 'working';
       expect(() => triggerGuardBattle(state, session)).not.toThrow();
-      expect(state.urbanBattle ?? null).toBeNull();
-      const last = session.history.at(-1)!;
-      expect(last.speaker).toBe('narration');
-      expect(last.text).toMatch(/accompagnateur/);
+      expect(state.urbanBattle).toMatchObject({ npcId: 'kaede', companionId: null, cause: 'suspicion' });
     });
 
-    it('ne fait rien hors de la porte de la ville', () => {
+    it('peut appeler la garde depuis un autre quartier public', () => {
       const { state, session } = atGate();
       state.surface.district = 'city-streets';
       triggerGuardBattle(state, session);
-      expect(state.urbanBattle ?? null).toBeNull();
+      expect(state.urbanBattle).toMatchObject({ npcId: 'kaede', cause: 'suspicion', locationId: 'city-streets' });
     });
   });
 });
