@@ -3,6 +3,7 @@ import { craftingRecipeFor } from '../../../../../packages/content/src/craftingC
 import type { GameState } from '../state/types.js';
 import { domainCraftingQuote } from '../systems/crafting.js';
 import { requireString } from './validation.js';
+import { heritageMultiplier } from '../soul/heritages.js';
 
 export function craftDomainItemCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const recipeId = requireString(payload.recipeId, 'Une recette de forge est requise.');
@@ -13,7 +14,10 @@ export function craftDomainItemCommand(state: GameState, payload: Readonly<Recor
   if (!quote.available) throw new Error(quote.reason ?? 'Fabrication indisponible.');
 
   // Prepare every potentially failing inventory operation before touching the ledger.
-  const transaction = applyCraftingInventoryTransaction(state.domainInventory, recipe);
+  // Héritage Technomancien : −15 % au coût en matériaux de fabrication.
+  const transaction = applyCraftingInventoryTransaction(state.domainInventory, recipe, {
+    materialCostMultiplier: heritageMultiplier(state, 'crafting-material-cost'),
+  });
   if (quote.goldCost > 0n) {
     state.services.ledger.apply(state.dungeon, -quote.goldCost, `craft-domain:${recipe.id}`);
   }

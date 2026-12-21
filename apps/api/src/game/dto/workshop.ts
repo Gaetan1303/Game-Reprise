@@ -49,7 +49,7 @@ export function listBuildingDtos(state: GameState) {
 }
 
 function craftRecipeDto(state: GameState, recipe: (typeof CRAFT_RECIPES)[number]) {
-  const { goldCost, reason: disabledReason } = craftQuote(state, recipe);
+  const { goldCost, materialCost, reason: disabledReason } = craftQuote(state, recipe);
   return {
     id: recipe.id,
     title: recipe.title,
@@ -57,12 +57,12 @@ function craftRecipeDto(state: GameState, recipe: (typeof CRAFT_RECIPES)[number]
     image: recipe.image,
     itemId: recipe.itemId,
     goldCost: goldCost.toString(),
-    materialCost: recipe.materialCost,
+    materialCost,
     requiredWorkshopLevel: recipe.requiredWorkshopLevel,
     inStock: state.itemStock[recipe.itemId] ?? 0,
     action: {
       id: 'craft-item' as const,
-      label: `Craft · ${goldCost} Gold + ${recipe.materialCost} Materials`,
+      label: `Craft · ${goldCost} Gold + ${materialCost} Materials`,
       enabled: disabledReason === '',
       ...(disabledReason === '' ? {} : { disabledReason }),
       payload: { recipeId: recipe.id },

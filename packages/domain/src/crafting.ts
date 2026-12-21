@@ -106,14 +106,30 @@ export function validateCraftingRecipe(recipe: CraftingRecipeDefinition): void {
   }
 }
 
+/**
+ * Coût en matériaux d'une recette, réduit par un multiplicateur d'héritage
+ * (Technomancien −15 %). Chaque ingrédient reste payé au moins 1 unité.
+ */
+export function scaledRecipeInputs(
+  recipe: Pick<CraftingRecipeDefinition, 'id' | 'inputs'>,
+  materialCostMultiplier: number,
+): CraftingRecipeDefinition['inputs'] {
+  if (materialCostMultiplier >= 1) return recipe.inputs;
+  return recipe.inputs.map((input) => ({
+    ...input,
+    quantity: Math.max(1, Math.floor(input.quantity * materialCostMultiplier)),
+  }));
+}
+
 export function quoteCrafting(
   inventory: Pick<InventoryState, 'stacks'>,
   recipe: CraftingRecipeDefinition,
-  options: { stationLevel: number; goldAvailable: bigint },
+  options: { stationLevel: number; goldAvailable: bigint; materialCostMultiplier?: number },
 ): CraftingQuote {
   validateCraftingRecipe(recipe);
+  const inputs = scaledRecipeInputs(recipe, options.materialCostMultiplier ?? 1);
   const goldCost = recipe.goldCost ?? 0n;
-  const missing = recipe.inputs.map((input) => ({
+  const missing = inputs.map((input) => ({
     itemId: input.itemId,
     quantity: Math.max(0, input.quantity - stackQuantity(inventory, input.itemId)),
   })).filter((input) => input.quantity > 0);
@@ -129,16 +145,18 @@ export function quoteCrafting(
 export function applyCraftingInventoryTransaction(
   inventory: InventoryState,
   recipe: CraftingRecipeDefinition,
+  options: { materialCostMultiplier?: number } = {},
 ): CraftingTransactionResult {
   validateCraftingRecipe(recipe);
   if (!recipe.enabled) throw new Error('Cette recette n’est pas encore validée.');
+  const inputs = scaledRecipeInputs(recipe, options.materialCostMultiplier ?? 1);
   const stacks = normalizeStacks(inventory.stacks);
   const current: InventoryState = { ...inventory, stacks };
-  if (recipe.inputs.some((input) => stackQuantity(current, input.itemId) < input.quantity)) {
+  if (inputs.some((input) => stackQuantity(current, input.itemId) < input.quantity)) {
     throw new Error('Matériaux ou composants insuffisants.');
   }
   const quantities = new Map(stacks.map((stack) => [stack.definitionId, stack.quantity]));
-  for (const input of recipe.inputs) {
+  for (const input of inputs) {
     const remaining = (quantities.get(input.itemId) ?? 0) - input.quantity;
     if (remaining === 0) quantities.delete(input.itemId);
     else quantities.set(input.itemId, remaining);
