@@ -30,8 +30,11 @@ export function validateWorldProgress(value: unknown): WorldProgress {
   // Captures : le transit doit pointer un contrat de capture et son monstre annoncé.
   const captured = (value as { capturedMonster?: unknown }).capturedMonster;
   if (captured !== undefined && captured !== null) {
-    const capture = captured as { monsterId?: unknown; contractId?: unknown };
+    const capture = captured as { monsterId?: unknown; contractId?: unknown; method?: unknown; pact?: unknown };
     if (typeof capture.monsterId !== 'string' || typeof capture.contractId !== 'string' ||
+        (capture.method !== undefined && capture.method !== 'capture' && capture.method !== 'pact') ||
+        (capture.method === 'pact' && (!isRecord(capture.pact) || capture.pact.kind !== 'binding' ||
+          capture.pact.patronId !== 'hero' || capture.pact.targetId !== capture.monsterId || capture.pact.status !== 'active')) ||
         !monsters.some((monster) => monster.id === capture.monsterId) ||
         !GUILD_CONTRACTS.some((contract) => contract.id === capture.contractId && contract.captureMonsterId === capture.monsterId)) {
       throw new TypeError('Capture en transit invalide dans cette sauvegarde.');

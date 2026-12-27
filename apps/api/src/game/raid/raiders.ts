@@ -6,10 +6,9 @@ import { addMaterials } from '../systems/materials.js';
 import { resolveSoulOperation, discoverFragment } from '../soul/sanctuary.js';
 import type { ActiveRaid, GameState } from '../state/types.js';
 import {
-  raiderProfiles,
-  raiderSheetFor,
   characterStatCombatBonuses,
 } from '../../../../../packages/content/src/index.js';
+import { gameRaiderProfiles as raiderProfiles, gameRaiderSheet as raiderSheetFor } from './profileRegistry.js';
 import {
   RAIDER_MAX_RESISTANCE,
   RAIDER_LEVEL_RESISTANCE_BONUS,

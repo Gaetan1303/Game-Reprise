@@ -15,7 +15,7 @@ export interface WorldProgress {
    * Capture en transit : monstre capturé vivant pas encore déposé au donjon
    * (conservé jusqu’au retour à Helliyard, puis versé dans monsterReserve).
    */
-  capturedMonster?: { monsterId: string; contractId: string } | null;
+  capturedMonster?: { monsterId: string; contractId: string; method?: 'capture' | 'pact'; pact?: import('./models.js').MonsterPact } | null;
 }
 
 export function createWorldProgress(position = 'helliyard'): WorldProgress {

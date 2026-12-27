@@ -106,7 +106,8 @@ function arrive(state: GameState, to: string) {
     const definition = monsters.find((monster) => monster.id === capture.monsterId);
     if (definition) {
       (state.dungeon.monsterReserve ??= []).push({
-        kind: 'monster', id: state.nextId(), monsterId: definition.id, level: 1, experience: 0,
+        kind: 'monster', id: state.nextId(), monsterId: definition.id,
+        ...(capture.pact ? { pact: structuredClone(capture.pact) } : {}), level: 1, experience: 0,
         evolutionId: null, hp: definition.hp, maxHp: definition.hp, attack: Math.max(1, definition.attack),
         combatStyle: definition.combatStyle, lustAttack: definition.lustAttack, effects: [],
       });

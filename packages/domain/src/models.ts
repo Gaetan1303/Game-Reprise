@@ -4,6 +4,19 @@ export type OccupantKind = 'trap' | 'monster' | 'slave';
 export type SlaveJob = 'idle' | 'courtesan' | 'caretaker' | 'maintenance';
 export type CombatStyle = 'physical' | 'lust' | 'arcane' | 'control';
 
+/** Contrat de liaison d'un monstre soumis par le LUST. */
+export interface MonsterPact {
+  id: string;
+  title: string;
+  kind: 'binding';
+  patronId: 'hero';
+  targetId: string;
+  degree: 1;
+  status: 'active' | 'broken';
+  source: 'lust-defeat';
+  createdDay: number;
+}
+
 export type Occupant =
   | {
       kind: 'trap';
@@ -27,6 +40,8 @@ export type Occupant =
       kind: 'monster';
       id: string;
       monsterId: string;
+      /** Pacte durable avec le héros, créé après une victoire LUST. */
+      pact?: MonsterPact;
       level: number;
       experience: number;
       evolutionId: string | null;

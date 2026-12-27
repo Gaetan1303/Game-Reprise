@@ -1,5 +1,5 @@
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
-import { raiderProfiles } from '../../../../../packages/content/src/index.js';
+import { gameRaiderProfiles as raiderProfiles } from './profileRegistry.js';
 
 export function planRaiderLevelBonuses(
   raiderCount: number,

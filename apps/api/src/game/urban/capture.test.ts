@@ -108,7 +108,10 @@ describe('contrat de capture « Gelée dans la cave »', () => {
     expect(urbanBattleDto(resumed).actions.find((action) => action.id === 'urban-capture')).toMatchObject({ enabled: true });
     applyGlobalAction(resumed, 'urban-capture', { battleId: resumed.urbanBattle!.id, commandId: 'capture-1' });
     expect(resumed.surface.guild.contracts[CONTRACT]).toBe('ready');
-    expect(resumed.surface.capturedMonster).toEqual({ monsterId: 'slime', contractId: CONTRACT });
+    expect(resumed.surface.capturedMonster).toMatchObject({
+      monsterId: 'slime', contractId: CONTRACT, method: 'pact',
+      pact: { kind: 'binding', patronId: 'hero', targetId: 'slime', degree: 1, status: 'active', source: 'lust-defeat' },
+    });
     expect(resumed.surface.guild.captures).toEqual({ [CONTRACT]: 'slime' });
 
     // Rejeu du même commandId : aucun effet supplémentaire ; autre identifiant : refus.
@@ -126,7 +129,7 @@ describe('contrat de capture « Gelée dans la cave »', () => {
 
     // La capture reste en transit dans la sauvegarde jusqu'au retour à Helliyard.
     const transit = restoreSave(createGameState(), exportSave(resumed));
-    expect(transit.surface.capturedMonster).toEqual({ monsterId: 'slime', contractId: CONTRACT });
+    expect(transit.surface.capturedMonster?.pact).toMatchObject({ kind: 'binding', patronId: 'hero', targetId: 'slime', status: 'active' });
 
     // Retour à Helliyard : le monstre rejoint la réserve du donjon.
     journey(transit, HOME);
@@ -134,6 +137,7 @@ describe('contrat de capture « Gelée dans la cave »', () => {
     const reserve = transit.dungeon.monsterReserve ?? [];
     expect(reserve).toHaveLength(1);
     expect(reserve[0]).toMatchObject({ kind: 'monster', monsterId: 'slime', hp: 45, maxHp: 45 });
+    expect(reserve[0]?.pact).toMatchObject({ kind: 'binding', patronId: 'hero', targetId: 'slime', degree: 1, status: 'active' });
 
     // Placement dans une salle qui contient déjà un piège : sans coût d'invocation,
     // sans supprimer le piège, sans installation automatique.
@@ -177,7 +181,7 @@ describe('contrat de capture « Gelée dans la cave »', () => {
     expect(state.urbanBattle?.monsterId).toBe('slime');
   });
 
-  it('mettre la gelée à 0 PV ne valide pas le contrat', () => {
+  it('capture physiquement la gelée vaincue à 0 PV', () => {
     const state = atTavernWithActiveContract();
     command(state, 'world-guild', { step: 'survey', contractId: CONTRACT });
     const enemy = enemyOf(state);
@@ -188,10 +192,11 @@ describe('contrat de capture « Gelée dans la cave »', () => {
     });
     expect(state.urbanBattle!.battle.outcome).toMatchObject({ type: 'raider-down' });
     expect(state.urbanBattle!.result).toBe('victory');
-    expect(urbanBattleDto(state).actions.some((action) => action.id === 'urban-capture')).toBe(false);
-    expect(() => applyGlobalAction(state, 'urban-capture', { battleId: state.urbanBattle!.id, commandId: 'cap-x' })).toThrow();
-    expect(state.surface.guild.contracts[CONTRACT]).toBe('active');
-    expect(state.surface.capturedMonster ?? null).toBeNull();
+    expect(urbanBattleDto(state).actions.find((action) => action.id === 'urban-capture'))
+      .toMatchObject({ enabled: true, label: expect.stringContaining('Capturer') });
+    applyGlobalAction(state, 'urban-capture', { battleId: state.urbanBattle!.id, commandId: 'cap-x' });
+    expect(state.surface.guild.contracts[CONTRACT]).toBe('ready');
+    expect(state.surface.capturedMonster).toEqual({ monsterId: 'slime', contractId: CONTRACT, method: 'capture' });
   });
 
   it('refuse la descente hors de la taverne, sans débiter une minute', () => {

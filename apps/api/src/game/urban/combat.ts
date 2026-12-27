@@ -243,9 +243,11 @@ export function captureBlockReason(state: GameState): string | null {
   if (!urban?.contractId || !urban.monsterId) return 'Aucune capture n’est prévue ici.';
   if (urban.result === null) return 'Terminez le combat avant de capturer.';
   const enemy = urban.battle.actors.find((actor) => actor.id === enemyActorId(urban));
-  if (urban.result !== 'victory' || urban.battle.outcome?.type !== 'raider-captured' ||
-      urban.battle.outcome.raiderId !== enemy?.id || !enemy || enemy.hp <= 0 || enemy.lust < enemy.maxLust) {
-    return 'Le monstre n’est pas en état d’être capturé vivant.';
+  const physicalCapture = urban.battle.outcome?.type === 'raider-down' && enemy?.hp === 0;
+  const pactCapture = urban.battle.outcome?.type === 'raider-captured' &&
+    urban.battle.outcome.raiderId === enemy?.id && !!enemy && enemy.hp > 0 && enemy.lust >= enemy.maxLust;
+  if (urban.result !== 'victory' || !enemy || (!physicalCapture && !pactCapture)) {
+    return 'Le monstre doit être vaincu à 0 PV ou soumis par le LUST.';
   }
   if (state.surface.guild.contracts[urban.contractId] !== 'active') return 'Ce contrat n’attend plus de capture.';
   return null;
@@ -267,8 +269,16 @@ export function confirmContractCapture(state: GameState): void {
     const guild = state.surface.guild;
     guild.contracts[contractId] = 'ready';
     guild.captures = { ...guild.captures, [contractId]: monsterId };
-    state.surface.capturedMonster = { monsterId, contractId };
-    urban.log.push(`Capture de ${title} : le contrat est prêt à remettre à la Guilde.`);
+    const method = urban.battle.outcome?.type === 'raider-captured' ? 'pact' as const : 'capture' as const;
+    const pact = method === 'pact' ? {
+      id: `monster-binding:${contractId}:${monsterId}`, title: `Pacte de liaison · ${title}`,
+      kind: 'binding' as const, patronId: 'hero' as const, targetId: monsterId,
+      degree: 1 as const, status: 'active' as const, source: 'lust-defeat' as const, createdDay: state.day,
+    } : undefined;
+    state.surface.capturedMonster = { monsterId, contractId, method, ...(pact ? { pact } : {}) };
+    urban.log.push(method === 'pact'
+      ? `Pacte scellé avec ${title} : le monstre est lié au héros et le contrat est prêt.`
+      : `Capture physique de ${title} après sa défaite : le contrat est prêt.`);
     pushCityLog(state.city, state.day, 'urban-capture', `${urban.locationId} · capture de ${title}.`, () => state.nextId());
   });
 }
@@ -550,7 +560,8 @@ export function urbanBattleDto(state: GameState) {
       ...(urban.companionId === null ? { hp: ally.hp, maxHp: ally.maxHp } : {}) },
     actions: urban.phase === 'awaiting-resolution' ? resolutionActions(urban) : urban.result ? [
       ...(captureBlockReason(state) === null ? [{
-        id: 'urban-capture', label: `Capturer · ${enemy.name} vivant`, enabled: true, payload: { battleId: urban.id },
+        id: 'urban-capture', label: urban.battle.outcome?.type === 'raider-captured'
+          ? `Sceller un pacte · ${enemy.name}` : `Capturer · ${enemy.name} vaincu`, enabled: true, payload: { battleId: urban.id },
       }] : []),
       { id: 'urban-leave', label: 'Retour au lieu', enabled: true },
     ] : [

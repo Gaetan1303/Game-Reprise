@@ -2,9 +2,8 @@ import type { GameState, ActiveRaid } from '../state/types.js';
 import type { Slave, Character } from '../../../../../packages/domain/src/models.js';
 import {
   type RaiderSheetDef,
-  raiderSheetFor,
-  raiderProfiles,
 } from '../../../../../packages/content/src/index.js';
+import { gameRaiderProfiles as raiderProfiles, gameRaiderSheet as raiderSheetFor } from './profileRegistry.js';
 import { maxRaiderLevel } from '../../../../../packages/domain/src/invasion.js';
 import { MAX_RAIDER_LEVEL } from '../state/definitions.js';
 

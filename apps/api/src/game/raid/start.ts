@@ -11,7 +11,8 @@ import {
   maxRaiderLevel,
   validRaiderComposition,
 } from '../../../../../packages/domain/src/invasion.js';
-import { raiderProfiles, scenes } from '../../../../../packages/content/src/index.js';
+import { scenes } from '../../../../../packages/content/src/index.js';
+import { gameRaiderProfiles as raiderProfiles } from './profileRegistry.js';
 import { planRaiderProfileIndexes, planRaiderLevelBonuses } from './planning.js';
 import { createRaider, announceRaider } from './raiders.js';
 import { emitRaidEvent } from './events.js';
