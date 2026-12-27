@@ -8,7 +8,7 @@ import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city
 import { soulLearning, soulPreparation, soulTalentReset } from './powerRules.js';
 import { awaken, availablePowers, gainMastery, pathOf, activeHybrids, mutations, prepared } from './architecture.js';
 
-import { architectureQuote, configurationIds, spiritualLoad, soulMinute } from './charge.js';
+import { beginFragmentation, architectureQuote, configurationIds, spiritualLoad, soulMinute } from './charge.js';
 import { sanctuaryReason } from './access.js';
 import { spendProgressionPoints } from '../progression/spending.js';
 
@@ -50,6 +50,10 @@ function finishRitual(state: GameState, ritual: Ritual) {
       return;
     }
     case 'stabilize':
+      if (spiritualLoad(state, soul.active, ritual.due).excess) {
+        soul.report = 'Stabilisation interrompue · ramenez la charge sous la capacité.';
+        return;
+      }
       soul.debt=null;
       soul.coherence=Math.min(100,soul.coherence+20);
       break;
@@ -82,10 +86,7 @@ export function settleSoulClock(state: GameState, minute = soulMinute(state)) {
     const expiry = soul.pactUntil;
     soul.pactUntil = null;
     const deficit = spiritualLoad(state, soul.active, minute).excess;
-    if (deficit > 0 && !soul.debt) {
-      soul.debt = {nextLoss:expiry};
-      if (soul.coherence<=40) acquireMutation(soul,'parasite-memory','fragmentation',expiry);
-    }
+    if (deficit > 0) beginFragmentation(state, expiry);
   }
   if (soul.debt && minute >= soul.debt.nextLoss) {
     const steps = 1 + Math.floor((minute-soul.debt.nextLoss)/60);

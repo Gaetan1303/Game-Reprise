@@ -69,6 +69,65 @@ function stageNpc(state: ReturnType<typeof createGameState>, npcId: string, patc
 }
 
 describe('pont NTR api', () => {
+  it.each([false, true])('facture le cadeau avec Voile et tête-à-tête %s au prix du DTO', teteATete => {
+    const state = readyState();
+    meetNeela(state);
+    state.player.soul.contracts.push({ id: 'pact.lust.voile-de-velours', degree: 1, status: 'active', lastUpkeep: 0, talents: [] });
+    const price = teteATete ? 2 : 1;
+    const npc = () => dungeonDto(state).npcs.npcs.find(n => n.npcId === 'neela')!;
+    const available = () => teteATete ? npc().privateMeetingGiftAvailable : npc().giftAvailable;
+    const pay = () => npcSeduceCommand(state, { npcId: 'neela', gift: true, teteATete });
+    state.player.soul.coherence = price;
+    state.dungeon.gold = 9n;
+    expect(teteATete ? npc().privateMeetingGiftCost : npc().giftCost).toBe(price + ' COH + 10 or');
+    expect(available()).toBe(false);
+    const before = exportSave(state);
+    expect(pay).toThrow(/Or/);
+    expect(exportSave(state)).toBe(before);
+    state.dungeon.gold = 10n;
+    state.player.soul.coherence--;
+    expect(available()).toBe(false);
+    expect(pay).toThrow(/cohérence/);
+    state.player.soul.coherence++;
+    expect(available()).toBe(true);
+    pay();
+    expect(state.player.soul.coherence).toBe(0);
+    expect(state.dungeon.gold).toBe(0n);
+  });
+
+  it('conserve le tarif historique du Geass, vérifie le mana et débite exactement une fois', () => {
+    const state = readyState();
+    meetNeela(state);
+    unlockGaze(state);
+    stageNpc(state, 'neela', { convoitise: 100 });
+    state.player.soul.contracts.push({ id: 'pact.lust.voile-de-velours', degree: 3, status: 'active', lastUpkeep: 0, talents: [] });
+    const geass = () => dungeonDto(state).npcs.npcs.find(n => n.npcId === 'neela')!.actions.find(a => a.id === 'geass');
+    state.player.soul.coherence = 6;
+    state.player.mana = 1;
+    expect(geass()).toMatchObject({ enabled: false, cost: '6 COH + 2 mana' });
+    const before = exportSave(state);
+    expect(() => npcGeassCommand(state, { npcId: 'neela' })).toThrow(/Mana/);
+    expect(exportSave(state)).toBe(before);
+    state.player.mana++;
+    expect(geass()?.enabled).toBe(true);
+    npcGeassCommand(state, { npcId: 'neela' });
+    expect(state.player.mana).toBe(0);
+    expect(state.player.soul.coherence).toBe(0);
+  });
+
+  it('applique le plafond de Convoitise au DTO et au gain réel du dernier acte', () => {
+    const state = readyState();
+    meetNeela(state);
+    stageNpc(state, 'neela', { attachment: 80, hypnoUntilTick: Number.MAX_SAFE_INTEGER });
+    state.player.soul.contracts.push({ id: 'pact.lust.convoitise-liee', degree: 1, status: 'active', lastUpkeep: 0, talents: [] });
+    state.npcs = { ...normalizeNpcChainSnapshot(state.npcs, state.day), dailyConvoitise: { neela: 15 } };
+    const act = () => npcLustActCommand(state, { npcId: 'neela', act: 'oral' });
+    act();
+    expect(state.npcs.dailyConvoitise.neela).toBe(16);
+    expect(buildNpcChain(state).dto('neela').acts.every(a => !a.enabled)).toBe(true);
+    expect(act).toThrow(/plafond/);
+  });
+
   it('Gorge profonde amplifie la LUST orale selon le rang actif sans modifier les autres actes', () => {
     for (const [rank, expected] of [[0, 18], [1, 20], [2, 21], [3, 22]] as const) {
       const state = readyState();

@@ -1,26 +1,22 @@
-# Pactes · intégration partielle
+# Les six pactes initiaux
 
-## Catalogue à importer
+Depuis la fiche Héros ou le Sanctuaire à Helliyard, ouvrez **Pactes** après le Premier Éveil et le prologue. Les trois degrés demandent respectivement les niveaux 2, 6 et 10 et coûtent 5, 10 et 15 de Cohérence. Les pactes de Luxure exigent aussi 10, 25 puis 45 de Souillure de Luxure. Les Bêtes exigent une signature active de Dominateur draconique lors du rituel.
 
-| Famille | Pacte | État |
-|---|---|---|
-| LUST | Désir insatiable | Définition manquante |
-| LUST | Convoitise liée | Définition manquante |
-| LUST | Voile de velours | Définition manquante |
-| Bêtes | Jörmungandr-Caëlith — Givre | Définition manquante |
-| Bêtes | Mammon-Aurenthas — Or | Définition manquante |
-| Bêtes | Surtur-Khorrath — Lave | Définition manquante |
+| Pacte | Effet aux degrés I / II / III | Souillure quotidienne | Entretien en COH |
+|---|---|---|---|
+| Désir insatiable | Luxure en raid +10 / 20 / 30 % | Luxure +1 / 2 / 3 | 0 / 1 / 1 |
+| Convoitise liée | Plafond quotidien par PNJ +4 / 8 / 12 | Luxure +0 / 1 / 1 | 1 / 1 / 2 |
+| Voile de velours | Économie de 1 / 1 / 2 COH, minimum 1 | Luxure +1 / 1 / 2 | 0 / 0 / 1 |
+| Jörmungandr-Caëlith · Givre | Soins et boucliers +8 / 12 / 16 % | Aucune | 1 / 1 / 2 |
+| Mammon-Aurenthas · Or | Matériaux −10 / 15 / 20 % | Avarice +1 / 1 / 2 | 0 / 1 / 1 |
+| Surtur-Khorrath · Lave | Dégâts physiques du héros +8 / 12 / 16 % | Colère +1 / 1 / 2 | 0 / 1 / 1 |
 
-Les noms de patrons dans le catalogue des voies ne suffisent pas à reconstituer les identifiants des contrats. Les patchs `pactes-lust.patch` et `pactes-composants.patch` sont absents. Leur inventaire, leur compatibilité et le passage de `sin-pact.mode` à `sin-pact.operation` restent à vérifier dans cet ordre. Aucune commande `sin-pact` n’existait sur la base de travail.
+Désir et Convoitise s’excluent. Une seule Bête peut être liée à la fois. Chaque degré remplace le précédent. Les passifs fonctionnent à zéro Résonance et persistent après un changement de signatures. Le Voile réduit la séduction, y compris les variantes cadeau et tête-à-tête, l’hypnose, l’infiltration et la rupture PNJ. Le Geass et la purification gardent leurs tarifs.
 
-## Cycle pris en charge
+La fin de journée traite les pactes dans l’ordre du tableau avant le regain de Cohérence. La Souillure passe par le plafond partagé de 12 et les récompenses historiques de palier. Si la Cohérence manque, le pacte perd un degré ou se rompt au degré I. Le journal de ville signale la perte. Une nouvelle conclusion recommence au degré I sans remboursement.
 
-Le catalogue serveur de `soul/catalog.ts` est vide en production. Une définition décrit la découverte, le patron, l’ancrage, les conditions, trois degrés, les coûts, les effets, l’entretien facultatif et la rupture facultative. Une entrée unique dans `player.soul.contracts` porte le degré courant, l’état, les talents et le dernier jour traité. Les états suspendu et rompu désactivent les passifs du degré. Les passifs ne dépendent pas de la voie équipée.
+## Intégration depuis f54ebdb
 
-Le DTO masque les contrats inconnus. L’onglet apparaît si un contrat est découvert ou détenu. La fiche et le Sanctuaire envoient la commande existante `soul-action` avec `mode=contract`, un identifiant, une version, un reçu et une opération parmi `conclude`, `deepen`, `activate`, `learn` et `break`. Un achat de talent précise aussi `talentId`. Le serveur refuse le mode imposé. L’aperçu indique les coûts et les totaux de la prochaine configuration. Les conditions du catalogue doivent rester pures.
+Les règles des fichiers locaux `workflow/pactes-lust.patch` et `workflow/pactes-composants.patch` alimentent `soul/initialPacts.ts`. Le moteur conserve `player.soul.contracts`, les reçus de `soul-action` en mode `contract` et les budgets PG/PS. Aucun registre parallèle de Péchés ni commande supplémentaire. Les six rituels n’ajoutent ni charge ni réserve faute de barème dans ces sources. Voir [Résonance](RESONANCE-SPIRITUELLE.md).
 
-Les talents passent par le registre PG/PS. Un talent peut être permanent, dormant, retiré ou conditionnel après rupture. Le contrat définit les effets de rupture. Une charge encore excessive après ceux-ci annule l’opération. Le Pardon agit sur les Péchés sans toucher au registre des contrats.
-
-## Entretien et Souillure
-
-La résolution marque le jour avant le rappel d’entretien, dans une transaction. Une exception restaure aussi le marqueur. L’entretien précède la résolution quotidienne des Péchés. Une obligation de Souillure doit utiliser `grantTaint` avec une clé d’acte stable. Au plafond, le gain peut être nul ou partiel. Aucun dépassement ni rattrapage automatique n’est accordé. La définition devra préciser le traitement d’une obligation non satisfaite. Aucune obligation réelle n’a pu être confrontée au plafond sans les patchs.
+Une rupture volontaire qui dépasserait la capacité indique le nombre de points à libérer. Si un entretien force une surcharge, le moteur conserve les signatures, ouvre la dette de fragmentation historique et indique comment reconfigurer puis stabiliser l’âme. Les tests de capacité utilisent un contrat de test doté d’un bonus de capacité.

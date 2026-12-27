@@ -1,3 +1,4 @@
+import { initialPacts } from './initialPacts.js';
 import type { SpiritualContribution } from '../../../../../packages/contracts/src/hero-architecture.js';
 import type { GameState } from '../state/types.js';
 import type { HeritageEffectKey } from './heritages.js';
@@ -17,6 +18,7 @@ export interface PactDegree {
   costs: readonly PowerCost[];
   effects: string;
   obligations: string;
+  social?: Partial<Record<'raid' | 'dailyCap' | 'discount', number>>;
   bonuses?: Partial<Record<HeritageEffectKey, number>>;
   requirement: (state: GameState) => string | undefined;
   activation?: {
@@ -48,6 +50,7 @@ export function talentActive(state: GameState, contract: Contract, talent: PactT
 }
 
 export interface PactDefinition {
+  renewable?: boolean;
   talents?: readonly PactTalent[];
   id: string;
   title: string;
@@ -63,7 +66,11 @@ export interface PactDefinition {
 }
 
 // Aucune valeur de démonstration dans les catalogues de production.
-export const pactCatalog: readonly PactDefinition[] = [];
+export const pactCatalog: readonly PactDefinition[] = initialPacts;
+
+export function pactSocialBonus(state: Pick<GameState, 'player'>, key: keyof NonNullable<PactDegree['social']>) {
+  return state.player.soul.contracts.reduce((sum, c) => sum + (activeDegree(c)?.social?.[key] ?? 0), 0);
+}
 export const spiritualRules: readonly {
   category: Exclude<SpiritualContribution['category'], 'signature' | 'pact'>;
   id: string;

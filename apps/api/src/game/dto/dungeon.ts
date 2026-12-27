@@ -30,11 +30,10 @@ import { isPerkService, npcMoodOf, npcPortraitMood, perkServiceStatus, seeksMarr
 
 function visibleNpcs(state: GameState) {
   const dto = npcsDto(state);
-  const quotes = new Map<string, ReturnType<typeof npcActionQuote>>();
-  function cost(id: string) {
-    if (!quotes.has(id)) quotes.set(id, npcActionQuote(state, id));
-    return quotes.get(id);
-  }
+  const gift = npcActionQuote(state, 'gift')!;
+  const meeting = npcActionQuote(state, 'private-meeting')!;
+  const meetingGift = npcActionQuote(state, 'private-meeting', true)!;
+  const purify = npcActionQuote(state, 'purify')!;
   return {
     ...dto,
     npcs: dto.npcs.filter((npc) => (!DEFERRED_SURVIVOR_NPC_IDS.includes(npc.npcId as typeof DEFERRED_SURVIVOR_NPC_IDS[number]) || state.storyFlags.MAIN_QUEST_SURVIVORS_UNLOCKED === true) && (Object.hasOwn(state.surface.knownNpcs, npc.npcId) || NPC_LOCATIONS[npc.npcId] === HOME))
@@ -57,20 +56,17 @@ function visibleNpcs(state: GameState) {
           ? stagePortrait('priestess', portraitMood, `/images/classes/priestess/0/${portraitMood}/0_00001_.webp`)
           : null);
         return ({ ...npc, accessReason, urbanAttackAvailable: urbanBattleBlockReason(state, npc.npcId) === null,
-          actions: npc.actions.map(action => {
-            const quote = cost(action.id);
-            const reason = accessReason ?? quote?.reason;
-            if (quote) action = { ...action, cost: quote.label };
-            return reason ? { ...action, enabled: false, why: reason } : action;
-          }),
-          giftCost: cost('gift')?.label,
-          privateMeetingCost: cost('private-meeting')?.label,
-          purifyCost: cost('purify')?.label,
-          giftAvailable: !accessReason && !cost('gift')?.reason,
-          privateMeetingAvailable: !accessReason && !cost('private-meeting')?.reason,
+          actions: npc.actions.map(action => accessReason ? { ...action, enabled: false, why: accessReason } : action),
+          giftCost: gift.label,
+          privateMeetingCost: meeting.label,
+          privateMeetingGiftCost: meetingGift.label,
+          purifyCost: purify.label,
+          giftAvailable: !accessReason && dto.ntrEnabled && !npc.dead && !gift.reason,
+          privateMeetingAvailable: !accessReason && dto.ntrEnabled && !npc.dead && !meeting.reason,
+          privateMeetingGiftAvailable: !accessReason && dto.ntrEnabled && !npc.dead && !meetingGift.reason,
           infiltrationOptions: availableInfiltrationActions(state, npc.discretion),
           purifyAvailable: !accessReason && npc.geassed && npc.geassAtDay !== null &&
-            state.day - npc.geassAtDay <= NTR_TUNING.geass.purificationWindowDays && !cost('purify')?.reason,
+            state.day - npc.geassAtDay <= NTR_TUNING.geass.purificationWindowDays && !purify.reason,
           acts: lustReason
             ? npc.acts.map((act) => ({ ...act, enabled: false, why: lustReason }))
             : npc.acts,

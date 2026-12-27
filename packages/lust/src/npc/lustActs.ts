@@ -37,7 +37,7 @@ export const LUST_ACTS: Readonly<Record<ActTag, LustActDefinition>> = Object.fre
 
 /** Shared gate for the resolver and the NPC action DTO. */
 export function lustActBlockReason(npc: NpcEntity, state: NpcBondState, actId: ActTag,
-  context: { dead: boolean; enabled: boolean; tick: number; dailyUsed: number; mana?: number }): string {
+  context: { dead: boolean; enabled: boolean; tick: number; dailyUsed: number; dailyCapBonus?: number; mana?: number }): string {
   const definition = LUST_ACTS[actId];
   if (context.dead) return `${npc.name} est morte.`;
   if (!context.enabled) return `${npc.name} : chaîne NTR désactivée.`;
@@ -49,7 +49,7 @@ export function lustActBlockReason(npc: NpcEntity, state: NpcBondState, actId: A
   if (actId === 'armor-break' && npc.hasArmor !== true) return `${npc.name} ne porte pas d'armure.`;
   if (actId === 'armor-break' && state.armorBroken) return `${npc.name} : armure déjà brisée.`;
   if (actId === 'toy' && state.undressed < layers) return `${npc.name} : déshabillage complet requis.`;
-  if (context.dailyUsed >= NTR_TUNING.lustAct.dailyCap) return `${npc.name} : plafond quotidien d'actes atteint : réessaie demain.`;
+  if (context.dailyUsed >= NTR_TUNING.lustAct.dailyCap + (context.dailyCapBonus ?? 0)) return `${npc.name} : plafond quotidien d'actes atteint : réessaie demain.`;
   if (context.mana !== undefined && definition.manaCost > context.mana) return `${npc.name} : mana insuffisant.`;
   return '';
 }

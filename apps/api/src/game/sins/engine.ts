@@ -1,4 +1,5 @@
 import type { GameState } from '../state/types.js';
+import { pactSocialBonus } from '../soul/catalog.js';
 import {
   type SinId,
   type SinState,
@@ -338,7 +339,7 @@ export function sinNap(state: GameState): number {
 
 /** Appétit sans fond : lust générée par You +10/15/20 %. */
 export function sinLustMagnitudeBonusPercent(state: Pick<GameState, 'player'>): number {
-  return sinTalentEffectValue(state, 'lust.trunk.appetite', 'lustMagnitudePercent');
+  return pactSocialBonus(state, 'raid') + sinTalentEffectValue(state, 'lust.trunk.appetite', 'lustMagnitudePercent');
 }
 
 /** Bonus de dégâts du héros, calculé sur les statuts réellement actifs de sa cible. */

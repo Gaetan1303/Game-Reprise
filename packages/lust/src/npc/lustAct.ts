@@ -40,13 +40,13 @@ export function npcLustAct(ctx: NpcChainContext, npc: NpcEntity, state: NpcBondS
   // Source unique des conditions (la même que le DTO des actions) : toute refus a lieu AVANT
   // la moindre consommation de ressource ou mutation d'état.
   const blocked = lustActBlockReason(npc, state, options.act,
-    { dead: ctx.deadIds.has(npc.id), enabled: true, tick: options.tick, dailyUsed });
+    { dead: ctx.deadIds.has(npc.id), enabled: true, tick: options.tick, dailyUsed, dailyCapBonus: ctx.settings.lustDailyCapBonus });
   if (blocked !== '') throw new Error(blocked);
   if (definition.manaCost > 0) {
     try { ctx.spendMana?.(definition.manaCost); }
     catch (error) { throw new Error(`« ${npc.name} » : ${(error as Error).message}`, { cause: error }); }
   }
-  const remaining = Math.max(0, NTR_TUNING.lustAct.dailyCap - dailyUsed);
+  const remaining = Math.max(0, NTR_TUNING.lustAct.dailyCap + ctx.settings.lustDailyCapBonus - dailyUsed);
   const gain = Math.min(definition.convoitise, remaining);
   ctx.dailyConvoitise.set(npc.id, (ctx.dailyConvoitise.get(npc.id) ?? 0) + gain);
   state.convoitise = Math.min(100, state.convoitise + gain);

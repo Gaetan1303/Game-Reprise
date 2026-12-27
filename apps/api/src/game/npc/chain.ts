@@ -1,3 +1,4 @@
+import { pactSocialBonus } from '../soul/catalog.js';
 import { quotePower, usePower, type PowerCost } from '../soul/resources.js';
 import {
   NpcBondChain,
@@ -29,24 +30,27 @@ const coherenceCosts = new Map([
   ['purify', NTR_TUNING.geass.purifyCoherenceCost],
 ]);
 
-function npcCosts(action: string, gift = false) {
-  const costs: PowerCost[] = [{ resource: 'coherence', amount: coherenceCosts.get(action) ?? 0 }];
+function npcCosts(state: GameState, action: string, gift = false) {
+  const discount = action === 'geass' || action === 'purify' ? 0 : pactSocialBonus(state, 'discount');
+  const amount = Math.max(1, coherenceCosts.get(action)! - discount);
+  // Les modificateurs peuvent ajouter une composante même si son coût de base est nul.
+  const costs: PowerCost[] = [{ resource: 'coherence', amount }, { resource: 'resonance', amount: 0 },
+    { resource: 'mana', amount: action === 'geass' ? NTR_TUNING.geass.manaCost : 0 }];
   if (gift || action === 'gift') costs.push({ resource: 'gold', amount: GIFT_GOLD_COST });
-  if (action === 'geass') costs.push({ resource: 'mana', amount: NTR_TUNING.geass.manaCost });
   return costs;
 }
 
-export function npcActionQuote(state: GameState, action: string) {
+export function npcActionQuote(state: GameState, action: string, gift = false) {
   if (!coherenceCosts.has(action)) return;
-  const quote = quotePower(state, 'npc-' + action, npcCosts(action));
+  const quote = quotePower(state, 'npc-' + action, npcCosts(state, action, gift));
   const label = [`${quote.coherence} COH`, quote.gold !== '0' && `${quote.gold} or`,
-    quote.mana && `${quote.mana} mana`].filter(Boolean).join(' + ');
+    quote.resonance && `${quote.resonance} Résonance`, quote.mana && `${quote.mana} mana`].filter(Boolean).join(' + ');
   return { ...quote, label };
 }
 
 export function useNpcAction<T>(state: GameState, action: string, effect: () => T, gift = false) {
   if (!coherenceCosts.has(action)) throw new Error('Action PNJ inconnue.');
-  return usePower(state, 'npc-' + action, npcCosts(action, gift), effect);
+  return usePower(state, 'npc-' + action, npcCosts(state, action, gift), effect);
 }
 
 export function availableInfiltrationActions(state: GameState, discretion: number): InfiltrationAction[] {
@@ -89,6 +93,7 @@ export function buildNpcChain(state: GameState, payment?: 'geass' | 'purify'): N
       ntrEnabled: state.storyFlags[NTR_DISABLED_FLAG] !== true,
       envyGazeOwned: sinTalentActiveRank(state, 'envy.trunk.gaze') > 0,
       envyInfiltrationRank: sinTalentActiveRank(state, 'envy.mirror.infiltration'),
+      lustDailyCapBonus: pactSocialBonus(state, 'dailyCap'),
       oralLustBonusPercent: sinOralLustBonusPercent(state),
     },
     spendCoherence: (amount) => {
@@ -149,11 +154,22 @@ export interface NpcsDto {
 
 export function npcsDto(state: GameState): NpcsDto {
   const chain = buildNpcChain(state);
+  const quotes = new Map<string, ReturnType<typeof npcActionQuote>>();
+  function pricedNpc(id: string) {
+    const npc = chain.dto(id);
+    const actions = npc.actions.map(action => {
+      if (!quotes.has(action.id)) quotes.set(action.id, npcActionQuote(state, action.id));
+      const quote = quotes.get(action.id);
+      if (!quote) return action;
+      return { ...action, cost: quote.label, enabled: action.enabled && !quote.reason, why: quote.reason ?? action.why };
+    });
+    return { ...npc, actions };
+  }
   return {
     ntrEnabled: chain.settings.ntrEnabled,
     envyGazeOwned: chain.settings.envyGazeOwned,
     npcs: allNpcDefinitions().map((def) => ({
-      ...chain.dto(def.id),
+      ...pricedNpc(def.id),
       ...(def.assetDiscovered ? { assetDiscovered: true } : {}),
       role: def.role,
       locationId: def.locationId ?? null,

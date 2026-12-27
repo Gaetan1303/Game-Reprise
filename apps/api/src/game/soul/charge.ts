@@ -1,3 +1,4 @@
+import { acquireMutation } from './mutations.js';
 import { activeDegree, pactById, spiritualRules, talentActive } from './catalog.js';
 import type { ArchitectureQuoteDto, SpiritualContribution, SpiritualLoadDto } from '../../../../../packages/contracts/src/hero-architecture.js';
 import { soulSignatures } from '../../../../../packages/content/src/soul.js';
@@ -8,6 +9,13 @@ import { sanctuaryReason } from './access.js';
 const SURCHARGE_CAPACITY = 20;
 
 export const soulMinute = (state: GameState) => (state.day - 1) * 1440 + state.city.minuteOfDay;
+
+export function beginFragmentation(state: GameState, minute: number) {
+  const soul = state.player.soul;
+  if (soul.debt) return;
+  soul.debt = { nextLoss: minute };
+  if (soul.coherence <= 40) acquireMutation(soul, 'parasite-memory', 'fragmentation', minute);
+}
 
 /** Les signatures portent déjà la charge de fondation des voies. */
 export function resolveLoad(level: number, coherence: number, reserve: number, minute: number,

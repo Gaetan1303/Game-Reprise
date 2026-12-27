@@ -2,7 +2,7 @@ import { spendProgressionPoints } from '../progression/spending.js';
 import type { GameState } from '../state/types.js';
 import { runInTransaction } from '../state/rollback.js';
 import { activeDegree, pactCatalog, talentActive, type Contract, type PactDefinition } from './catalog.js';
-import { spiritualLoad } from './charge.js';
+import { beginFragmentation, soulMinute, spiritualLoad } from './charge.js';
 import { quotePower, usePower, recoverResonance, recoveryReason } from './resources.js';
 import { sanctuaryReason } from './access.js';
 
@@ -14,11 +14,12 @@ function validateStructure(state: GameState) {
 
 function offer(state: GameState, pact: PactDefinition) {
   const soul = state.player.soul;
-  const current = soul.contracts.find(c => c.id === pact.id);
+  const record = soul.contracts.find(c => c.id === pact.id);
+  const current = pact.renewable && record?.status === 'broken' ? undefined : record;
   const next = pact.degrees.at(current?.degree ?? 0);
   const operation = current ? 'deepen' : 'conclude';
   const contract: Contract = { id: pact.id, degree: current?.degree === 1 ? 2 : current ? 3 : 1,
-    talents: current?.talents ?? [], lastUpkeep: current?.lastUpkeep ?? 0, status: 'active' };
+    talents: current?.talents ?? [], lastUpkeep: record?.lastUpkeep ?? 0, status: 'active' };
   const contracts = [...soul.contracts.filter(c => c.id !== pact.id), contract];
   const projected = { ...state, player: { ...state.player, soul: { ...soul, contracts } } };
   const proposed = next && (!current || current.status === 'active') ? spiritualLoad(projected) : null;
@@ -43,9 +44,18 @@ function offer(state: GameState, pact: PactDefinition) {
         'Points insuffisants.' : undefined));
     return { id: t.id, title: t.title, pg: t.pg, ps: t.ps, path: t.path, reason, learned, active };
   });
-  const breakReason = blocked ?? (!current || current.status === 'broken' || !pact.rupture ?
+  const remainingTalents = current?.talents.filter(id => pact.talents?.find(t => t.id === id)?.afterBreak !== 'removed') ?? [];
+  let breakReason = blocked ?? (!current || current.status === 'broken' || !pact.rupture ?
     'Rupture indisponible.' : pact.rupture.reason(state));
-  return { current, contracts, next, action, activation, activateId, dto: {
+  if (current && !breakReason) {
+    const broken: Contract = { ...current, status: 'broken', talents: remainingTalents };
+    const after = spiritualLoad({ ...state, player: { ...state.player, soul: {
+      ...soul, contracts: soul.contracts.map(c => c === current ? broken : c),
+    } } });
+    breakReason = after.violations[0] ?? (after.excess ?
+      'Capacité insuffisante après rupture. Libérez ' + after.excess + ' points de charge au Sanctuaire.' : undefined);
+  }
+  return { current, remainingTalents, contracts, next, action, activation, activateId, dto: {
     activate: activation && { label: activation.label, costs: price, reason: activateReason },
     talents, id: pact.id, title: pact.title, patron: pact.patron, anchor: pact.anchor,
     degree: current?.degree ?? 0, status: current?.status ?? (reason ? 'discovered' : 'available'),
@@ -63,7 +73,7 @@ export function pactOffers(state: GameState) {
 export function changePact(state: GameState, id: unknown, operation: unknown, talentId?: unknown) {
   const pact = pactCatalog.find(p => p.id === id);
   if (!pact || !(pact.discovered(state) || state.player.soul.contracts.some(c => c.id === id))) throw new Error('Pacte inconnu.');
-  const { current, contracts, action, next, activation, activateId, dto } = offer(state, pact);
+  const { current, remainingTalents, contracts, action, next, activation, activateId, dto } = offer(state, pact);
   if (operation === 'activate') {
     if (!activation || dto.activate?.reason) throw new Error(dto.activate?.reason ?? 'Pouvoir indisponible.');
     return usePower(state, activateId, activation.costs, () => {
@@ -88,7 +98,7 @@ export function changePact(state: GameState, id: unknown, operation: unknown, ta
     const rupture = pact.rupture;
     return runInTransaction(state, () => {
       current.status = 'broken';
-      current.talents = current.talents.filter(id => pact.talents?.find(t => t.id === id)?.afterBreak !== 'removed');
+      current.talents = remainingTalents;
       rupture.apply(state);
       validateStructure(state);
     });
@@ -103,14 +113,21 @@ export function changePact(state: GameState, id: unknown, operation: unknown, ta
 export function settlePacts(state: GameState) {
   if (!state.player.soul.contracts.length) return;
   runInTransaction(state, () => {
-    for (const contract of state.player.soul.contracts) {
+    for (const pact of pactCatalog) {
+      const contract = state.player.soul.contracts.find(c => c.id === pact.id);
+      if (!contract) continue;
       const upkeep = activeDegree(contract)?.upkeep;
       if (!upkeep || contract.lastUpkeep >= state.day) continue;
       contract.lastUpkeep = state.day;
       upkeep(state, contract);
     }
     const load = spiritualLoad(state);
-    if (!state.player.soul.debt && load.excess || load.violations.length) throw new Error('Entretien incompatible avec la capacité.');
+    if (load.violations.length) throw new Error(load.violations[0]);
+    if (load.excess && !state.player.soul.debt) {
+      beginFragmentation(state, soulMinute(state));
+      state.player.soul.report = 'Fragmentation après entretien · libérez ' + load.excess +
+        ' points de charge au Sanctuaire puis stabilisez votre âme.';
+    }
     state.player.soul.resonanceResource = load.resonanceResource.current;
   });
 }

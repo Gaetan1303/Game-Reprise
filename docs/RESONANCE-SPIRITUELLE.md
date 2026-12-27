@@ -4,7 +4,7 @@ La spécification V1.0 citée dans le chantier manque au dépôt de départ. Con
 
 ## Comportement de la branche
 
-Le moteur dérive la Blessure du niveau et des sources actives. Une signature coûte la charge de sa voie, diminuée de 1 % par tranche de 10 de maîtrise d’instance, avec un plafond de 30 % et un arrondi supérieur. Les signatures portent la fondation des héritages. La capacité normale vaut `40 + 2 × (niveau − 1)`. Le pacte de surcharge accorde 20 points jusqu’à son échéance exclusive. Sa perte peut déclencher la fragmentation historique.
+Le moteur dérive la Blessure du niveau et des sources actives. Une signature coûte la charge de sa voie, diminuée de 1 % par tranche de 10 de maîtrise d’instance, avec un plafond de 30 % et un arrondi supérieur. Les signatures portent la fondation des héritages. La capacité normale vaut `40 + 2 × (niveau − 1)`. Le pacte de surcharge accorde 20 points jusqu’à son échéance exclusive. Sa perte peut déclencher la fragmentation historique. Une perte forcée de capacité après entretien suit la même règle. Les [six pactes initiaux](PACTS.md) sont passifs et ne modifient pas la capacité.
 
 La Résonance mobilisable a son propre maximum, indépendant de la place libre. Aucun barème validé ne fournit actuellement de réserve de base. La fiche signale donc une ressource inactive. La sauvegarde contient le courant dans `player.soul.resonanceResource`. Le DTO expose le couple courant/maximum dans `hero.soul.resonanceResource`. Les jalons restent dans `hero.soul.resonance`. Une hausse du maximum ne remplit rien.
 

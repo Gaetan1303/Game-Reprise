@@ -288,6 +288,7 @@ export class NpcBondChain {
       ntrEnabled: options.settings?.ntrEnabled ?? true,
       envyGazeOwned: options.settings?.envyGazeOwned ?? false,
       envyInfiltrationRank: options.settings?.envyInfiltrationRank ?? 0,
+      lustDailyCapBonus: Math.max(0, Math.floor(options.settings?.lustDailyCapBonus ?? 0)),
       oralLustBonusPercent: options.settings?.oralLustBonusPercent ?? 0,
     };
     if (options.hero !== undefined) this.#hero = options.hero;
@@ -557,6 +558,7 @@ export class NpcBondChain {
       acts: Object.values(LUST_ACTS).map(definition => {
         const why = lustActBlockReason(npc, state, definition.id, {
           dead, enabled: this.#settings.ntrEnabled, tick: this.#tick,
+          dailyCapBonus: this.#settings.lustDailyCapBonus,
           dailyUsed: this.#dailyConvoitise.get(npc.id) ?? 0,
           mana: this.#mana,
         });

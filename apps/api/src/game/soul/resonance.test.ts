@@ -1,19 +1,22 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { applyGlobalAction, createGameState, dungeonDto, exportSave, restoreSave } from '../../gameState.js';
-import { npcHypnotizeCommand } from '../commands/npc.js';
+import { npcHypnotizeCommand, npcSeduceCommand } from '../commands/npc.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
 import { awaken } from './architecture.js';
 import { pactCatalog, type PactDefinition, type PactDegree } from './catalog.js';
 import { resolveLoad, spiritualLoad } from './charge.js';
 import { heritageMaterialCost } from './heritages.js';
-import { changePact, settlePacts } from './pacts.js';
+import { changePact, pactOffers, settlePacts } from './pacts.js';
 import { quotePower, recoverResonance, usePower, type PowerCost } from './resources.js';
+import { soulCommand } from './sanctuary.js';
 import { combatSpellBonusPercent } from './spellbook.js';
 
 // Catalogue isolé du fichier de test, supprimé après chaque scénario.
 const degree: PactDegree = {
   spirit: { load: 5, resonanceMax: 10, modifiers: [
     { kind: 'cost', action: 'npc-hypnotize', resource: 'coherence', delta: -2 },
+    { kind: 'cost', action: 'npc-gift', resource: 'mana', delta: 2 },
+    { kind: 'cost', action: 'npc-gift', resource: 'resonance', delta: 3 },
     { kind: 'excludes', category: 'pact', id: 'test.other' },
   ] },
   costs: [{ resource: 'coherence', amount: 1 }], effects: 'Test', obligations: 'Test',
@@ -130,6 +133,30 @@ it('utilise le même coût réduit pour le DTO et la commande PNJ', () => {
   expect(state.player.soul.coherence).toBe(1);
 });
 
+it('affiche et débite toutes les composantes ajoutées au cadeau, sans paiement partiel', () => {
+  const state = signed();
+  state.surface.position = 'city';
+  state.surface.visited.push('city');
+  state.surface.district = 'city-streets';
+  state.surface.knownNpcs.neela = 'city-streets';
+  const npc = () => dungeonDto(state).npcs.npcs.find(n => n.npcId === 'neela')!;
+  const give = () => npcSeduceCommand(state, { npcId: 'neela', gift: true });
+  state.player.soul.coherence = 2;
+  state.player.soul.resonanceResource = 2;
+  state.player.mana = 2;
+  state.dungeon.gold = 10n;
+  expect(npc()).toMatchObject({ giftAvailable: false, giftCost: '2 COH + 10 or + 3 Résonance + 2 mana' });
+  const before = exportSave(state);
+  expect(give).toThrow(/Résonance/);
+  expect(exportSave(state)).toBe(before);
+  state.player.soul.resonanceResource++;
+  expect(npc().giftAvailable).toBe(true);
+  give();
+  expect(state.player.soul).toMatchObject({ coherence: 0, resonanceResource: 0 });
+  expect(state.dungeon.gold).toBe(0n);
+  expect(state.player.mana).toBe(0);
+});
+
 it('applique les passifs hors équipement, même à zéro Résonance', () => {
   const state = signed();
   state.player.soul.active = [];
@@ -146,6 +173,9 @@ it('applique les passifs hors équipement, même à zéro Résonance', () => {
 
 it('migre deux fois sans attribuer de contrat et garde les jalons et le rituel', () => {
   const state = setup();
+  state.player.soul.active.push('beasts.frost-trace');
+  state.player.soul.assimilated = [...state.player.soul.active];
+  expect(spiritualLoad(state)).toMatchObject({ used: 40, capacity: 40 });
   state.player.soul.milestones.push('prologue');
   state.player.soul.ritual = { mode: 'stabilize', due: 900, ids: [], target: null, attending: false };
   const old = JSON.parse(exportSave(state));
@@ -204,7 +234,36 @@ it('annule une rupture qui laisserait une surcharge et ne crée pas de dette', (
   soul.active.push('blood.vital-trace', 'laws.runic-matrix');
   soul.assimilated = [...soul.active];
   expect(spiritualLoad(state).excess).toBe(0);
+  expect(pactOffers(state).find(p => p.id === pact.id)?.breakReason).toContain('8 points');
   expect(() => changePact(state, pact.id, 'break')).toThrow(/Capacité/);
   expect(state.player.soul.contracts[0].status).toBe('active');
   expect(state.player.soul.debt).toBeNull();
+});
+
+it('conserve la dette explicite après perte forcée de capacité et reprise', () => {
+  const state = signed();
+  changePact(state, pact.id, 'deepen');
+  changePact(state, pact.id, 'deepen');
+  const soul = state.player.soul;
+  soul.active.push('blood.vital-trace', 'laws.runic-matrix');
+  soul.assimilated = [...soul.active];
+  const third = pact.degrees[2];
+  const upkeep = third.upkeep;
+  try {
+    third.upkeep = (_, c) => { c.status = 'suspended'; };
+    settlePacts(state);
+    expect(soul.debt).toBeTruthy();
+    expect(soul.report).toContain('8 points');
+    const copy = restoreSave(createGameState(), exportSave(state));
+    expect(spiritualLoad(copy).excess).toBe(8);
+    expect(copy.player.soul.debt).toEqual(soul.debt);
+    copy.activeView = 'sanctuary';
+    const stabilize = () => soulCommand(copy, { mode: 'stabilize', version: copy.dungeon.version });
+    expect(stabilize).toThrow(/Ramenez/);
+    soulCommand(copy, { mode: 'configure', version: copy.dungeon.version, signatures: ['shadows.umbral-trace', 'blood.vital-trace'] });
+    expect(spiritualLoad(copy).excess).toBe(0);
+    expect(copy.player.soul.debt).toBeTruthy();
+    stabilize();
+    expect(copy.player.soul.debt).toBeNull();
+  } finally { third.upkeep = upkeep; }
 });

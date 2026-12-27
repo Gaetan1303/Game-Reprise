@@ -1,4 +1,8 @@
-# Pactes et Résonance · rapport d’intégration partielle
+# Pactes et Résonance
+
+Depuis la base `f54ebdb`, les [six pactes](PACTS.md) utilisent le moteur intégré, avec devis PNJ partagés, contrôle de rupture et fragmentation après entretien. Les deux patchs ont été retrouvés dans le dossier local `workflow`. Les maquettes de `workflow/design` distinguent la Résonance souveraine narrative de la charge. La spécification V1.0 et ses scénarios R01 à R24 restent à identifier.
+
+# Archive du rapport initial avant intégration des six pactes
 
 Branche `feat/pactes-resonance` créée depuis `main` à `7eb4815309f2f009c59387bf89b90629180584ee`. Le clone était propre. Le SHA de livraison se lit avec `git log -1 --format=%H -- docs/PACTES-RESONANCE-IMPLEMENTATION.md` et figure dans le compte rendu de livraison.
 
