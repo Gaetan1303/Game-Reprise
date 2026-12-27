@@ -169,6 +169,13 @@ function renderLustPanel(createElement, createDungeonAction, slave) {
   const acts = createElement('div', 'lust-act-grid');
   for (const act of slave.lustActs ?? []) {
     const card = createElement('article', 'lust-act-card');
+    if (act.image) {
+      const image = createElement('img');
+      image.src = act.image;
+      image.alt = act.title;
+      image.loading = 'lazy';
+      card.append(image);
+    }
     card.append(createElement('h5', undefined, act.title));
     card.append(createElement('p', undefined, 'Acte LUST disponible pour cette résidente.'));
     card.append(createDungeonAction(act.action));
