@@ -84,7 +84,7 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS) {
   journal.append(createElement('h3', undefined, 'Journal des fabrications'));
   if (forge.latestComment) {
     const bubble = createElement('p', 'spoken-line spoken-bubble');
-    bubble.append(createElement('strong', undefined, `${forge.latestComment.speaker} · `), document.createTextNode(forge.latestComment.text));
+    bubble.append(createElement('strong', undefined, `${forge.latestComment.speaker} · `), forge.latestComment.text);
     journal.append(bubble);
   }
   const historyList = createElement('ol', 'forge-history');

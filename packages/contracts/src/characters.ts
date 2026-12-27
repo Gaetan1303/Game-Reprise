@@ -58,6 +58,8 @@ export interface SlaveEquipmentDto {
 export interface LustActDto {
   id: string;
   title: string;
+  /** Première scène du pack d'images de la résidente pour cet acte, si disponible. */
+  image?: string | null;
   action: DungeonAction;
 }
 

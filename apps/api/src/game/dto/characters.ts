@@ -1,5 +1,5 @@
 import { urbanDutyAllowed } from '../urban/registry.js';
-import { residentPortrait } from '../raid/images.js';
+import { residentPortrait, residentSceneCatalog } from '../raid/images.js';
 import type { GameState } from '../state/types.js';
 import type { SlaveDto } from '../../../../../packages/contracts/src/rooms.js';
 import {
@@ -29,6 +29,7 @@ import {
 } from '../../../../../packages/content/src/index.js';
 import { raiderClassFor } from '../raid/profileRegistry.js';
 import { ACT_LABELS } from '../../../../../packages/lust/src/domination.js';
+import { slaveSceneLabel, slaveSceneRank } from '../assets/actTags.js';
 import { makeDungeonAction } from './actions.js';
 import { captiveCareCost } from '../soul/heritages.js';
 import {
@@ -111,28 +112,7 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       ...(slave.originRaiderId === undefined ? {} : { originRaiderId: slave.originRaiderId }),
       ...characterSheetDto(state, slave),
       scenes: urbanResident ? [] : slaveSceneDtos(state, slave),
-      lustActs: urbanResident ? [] : Object.entries(ACT_LABELS).map(([id, title]) => ({
-        id,
-        title,
-        action: makeDungeonAction(
-          'train-slave-lust',
-          `LUST · ${title} · ${SIN_ACT_COHERENCE_COST} COH`,
-          !managementLocked && !missionLocked &&
-            slave.roomId !== null &&
-            slaveLustStage(slave).stage !== 'broken' &&
-            state.player.soul.coherence >= SIN_ACT_COHERENCE_COST,
-          missionLocked
-            ? 'Ce personnage est actuellement en mission.'
-            : managementLocked
-            ? 'Training is unavailable during an invasion.'
-            : slave.roomId === null
-              ? 'Assign her to a room first.'
-              : slaveLustStage(slave).stage === 'broken'
-                ? 'She is completely overwhelmed — let her lust cool down first.'
-              : 'Pas assez de cohérence.',
-          { slaveId: slave.id, act: id, coherenceCost: SIN_ACT_COHERENCE_COST },
-        ),
-      })),
+      lustActs: urbanResident ? [] : slaveLustActDtos(state, slave),
       actions: [
         makeDungeonAction(
           'toggle-slave-raid',
@@ -325,6 +305,47 @@ function characterSkillDtos(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'm
                     : 'Not enough Gold.',
             { slaveId: slave.id, skillId: definition.id },
           ),
+    };
+  });
+}
+
+/** Catalogue complet des scènes LUST de la résidente : actes du maître + toutes les scènes de son pack d'images. */
+function slaveLustActDtos(state: Pick<GameState, 'activeRaid' | 'missions' | 'dungeon' | 'player'>, slave: Slave) {
+  const missionLocked = isSlaveOnMission(state, slave.id);
+  const managementLocked = state.activeRaid !== null && !state.activeRaid.complete;
+  const enabled = !managementLocked && !missionLocked &&
+    slave.roomId !== null &&
+    slaveLustStage(slave).stage !== 'broken' &&
+    state.player.soul.coherence >= SIN_ACT_COHERENCE_COST;
+  const reason = missionLocked
+    ? 'Ce personnage est actuellement en mission.'
+    : managementLocked
+      ? 'Training is unavailable during an invasion.'
+      : slave.roomId === null
+        ? 'Assign her to a room first.'
+        : slaveLustStage(slave).stage === 'broken'
+          ? 'She is completely overwhelmed — let her lust cool down first.'
+          : 'Pas assez de cohérence.';
+  const images = new Map(residentSceneCatalog(slave.portrait).map((entry) => [entry.tag, entry.image]));
+  const tags = Object.keys(ACT_LABELS);
+  for (const tag of images.keys()) {
+    if (!tags.includes(tag)) tags.push(tag);
+  }
+  tags.sort((left, right) => slaveSceneRank(left) - slaveSceneRank(right) || left.localeCompare(right));
+  return tags.map((tag) => {
+    const title = slaveSceneLabel(tag);
+    const image = images.get(tag) ?? null;
+    return {
+      id: tag,
+      title,
+      ...(image ? { image } : {}),
+      action: makeDungeonAction(
+        'train-slave-lust',
+        `LUST · ${title} · ${SIN_ACT_COHERENCE_COST} COH`,
+        enabled,
+        reason,
+        { slaveId: slave.id, act: tag, coherenceCost: SIN_ACT_COHERENCE_COST },
+      ),
     };
   });
 }
