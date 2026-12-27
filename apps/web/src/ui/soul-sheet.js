@@ -142,7 +142,7 @@ export function soulTabs(dungeon, submit, { quoteArchitecture, wound, signal } =
       const talk = createElement('div','spoken-lines');
       for (const line of soul.dialogue) {
         const row = createElement('p','spoken-line');
-        row.append(createElement('strong',undefined,line.speaker+' · '), document.createTextNode(line.text));
+        row.append(createElement('strong',undefined,line.speaker+' · '), line.text);
         talk.append(row);
       }
       sanctuary.append(talk);
