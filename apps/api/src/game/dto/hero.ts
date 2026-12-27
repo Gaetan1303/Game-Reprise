@@ -50,6 +50,7 @@ import {
 } from '../state/definitions.js';
 import { MONSTER_LIMIT_BREAK_MAX, MONSTER_MAGIC_MANA_COST } from '../../../../../packages/content/src/monsters.js';
 import { AFFINITY_IDS } from '../../../../../packages/domain/src/stats.js';
+import { sanctuaryDialogue } from '../dialogue/heroTalk.js';
 
 function heroSkillDto(state: Pick<GameState, 'player'>, skill: SkillDef): HeroSkillDto {
   const rank = state.player.skills[skill.id] ?? 0;
@@ -182,7 +183,7 @@ export function heroDto(state: GameState) {
     soul: { pacts: pactOffers(state), resonanceResource: architecture.resonanceResource, origin: soul.origin, active: [...soul.active], assimilated: [...soul.assimilated], mastery: {...soul.mastery},
       specialization: {...soul.specialization}, prepared: [...soul.prepared], learned: [...soul.learned],
       fragments: [...soul.fragments], coherence: soul.coherence, presets: structuredClone(soul.presets),
-      report: soul.report, trapPrepared: [...soul.trapPrepared], limits:slotLimits,
+      report: soul.report, dialogue: sanctuaryDialogue(state), trapPrepared: [...soul.trapPrepared], limits:slotLimits,
       contexts:Object.fromEntries(availablePowers(soul).map(p=>[p.id,powerContext(p.id)])),
       trapEligible:availablePowers(soul).filter(p=>fitsTrap(p.id)).map(p=>p.id), analysis: soul.analysis && {...soul.analysis}, analyzed: [...soul.analyzed], quality:{...soul.quality},
       sanctuaryLevel:soul.sanctuaryLevel, effectiveLoads:Object.fromEntries(soul.assimilated.map(id=>[id,architectureLoad([id],soul.instanceMastery)])), ritual: soul.ritual && {mode:soul.ritual.mode,due:soul.ritual.due},

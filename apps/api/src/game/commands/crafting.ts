@@ -1,4 +1,4 @@
-import { applyCraftingInventoryTransaction } from '../../../../../packages/domain/src/crafting.js';
+import { CRAFTING_HISTORY_LIMIT, applyCraftingInventoryTransaction } from '../../../../../packages/domain/src/crafting.js';
 import { craftingRecipeFor } from '../../../../../packages/content/src/craftingCatalog.js';
 import type { GameState } from '../state/types.js';
 import { domainCraftingQuote } from '../systems/crafting.js';
@@ -33,5 +33,5 @@ export function craftDomainItemCommand(state: GameState, payload: Readonly<Recor
       consumed: transaction.consumed,
       goldCost: quote.goldCost,
     },
-  ].slice(-30);
+  ].slice(-CRAFTING_HISTORY_LIMIT);
 }

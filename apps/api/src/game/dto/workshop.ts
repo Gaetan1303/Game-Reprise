@@ -6,6 +6,7 @@ import type { DungeonAction } from '../../../../../packages/contracts/src/rooms.
 import { CRAFTING_ITEM_DEFINITIONS, CRAFTING_RECIPE_DEFINITIONS } from '../../../../../packages/content/src/craftingCatalog.js';
 import { stackQuantity } from '../../../../../packages/domain/src/crafting.js';
 import { domainCraftingQuote } from '../systems/crafting.js';
+import { craftComments } from '../dialogue/heroTalk.js';
 
 function buildingAction(
   state: GameState,
@@ -109,7 +110,9 @@ export function listForgeDto(state: GameState) {
       } as DungeonAction,
     };
   });
-  const history = [...state.craftingHistory].reverse().map((entry) => ({
+  const comments = craftComments(state);
+  const history = state.craftingHistory.map((entry, index) => ({ entry, comment: comments[index] ?? null })).reverse().map(({ entry, comment }) => ({
+    comment,
     id: entry.id,
     day: entry.day,
     recipeId: entry.recipeId,
@@ -118,5 +121,5 @@ export function listForgeDto(state: GameState) {
     outputQuantity: entry.outputQuantity,
     goldCost: entry.goldCost.toString(),
   }));
-  return { items, recipes, history };
+  return { items, recipes, history, latestComment: history[0]?.comment ?? null };
 }

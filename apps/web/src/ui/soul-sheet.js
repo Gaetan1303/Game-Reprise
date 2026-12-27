@@ -138,6 +138,15 @@ export function soulTabs(dungeon, submit, { quoteArchitecture, wound, signal } =
       sanctuary.append(button(title + (unknown?' · analyser (1 h)':' · traiter (6 h)'),()=>({mode:unknown?'analyze-mutation':'treat',index}),busy));
     });
     if (soul.report) sanctuary.append(createElement('p',undefined,soul.report));
+    if (soul.dialogue?.length) {
+      const talk = createElement('div','spoken-lines');
+      for (const line of soul.dialogue) {
+        const row = createElement('p','spoken-line');
+        row.append(createElement('strong',undefined,line.speaker+' · '), document.createTextNode(line.text));
+        talk.append(row);
+      }
+      sanctuary.append(talk);
+    }
     if (soul.analysis) sanctuary.append(createElement('p',undefined,'Analyse en cours · '+name(soul.analysis.signature)));
     if (soul.operation) sanctuary.append(createElement('p',undefined,(soul.operation.kind === 'evolve'?'Évolution en cours · ':'Assimilation en cours · ') + name(soul.operation.signature) + ' · fin au jour ' + (1 + Math.floor(soul.operation.due / 1440)) + ' à ' + Math.floor((soul.operation.due % 1440) / 60) + ' h'));
     const inputs = new Map();

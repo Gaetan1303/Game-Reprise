@@ -82,9 +82,16 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS) {
 
   const journal = createElement('section', 'forge-panel forge-journal');
   journal.append(createElement('h3', undefined, 'Journal des fabrications'));
+  if (forge.latestComment) {
+    const bubble = createElement('p', 'spoken-line spoken-bubble');
+    bubble.append(createElement('strong', undefined, `${forge.latestComment.speaker} · `), document.createTextNode(forge.latestComment.text));
+    journal.append(bubble);
+  }
   const historyList = createElement('ol', 'forge-history');
   for (const entry of forge.history) {
-    historyList.append(createElement('li', undefined, `Jour ${entry.day} · ${entry.outputQuantity} × ${entry.outputName} · ${entry.goldCost} or`));
+    const item = createElement('li', undefined, `Jour ${entry.day} · ${entry.outputQuantity} × ${entry.outputName} · ${entry.goldCost} or`);
+    if (entry.comment) item.append(createElement('small', 'forge-sister', `${entry.comment.speaker} : ${entry.comment.text}`));
+    historyList.append(item);
   }
   if (forge.history.length === 0) historyList.append(createElement('li', 'forge-muted', 'Aucune fabrication enregistrée.'));
   journal.append(historyList);
