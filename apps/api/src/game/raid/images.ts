@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { Lust, type LustStage } from '../../../../../packages/lust/src/stages.js';
 import { RAIDER_IMAGE } from '../state/definitions.js';
 import { classImageVariants, classProfileFolder } from '../assets/classes.js';
-import { imageTagsForAct } from '../assets/actTags.js';
+import { imageTagsForAct, slaveSceneRank } from '../assets/actTags.js';
 import type { ActiveRaid } from '../state/types.js';
 
 const root = fileURLToPath(new URL('../../../../../images/classes/', import.meta.url));
@@ -102,6 +102,28 @@ export function actImages(classId: string, act: string, variantId?: string) {
 export function raiderActImage(active: ActiveRaid, act: string) {
   return actImages(active.raiderProfileId, act, active.raiderVariantId ?? classVariantFromPortrait(active.raid.raider.image))[0] ??
     raiderStatusImage(active, active.raid.raider.lust, active.raid.raider.maxLust);
+}
+
+/**
+ * Catalogue complet des scènes d'actes disponibles pour une résidente :
+ * tous les dossiers acts/<tag> de sa classe/variante, avec leur première image.
+ * Une résidente sans pack renvoie une liste vide (le DTO retombe sur les actes de base).
+ */
+export function residentSceneCatalog(portrait: string | null | undefined): { tag: string; image: string | null }[] {
+  const classId = portrait?.match(/^\/images\/classes\/([^/]+)\//)?.[1];
+  if (!classId || !portrait) return [];
+  const folder = classProfileFolder(classId);
+  const variant = preferredVariant(folder, classVariantFromPortrait(portrait));
+  const prefix = `${folder}/${variant}/acts/`;
+  const images = new Map<string, string>();
+  for (const [key, pool] of scenes) {
+    if (!key.startsWith(prefix) || pool.length === 0) continue;
+    const tag = key.slice(prefix.length);
+    if (!images.has(tag)) images.set(tag, pool[0]!);
+  }
+  return [...images.keys()]
+    .sort((left, right) => slaveSceneRank(left) - slaveSceneRank(right) || left.localeCompare(right))
+    .map(tag => ({ tag, image: images.get(tag) ?? null }));
 }
 
 /** Stable visual lookup; missing art never changes the encounter outcome. */

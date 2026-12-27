@@ -1,5 +1,6 @@
 import { urbanDutyAllowed } from '../urban/registry.js';
 import { residentActImage } from '../raid/images.js';
+import { slaveSceneLabel } from '../assets/actTags.js';
 import { requireString } from './validation.js';
 import type { GameState } from '../state/types.js';
 import { slaveMaxHp } from '../systems/allies.js';
@@ -123,7 +124,7 @@ export function trainSlaveLustCommand(state: GameState, payload: Readonly<Record
   state.dungeon.version += 1;
   const act = typeof payload.act === 'string' ? payload.act : 'tease';
   const image = residentActImage(slave.portrait, newStage.stage, act);
-  return { dungeon: dungeonDto(state), ...(image ? { actionScene: { image, label: slave.name + ' · ' + act } } : {}) };
+  return { dungeon: dungeonDto(state), ...(image ? { actionScene: { image, label: slave.name + ' · ' + slaveSceneLabel(act) } } : {}) };
 }
 
 export function assignSlaveTaskCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
