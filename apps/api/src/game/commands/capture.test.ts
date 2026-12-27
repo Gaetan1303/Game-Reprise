@@ -126,7 +126,7 @@ describe('atomicité de resolveCapture', () => {
       active.raiderCount = 2;
       active.raiderIndex = 0;
       active.raiderLevels = [0, 0];
-      active.raiderProfileIndexes = [0, 0];
+      active.raiderProfileIds = ['hunter', 'hunter'];
     });
   });
 });

@@ -25,9 +25,9 @@ import {
   CHARACTER_STAT_EFFECTS,
   archetypes,
   characterExperienceToNextLevel,
-  raiderSheetFor,
   characterSkillFor,
 } from '../../../../../packages/content/src/index.js';
+import { raiderClassFor } from '../raid/profileRegistry.js';
 import { ACT_LABELS } from '../../../../../packages/lust/src/domination.js';
 import { makeDungeonAction } from './actions.js';
 import { captiveCareCost } from '../soul/heritages.js';
@@ -422,7 +422,7 @@ function characterSheetDto(state: GameState, slave: Slave) {
 }
 
 export function raiderCharacterSheetDto(profileId: string, raiderLevel: number, playerLevel: number) {
-  const sheet = raiderSheetFor(profileId);
+  const sheet = raiderClassFor(profileId)?.sheet;
   if (sheet === undefined) {
     throw new Error(`No character sheet is defined for raider profile ${profileId}.`);
   }

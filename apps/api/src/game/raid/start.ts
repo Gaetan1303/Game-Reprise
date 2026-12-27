@@ -12,8 +12,8 @@ import {
   validRaiderComposition,
 } from '../../../../../packages/domain/src/invasion.js';
 import { scenes } from '../../../../../packages/content/src/index.js';
-import { gameRaiderProfiles as raiderProfiles } from './profileRegistry.js';
-import { planRaiderProfileIndexes, planRaiderLevelBonuses } from './planning.js';
+import { raiderRoster } from './profileRegistry.js';
+import { planRaiderProfileIds, planRaiderLevelBonuses } from './planning.js';
 import { createRaider, announceRaider } from './raiders.js';
 import { emitRaidEvent } from './events.js';
 import { effectiveReputation } from '../sins/engine.js';
@@ -49,7 +49,7 @@ export function startNightRaid(state: GameState): ActiveRaid {
     searchHeat: state.searchHeat,
     researchLevel: state.researchLevel,
   });
-  if (raiderProfiles.length === 0) {
+  if (raiderRoster.length === 0) {
     throw new Error('No raider profiles are available to build an invasion.');
   }
   let raiderCount = Math.max(
@@ -61,10 +61,10 @@ export function startNightRaid(state: GameState): ActiveRaid {
         Math.floor(state.threat / 35) +
         difficulty.extraRaiders,
       budget,
-      raiderProfiles.length,
+      raiderRoster.length,
     ),
   );
-  const raiderProfileIndexes = planRaiderProfileIndexes(raiderCount, raidSeed);
+  const raiderProfileIds = planRaiderProfileIds(raiderCount, raidSeed);
   const maxLevel = maxRaiderLevel(state.player.level, MAX_RAIDER_LEVEL);
   let raiderLevels = planRaiderLevelBonuses(raiderCount, budget, maxLevel, raidSeed);
   const threatInput = {
@@ -74,11 +74,9 @@ export function startNightRaid(state: GameState): ActiveRaid {
     researchLevel: state.researchLevel,
   };
   const validComposition = () => validRaiderComposition(
-    raiderProfileIndexes.slice(0, raiderCount).map((profileIndex, index) => {
-      const profile = raiderProfiles[profileIndex];
-      if (profile === undefined) {
-        throw new Error(`Unknown planned raider profile at index ${profileIndex}.`);
-      }
+    raiderProfileIds.slice(0, raiderCount).map((profileId, index) => {
+      const profile = raiderRoster.find(definition => definition.id === profileId)?.profile;
+      if (!profile) throw new Error(`Unknown planned raider profile ${profileId}.`);
       return {
         archetypeId: profile.id,
         level: 1 + (raiderLevels[index] ?? 0),
@@ -86,7 +84,7 @@ export function startNightRaid(state: GameState): ActiveRaid {
     }),
     threatInput,
     MAX_RAIDER_LEVEL,
-    raiderProfiles.map((profile) => profile.id),
+    raiderRoster.map((profile) => profile.id),
   );
   while (!validComposition() && raiderCount > 1) {
     raiderCount -= 1;
@@ -109,7 +107,7 @@ export function startNightRaid(state: GameState): ActiveRaid {
     raiderCount,
     raiderIndex: 0,
     raiderLevels,
-    raiderProfileIndexes,
+    raiderProfileIds,
     raiderLevel: 1,
     defeated: 0,
     captured: 0,

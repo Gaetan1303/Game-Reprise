@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actImages, raiderActImage, raiderStatusImage, trapResultImage } from './images.js';
+import { actImages, raiderActImage, raiderStatusImage, resolveStagePortraitFromScenes, trapResultImage } from './images.js';
 import { imageTagsForAct } from '../assets/actTags.js';
 import type { ActiveRaid } from '../state/types.js';
 
@@ -31,5 +31,15 @@ describe('trap result assets', () => {
   it('rejects unsafe tags and does not borrow art from another variant', () => {
     const portrait = '/images/classes/cultivatrice/99/calm/portrait.webp';
     expect(trapResultImage(raid(portrait), ['../tentacle', 'tentacle'])).toBe(portrait);
+  });
+
+  it('uses a class variant with only an alternate portrait and keeps it across missing states', () => {
+    const onlyAlternatePortrait = new Map([
+      ['test-class/7/horny', ['/images/classes/test-class/7/horny/portrait.webp']],
+    ]);
+    const selected = '/images/classes/test-class/7/horny/portrait.webp';
+    expect(resolveStagePortraitFromScenes(onlyAlternatePortrait, 'test-class', '7', 'calm', '/fallback.webp')).toBe(selected);
+    expect(resolveStagePortraitFromScenes(onlyAlternatePortrait, 'test-class', '7', 'broken', '/fallback.webp')).toBe(selected);
+    expect(resolveStagePortraitFromScenes(onlyAlternatePortrait, 'test-class', '7', 'horny', '/fallback.webp')).toBe(selected);
   });
 });

@@ -8,7 +8,7 @@ import type { ActiveRaid, GameState } from '../state/types.js';
 import {
   characterStatCombatBonuses,
 } from '../../../../../packages/content/src/index.js';
-import { gameRaiderProfiles as raiderProfiles, gameRaiderSheet as raiderSheetFor } from './profileRegistry.js';
+import { raiderClassFor } from './profileRegistry.js';
 import {
   RAIDER_MAX_RESISTANCE,
   RAIDER_LEVEL_RESISTANCE_BONUS,
@@ -28,14 +28,12 @@ import { resetCityClock, pushCityLog } from '../city/state.js';
 import { clampIndicator } from '../../../../../packages/domain/src/city.js';
 import { heroEnergyPerNight, heroManaPerNight } from '../systems/hero.js';
 
-function identifyRaider(active: ActiveRaid, profileIndex: number, levelBonus: number, variantRoll: number): void {
+function identifyRaider(active: ActiveRaid, profileId: string, levelBonus: number, variantRoll: number): void {
   const number = active.raiderIndex + 1;
-  const profile = raiderProfiles[profileIndex];
-  if (profile === undefined) {
-    throw new Error(`Unknown raider profile at index ${profileIndex}.`);
-  }
-  const sheet = raiderSheetFor(profile.id);
-  const combat = sheet === undefined ? undefined : characterStatCombatBonuses(sheet.stats);
+  const classDefinition = raiderClassFor(profileId);
+  if (!classDefinition) throw new Error(`Unknown raider profile ${profileId}.`);
+  const { profile, sheet } = classDefinition;
+  const combat = characterStatCombatBonuses(sheet.stats);
   const variants = classVariantIds(profile.id);
   const variantId = variants[Math.min(variants.length - 1, Math.floor(variantRoll * variants.length))] ?? '0';
   active.raiderProfileId = profile.id;
@@ -54,11 +52,10 @@ function identifyRaider(active: ActiveRaid, profileIndex: number, levelBonus: nu
 
 export function createRaider(state: GameState, active: ActiveRaid): void {
   const variantRoll = active.rng.next();
-  const profileIndex = active.raiderProfileIndexes[active.raiderIndex];
-  const profile = raiderProfiles[profileIndex];
-  if (profile === undefined) {
-    throw new Error(`Unknown planned raider profile at index ${profileIndex}.`);
-  }
+  const profileId = active.raiderProfileIds[active.raiderIndex];
+  const classDefinition = profileId === undefined ? undefined : raiderClassFor(profileId);
+  if (!classDefinition) throw new Error(`Unknown planned raider profile ${profileId}.`);
+  const { profile } = classDefinition;
   const maxLevel = maxRaiderLevel(state.player.level, MAX_RAIDER_LEVEL);
   const levelBonus = active.raiderLevels[active.raiderIndex] ?? 0;
   active.raiderLevel = Math.max(1, Math.min(maxLevel, 1 + levelBonus));
@@ -81,7 +78,7 @@ export function createRaider(state: GameState, active: ActiveRaid): void {
   active.raid.lordAway = (state.player.soul.operation ?? state.player.soul.ritual)?.attending ?? false;
   active.raid.demonAlly = active.demonAlly;
   active.raid.allies = active.allies;
-  identifyRaider(active, profileIndex, levelBonus, variantRoll);
+  identifyRaider(active, profileId, levelBonus, variantRoll);
   active.raid.spells = raidSpellbook(state);
   active.domination = null;
   active.dominationResult = null;

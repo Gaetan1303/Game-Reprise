@@ -25,6 +25,7 @@ import { normalizeProgressionLedger } from '../progression/normalize.js';
 import { normalizeDialogueSession } from '../dialogue/normalize.js';
 import { normalizeNpcChainSnapshot } from '../../../../../packages/lust/src/index.js';
 import { normalizeUrbanBattle } from '../urban/combat.js';
+import { migrateLegacyRaiderProfileIndexes } from '../raid/profileRegistry.js';
 import {
   syncEncyclopediaKnowledge,
   normalizeEncyclopediaKnowledge,
@@ -253,9 +254,15 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   restoreWorld(state, snapshot.world);
   if (snapshot.activeRaid) {
     const { world: worldSnapshot, rng: rngSnapshot, domination, ...raid } = snapshot.activeRaid;
+    const legacyIndexes = (raid as typeof raid & { raiderProfileIndexes?: number[] }).raiderProfileIndexes;
+    const raiderProfileIds = Array.isArray(raid.raiderProfileIds)
+      ? raid.raiderProfileIds
+      : migrateLegacyRaiderProfileIndexes(legacyIndexes ?? []);
+    const { raiderProfileIndexes, ...stableRaid } = raid as typeof raid & { raiderProfileIndexes?: number[] };
+    void raiderProfileIndexes;
     const world = World.restore({ next: state.nextId }, worldSnapshot);
     const rng = SeededRandom.restore(rngSnapshot);
-    state.activeRaid = { ...raid, world, rng, sim: new RaidSim(world, state.services.policies, rng, scenes, heritageBattleModifiers(state)), domination: domination ? Domination.restore(domination) : null };
+    state.activeRaid = { ...stableRaid, raiderProfileIds, world, rng, sim: new RaidSim(world, state.services.policies, rng, scenes, heritageBattleModifiers(state)), domination: domination ? Domination.restore(domination) : null };
     migrateLegacyTrapPhase(state, state.activeRaid.raid, world.events);
     state.activeView = raid.complete ? 'raid-result' : raid.pendingCapture ? 'capture-resolution' : 'raid';
   }

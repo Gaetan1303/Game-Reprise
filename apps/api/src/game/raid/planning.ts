@@ -1,5 +1,5 @@
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
-import { gameRaiderProfiles as raiderProfiles } from './profileRegistry.js';
+import { raiderRoster } from './profileRegistry.js';
 
 export function planRaiderLevelBonuses(
   raiderCount: number,
@@ -30,12 +30,18 @@ export function planRaiderLevelBonuses(
   return levels.map((level) => level - 1);
 }
 
-export function planRaiderProfileIndexes(raiderCount: number, seed: number): number[] {
+export function planRaiderProfileIds(
+  raiderCount: number,
+  seed: number,
+  profileIds: readonly string[] = raiderRoster.map(definition => definition.id),
+): string[] {
+  if (raiderCount < 0 || !Number.isInteger(raiderCount)) throw new RangeError('Raider count must be a non-negative integer.');
+  if (profileIds.length === 0 && raiderCount > 0) throw new RangeError('Cannot plan raiders without a métier class catalogue.');
   const rng = new SeededRandom(seed);
-  const selected: number[] = [];
-  while (selected.length < raiderCount) {
-    selected.push(Math.floor(rng.next() * raiderProfiles.length));
+  const planned: string[] = [];
+  while (planned.length < raiderCount) {
+    planned.push(profileIds[Math.floor(rng.next() * profileIds.length)]!);
     rng.next();
   }
-  return selected;
+  return planned;
 }

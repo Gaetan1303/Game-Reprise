@@ -1,18 +1,15 @@
 import type { GameState, ActiveRaid } from '../state/types.js';
 import type { Slave, Character } from '../../../../../packages/domain/src/models.js';
-import {
-  type RaiderSheetDef,
-} from '../../../../../packages/content/src/index.js';
-import { gameRaiderProfiles as raiderProfiles, gameRaiderSheet as raiderSheetFor } from './profileRegistry.js';
+import { raiderClassFor } from './profileRegistry.js';
 import { maxRaiderLevel } from '../../../../../packages/domain/src/invasion.js';
 import { MAX_RAIDER_LEVEL } from '../state/definitions.js';
 
 export function createCapturedSlave(state: Pick<GameState, 'nextId' | 'dungeon' | 'player'>, active: ActiveRaid): Slave {
-  const sheet: RaiderSheetDef | undefined = raiderSheetFor(active.raiderProfileId);
-  if (sheet === undefined) {
+  const classDefinition = raiderClassFor(active.raiderProfileId);
+  if (!classDefinition) {
     throw new Error(`No character sheet is defined for raider profile ${active.raiderProfileId}.`);
   }
-  const profile = raiderProfiles.find((item) => item.id === active.raiderProfileId);
+  const { profile, sheet } = classDefinition;
   const raider = active.raid.raider;
   const slaveId = state.nextId();
   const characterId = raider.id ? `raider-${raider.id}` : `raider-${slaveId}`;
@@ -49,7 +46,7 @@ export function createCapturedSlave(state: Pick<GameState, 'nextId' | 'dungeon' 
 
 export function createCapturedCharacter(state: Pick<GameState, 'dungeon'>, active: ActiveRaid, slave: Slave, day: number): Character {
   const raider = active.raid.raider;
-  const profile = raiderProfiles.find((item) => item.id === active.raiderProfileId);
+  const profile = raiderClassFor(active.raiderProfileId)?.profile;
   const originRaiderId = raider.id ?? active.pendingCapture?.id ?? slave.id;
   const name = raider.name ?? slave.name;
   const seed = [...originRaiderId].reduce((hash, char) => (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0, 2166136261);

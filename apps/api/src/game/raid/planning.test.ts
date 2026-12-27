@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { maxRaiderLevel, raiderThreatCost } from '../../../../../packages/domain/src/invasion.js';
-import { planRaiderLevelBonuses } from './planning.js';
+import { planRaiderLevelBonuses, planRaiderProfileIds } from './planning.js';
+import { HISTORICAL_RAIDER_CLASS_IDS, migrateLegacyRaiderProfileIndexes, raiderClassCatalog, raiderClassFor, raiderRoster } from './profileRegistry.js';
 
 describe('planRaiderLevelBonuses', () => {
   it('draws levels between 1 and the cap (hero level + 2), never above', () => {
@@ -35,5 +36,33 @@ describe('planRaiderLevelBonuses', () => {
 
   it('is deterministic for a given seed', () => {
     expect(planRaiderLevelBonuses(4, 20, 8, 42)).toEqual(planRaiderLevelBonuses(4, 20, 8, 42));
+  });
+});
+
+describe('raider métier catalogue and persisted identities', () => {
+  it('requires a profile and complete character sheet for every explicit class', () => {
+    expect(raiderClassCatalog.length).toBe(HISTORICAL_RAIDER_CLASS_IDS.length);
+    for (const definition of raiderClassCatalog) {
+      expect(definition.profile.id).toBe(definition.id);
+      expect(definition.sheet.stats).toBeDefined();
+      expect(definition.profile.resistances).toEqual(expect.objectContaining({ damage: expect.any(Number), lust: expect.any(Number), control: expect.any(Number) }));
+    }
+  });
+
+  it('does not make a class playable just because an image folder exists', () => {
+    expect(raiderClassFor('bandit')).toBeUndefined();
+    expect(raiderRoster.some(definition => definition.id === 'cultivatrice')).toBe(false);
+    expect(raiderClassFor('cultivatrice')?.selectableForRaids).toBe(false);
+  });
+
+  it('plans stable métier IDs and migrates legacy indexes in their historical order', () => {
+    const roster = ['hunter', 'alchemist', 'knight'];
+    const planned = planRaiderProfileIds(20, 214, roster);
+    expect(planned.every(id => roster.includes(id))).toBe(true);
+    expect(planRaiderProfileIds(20, 214, [...roster])).toEqual(planned);
+    expect(migrateLegacyRaiderProfileIndexes([0, 6, 2, 9, 10, 12, 20])).toEqual([
+      'hunter', 'alchemist', 'knight', 'brawler', 'archer', 'cultivatrice', 'villageois',
+    ]);
+    expect(() => migrateLegacyRaiderProfileIndexes([21])).toThrow(/legacy raider class index/);
   });
 });

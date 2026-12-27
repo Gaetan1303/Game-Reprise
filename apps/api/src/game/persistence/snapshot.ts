@@ -221,6 +221,9 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     if (value.version !== 3 || !isRecord(raid) || !isRecord(raid.world) || !Array.isArray(raid.rng) || !isRecord(raid.raid) ||
       !Array.isArray(raid.raid.roomIds) || !(raid.raid.lastSpellAt instanceof Map) || !isRecord(raid.raid.raider) ||
       !Array.isArray(raid.world.events) || !isInteger(raid.raiderIndex) || !isInteger(raid.raiderCount) ||
+      (raid.raiderProfileIds === undefined && raid.raiderProfileIndexes === undefined) ||
+      (raid.raiderProfileIds !== undefined && (!Array.isArray(raid.raiderProfileIds) || !raid.raiderProfileIds.every(id => typeof id === 'string'))) ||
+      (raid.raiderProfileIndexes !== undefined && (!Array.isArray(raid.raiderProfileIndexes) || !raid.raiderProfileIndexes.every(isInteger))) ||
       typeof raid.complete !== 'boolean') throw new TypeError('Invalid active raid save.');
   }
   if (value.reconstructionDraft !== undefined) {

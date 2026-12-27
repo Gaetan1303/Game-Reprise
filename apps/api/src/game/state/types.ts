@@ -208,7 +208,8 @@ export interface ActiveRaid {
   raiderCount: number;
   raiderIndex: number;
   raiderLevels: number[];
-  raiderProfileIndexes: number[];
+  /** Stable métier IDs are persisted so catalogue order changes cannot reroll an active raid. */
+  raiderProfileIds: string[];
   raiderLevel: number;
   defeated: number;
   captured: number;

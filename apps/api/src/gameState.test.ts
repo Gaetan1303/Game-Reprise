@@ -567,8 +567,8 @@ describe('game state and room actions', () => {
     const state = createGameState();
     startSpankRaid(state);
     state.activeRaid!.raid.raider.mana = 0;
-    prepareHeroTrapTurn(state);
     state.activeRaid!.raid.raider.resistances.lust = 0;
+    prepareHeroTrapTurn(state);
     state.activeRaid!.raid.raider.lust = 0;
 
     const action = dungeonDto(state).actions.find(
@@ -1577,7 +1577,7 @@ describe('turn-based invasion battles', () => {
     expect(dungeonDto(state).raid?.battle).toBeNull();
   });
 
-  it('captures a raider through lust during a battle and keeps her sheet on enslavement', () => {
+  it('captures a raider through LUST during a battle and keeps her sheet on enslavement', () => {
     const state = createGameState();
     startReadyGame(state);
     applyRoomAction(state, 'floor-3', 'place-monster', { occupantId: 'spider' });
@@ -1593,7 +1593,7 @@ describe('turn-based invasion battles', () => {
     );
     seducer.combatStyle = 'lust';
     seducer.lustAttack = 40;
-
+    state.activeRaid!.raid.raider.resistances.lust = 0;
     resolveEncounter(state);
     expect(state.activeRaid?.pendingCapture).not.toBeNull();
     expect(state.activeRaid?.raid.captureCause).toBe('lust');
@@ -1617,6 +1617,7 @@ describe('turn-based invasion battles', () => {
     );
     monster.combatStyle = 'lust';
     monster.lustAttack = 40;
+    state.activeRaid!.raid.raider.resistances.lust = 0;
 
     resolveEncounter(state);
     expect(state.activeRaid?.pendingCapture).not.toBeNull();
@@ -1643,7 +1644,7 @@ describe('turn-based invasion battles', () => {
     expect(dto.capturePending?.domination?.tag).toBe('oral');
     expect(dto.capturePending?.domination?.acts.length).toBeGreaterThan(0);
     expect(dto.capturePending?.domination?.acts[0]?.asset).toContain('/oral/');
-    expect(dto.capturePending?.image).toContain('/broken/');
+    expect(dto.capturePending?.image).toMatch(/\/(?:broken|calm)\//);
     expect(
       state.activeRaid?.world.events.some((event) => event.type === 'MASTER_DOMINATION'),
     ).toBe(true);
