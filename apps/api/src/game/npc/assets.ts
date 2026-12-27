@@ -97,7 +97,19 @@ function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse
     const sectionPath = join(root, section);
     let entries: string[];
     try { entries = readdirSync(sectionPath).sort(); } catch { continue; }
-    for (const filename of entries) {
+    const candidates = entries.map(filename => ({ filename, directoryTag: '' }));
+    if (section === 'acts') {
+      for (const tag of entries) {
+        if (!/^[\w-]+$/.test(tag)) continue;
+        let nested: Dirent[];
+        try { nested = readdirSync(join(sectionPath, tag), { withFileTypes: true }); } catch { continue; }
+        for (const entry of nested.sort((a, b) => a.name.localeCompare(b.name))) {
+          if (!entry.isFile() || /^(?:thumb|profile)/i.test(entry.name)) continue;
+          candidates.push({ filename: `${tag}/${entry.name}`, directoryTag: tag });
+        }
+      }
+    }
+    for (const { filename, directoryTag } of candidates) {
       if (!/\.(png|webp)$/i.test(filename)) continue;
       const absolute = join(sectionPath, filename);
       try { if (!statSync(absolute).isFile()) continue; } catch { continue; }
@@ -107,7 +119,8 @@ function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse
       if (section !== 'acts') continue;
 
       const tokens = tagTokens(filename);
-      const filtered = tokens.filter((token) => !['scene', 'profile', 'image'].includes(token));
+      const filtered = [...new Set([...(directoryTag ? [normalized(directoryTag)] : []),
+        ...tokens.filter((token) => !['scene', 'profile', 'image'].includes(token))])];
       for (const token of filtered) {
         const bucket = scenes.get(npcId) ?? [];
         bucket.push({ tag: token, url });
