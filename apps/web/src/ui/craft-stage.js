@@ -1,3 +1,4 @@
+/* global document, requestAnimationFrame, matchMedia, setTimeout, performance */
 // Visual-only workshop animation. The server journal is the success authority.
 import { createElement } from './dom.js';
 let pending = null;
