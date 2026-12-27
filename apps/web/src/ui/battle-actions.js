@@ -48,7 +48,7 @@ export function createActionPopup(title, actions, createDungeonAction, { spellCa
     ));
     const identity = createElement('div', 'battle-spell-identity');
     identity.append(createElement('h4', undefined, spellTitle));
-    identity.append(createElement('span', 'battle-spell-cost', `${typeof payload.manaCost === 'number' ? payload.manaCost : 0} PM`));
+    identity.append(createElement('span', 'battle-spell-cost', payload.costLabel ?? `${typeof payload.manaCost === 'number' ? payload.manaCost : 0} PM`));
     top.append(identity);
     card.append(top, createElement('p', 'battle-spell-effect', spellEffectText(payload)));
     if (payload.target) card.append(createElement('p', 'battle-spell-effect', `Cible · ${payload.target}`));

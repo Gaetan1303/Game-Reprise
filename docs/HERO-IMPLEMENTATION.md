@@ -38,3 +38,7 @@ Les sauvegardes V1 et V2 conservent leur format et les champs historiques. La pi
 | HERO-08 | `soul/access.ts`, `soul/sanctuary.ts`, `commands/global.ts`, `http-server.mjs`, `game-api.js`, `ui/soul-sheet.js`, `contracts/actions.ts` |
 | HERO-09 | `pages/hero.js`, `pages/amenities.js`, `ui/hero-progression.js`, `ui/hero-ultimate.js`, `contracts/rooms.ts` |
 | HERO-10 | `soul.test.ts`, `heroProgression.test.ts`, `gameState.test.ts`, `e2e/hero-progression.spec.mjs`, `.github/workflows/ci.yml` |
+
+## Fiche spirituelle
+
+Le serveur envoie la charge par source, les bonus, les réductions, les limites, la réserve et le devis du Sanctuaire. La fiche et le Sanctuaire partagent le rendu. L’onglet [Pactes](PACTS.md) utilise les reçus de la fiche et apparaît à la première offre. Le catalogue de production attend les deux patchs.

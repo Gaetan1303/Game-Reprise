@@ -1,3 +1,5 @@
+import { spellPayment } from '../soul/spellbook.js';
+import { usePower } from '../soul/resources.js';
 import { gainMastery, pathOf } from '../soul/architecture.js';
 import { raiderActImage } from '../raid/images.js';
 import { requireString } from './validation.js';
@@ -119,48 +121,48 @@ export function castRaidSpell(state: GameState, rawSpellId: unknown, rawTargetId
   if (spellRequiresTargetMana(spell) && (active.raid.raider.mana ?? 0) <= 0) {
     throw new Error('The raider has no Mana left to steal.');
   }
-  if (state.player.mana < spell.manaCost) {
-    throw new Error('Not enough Mana.');
-  }
-  const manaAfterCost = state.player.mana - spell.manaCost;
-  const manaStealLimit = Math.min(
-    spell.manaSteal ?? 0,
-    Math.max(0, 10 - manaAfterCost),
-  );
-  const actionScene = spellId === 'spank'
-    ? { image: raiderActImage(active, 'spank'), label: 'Spank · ' + active.raid.raider.name, animation: 'lust' as const }
-    : spell.image.startsWith('/images/spells/')
-      ? { image: spell.image, label: spell.title, animation: 'spell' as const }
-      : undefined;
-  const lustBefore = active.raid.raider.lust;
-  const target = enemy;
-  const hpBefore = target.hp;
-  const statusBefore = new Set(target.statuses.map(status => status.id));
-  const resistance = spell.effect === 'damage' || spell.effect === 'lust'
-    ? effectiveResistance(target, spell.effect, active.world.tick) : effectiveControlResistance(target, active.world.tick);
-  const raiderManaBefore = active.raid.raider.mana ?? 0;
-  active.sim.castSpell(state.dungeon, active.raid, spellId, {
-    magnitudeBonusPercent: combatSpellBonusPercent(state, spell, { ...target, mana: active.raid.raider.mana }, active.world.tick, active.raid.battle !== null),
-    summonAttackBonusPercent: heritagePercentBonus(state, 'spectral-summon-damage'),
-    manaStealLimit,
+  const payment = spellPayment(state, spell, active.raid.trapEncounter ? 'trap' : 'battle');
+  return usePower(state, payment.action, payment.costs, () => {
+    const manaAfterCost = state.player.mana;
+    const manaStealLimit = Math.min(
+      spell.manaSteal ?? 0,
+      Math.max(0, 10 - manaAfterCost),
+    );
+    const actionScene = spellId === 'spank'
+      ? { image: raiderActImage(active, 'spank'), label: 'Spank · ' + active.raid.raider.name, animation: 'lust' as const }
+      : spell.image.startsWith('/images/spells/')
+        ? { image: spell.image, label: spell.title, animation: 'spell' as const }
+        : undefined;
+    const lustBefore = active.raid.raider.lust;
+    const target = enemy;
+    const hpBefore = target.hp;
+    const statusBefore = new Set(target.statuses.map(status => status.id));
+    const resistance = spell.effect === 'damage' || spell.effect === 'lust'
+      ? effectiveResistance(target, spell.effect, active.world.tick) : effectiveControlResistance(target, active.world.tick);
+    const raiderManaBefore = active.raid.raider.mana ?? 0;
+    active.sim.castSpell(state.dungeon, active.raid, spellId, {
+      magnitudeBonusPercent: combatSpellBonusPercent(state, spell, { ...target, mana: active.raid.raider.mana }, active.world.tick, active.raid.battle !== null),
+      summonAttackBonusPercent: heritagePercentBonus(state, 'spectral-summon-damage'),
+      manaStealLimit,
+    });
+    if (spell.tags.includes('soul') && (spell.effect !== 'control' && spell.effect !== 'debuff' || effectiveControlResistance(target, active.world.tick) < 100)) {
+      gainMastery(state, pathOf(spell.id), 5);
+    }
+    const manaStolen = spell.manaSteal ? Math.max(0, raiderManaBefore - (active.raid.raider.mana ?? 0)) : 0;
+    const spellResult = { manaStolen, lustGained: active.raid.raider.lust - lustBefore };
+    const combatResult = spell.effect === 'damage' || spell.effect === 'lust' || spell.effect === 'control' || spell.effect === 'debuff' ? {
+      target: target.name ?? 'Adversaire',
+      damage: hpBefore - target.hp,
+      lustGained: spellResult.lustGained,
+      manaStolen,
+      resistance,
+      statuses: target.statuses.filter(status => !statusBefore.has(status.id)).map(status => status.id),
+    } : undefined;
+    state.player.mana = Math.min(10, manaAfterCost + manaStolen);
+    state.dungeon.version += 1;
+    resolveCurrentRaidStep(state);
+    return { dungeon: dungeonDto(state), actionScene, spellResult, combatResult };
   });
-  if (spell.tags.includes('soul') && (spell.effect !== 'control' && spell.effect !== 'debuff' || effectiveControlResistance(target, active.world.tick) < 100)) {
-    gainMastery(state, pathOf(spell.id), 5);
-  }
-  const manaStolen = spell.manaSteal ? Math.max(0, raiderManaBefore - (active.raid.raider.mana ?? 0)) : 0;
-  const spellResult = { manaStolen, lustGained: active.raid.raider.lust - lustBefore };
-  const combatResult = spell.effect === 'damage' || spell.effect === 'lust' || spell.effect === 'control' || spell.effect === 'debuff' ? {
-    target: target.name ?? 'Adversaire',
-    damage: hpBefore - target.hp,
-    lustGained: spellResult.lustGained,
-    manaStolen,
-    resistance,
-    statuses: target.statuses.filter(status => !statusBefore.has(status.id)).map(status => status.id),
-  } : undefined;
-  state.player.mana = Math.min(10, manaAfterCost + manaStolen);
-  state.dungeon.version += 1;
-  resolveCurrentRaidStep(state);
-  return { dungeon: dungeonDto(state), actionScene, spellResult, combatResult };
 }
 
 export function shadowStrike(state: GameState) {

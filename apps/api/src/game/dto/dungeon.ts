@@ -18,7 +18,7 @@ import { dungeonMaterials, materialsCap } from '../systems/materials.js';
 import { listBuildingDtos, listCraftRecipeDtos, listForgeDto } from './workshop.js';
 import { narrativeStepDto } from '../systems/narrative.js';
 import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
-import { npcsDto, npcActionResourceReason, availableInfiltrationActions } from '../npc/chain.js';
+import { npcsDto, npcActionQuote, availableInfiltrationActions } from '../npc/chain.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 import { hasStoryFlag } from '../systems/narrative.js';
 import { DEFERRED_SURVIVOR_NPC_IDS } from '../systems/characterCatalog.js';
@@ -30,6 +30,11 @@ import { isPerkService, npcMoodOf, npcPortraitMood, perkServiceStatus, seeksMarr
 
 function visibleNpcs(state: GameState) {
   const dto = npcsDto(state);
+  const quotes = new Map<string, ReturnType<typeof npcActionQuote>>();
+  function cost(id: string) {
+    if (!quotes.has(id)) quotes.set(id, npcActionQuote(state, id));
+    return quotes.get(id);
+  }
   return {
     ...dto,
     npcs: dto.npcs.filter((npc) => (!DEFERRED_SURVIVOR_NPC_IDS.includes(npc.npcId as typeof DEFERRED_SURVIVOR_NPC_IDS[number]) || state.storyFlags.MAIN_QUEST_SURVIVORS_UNLOCKED === true) && (Object.hasOwn(state.surface.knownNpcs, npc.npcId) || NPC_LOCATIONS[npc.npcId] === HOME))
@@ -53,14 +58,19 @@ function visibleNpcs(state: GameState) {
           : null);
         return ({ ...npc, accessReason, urbanAttackAvailable: urbanBattleBlockReason(state, npc.npcId) === null,
           actions: npc.actions.map(action => {
-            const reason = accessReason ?? npcActionResourceReason(state, action.id);
+            const quote = cost(action.id);
+            const reason = accessReason ?? quote?.reason;
+            if (quote) action = { ...action, cost: quote.label };
             return reason ? { ...action, enabled: false, why: reason } : action;
           }),
-          giftAvailable: !accessReason && !npcActionResourceReason(state, 'gift'),
-          privateMeetingAvailable: !accessReason && !npcActionResourceReason(state, 'private-meeting'),
+          giftCost: cost('gift')?.label,
+          privateMeetingCost: cost('private-meeting')?.label,
+          purifyCost: cost('purify')?.label,
+          giftAvailable: !accessReason && !cost('gift')?.reason,
+          privateMeetingAvailable: !accessReason && !cost('private-meeting')?.reason,
           infiltrationOptions: availableInfiltrationActions(state, npc.discretion),
           purifyAvailable: !accessReason && npc.geassed && npc.geassAtDay !== null &&
-            state.day - npc.geassAtDay <= NTR_TUNING.geass.purificationWindowDays && !npcActionResourceReason(state, 'purify'),
+            state.day - npc.geassAtDay <= NTR_TUNING.geass.purificationWindowDays && !cost('purify')?.reason,
           acts: lustReason
             ? npc.acts.map((act) => ({ ...act, enabled: false, why: lustReason }))
             : npc.acts,

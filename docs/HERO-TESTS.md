@@ -27,3 +27,7 @@ Les anciens scénarios de préparation depuis la fiche Héros et les quartiers o
 ## Couverture restante
 
 Les tests d’ultimes communs, d’héritages, de pactes et de teintes, de Signal composite et de duos dépendent des catalogues et règles listés dans [HERO-DECISIONS.md](HERO-DECISIONS.md). La validation navigateur a utilisé Chrome. L’exécution GitHub Actions et la publication de l’artefact restent à vérifier à distance.
+
+## Pactes et Résonance
+
+Exécuter `pnpm test resonance.test soul-sheet.test`. Les définitions locales aux tests vérifient les transactions, le coût PNJ réduit, les trois degrés, la rupture, les talents, le rechargement et l’émission de la commande depuis la fiche. Ces tests ne certifient aucun des six pactes ni la couverture R01–R24.

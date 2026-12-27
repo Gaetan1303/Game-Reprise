@@ -1,3 +1,4 @@
+import { validContracts, type Contract } from './catalog.js';
 import { soulFactions } from '../../../../../packages/content/src/soulFactions.js';
 import { powerContext, slotLimits, fitsTrap } from '../../../../../packages/content/src/soulContexts.js';
 import { soulPaths, soulPowers, soulSignatures } from '../../../../../packages/content/src/soul.js';
@@ -48,13 +49,16 @@ export interface SoulState {
   prepared: string[];
   trapPrepared: string[];
   partial: Record<string,number>;
+  contracts: Contract[];
+  resonanceResource: number;
+  recoveryMinutes: Record<string, number>;
   coherence: number;
   presets: Record<string, string[]>;
 }
 
 export function newSoul(): SoulState {
   return { mutationHistory: [], sanctuaryLevel: 1, factionStanding: {}, lastAudienceDay: 0, origin: null, seed: 7919, instanceMastery: {}, chapter: 1, receipts: [], milestones: [], ritual: null, analysis: null, analyzed: [], quality: {}, pactUntil: null, debt: null, mutations: [], knownMutations: [], title: null, hybridsSeen: [], operation: null, report: "", fragments: [], assimilated: [], active: [], mastery: {}, specialization: {},
-    learned: [], prepared: [], trapPrepared: [], partial: {}, coherence: 100, presets: {} };
+    learned: [], prepared: [], trapPrepared: [], partial: {}, contracts: [], resonanceResource: 0, recoveryMinutes: {}, coherence: 100, presets: {} };
 }
 
 export function pathOf(id: string) { return id.split('.')[0]!; }
@@ -149,6 +153,8 @@ export function validateSoul(value: unknown): value is SoulState {
     points(s.mastery) && points(s.specialization) && unique(s.learned, powers) && record(s.partial) && Object.entries(s.partial).every(([k,n])=>signatures.has(k) && Number.isInteger(n) && n>=0 && n<=3) && unique(s.prepared, new Set(availablePowers(s).map(p => p.id))) &&
     Object.entries(slotLimits).every(([context,limit])=>s.prepared.filter(id=>powerContext(id)===context).length<=limit) &&
     unique(s.trapPrepared,new Set(availablePowers(s).filter(p=>fitsTrap(p.id)).map(p=>p.id))) && s.trapPrepared.length<=slotLimits.trap &&
+    validContracts(s.contracts) && Number.isSafeInteger(s.resonanceResource) && s.resonanceResource >= 0 &&
+    record(s.recoveryMinutes) && Object.values(s.recoveryMinutes).every(n => Number.isSafeInteger(n) && n >= 0) &&
     Number.isInteger(s.coherence) && s.coherence >= 0 && s.coherence <= 100 &&
     record(s.presets) && Object.values(s.presets).every(ids => unique(ids, new Set(s.assimilated)));
 }

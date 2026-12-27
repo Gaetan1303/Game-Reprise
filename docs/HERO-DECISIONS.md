@@ -13,3 +13,7 @@
 | Réinitialisation complète | La durée de 60 minutes est marquée comme proposée dans `voies.md` et dans `general_tree.md`. Une durée et les conditions du remboursement complet doivent être validées avant de changer les budgets historiques. | Horloge, rituel, interruptions et persistance |
 
 La préparation classique et spirituelle exige la vue Sanctuaire côté serveur. Les trois emplacements existants de talents généraux et les emplacements du grimoire conservent leurs règles. Les talents généraux restent équipables depuis la fiche et sont également accessibles au Sanctuaire. L’apprentissage PG/PS reste ouvert selon les conditions existantes hors Sanctuaire. Le Premier Éveil applique sa préparation initiale lors de la création.
+
+## Chantier Pactes et Résonance
+
+La capacité, la réserve mobilisable et les budgets d’apprentissage restent indépendants. Le registre de contrats appartient à l’âme de You. Le pacte temporaire garde son échéance propre. Les [hypothèses d’équilibrage](RESONANCE-SPIRITUELLE.md) attendent validation.

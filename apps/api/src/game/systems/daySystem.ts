@@ -1,3 +1,4 @@
+import { settlePacts } from '../soul/pacts.js';
 import { resolveNpcPerksDay } from '../npc/perks.js';
 import type { GameState } from '../state/types.js';
 import { BUILDING_DEFINITIONS, dayEvents, monsters, type DayEventDef } from '../../../../../packages/content/src/index.js';
@@ -179,6 +180,7 @@ export function resolveDaily(state: GameState) {
   resolveCityDay(state);
   // Détente quotidienne de la suspicion personnelle (−4 par jour, voir docs/SUSPICION.md).
   relaxAllSuspicion(ensureRelations(state), 1);
+  settlePacts(state);
   resolveSinDayEnd(state);
   state.player.soul.coherence = Math.min(100, state.player.soul.coherence + 30);
   // Vol de PNJ : décroissance d'attachement, repos de discrétion, reset des plafonds.

@@ -4,7 +4,13 @@ const TYPES = {
   signature: { label: 'Signatures', color: '#71b9c9' },
   skill: { label: 'Skills', color: '#e9c46a' },
   spell: { label: 'Sorts', color: '#b58cff' },
-  pact: { label: 'Péchés', color: '#ff5d6c' },
+  pact: { label: 'Pactes', color: '#cf9474' },
+  heritage: { label: 'Héritages', color: '#5fa890' },
+  talent: { label: 'Talents', color: '#edb9df' },
+  npc: { label: 'PNJ', color: '#78a4d4' },
+  entity: { label: 'Entités', color: '#abc8d1' },
+  temporary: { label: 'Temporaires', color: '#ade589' },
+  sin: { label: 'Péchés', color: '#ff5d6c' },
 };
 
 export function createSpiritualWound(architecture) {
@@ -51,14 +57,20 @@ export function createSpiritualWound(architecture) {
     focused = entry;
     invalid = next?.excess > 0;
     const shortage = next?.excess ?? architecture.excess;
-    const bonus = next?.bonusCapacity ?? architecture.bonusCapacity;
+    const load = next ?? architecture;
+    const bonus = load.temporaryBonus;
+    const reserve = load.resonanceResource;
     const warning = preview?.warning ?? architecture.warning;
     value.textContent = preview ? `${preview.used} / ${preview.capacity}` : `${architecture.used} / ${architecture.capacity}`;
     panel.classList.toggle('wound-over', Boolean(shortage || warning));
     const remaining = preview?.available ?? architecture.available;
     meta.textContent = [
       shortage ? `Excédent de ${shortage}` : `${remaining} libres`,
+      `Base ${load.baseCapacity}`,
+      load.permanentBonus ? `Bonus permanent ${load.permanentBonus}` : '',
       bonus ? `+${bonus} de surcharge autorisée` : '',
+      reserve?.maximum ? `Résonance spirituelle ${reserve.current}/${reserve.maximum}` : 'Résonance spirituelle inactive',
+      reserve?.maximum && !reserve.current ? 'Pouvoirs payants indisponibles' : '',
       `Cohérence ${architecture.coherence}/100`,
     ].filter(Boolean).join(' · ');
     detail.textContent = [entry ? `${entry.title} · ${entry.cost} charge spirituelle` : '',
@@ -73,7 +85,13 @@ export function createSpiritualWound(architecture) {
     group.style.setProperty('--wound-category', style.color);
     group.append(createElement('span', undefined, `${style.label} · ${architecture.categories[category]}`));
     for (const entry of entries) {
-      const label = createElement('span', 'wound-load-entry', `${entry.title} · ${entry.cost}`);
+      const label = createElement('span', 'wound-load-entry', [
+        entry.title, entry.cost ? `${entry.cost} charge` : '',
+        entry.reduction ? `−${entry.reduction} par maîtrise ou réduction` : '',
+        entry.capacity ? `Capacité ${entry.capacity}` : '',
+        entry.resonanceMax ? `Résonance max. ${entry.resonanceMax}` : '',
+        entry.until ? `Fin J${1 + Math.floor(entry.until / 1440)} à ${Math.floor(entry.until % 1440 / 60)} h ${String(entry.until % 60).padStart(2, '0')}` : '',
+      ].filter(Boolean).join(' · '));
       label.tabIndex = 0;
       label.addEventListener('focus', () => setPreview(preview, entry), { signal: listeners.signal });
       label.addEventListener('blur', () => setPreview(preview), { signal: listeners.signal });

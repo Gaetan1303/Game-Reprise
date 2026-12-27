@@ -1,3 +1,4 @@
+import { activeDegree } from './catalog.js';
 import type { SoulPathId } from '../../../../../packages/content/src/soul.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 import type { GameState } from '../state/types.js';
@@ -63,6 +64,10 @@ export function heritageMultiplier(state: Pick<GameState, 'player'>, key: Herita
   let multiplier = 1;
   for (const path of activeHeritagePaths(state)) {
     const percent = HERITAGE_EFFECTS[path][key];
+    if (percent !== undefined) multiplier *= 1 + percent / 100;
+  }
+  for (const contract of state.player.soul.contracts) {
+    const percent = activeDegree(contract)?.bonuses?.[key];
     if (percent !== undefined) multiplier *= 1 + percent / 100;
   }
   return multiplier;

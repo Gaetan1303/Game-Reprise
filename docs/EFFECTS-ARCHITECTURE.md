@@ -27,3 +27,7 @@ Pour un effet temporaire de combat, les statuts et durées existants du simulate
 ## Limites de conception constatées
 
 Le héros ne possède pas de statistique primaire `presence` : la diplomatie est actuellement la valeur sociale consommée par les commandes. Les catégories cataloguées avec `feature` ou `featureFlag` n'ont pas toutes un système destinataire ; retirer leurs verrous sans moteur exécutable présenterait un faux effet. Pour les talents généraux sans valeurs dans `effects`, l'utilisateur autorise désormais des valeurs de conception nouvelles : chaque choix devra être inscrit dans le catalogue et testé avec son consommateur.
+
+## Contributions spirituelles
+
+`SpiritualContribution` décrit une source identifiée par sa famille et son identifiant. Le calcul de `soul/charge.ts` exclut les sources expirées, refuse les doublons, calcule les totaux et relève les incompatibilités. Les coûts et la récupération utilisent les modificateurs des mêmes entrées. Les effets multiplicatifs passent par le consommateur existant de `soul/heritages.ts`.

@@ -1,3 +1,6 @@
+import { sinPayment } from '../sins/payment.js';
+import { spellPayment } from '../soul/spellbook.js';
+import { usePower } from '../soul/resources.js';
 import { outcomeOf, resolutionActions, urbanDutyAllowed } from './registry.js';
 import { createBattle, BattleSim, MAX_BATTLE_ROUNDS, type BattleState } from '../../../../../packages/sim/src/battleSim.js';
 import { SeededRandom } from '../../../../../packages/sim/src/rng/seeded.js';
@@ -6,7 +9,7 @@ import { raidSpellbook, combatSpellBonusPercent } from '../soul/spellbook.js';
 import { heritageBattleModifiers, heritagePercentBonus } from '../soul/heritages.js';
 import { resistanceAdjusted, effectiveControlResistance, effectiveResistance } from '../../../../../packages/domain/src/models.js';
 import { spellRequiresTargetMana, type SpellDef } from '../../../../../packages/content/src/spells.js';
-import { grantTaint, SIN_ACT_COHERENCE_COST, SIN_BREAK_COHERENCE_COST, sinBreakMagnitude, sinCorrectionDamage, sinCorrectionMarks, sinCombatDamagePercent, sinSpendCoherence } from '../sins/engine.js';
+import { grantTaint, sinBreakMagnitude, sinCorrectionDamage, sinCorrectionMarks, sinCombatDamagePercent } from '../sins/engine.js';
 import { SIN_TAINT_GAINS } from '../../../../../packages/content/src/sins.js';
 import { itemFor } from '../../../../../packages/content/src/items.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
@@ -313,7 +316,8 @@ function urbanSpells(state: GameState) {
 
 function urbanSpellBlockReason(state: GameState, urban: UrbanBattle, spell: SpellDef): string | undefined {
   if (urban.battle.playerActionUsed) return 'Action déjà utilisée.';
-  if (state.player.mana < spell.manaCost) return 'Mana insuffisant.';
+  const reason = spellPayment(state, spell, 'urban').quote.reason;
+  if (reason) return reason;
   const clock = urban.world.tick;
   if (clock - (urban.lastSpellAt[spell.id] ?? -spell.cooldownTicks) < spell.cooldownTicks) return 'Sort en recharge.';
   const npc = urban.battle.actors.find(actor => actor.id === enemyActorId(urban) && actor.hp > 0);
@@ -366,8 +370,7 @@ export function urbanBattleAction(state: GameState, payload: Readonly<Record<str
       if (magnitude <= 0) throw new Error('Le talent Correction doit être appris et actif.');
       if (payload.targetId !== enemy.id || enemy.hp <= 0 || urban.battle.playerActionUsed) throw new Error('Action ou cible de Correction invalide.');
       const bonus = sinCombatDamagePercent(state, enemy, world.tick);
-      sinSpendCoherence(state, SIN_ACT_COHERENCE_COST);
-      sim.shadowStrike(urban.battle, magnitude * (1 + bonus / 100), { marked: sinCorrectionMarks(state) });
+      sinPayment(state, 'correction').apply(() => sim.shadowStrike(urban.battle, magnitude * (1 + bonus / 100), { marked: sinCorrectionMarks(state) }));
       const damage = enemyBefore.hp - enemy.hp;
       if (damage > 0) grantTaint(state, 'wrath', SIN_TAINT_GAINS.correction, `correction:${urban.id}:${urban.battle.round}`);
       combatResult = { target: enemy.name, damage, lustGained: 0, manaStolen: 0, resistance: effectiveResistance(enemy, 'damage', world.tick),
@@ -380,8 +383,7 @@ export function urbanBattleAction(state: GameState, payload: Readonly<Record<str
       const magnitude = sinBreakMagnitude(state);
       if (magnitude <= 0) throw new Error('Le talent Bris doit être appris et actif.');
       const resistance = effectiveResistance(enemy, axis, world.tick);
-      sinSpendCoherence(state, SIN_BREAK_COHERENCE_COST);
-      sim.breakResistance(urban.battle, axis, magnitude);
+      sinPayment(state, 'break').apply(() => sim.breakResistance(urban.battle, axis, magnitude));
       combatResult = { target: enemy.name, damage: 0, lustGained: 0, manaStolen: 0, resistance,
         resistanceAfter: effectiveResistance(enemy, axis, world.tick), statuses: [`wrath-break-${axis}`] };
     } else if (action === 'spell') {
@@ -393,11 +395,11 @@ export function urbanBattleAction(state: GameState, payload: Readonly<Record<str
       if (payload.targetId !== undefined && payload.targetId !== targetId) throw new Error('Cible de sort invalide.');
       const statusBefore = new Set(enemy.statuses.map(status => status.id));
       const resistance = effectiveResistance(enemy, spell.effect === 'damage' || spell.effect === 'lust' ? spell.effect : 'control', world.tick);
-      sim.castSpell(urban.battle, spell, {
+      const payment = spellPayment(state, spell, 'urban');
+      usePower(state, payment.action, payment.costs, () => sim.castSpell(urban.battle, spell, {
         magnitudeBonusPercent: combatSpellBonusPercent(state, spell, enemy, world.tick),
         summonAttackBonusPercent: heritagePercentBonus(state, 'spectral-summon-damage'),
-      });
-      state.player.mana -= spell.manaCost;
+      }));
       let manaStolen = 0;
       if (spell.manaSteal) {
         manaStolen = Math.min(resistanceAdjusted(spell.manaSteal, effectiveResistance(enemy, 'lust', world.tick)), enemy.mana ?? 0, PLAYER_MANA_CAP - state.player.mana);
@@ -525,7 +527,9 @@ export function urbanBattleDto(state: GameState) {
   const payload = { battleId: urban.id, round: urban.battle.round, turnIndex: urban.battle.turnIndex };
   const correctionDamage = sinCorrectionDamage(state);
   const breakMagnitude = sinBreakMagnitude(state);
-  const correctionReason = !active ? 'Attendez votre tour.' : state.player.soul.coherence < SIN_ACT_COHERENCE_COST ? 'Pas assez de cohérence.' : undefined;
+  const correction = sinPayment(state, 'correction');
+  const breaking = sinPayment(state, 'break');
+  const correctionReason = !active ? 'Attendez votre tour.' : correction.reason;
   return { id: urban.id, npcId: urban.npcId, monsterId: urban.monsterId, contractId: urban.contractId, companionId: urban.companionId, locationId: urban.locationId,
     unavailablePowers: raidSpellbook(state).filter(s => state.player.soul.prepared.includes(s.id) &&
       (s.soulEffect === 'summon' || s.soulEffect === 'linked')).map(s => ({
@@ -570,22 +574,21 @@ export function urbanBattleDto(state: GameState) {
         enabled: active && state.player.energy >= SHADOW_STRIKE_ENERGY_COST, payload: { ...payload, action: 'attack' } },
       ...(correctionDamage > 0 ? [{
         id: 'urban-action',
-        label: `Correction · ${Math.floor(correctionDamage * (1 + sinCombatDamagePercent(state, enemy, urban.world.tick) / 100))} PV · −8 pp CTRL${sinCorrectionMarks(state) ? ' · marque' : ''} · 2 tours · 2 Cohérence`,
+        label: `Correction · ${Math.floor(correctionDamage * (1 + sinCombatDamagePercent(state, enemy, urban.world.tick) / 100))} PV · −8 pp CTRL${sinCorrectionMarks(state) ? ' · marque' : ''} · 2 tours · ${correction.label}`,
         enabled: correctionReason === undefined, ...(correctionReason ? { disabledReason: correctionReason } : {}),
         payload: { ...payload, action: 'correction', targetId: enemy.id },
       }] : []),
       ...(breakMagnitude > 0 ? (['damage', 'lust', 'control'] as const).map(axis => {
-        const reason = !active ? 'Attendez votre tour.' : state.player.soul.coherence < SIN_BREAK_COHERENCE_COST ?
-          'Pas assez de cohérence.' : enemy.resistances[axis] <= 0 ? 'La cible ne possède pas cette résistance.' : undefined;
+        const reason = !active ? 'Attendez votre tour.' : breaking.reason ? breaking.reason : enemy.resistances[axis] <= 0 ? 'La cible ne possède pas cette résistance.' : undefined;
         const label = { damage: 'PV', lust: 'Luxure', control: 'CTRL' }[axis];
-        return { id: 'urban-action', label: `Bris · ${label} −${breakMagnitude} pp · 2 tours · 3 Cohérence`,
+        return { id: 'urban-action', label: `Bris · ${label} −${breakMagnitude} pp · 2 tours · ${breaking.label}`,
           enabled: reason === undefined, ...(reason ? { disabledReason: reason } : {}),
           payload: { ...payload, action: 'break', targetId: enemy.id, resistance: axis } };
       }) : []),
       ...availableSpells.map(spell => {
         const reason = active ? urbanSpellBlockReason(state, urban, spell) : 'Attendez votre tour.';
         return { id: 'urban-action', label:
-          `${spell.tags.includes('soul') ? 'Héritage' : spell.effect === 'lust' ? 'LUST' : 'Magie'} · ${spell.title} · ${spell.manaCost} PM`,
+          `${spell.tags.includes('soul') ? 'Héritage' : spell.effect === 'lust' ? 'LUST' : 'Magie'} · ${spell.title} · ${spellPayment(state, spell, 'urban').label}`,
           enabled: reason === undefined, ...(reason ? { disabledReason: reason } : {}),
           payload: { ...payload, action: 'spell', spellId: spell.id, effect: spell.effect,
             magnitude: Math.floor(spell.magnitude * (100 + combatSpellBonusPercent(state, spell, enemy, urban.world.tick)) / 100),

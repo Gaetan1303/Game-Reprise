@@ -16,11 +16,10 @@ import type { DemonAlly } from '../../../../../packages/sim/src/raidSim.js';
 import type { CityState } from '../../../../../packages/domain/src/city.js';
 import type { InventoryState } from '../../../../../packages/domain/src/equipment.js';
 import type { CraftingHistoryEntry } from '../../../../../packages/domain/src/crafting.js';
-import { CITY_CLOCK_OPEN_MINUTE, validateCityState } from '../../../../../packages/domain/src/city.js';
+import { validateCityState } from '../../../../../packages/domain/src/city.js';
 import { isRecord, isInteger } from '../state/validation.js';
 import { decodeSaveValue } from './codec.js';
-import { validateSoul, architectureLoad } from '../soul/architecture.js';
-import { spiritualCapacity } from '../soul/charge.js';
+import { validateSoul } from '../soul/architecture.js';
 import { validateWorldProgress } from '../world/save.js';
 import type { WorldProgress } from '../../../../../packages/domain/src/worldProgress.js';
 import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
@@ -152,7 +151,12 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
       if (!Object.hasOwn(player.soul,field)) player.soul[field]=initial;
     }
   }
-  const minute = (Number(value.day)-1)*1440 + (isRecord(value.city) ? Number(value.city.minuteOfDay) : CITY_CLOCK_OPEN_MINUTE);
+  for (const owner of [player, value.reconstructionDraft]) {
+    if (!isRecord(owner) || !isRecord(owner.soul)) continue;
+    if (!Object.hasOwn(owner.soul, 'contracts')) owner.soul.contracts = [];
+    if (!Object.hasOwn(owner.soul, 'resonanceResource')) owner.soul.resonanceResource = 0;
+    if (!Object.hasOwn(owner.soul, 'recoveryMinutes')) owner.soul.recoveryMinutes = {};
+  }
   const validDungeon =
     isRecord(dungeon) &&
     typeof dungeon.id === 'string' &&
@@ -170,7 +174,7 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     isRecord(player) &&
     typeof player.name === 'string' &&
     (value.version === 1 ? player.soul === undefined && ['warden', 'arcanist', 'tactician'].includes(String(player.classId)) :
-      validateSoul(player.soul) && (architectureLoad(player.soul.active, player.soul.instanceMastery) <= spiritualCapacity(Number(player.level), player.soul.pactUntil, minute) || player.soul.debt !== null)) &&
+      validateSoul(player.soul)) &&
     isInteger(player.level) && player.level > 0 &&
     isInteger(player.experience) && player.experience >= 0 &&
     isInteger(player.le) &&

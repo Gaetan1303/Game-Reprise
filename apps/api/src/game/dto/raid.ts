@@ -1,3 +1,5 @@
+import { sinPayment } from '../sins/payment.js';
+import { spellPayment } from '../soul/spellbook.js';
 import { spellClock, spellRequiresTargetMana } from '../../../../../packages/content/src/spells.js';
 import { effectiveResistance } from '../../../../../packages/domain/src/models.js';
 import { Lust } from '../../../../../packages/lust/src/stages.js';
@@ -13,7 +15,7 @@ import { makeDungeonAction } from './actions.js';
 import { ACT_LABELS } from '../../../../../packages/lust/src/domination.js';
 import { monsters, traps } from '../../../../../packages/content/src/index.js';
 import { combatSpellBonusPercent } from '../soul/spellbook.js';
-import { SIN_ACT_COHERENCE_COST, sinCorrectionDamage, sinCombatDamagePercent } from '../sins/engine.js';
+import { sinCorrectionDamage, sinCombatDamagePercent } from '../sins/engine.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
 import { lustImpulseProfile, simpleAttackProfile } from '../systems/universalAttacks.js';
 
@@ -257,10 +259,10 @@ export function raidActions(state: GameState): DungeonAction[] {
   );
   if (active.raid.trapEncounter !== null && sinCorrectionDamage(state) > 0) {
     const target = active.raid.raider;
-    const reason = !canTakeBonusAction ? 'Attendez la phase du héros.' :
-      state.player.soul.coherence < SIN_ACT_COHERENCE_COST ? 'Pas assez de cohérence.' : '';
+    const correction = sinPayment(state, 'correction');
+    const reason = !canTakeBonusAction ? 'Attendez la phase du héros.' : correction.reason ?? '';
     const damage = sinCorrectionDamage(state);
-    actions.push(makeDungeonAction('sin-lust-act', `Correction · ${damage} PV · −8 pp CTRL · 2 tours · 2 Cohérence`,
+    actions.push(makeDungeonAction('sin-lust-act', `Correction · ${damage} PV · −8 pp CTRL · 2 tours · ${correction.label}`,
       !reason && target.hp > 0, reason || 'Cible invalide.', { act: 'correction', targetId: target.id ?? 'raider' }));
   }
   for (const spell of active.raid.spells) {
@@ -287,9 +289,10 @@ export function raidActions(state: GameState): DungeonAction[] {
     const noDispelTarget = spell.soulEffect === 'dispel' && !active.raid.raider.mana &&
       !active.raid.raider.statuses.some(status => status.id === 'buff' && status.endsAt > active.world.tick);
     const needsPartner = spell.soulEffect==='linked' && (active.raid.battle?.actors.filter(a=>a.side==='dungeon' && a.hp>0).length ?? 0)<2;
+    const payment = spellPayment(state, spell, active.raid.trapEncounter ? 'trap' : 'battle');
     const enabled =
       !needsPartner && !noDispelTarget && !battleOnly && encounterActive && room !== undefined &&
-      state.player.mana >= spell.manaCost &&
+      !payment.quote.reason &&
       !coolingDown &&
       canTakeBonusAction &&
       !needsMonster &&
@@ -297,8 +300,8 @@ export function raidActions(state: GameState): DungeonAction[] {
     const disabledReason = needsPartner ? 'Deux alliés vivants sont nécessaires.' : noDispelTarget ? 'Aucun effet ou Mana à dissiper.' : battleOnly ? 'Ce pouvoir exige un combat de monstres.' :
       room === undefined
         ? 'Advance the raiders into a room first.'
-        : state.player.mana < spell.manaCost
-          ? 'Not enough Mana.'
+        : payment.quote.reason
+          ? payment.quote.reason
           : coolingDown
             ? 'This spell is still on cooldown.'
             : !canTakeBonusAction
@@ -311,7 +314,7 @@ export function raidActions(state: GameState): DungeonAction[] {
     actions.push(
       makeDungeonAction(
         'cast-spell',
-        `${spell.title} · ${spell.manaCost} Mana`,
+        `${spell.title} · ${payment.label}`,
         enabled,
         disabledReason,
         {
@@ -319,7 +322,7 @@ export function raidActions(state: GameState): DungeonAction[] {
           category: spell.tags.includes('soul') ? 'heritage' : spell.effect === 'lust' ? 'lust' : 'magic',
           spellTitle: spell.title,
           image: spell.image,
-          manaCost: spell.manaCost,
+          manaCost: payment.quote.mana, costLabel: payment.label,
           effect: spell.effect,
             magnitude: Math.floor(spell.magnitude * (100 + combatSpellBonusPercent(state, spell, { ...target, mana: active.raid.raider.mana }, active.world.tick, active.raid.battle !== null)) / 100),
           durationTicks: spell.durationTicks,

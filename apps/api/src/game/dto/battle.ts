@@ -1,3 +1,5 @@
+import { sinPayment } from '../sins/payment.js';
+import { spellPayment } from '../soul/spellbook.js';
 import { spellClock, spellRequiresTargetMana } from '../../../../../packages/content/src/spells.js';
 import { SHADOW_STRIKE_ENERGY_COST } from '../state/definitions.js';
 import type { GameState } from '../state/types.js';
@@ -15,9 +17,9 @@ import {
 } from '../../../../../packages/content/src/index.js';
 import { raiderActImage, raiderStatusImage } from '../raid/images.js';
 import { makeDungeonAction } from './actions.js';
-import { SIN_ACT_COHERENCE_COST, sinEdgeDeferLust, sinFingersLust, sinCorrectionDamage, sinCorrectionMarks, sinCombatDamagePercent } from '../sins/engine.js';
+import { sinEdgeDeferLust, sinFingersLust, sinCorrectionDamage, sinCorrectionMarks, sinCombatDamagePercent } from '../sins/engine.js';
 import { effectiveResistance } from '../../../../../packages/domain/src/models.js';
-import { SIN_BREAK_COHERENCE_COST, sinBreakMagnitude } from '../sins/engine.js';
+import { sinBreakMagnitude } from '../sins/engine.js';
 import { combatSpellBonusPercent } from '../soul/spellbook.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
 import { lustImpulseProfile, simpleAttackProfile } from '../systems/universalAttacks.js';
@@ -121,33 +123,36 @@ export function battleDto(state: GameState): BattleDto | null {
             : 'Pas assez d’énergie.',
       ),
     );
-    const coherence = state.player.soul.coherence;
+    const correction = sinPayment(state, 'correction');
+    const breaking = sinPayment(state, 'break');
+    const fingers = sinPayment(state, 'fingers');
+    const edge = sinPayment(state, 'edge');
     const sinTarget = battle.actors.find((actor) => actor.kind === 'raider' && actor.hp > 0);
     const correctionDamage = sinCorrectionDamage(state);
     if (sinTarget && correctionDamage > 0) {
       const damage = Math.floor(correctionDamage * (1 + sinCombatDamagePercent(state, sinTarget, active.world.tick) / 100));
-      const reason = !canAct ? 'Attendez votre activation.' : coherence < SIN_ACT_COHERENCE_COST ? 'Pas assez de cohérence.' : '';
+      const reason = !canAct ? 'Attendez votre activation.' : correction.reason ?? '';
       actions.push(makeDungeonAction('sin-lust-act',
-        `Correction · ${damage} PV · −8 pp CTRL${sinCorrectionMarks(state) ? ' · marque' : ''} · 2 tours · 2 Cohérence`,
+        `Correction · ${damage} PV · −8 pp CTRL${sinCorrectionMarks(state) ? ' · marque' : ''} · 2 tours · ${correction.label}`,
         !reason, reason, { act: 'correction', targetId: sinTarget.id }));
     }
     const breakMagnitude = sinBreakMagnitude(state);
     if (sinTarget && breakMagnitude > 0) {
       for (const [axis, label] of [['damage', 'PV'], ['lust', 'Luxure'], ['control', 'CTRL']] as const) {
-        const reason = !canAct ? 'Attendez votre activation.' : coherence < SIN_BREAK_COHERENCE_COST ? 'Pas assez de cohérence.' :
+        const reason = !canAct ? 'Attendez votre activation.' : breaking.reason ? breaking.reason :
           sinTarget.resistances[axis] <= 0 ? 'La cible ne possède pas cette résistance.' : '';
-        actions.push(makeDungeonAction('sin-lust-act', `Bris · ${label} −${breakMagnitude} pp · 2 tours · 3 Cohérence`,
+        actions.push(makeDungeonAction('sin-lust-act', `Bris · ${label} −${breakMagnitude} pp · 2 tours · ${breaking.label}`,
           !reason, reason, { act: 'break', targetId: sinTarget.id, resistance: axis }));
       }
     }
     const fingersLust = sinFingersLust(state);
     const edgeDefer = sinEdgeDeferLust(state);
-    const fingersEnabled = canAct && coherence >= SIN_ACT_COHERENCE_COST && fingersLust > 0 &&
+    const fingersEnabled = canAct && !fingers.reason && fingersLust > 0 &&
       sinTarget !== undefined && sinTarget.lust < sinTarget.maxLust;
     actions.push(
       makeDungeonAction(
         'sin-lust-act',
-        'Doigts experts · 2 Cohérence',
+        `Doigts experts · ${fingers.label}`,
         fingersEnabled,
         fingersLust <= 0
           ? 'Talent de Luxure « lust.hands.fingers » requis.'
@@ -155,18 +160,18 @@ export function battleDto(state: GameState): BattleDto | null {
             ? `${state.player.name} n’est pas le personnage actif.`
             : !canAct
               ? `L’action de ${state.player.name} est déjà utilisée pour cette activation.`
-              : coherence < SIN_ACT_COHERENCE_COST
-                ? 'Pas assez de cohérence.'
+              : fingers.reason
+                ? fingers.reason
                 : 'La cible a atteint sa limite de luxure.',
         { act: 'fingers' },
       ),
     );
-    const edgeEnabled = canAct && coherence >= SIN_ACT_COHERENCE_COST && edgeDefer > 0 &&
+    const edgeEnabled = canAct && !edge.reason && edgeDefer > 0 &&
       sinTarget !== undefined && sinTarget.lust > 0;
     actions.push(
       makeDungeonAction(
         'sin-lust-act',
-        'Bord · 2 Cohérence',
+        `Bord · ${edge.label}`,
         edgeEnabled,
         edgeDefer <= 0
           ? 'Talent de Luxure « lust.hands.edge » requis.'
@@ -174,8 +179,8 @@ export function battleDto(state: GameState): BattleDto | null {
             ? `${state.player.name} n’est pas le personnage actif.`
             : !canAct
               ? `L’action de ${state.player.name} est déjà utilisée pour cette activation.`
-              : coherence < SIN_ACT_COHERENCE_COST
-                ? 'Pas assez de cohérence.'
+              : edge.reason
+                ? edge.reason
                 : 'La cible n’a pas de luxure à différer.',
         { act: 'edge' },
       ),
@@ -196,15 +201,16 @@ export function battleDto(state: GameState): BattleDto | null {
         spellRequiresTargetMana(spell) && (active.raid.raider.mana ?? 0) <= 0;
       const noDispelTarget = spell.soulEffect === 'dispel' && !raider?.mana && !raider?.statuses.some(s=>s.id==='buff');
       const needsPartner=spell.soulEffect==='linked' && battle.actors.filter(a=>a.side==='dungeon' && a.hp>0).length<2;
+      const payment = spellPayment(state, spell, active.raid.trapEncounter ? 'trap' : 'battle');
       const enabled = !needsPartner && !noDispelTarget &&
-        state.player.mana >= spell.manaCost &&
+        !payment.quote.reason &&
         !coolingDown &&
         canAct &&
         !needsDefender &&
         !needsManaToSteal;
       const disabledReason = needsPartner ? 'Deux alliés vivants sont nécessaires.' : noDispelTarget ? 'Aucun effet dissipable.' :
-        state.player.mana < spell.manaCost
-          ? 'Pas assez de mana.'
+        payment.quote.reason
+          ? payment.quote.reason
           : coolingDown
             ? 'Ce sort est encore en recharge.'
             : !canAct
@@ -217,14 +223,14 @@ export function battleDto(state: GameState): BattleDto | null {
       actions.push(
         makeDungeonAction(
           'cast-spell',
-          `${spell.title} · ${spell.manaCost} mana`,
+          `${spell.title} · ${payment.label}`,
           enabled,
           disabledReason,
           {
             spellId: spell.id,
             spellTitle: spell.title,
             image: spell.image,
-            manaCost: spell.manaCost,
+            manaCost: payment.quote.mana, costLabel: payment.label,
             effect: spell.effect,
             magnitude: Math.floor(spell.magnitude * (100 + combatSpellBonusPercent(state, spell, { ...(sinTarget ?? active.raid.raider), mana: active.raid.raider.mana }, active.world.tick)) / 100),
             durationTicks: spell.durationTicks,

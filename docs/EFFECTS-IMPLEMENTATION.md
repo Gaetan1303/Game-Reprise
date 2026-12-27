@@ -20,3 +20,7 @@ Base examinée : HEAD `8e464e5`, avec les changements locaux LUST → Gourmandis
 - Les scènes de domination et les actes NPC n'utilisent pas de statut « gorge maintenue » en tours. `Gorge profonde` emploie la LUST orale du système NPC actuel ; aucune durée fictive n'est affichée.
 - Beaucoup de talents généraux bloqués ont `effects: {}`. L'utilisateur autorise maintenant l'invention des valeurs manquantes à partir des descriptions et des règles du jeu ; elles restent à définir, documenter et raccorder à un système métier avant de lever les verrous.
 - Les couronnements de Péchés attendent les quêtes de palier IV ; leur état `BLOCKED` est réel.
+
+## Paiement composite
+
+`soul/resources.ts` centralise les devis et les débits. Les sorts de raid, piège et ville, les actes de combat des Péchés et plusieurs actions PNJ utilisent ce calcul. Le débit du cadeau suit le tirage pour conserver la séquence déterministe du grand livre. Voir les [limites de couverture](PACTES-RESONANCE-IMPLEMENTATION.md).

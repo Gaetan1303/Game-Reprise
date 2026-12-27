@@ -1,3 +1,4 @@
+import { quotePower, usePower, type PowerCost } from '../soul/resources.js';
 import {
   NpcBondChain,
   normalizeNpcChainSnapshot,
@@ -17,21 +18,35 @@ export const HYPNOTIZE_COHERENCE_COST = 3;
 export const INFILTRATE_COHERENCE_COST = 2;
 export const BREAK_COHERENCE_COST = 4;
 
-/** Disponibilité des actions en fonction des ressources réellement dépensées. */
-export function npcActionResourceReason(state: GameState, action: string): string | undefined {
-  const coherenceCosts: Readonly<Record<string, number>> = {
-    seduce: SEDUCE_COHERENCE_COST,
-    gift: SEDUCE_COHERENCE_COST,
-    'private-meeting': SEDUCE_COHERENCE_COST + SEDUCE_TETE_A_TETE_EXTRA,
-    hypnotize: HYPNOTIZE_COHERENCE_COST,
-    infiltrate: INFILTRATE_COHERENCE_COST,
-    geass: NTR_TUNING.geass.coherenceCost,
-    break: BREAK_COHERENCE_COST,
-    purify: NTR_TUNING.geass.purifyCoherenceCost,
-  };
-  if (state.player.soul.coherence < (coherenceCosts[action] ?? 0)) return 'Pas assez de cohérence pour cet acte.';
-  if (action === 'gift' && state.dungeon.gold < GIFT_GOLD_COST) return `Un cadeau coûte ${GIFT_GOLD_COST} or.`;
-  if (action === 'geass' && state.player.mana < NTR_TUNING.geass.manaCost) return 'Mana insuffisant.';
+const coherenceCosts = new Map([
+  ['seduce', SEDUCE_COHERENCE_COST],
+  ['gift', SEDUCE_COHERENCE_COST],
+  ['private-meeting', SEDUCE_COHERENCE_COST + SEDUCE_TETE_A_TETE_EXTRA],
+  ['hypnotize', HYPNOTIZE_COHERENCE_COST],
+  ['infiltrate', INFILTRATE_COHERENCE_COST],
+  ['geass', NTR_TUNING.geass.coherenceCost],
+  ['break', BREAK_COHERENCE_COST],
+  ['purify', NTR_TUNING.geass.purifyCoherenceCost],
+]);
+
+function npcCosts(action: string, gift = false) {
+  const costs: PowerCost[] = [{ resource: 'coherence', amount: coherenceCosts.get(action) ?? 0 }];
+  if (gift || action === 'gift') costs.push({ resource: 'gold', amount: GIFT_GOLD_COST });
+  if (action === 'geass') costs.push({ resource: 'mana', amount: NTR_TUNING.geass.manaCost });
+  return costs;
+}
+
+export function npcActionQuote(state: GameState, action: string) {
+  if (!coherenceCosts.has(action)) return;
+  const quote = quotePower(state, 'npc-' + action, npcCosts(action));
+  const label = [`${quote.coherence} COH`, quote.gold !== '0' && `${quote.gold} or`,
+    quote.mana && `${quote.mana} mana`].filter(Boolean).join(' + ');
+  return { ...quote, label };
+}
+
+export function useNpcAction<T>(state: GameState, action: string, effect: () => T, gift = false) {
+  if (!coherenceCosts.has(action)) throw new Error('Action PNJ inconnue.');
+  return usePower(state, 'npc-' + action, npcCosts(action, gift), effect);
 }
 
 export function availableInfiltrationActions(state: GameState, discretion: number): InfiltrationAction[] {
@@ -57,7 +72,7 @@ export function ensureNpcSnapshot(state: GameState): NpcChainSnapshot {
  * persistant, stats de You (diplomatie = CHA, magie = MENT) et réglages
  * déduits des talents d'Envie appris et actifs.
  */
-export function buildNpcChain(state: GameState): NpcBondChain {
+export function buildNpcChain(state: GameState, payment?: 'geass' | 'purify'): NpcBondChain {
   // La chaîne est la source de vérité du débit : le geass et la purification
   // passent par ces callbacks, qui jettent avant toute mutation.
   const chain = new NpcBondChain({
@@ -76,8 +91,13 @@ export function buildNpcChain(state: GameState): NpcBondChain {
       envyInfiltrationRank: sinTalentActiveRank(state, 'envy.mirror.infiltration'),
       oralLustBonusPercent: sinOralLustBonusPercent(state),
     },
-    spendCoherence: (amount) => sinSpendCoherence(state, amount),
+    spendCoherence: (amount) => {
+      if (payment) useNpcAction(state, payment, () => undefined);
+      else sinSpendCoherence(state, amount);
+    },
     spendMana: (amount) => {
+      // Le devis du geass a déjà débité les deux ressources ensemble.
+      if (payment === 'geass') return;
       if (state.player.mana < amount) {
         throw new Error(`Il manque ${amount} de mana pour cet acte.`);
       }

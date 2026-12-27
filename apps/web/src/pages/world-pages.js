@@ -131,21 +131,21 @@ function renderNtrCard(deps, npc, ntrEnabled) {
   for (const action of npc.actions) {
     if (!action.enabled) continue;
     if (action.id === 'seduce') {
-      actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId }, `Séduire (${action.chance === null ? '?' : `${action.chance} %`})`, action.enabled, action.why));
-      if (npc.giftAvailable) actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId, gift: true }, 'Cadeau (10 or)', true, ''));
-      if (npc.privateMeetingAvailable) actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId, teteATete: true }, 'Tête-à-tête', true, ''));
+      actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId }, `Séduire · ${action.cost} (${action.chance === null ? '?' : `${action.chance} %`})`, action.enabled, action.why));
+      if (npc.giftAvailable) actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId, gift: true }, `Cadeau · ${npc.giftCost}`, true, ''));
+      if (npc.privateMeetingAvailable) actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId, teteATete: true }, `Tête-à-tête · ${npc.privateMeetingCost}`, true, ''));
     } else if (action.id === 'hypnotize') {
-      actions.append(ntrButton(deps, 'npc-hypnotize', { npcId: npc.npcId }, `Hypnotiser · 3 COH (${action.chance === null ? '?' : `${action.chance} %`})`, action.enabled, action.why));
+      actions.append(ntrButton(deps, 'npc-hypnotize', { npcId: npc.npcId }, `Hypnotiser · ${action.cost} (${action.chance === null ? '?' : `${action.chance} %`})`, action.enabled, action.why));
     } else if (action.id === 'infiltrate') {
       for (const [infiltrationAction, label] of Object.entries({ trap: 'Piège', 'charm-guard': 'Charmé le garde', 'delay-patrol': 'Retarder la patrouille', 'open-gate': 'Ouvrir la porte' })) {
         if (!npc.infiltrationOptions?.includes(infiltrationAction)) continue;
-        actions.append(ntrButton(deps, 'npc-infiltrate', { npcId: npc.npcId, action: infiltrationAction }, `Infiltration : ${label} · 2 COH`, action.enabled, action.why));
+        actions.append(ntrButton(deps, 'npc-infiltrate', { npcId: npc.npcId, action: infiltrationAction }, `Infiltration : ${label} · ${action.cost}`, action.enabled, action.why));
       }
     } else if (action.id === 'geass') {
       actions.append(ntrButton(deps, 'npc-geass', { npcId: npc.npcId }, `Geass · ${action.cost}`, action.enabled, action.why));
     } else if (action.id === 'break') {
       for (const outcome of npc.breakOptions ?? []) {
-        actions.append(ntrButton(deps, 'npc-break', { npcId: npc.npcId, outcome }, NPC_BREAK_LABELS[outcome], true, ''));
+        actions.append(ntrButton(deps, 'npc-break', { npcId: npc.npcId, outcome }, `${NPC_BREAK_LABELS[outcome]} · ${action.cost}`, action.enabled, action.why));
       }
     }
   }
@@ -158,7 +158,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
     }
   }
   if (npc.purifyAvailable) {
-    actions.append(ntrButton(deps, 'npc-purify', { npcId: npc.npcId }, 'Purification de l’Église', !npc.accessReason, npc.accessReason ?? 'Défait le geass sous 3 jours.'));
+    actions.append(ntrButton(deps, 'npc-purify', { npcId: npc.npcId }, `Purification de l’Église · ${npc.purifyCost}`, !npc.accessReason, npc.accessReason ?? 'Défait le geass sous 3 jours.'));
   }
   if (npc.corruptible && !npc.accessReason) {
     actions.append(ntrButton(deps, 'npc-corrupt', { npcId: npc.npcId }, 'Corrompre (clergé brisé)', !npc.accessReason, npc.accessReason ?? 'La psyché brisée, elle basculera vers la messe noire.'));

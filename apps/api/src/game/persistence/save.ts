@@ -1,3 +1,4 @@
+import { spiritualLoad } from '../soul/charge.js';
 import { restoreUrbanRegistry } from '../urban/registry.js';
 import { restoreMissionRegistry } from '../missions/persistence.js';
 import { SeededRandom, World, RaidSim, type RaidState } from '../../../../../packages/sim/src/index.js';
@@ -264,5 +265,9 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
     state.services.ledger.apply(state.dungeon, TUTORIAL_START_GOLD - 1_000n, 'tutorial-expanded-defense-budget');
     state.storyFlags.V04_EXTENDED_DEFENSES = true;
   }
+  // Les sources dépendent des registres normalisés et de l’heure restaurée.
+  const load = spiritualLoad(state);
+  if (load.violations.length || (load.excess && !state.player.soul.debt)) throw new TypeError('Invalid spiritual load.');
+  state.player.soul.resonanceResource = load.resonanceResource.current;
   return state;
 }

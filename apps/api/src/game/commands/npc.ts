@@ -4,10 +4,10 @@ import type { Slave } from '../../../../../packages/domain/src/models.js';
 import type { GameState } from '../state/types.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { getAvailableSlaveRoom } from '../state/rooms.js';
-import { effectiveSocialPresence, grantTaint, sinSpendCoherence } from '../sins/engine.js';
+import { effectiveSocialPresence, grantTaint } from '../sins/engine.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 import type { ActTag } from '../../../../../packages/lust/src/domination.js';
-import { NTR_DISABLED_FLAG, buildNpcChain, commitNpcChain, ensureNpcSnapshot, SEDUCE_COHERENCE_COST, SEDUCE_TETE_A_TETE_EXTRA, GIFT_GOLD_COST, HYPNOTIZE_COHERENCE_COST, INFILTRATE_COHERENCE_COST, BREAK_COHERENCE_COST } from '../npc/chain.js';
+import { NTR_DISABLED_FLAG, buildNpcChain, commitNpcChain, ensureNpcSnapshot, useNpcAction } from '../npc/chain.js';
 import { npcDefinitionById, npcServiceMinutes } from '../../../../../packages/content/src/index.js';
 import type { NpcServiceId } from '../../../../../packages/content/src/index.js';
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
@@ -186,13 +186,8 @@ function npcSeduceCommandUnsafe(state: GameState, payload: NpcPayload) {
     teteATete,
     roll: npcRoll(state),
   });
-  if (gift) {
-    if (state.dungeon.gold < GIFT_GOLD_COST) {
-      throw new Error(`Un cadeau coûte ${GIFT_GOLD_COST} or.`);
-    }
-    state.services.ledger.apply(state.dungeon, -GIFT_GOLD_COST, 'npc-gift');
-  }
-  sinSpendCoherence(state, SEDUCE_COHERENCE_COST + (teteATete ? SEDUCE_TETE_A_TETE_EXTRA : 0));
+  // Le grand livre avance la séquence utilisée par npcRoll. Débiter après le tirage.
+  useNpcAction(state, teteATete ? 'private-meeting' : gift ? 'gift' : 'seduce', () => undefined, gift);
   commitNpcChain(state, chain);
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state), line: result.line, success: result.success };
@@ -206,7 +201,6 @@ function npcHypnotizeCommandUnsafe(state: GameState, payload: NpcPayload) {
     tick: state.clockTick(),
     roll: npcRoll(state),
   });
-  sinSpendCoherence(state, HYPNOTIZE_COHERENCE_COST);
   commitNpcChain(state, chain);
   state.dungeon.version += 1;
   return {
@@ -250,7 +244,6 @@ function npcInfiltrateCommandUnsafe(state: GameState, payload: NpcPayload) {
   const action = requireInfiltrationAction(payload);
   const chain = buildNpcChain(state);
   const result = chain.infiltrate(npcId, { action, roll: npcRoll(state) });
-  sinSpendCoherence(state, INFILTRATE_COHERENCE_COST);
   commitNpcChain(state, chain);
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state), line: result.line, lines: [...result.lines], infiltrated: result.infiltrated, blown: result.blown };
@@ -261,7 +254,7 @@ function npcGeassCommandUnsafe(state: GameState, payload: NpcPayload) {
   const characterId = `npc-${npcId}`;
   const character = state.dungeon.characters.get(characterId);
   if (!character) throw new Error(`NPC ${npcId} has no registered Character identity.`);
-  const chain = buildNpcChain(state);
+  const chain = buildNpcChain(state, 'geass');
   const npc = chain.entity(npcId);
   const result = chain.geass(npcId, { roll: npcRoll(state) });
   commitNpcChain(state, chain);
@@ -280,7 +273,7 @@ function npcGeassCommandUnsafe(state: GameState, payload: NpcPayload) {
 
 function npcPurifyCommandUnsafe(state: GameState, payload: NpcPayload) {
   const npcId = requireNpcId(payload);
-  const chain = buildNpcChain(state);
+  const chain = buildNpcChain(state, 'purify');
   const npc = chain.entity(npcId);
   const result = chain.purify(npcId);
   commitNpcChain(state, chain);
@@ -317,7 +310,6 @@ function npcBreakCommandUnsafe(state: GameState, payload: NpcPayload) {
   const outcome = requireOutcome(payload);
   const chain = buildNpcChain(state);
   const result = chain.break(npcId, { outcome, roll: npcRoll(state) });
-  sinSpendCoherence(state, BREAK_COHERENCE_COST);
   commitNpcChain(state, chain);
   if (result.holderKilled !== undefined) {
     state.dungeon.reputation = Math.max(0, state.dungeon.reputation - NTR_TUNING.break.killReputationPenalty);
@@ -437,7 +429,7 @@ export function npcSeduceCommand(state: GameState, payload: NpcPayload) {
 }
 
 export function npcHypnotizeCommand(state: GameState, payload: NpcPayload) {
-  return withNpcTransaction(state, () => npcHypnotizeCommandUnsafe(state, payload));
+  return useNpcAction(state, 'hypnotize', () => npcHypnotizeCommandUnsafe(state, payload));
 }
 
 export function npcLustActCommand(state: GameState, payload: NpcPayload) {
@@ -445,7 +437,7 @@ export function npcLustActCommand(state: GameState, payload: NpcPayload) {
 }
 
 export function npcInfiltrateCommand(state: GameState, payload: NpcPayload) {
-  return withNpcTransaction(state, () => npcInfiltrateCommandUnsafe(state, payload));
+  return useNpcAction(state, 'infiltrate', () => npcInfiltrateCommandUnsafe(state, payload));
 }
 
 export function npcGeassCommand(state: GameState, payload: NpcPayload) {
@@ -485,7 +477,7 @@ export function npcPurifyCommand(state: GameState, payload: NpcPayload) {
 }
 
 export function npcBreakCommand(state: GameState, payload: NpcPayload) {
-  return withNpcTransaction(state, () => npcBreakCommandUnsafe(state, payload));
+  return useNpcAction(state, 'break', () => npcBreakCommandUnsafe(state, payload));
 }
 
 export function npcSatisfyCommand(state: GameState, payload: NpcPayload) {

@@ -56,7 +56,61 @@ export function soulTabs(dungeon, submit, { quoteArchitecture, wound, signal } =
   const milestoneLabels = {prologue:'Souvenir de la Brèche-Sèche',conquest:'Reconnaissance de la cité'};
   if (!soul.resonance.length) legacy.append(createElement('p',undefined,'Aucun jalon narratif découvert.'));
   for (const id of soul.resonance) legacy.append(createElement('p',undefined,milestoneLabels[id]));
-  if (dungeon.view !== 'sanctuary') return [['Résonance souveraine', legacy, 'heritage']];
+  const extra = [];
+  if (soul.pacts?.length) {
+    const panel = createElement('section', 'hero-profile-card');
+    panel.append(createElement('h3', undefined, 'Pactes'));
+    const statuses = { available: 'Disponible', discovered: 'Découvert', active: 'Conclu',
+      difficulty: 'En difficulté', suspended: 'Suspendu', broken: 'Rompu' };
+    for (const pact of soul.pacts) {
+      const row = createElement('article', 'info-card');
+      const line = text => row.append(createElement('p', undefined, text));
+      row.append(createElement('h4', undefined, pact.title));
+      line([pact.patron, statuses[pact.status], pact.degree && `Degré ${pact.degree}`].filter(Boolean).join(' · '));
+      if (pact.effects) line(pact.effects);
+      if (pact.obligations) line(pact.obligations);
+      const command = operation => ({ mode: 'contract', operation, id: pact.id });
+      function showPrice(costs) {
+        const price = [costs.supplies && `${costs.supplies} matériaux`, costs.coherence && `${costs.coherence} COH`, costs.resonance && `${costs.resonance} Résonance`,
+          costs.mana && `${costs.mana} mana`, costs.gold !== '0' && `${costs.gold} or`, costs.minutes && `${costs.minutes} min`,
+          ...[...costs.items, ...costs.materials].map(([id, count]) => `${count} × ${id}`)].filter(Boolean);
+        if (price.length) line(price.join(' · '));
+      }
+      if (pact.activate) {
+        showPrice(pact.activate.costs);
+        row.append(button(pact.activate.label, () => command('activate'), Boolean(pact.activate.reason)));
+        if (pact.activate.reason) line(pact.activate.reason);
+      }
+      if (pact.proposed && pact.status !== 'broken') {
+        const { proposed, costs } = pact;
+        line(`Après confirmation · Charge ${proposed.used}/${proposed.capacity} · Résonance max. ${proposed.resonanceResource.maximum}`);
+        line(pact.nextEffects);
+        line(pact.nextObligations);
+        showPrice(costs);
+        row.append(button(pact.degree ? 'Confirmer l’approfondissement' : 'Confirmer le pacte',
+          () => command(pact.operation), Boolean(pact.reason)));
+      }
+      if (pact.reason) line(pact.reason);
+      for (const talent of pact.talents) {
+        if (talent.learned) line(`${talent.title} · ${talent.active ? 'Actif' : 'Dormant'}`);
+        else {
+          row.append(button(`${talent.title} · ${talent.pg} PG et ${talent.ps} PS ${talent.path ?? ''}`,
+            () => ({ ...command('learn'), talentId: talent.id }), Boolean(talent.reason)));
+          if (talent.reason) line(talent.reason);
+        }
+      }
+      if (pact.rupture && pact.degree && pact.status !== 'broken') {
+        const details = createElement('details');
+        details.append(createElement('summary', undefined, 'Rompre le pacte'), createElement('p', undefined, pact.rupture),
+          button('Confirmer la rupture', () => command('break'), Boolean(pact.breakReason)));
+        if (pact.breakReason) details.append(createElement('p', undefined, pact.breakReason));
+        row.append(details);
+      }
+      panel.append(row);
+    }
+    extra.push(['Pactes', panel, 'pacts']);
+  }
+  if (dungeon.view !== 'sanctuary') return [['Résonance souveraine', legacy, 'heritage'], ...extra];
   const sanctuary = createElement('section','hero-profile-card');
   sanctuary.append(createElement('h3',undefined,'Sanctuaire de l’Âme'));
   if (!soul.sanctuary) sanctuary.append(createElement('p', undefined, soul.sanctuaryReason));
@@ -179,5 +233,5 @@ export function soulTabs(dungeon, submit, { quoteArchitecture, wound, signal } =
     }
     sanctuary.append(button('Stabiliser · 2 h',()=>({mode:'stabilize'}),(soul.coherence>=100 && !soul.fragmentation) || busy));
   }
-  return [['Sanctuaire', sanctuary, 'sanctuary'], ['Héritage', legacy, 'heritage']];
+  return [['Sanctuaire', sanctuary, 'sanctuary'], ['Héritage', legacy, 'heritage'], ...extra];
 }

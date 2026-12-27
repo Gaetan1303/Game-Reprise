@@ -1,3 +1,4 @@
+import { quotePower } from './resources.js';
 import { spells, spellTargetMagnitudeMultiplier, type SpellDef } from '../../../../../packages/content/src/spells.js';
 import { soulSpells } from '../../../../../packages/content/src/soulSpells.js';
 import type { GameState } from '../state/types.js';
@@ -64,4 +65,19 @@ export function raidSpellbook(state: GameState) {
         manaCost: Math.max(1,s.manaCost + (crystal ? 1 : 0) - (primordial ? 1 : 0)) };
 
     })];
+}
+
+export function spellPayment(state: GameState, spell: SpellDef, context: 'battle' | 'trap' | 'urban') {
+  const action = `${context}:${spell.id}`;
+  // Aucun nouveau coût implicite. Seuls des modificateurs explicites peuvent
+  // ajouter de la Cohérence ou de la Résonance à un sort existant.
+  const costs = [
+    { resource: 'mana', amount: spell.manaCost },
+    { resource: 'coherence', amount: 0 },
+    { resource: 'resonance', amount: 0 },
+  ] as const;
+  const quote = quotePower(state, action, costs);
+  const label = [`${quote.mana} PM`, quote.coherence && `${quote.coherence} COH`,
+    quote.resonance && `${quote.resonance} Résonance`].filter(Boolean).join(' + ');
+  return { action, costs, quote, label };
 }

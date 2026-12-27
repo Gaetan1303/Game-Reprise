@@ -1,3 +1,4 @@
+import { pactOffers } from '../soul/pacts.js';
 import { powerContext, slotLimits, fitsTrap } from '../../../../../packages/content/src/soulContexts.js';
 import { rankCosts, trainablePowers } from '../soul/progression.js';
 import { soulPaths, soulSignatures, soulPowers } from '../../../../../packages/content/src/soul.js';
@@ -178,7 +179,7 @@ export function heroDto(state: GameState) {
     classTitle: (hybrid?.title ?? primary?.title) ?? "Architecte d’Âme",
     passiveTitle: 'Cicatrice de Sang',
     passiveDescription: primary?.branches ?? 'Premier Éveil en attente.',
-    soul: { origin: soul.origin, active: [...soul.active], assimilated: [...soul.assimilated], mastery: {...soul.mastery},
+    soul: { pacts: pactOffers(state), resonanceResource: architecture.resonanceResource, origin: soul.origin, active: [...soul.active], assimilated: [...soul.assimilated], mastery: {...soul.mastery},
       specialization: {...soul.specialization}, prepared: [...soul.prepared], learned: [...soul.learned],
       fragments: [...soul.fragments], coherence: soul.coherence, presets: structuredClone(soul.presets),
       report: soul.report, trapPrepared: [...soul.trapPrepared], limits:slotLimits,

@@ -1,3 +1,4 @@
+import { sinPayment } from '../sins/payment.js';
 import type { GameState } from '../state/types.js';
 import {
   SIN_IDS,
@@ -30,7 +31,7 @@ import {
 } from '../sins/engine.js';
 import { slaveLust } from '../systems/characters.js';
 import { effectiveResistance } from '../../../../../packages/domain/src/models.js';
-import { SIN_BREAK_COHERENCE_COST, sinBreakMagnitude } from '../sins/engine.js';
+import { sinBreakMagnitude } from '../sins/engine.js';
 
 /** Achat d'un rang de talent de Péché, ou découverte d'un croisement. */
 export function sinLearnCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
@@ -162,22 +163,19 @@ export function sinLustActCommand(state: GameState, payload: Readonly<Record<str
   }
   const target = active.raid.battle?.actors.find(actor => actor.kind === 'raider');
   const lustBefore = target?.lust ?? 0;
-  sinSpendCoherence(state, SIN_ACT_COHERENCE_COST);
-  try {
+  return sinPayment(state, act).apply(() => {
     active.sim.sinAct(state.dungeon, active.raid, act, magnitude);
-  } catch (error) {
-    state.player.soul.coherence += SIN_ACT_COHERENCE_COST;
-    throw error;
-  }
-  state.raidEvents.set(active.id, [...active.world.events]);
-  state.dungeon.version += 1;
-  resolveCurrentRaidStep(state);
-  const combatResult = target ? {
-    target: target.name, damage: 0, lustGained: target.lust - lustBefore, manaStolen: 0,
-    resistance: act === 'fingers' ? effectiveResistance(target, 'lust', active.world.tick) : undefined,
-    statuses: target.statuses.filter(status => status.id === 'edge-deferred').map(status => status.id),
-  } : undefined;
-  return { dungeon: dungeonDto(state), combatResult };
+
+    state.raidEvents.set(active.id, [...active.world.events]);
+    state.dungeon.version += 1;
+    resolveCurrentRaidStep(state);
+    const combatResult = target ? {
+      target: target.name, damage: 0, lustGained: target.lust - lustBefore, manaStolen: 0,
+      resistance: act === 'fingers' ? effectiveResistance(target, 'lust', active.world.tick) : undefined,
+      statuses: target.statuses.filter(status => status.id === 'edge-deferred').map(status => status.id),
+    } : undefined;
+    return { dungeon: dungeonDto(state), combatResult };
+  });
 }
 
 function sinBreakCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
@@ -190,18 +188,15 @@ function sinBreakCommand(state: GameState, payload: Readonly<Record<string, unkn
   const magnitude = sinBreakMagnitude(state);
   if (magnitude <= 0) throw new Error('Le talent Bris doit être appris et actif.');
   const resistance = effectiveResistance(target, axis, active.world.tick);
-  sinSpendCoherence(state, SIN_BREAK_COHERENCE_COST);
-  try {
+  return sinPayment(state, 'break').apply(() => {
     active.sim.breakResistance(state.dungeon, active.raid, axis, magnitude);
-  } catch (error) {
-    state.player.soul.coherence += SIN_BREAK_COHERENCE_COST;
-    throw error;
-  }
-  const combatResult = { target: target.name, damage: 0, lustGained: 0, manaStolen: 0, resistance,
-    resistanceAfter: effectiveResistance(target, axis, active.world.tick), statuses: [`wrath-break-${axis}`] };
-  state.raidEvents.set(active.id, [...active.world.events]);
-  state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), combatResult };
+
+    const combatResult = { target: target.name, damage: 0, lustGained: 0, manaStolen: 0, resistance,
+      resistanceAfter: effectiveResistance(target, axis, active.world.tick), statuses: [`wrath-break-${axis}`] };
+    state.raidEvents.set(active.id, [...active.world.events]);
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state), combatResult };
+  });
 }
 
 function sinCorrectionCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
@@ -213,22 +208,19 @@ function sinCorrectionCommand(state: GameState, payload: Readonly<Record<string,
   if (magnitude <= 0) throw new Error('Le talent Correction doit être appris et actif.');
   const hpBefore = target.hp;
   const bonus = active.raid.battle ? sinCombatDamagePercent(state, target, active.world.tick) : 0;
-  sinSpendCoherence(state, SIN_ACT_COHERENCE_COST);
-  try {
+  return sinPayment(state, 'correction').apply(() => {
     active.sim.shadowStrike(state.dungeon, active.raid, magnitude * (1 + bonus / 100), {
       marked: active.raid.battle !== null && sinCorrectionMarks(state),
     });
-  } catch (error) {
-    state.player.soul.coherence += SIN_ACT_COHERENCE_COST;
-    throw error;
-  }
-  const damage = hpBefore - target.hp;
-  if (damage > 0) grantTaint(state, 'wrath', SIN_TAINT_GAINS.correction, `correction:${active.id}:${active.raiderIndex}:${active.raid.lordTurn}`);
-  const combatResult = { target: target.name ?? 'Adversaire', damage, lustGained: 0, manaStolen: 0,
-    resistance: effectiveResistance(target, 'damage', active.world.tick),
-    statuses: target.statuses.filter(status => status.id === 'wrath-correction' || status.id === 'wrath-mark').map(status => status.id) };
-  state.raidEvents.set(active.id, [...active.world.events]);
-  state.dungeon.version += 1;
-  resolveCurrentRaidStep(state);
-  return { dungeon: dungeonDto(state), combatResult };
+
+    const damage = hpBefore - target.hp;
+    if (damage > 0) grantTaint(state, 'wrath', SIN_TAINT_GAINS.correction, `correction:${active.id}:${active.raiderIndex}:${active.raid.lordTurn}`);
+    const combatResult = { target: target.name ?? 'Adversaire', damage, lustGained: 0, manaStolen: 0,
+      resistance: effectiveResistance(target, 'damage', active.world.tick),
+      statuses: target.statuses.filter(status => status.id === 'wrath-correction' || status.id === 'wrath-mark').map(status => status.id) };
+    state.raidEvents.set(active.id, [...active.world.events]);
+    state.dungeon.version += 1;
+    resolveCurrentRaidStep(state);
+    return { dungeon: dungeonDto(state), combatResult };
+  });
 }

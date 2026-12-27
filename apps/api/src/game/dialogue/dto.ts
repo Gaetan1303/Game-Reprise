@@ -7,7 +7,7 @@ import { npcAccessReason, npcLustContextReason } from '../world/navigation.js';
 import { SOCIAL_CONTEXTS } from '../relations/context.js';
 import { suspicionTierLabel } from '../relations/suspicion.js';
 import { socialOdds } from '../relations/modifiers.js';
-import { buildNpcChain, npcActionResourceReason } from '../npc/chain.js';
+import { buildNpcChain, npcActionQuote } from '../npc/chain.js';
 import { NPC_INFORMATION_COST } from '../state/definitions.js';
 import { YOU_CHARACTER_ID } from '../relations/types.js';
 import { attemptsOf, contextOf, sessionRelation, type DialogueSession } from './state.js';
@@ -37,18 +37,20 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
   const targetPortrait = npcPortrait(session.targetNpcId, npcPortraitMood(npcState));
 
   const actions: DialogueActionDto[] = SOCIAL_ACTIONS.map((action) => {
+    const quote = npcActionQuote(state, action.id);
+    const cost = quote ? [quote.label, action.minutes && action.costLabel].filter(Boolean).join(' + ') : action.costLabel;
     if (action.id === 'end') {
-      return { id: action.id, label: action.label, category: action.category, cost: action.costLabel, minutes: action.minutes, chance: null, enabled: true, disabledReason: '', requiresConfirmation: false };
+      return { id: action.id, label: action.label, category: action.category, cost, minutes: action.minutes, chance: null, enabled: true, disabledReason: '', requiresConfirmation: false };
     }
     if (action.id === 'apologize' && (relation.hostility <= 0 && relation.suspicion <= 0 || attemptsOf(session, action.id) >= 1)) {
-      return { id: action.id, label: action.label, category: action.category, cost: action.costLabel, minutes: action.minutes, chance: null, enabled: false, disabledReason: 'Rien à excuser pour le moment.', requiresConfirmation: false };
+      return { id: action.id, label: action.label, category: action.category, cost, minutes: action.minutes, chance: null, enabled: false, disabledReason: 'Rien à excuser pour le moment.', requiresConfirmation: false };
     }
     if (action.id === 'information' && session.targetNpcId !== 'ino') {
-      return { id: action.id, label: action.label, category: action.category, cost: action.costLabel, minutes: action.minutes, chance: null, enabled: false, disabledReason: 'Seul le réseau des Ombres vend des renseignements.', requiresConfirmation: false };
+      return { id: action.id, label: action.label, category: action.category, cost, minutes: action.minutes, chance: null, enabled: false, disabledReason: 'Seul le réseau des Ombres vend des renseignements.', requiresConfirmation: false };
     }
     const timeReason = npcAccessReason(state, session.targetNpcId, action.minutes);
     if (timeReason) {
-      return { id: action.id, label: action.label, category: action.category, cost: action.costLabel, minutes: action.minutes, chance: null, enabled: false, disabledReason: timeReason, requiresConfirmation: action.requiresConfirmation };
+      return { id: action.id, label: action.label, category: action.category, cost, minutes: action.minutes, chance: null, enabled: false, disabledReason: timeReason, requiresConfirmation: action.requiresConfirmation };
     }
     const chainActionId = action.delegate.startsWith('npc-seduce') ? 'seduce'
       : action.delegate === 'npc-hypnotize' ? 'hypnotize' : undefined;
@@ -59,9 +61,9 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
     const reason = chainAction && !chainAction.enabled ? chainAction.why
       : service && !npcDef?.services?.includes(service) ? 'Ce personnage ne propose pas ce service.'
       : service === 'sell-information' && state.dungeon.gold < NPC_INFORMATION_COST ? 'Or insuffisant.'
-      : npcActionResourceReason(state, action.id);
+      : quote?.reason;
     if (reason) {
-      return { id: action.id, label: action.label, category: action.category, cost: action.costLabel, minutes: action.minutes,
+      return { id: action.id, label: action.label, category: action.category, cost, minutes: action.minutes,
         chance: null, enabled: false, disabledReason: reason, requiresConfirmation: action.requiresConfirmation };
     }
     const lustAction = action.delegate === 'npc-lust-act';
@@ -72,7 +74,7 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
       const act = npcState.acts.find((entry) => entry.id === action.act);
       const enabled = contextReason === undefined && act?.enabled === true;
       return {
-        id: action.id, label: action.label, category: action.category, cost: action.costLabel, minutes: action.minutes,
+        id: action.id, label: action.label, category: action.category, cost, minutes: action.minutes,
         chance: null, enabled, disabledReason: contextReason ?? act?.why ?? 'Acte LUST inconnu.',
         requiresConfirmation: action.requiresConfirmation,
       };
@@ -90,7 +92,7 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
       id: action.id,
       label: action.label,
       category: action.category,
-      cost: action.costLabel,
+      cost,
       minutes: action.minutes,
       chance,
       enabled: true,

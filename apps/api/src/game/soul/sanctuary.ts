@@ -1,3 +1,4 @@
+import { changePact } from './pacts.js';
 import { acquireMutation, removeMutation, expireMutations } from './mutations.js';
 import type { GameState } from '../state/types.js';
 import { soulPowers, soulSignatures } from '../../../../../packages/content/src/soul.js';
@@ -5,9 +6,9 @@ import { consumeDayMinutes } from '../city/state.js';
 import type { SoulState } from './architecture.js';
 import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city.js';
 import { soulLearning, soulPreparation, soulTalentReset } from './powerRules.js';
-import { capacity, architectureLoad, awaken, availablePowers, gainMastery, pathOf, activeHybrids, mutations, prepared } from './architecture.js';
+import { awaken, availablePowers, gainMastery, pathOf, activeHybrids, mutations, prepared } from './architecture.js';
 
-import { architectureQuote, configurationIds, spiritualCapacity, soulMinute } from './charge.js';
+import { architectureQuote, configurationIds, spiritualLoad, soulMinute } from './charge.js';
 import { sanctuaryReason } from './access.js';
 import { spendProgressionPoints } from '../progression/spending.js';
 
@@ -31,12 +32,13 @@ function finishRitual(state: GameState, ritual: Ritual) {
   const soul=state.player.soul;
   switch (ritual.mode) {
     case 'configure': {
-      const limit = spiritualCapacity(state.player.level, soul.pactUntil, ritual.due);
-      if (architectureLoad(ritual.ids, soul.instanceMastery)>limit) {
+      const quote = spiritualLoad(state, ritual.ids, ritual.due);
+      if (quote.excess || quote.violations.length) {
         soul.report='Reconfiguration interrompue : le pacte a expiré.';
         return;
       }
       soul.active=ritual.ids;
+      soul.resonanceResource = quote.resonanceResource.current;
       if (soul.active.includes('laws.dimensional-shard')) soul.coherence=Math.min(100,soul.coherence+1);
       const available=new Set(availablePowers(soul).map(p=>String(p.id)));
       const removed = new Set([...soul.prepared, ...soul.trapPrepared].filter(id => !available.has(id)));
@@ -79,7 +81,7 @@ export function settleSoulClock(state: GameState, minute = soulMinute(state)) {
   if (soul.pactUntil !== null && soul.pactUntil <= minute) {
     const expiry = soul.pactUntil;
     soul.pactUntil = null;
-    const deficit = architectureLoad(soul.active, soul.instanceMastery) - capacity(state.player.level);
+    const deficit = spiritualLoad(state, soul.active, minute).excess;
     if (deficit > 0 && !soul.debt) {
       soul.debt = {nextLoss:expiry};
       if (soul.coherence<=40) acquireMutation(soul,'parasite-memory','fragmentation',expiry);
@@ -87,7 +89,7 @@ export function settleSoulClock(state: GameState, minute = soulMinute(state)) {
   }
   if (soul.debt && minute >= soul.debt.nextLoss) {
     const steps = 1 + Math.floor((minute-soul.debt.nextLoss)/60);
-    const deficit = Math.max(0, architectureLoad(soul.active, soul.instanceMastery) - spiritualCapacity(state.player.level, soul.pactUntil, minute));
+    const deficit = spiritualLoad(state, soul.active, minute).excess;
     soul.coherence = Math.max(0,soul.coherence - steps * Math.ceil(deficit * 0.2));
     soul.debt.nextLoss += steps * 60;
   }
@@ -210,6 +212,7 @@ export function soulCommand(state: GameState, payload: Readonly<Record<string, u
     return;
   }
   if ((soul.operation || soul.ritual) && payload.mode !== 'preset') throw new Error('L’autel est occupé.');
+  if (payload.mode === 'contract') return changePact(state, id, payload.operation, payload.talentId);
   if (payload.mode === 'upgrade-sanctuary') {
     const cost=soul.sanctuaryLevel*10;
     if (soul.sanctuaryLevel>=5 || (state.dungeon.materials ?? 0)<cost) throw new Error('Matériaux insuffisants ou Sanctuaire au maximum.');
@@ -259,14 +262,15 @@ export function soulCommand(state: GameState, payload: Readonly<Record<string, u
     return;
   }
   if (payload.mode === 'stabilize') {
-    if (soul.debt && architectureLoad(soul.active, soul.instanceMastery) > capacity(state.player.level)) throw new Error('Ramenez la charge sous la capacité.');
+    if (soul.debt && spiritualLoad(state, soul.active, Infinity).excess) throw new Error('Ramenez la charge sous la capacité.');
     if (soul.coherence >= 100 && !soul.debt) throw new Error('La cohérence est complète.');
     commitRitual(state,'stabilize',120);
   } else if (payload.mode === 'configure' || payload.mode === 'preset') {
     const ids = configurationIds(state, payload.signatures);
     if (!ids) throw new Error('Architecture incompatible avec la capacité.');
     if (payload.mode === 'preset') {
-      if (architectureLoad(ids, soul.instanceMastery) > spiritualCapacity(state.player.level, soul.pactUntil, soulMinute(state))) {
+      const load = spiritualLoad(state, ids);
+      if (load.excess || load.violations.length) {
         throw new Error('Architecture incompatible avec la capacité.');
       }
       if (typeof id !== 'string' || !/^[\p{L}\p{N} _-]{1,32}$/u.test(id) || id in Object.prototype) throw new Error('Nom de configuration invalide.');
