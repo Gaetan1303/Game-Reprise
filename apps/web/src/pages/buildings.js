@@ -1,4 +1,5 @@
 import { createElement, createArtwork, createHeading } from '../ui/dom.js';
+import { createCraftStage } from '../ui/craft-stage.js';
 
 const FORGE_FILTERS = [
   { id: 'all', label: 'Tout' },
@@ -59,6 +60,8 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS) {
   const recipePanel = createElement('section', 'forge-panel forge-recipes');
   recipePanel.append(createElement('h3', undefined, 'Catalogue de fabrication'));
   recipePanel.append(createElement('p', 'forge-muted', 'Chaque recette affiche ses ingrédients, son poste et son coût fixe. Aucune fabrication aléatoire.'));
+  const stage = createCraftStage(forge);
+  recipePanel.append(stage.element);
   const recipeList = createElement('div', 'forge-recipe-list');
   for (const recipe of forge.recipes) {
     const card = createElement('article', 'forge-recipe-card');
@@ -71,8 +74,14 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS) {
     card.append(inputs);
     card.append(createElement('p', 'forge-output', `Produit : ${recipe.output.quantity} × ${recipe.output.itemName}`));
     card.append(createElement('p', 'forge-muted', `Atelier niveau ${recipe.requiredStationLevel} · ${recipe.goldCost} or`));
-    const action = createActionButton(recipe.action, (selected) => DUNGEON_ACTION_HANDLERS[selected.id](selected), 'primary-button');
-    card.append(action);
+    const preview = createElement('button', 'forge-filter', 'Voir le poste');
+    preview.type = 'button';
+    preview.addEventListener('click', () => stage.preview(recipe));
+    const action = createActionButton(recipe.action, (selected) => {
+      stage.request(recipe);
+      return DUNGEON_ACTION_HANDLERS[selected.id](selected);
+    }, 'primary-button');
+    card.append(preview, action);
     recipeList.append(card);
   }
   if (forge.recipes.length === 0) {
