@@ -4,9 +4,28 @@ import { BUILDING_DEFINITIONS, CRAFT_RECIPES } from '../../../../../packages/con
 import { buildingLevel } from '../systems/materials.js';
 import type { DungeonAction } from '../../../../../packages/contracts/src/rooms.js';
 import { CRAFTING_ITEM_DEFINITIONS, CRAFTING_RECIPE_DEFINITIONS } from '../../../../../packages/content/src/craftingCatalog.js';
-import { stackQuantity } from '../../../../../packages/domain/src/crafting.js';
+import { scaledRecipeInputs, stackQuantity } from '../../../../../packages/domain/src/crafting.js';
 import { domainCraftingQuote } from '../systems/crafting.js';
+import { heritageMultiplier } from '../soul/heritages.js';
 import { craftComments } from '../dialogue/heroTalk.js';
+
+/** Nombre maximal de fabrications réalisables maintenant (stock, or) ; 0 si la recette est indisponible. */
+function maxCraftableQuantity(
+  state: GameState,
+  scaledInputs: readonly { itemId: string; quantity: number }[],
+  quote: { available: boolean; goldCost: bigint },
+): number {
+  if (!quote.available) return 0;
+  let max = Infinity;
+  for (const input of scaledInputs) {
+    const stock = stackQuantity(state.domainInventory, input.itemId);
+    max = Math.min(max, Math.floor(stock / input.quantity));
+  }
+  if (quote.goldCost > 0n) {
+    max = Math.min(max, Number(state.dungeon.gold / quote.goldCost));
+  }
+  return Math.max(0, Math.min(max, Number.MAX_SAFE_INTEGER));
+}
 
 function buildingAction(
   state: GameState,
@@ -88,19 +107,23 @@ export function listForgeDto(state: GameState) {
   }));
   const recipes = CRAFTING_RECIPE_DEFINITIONS.map((recipe) => {
     const quote = domainCraftingQuote(state, recipe);
+    // Coût affiché = coût réellement débité (héritage Technomancien déjà appliqué).
+    const scaledInputs = scaledRecipeInputs(recipe, heritageMultiplier(state, 'crafting-material-cost'));
     return {
       id: recipe.id,
       name: recipe.name,
       description: recipe.description,
       station: recipe.station,
       requiredStationLevel: recipe.requiredStationLevel,
-      inputs: recipe.inputs.map((part) => ({ ...part, itemName: CRAFTING_ITEM_DEFINITIONS.find((item) => item.id === part.itemId)?.name ?? part.itemId })),
+      inputs: scaledInputs.map((part) => ({ ...part, itemName: CRAFTING_ITEM_DEFINITIONS.find((item) => item.id === part.itemId)?.name ?? part.itemId })),
       output: { ...recipe.output, itemName: CRAFTING_ITEM_DEFINITIONS.find((item) => item.id === recipe.output.itemId)?.name ?? recipe.output.itemId },
       goldCost: quote.goldCost.toString(),
       enabled: recipe.enabled,
       available: quote.available,
       reason: quote.reason,
       missing: quote.missing,
+      /** Autorité serveur pour le bouton MAX : 0 si la recette est indisponible. */
+      maxQuantity: maxCraftableQuantity(state, scaledInputs, quote),
       action: {
         id: 'craft-domain-item' as const,
         label: `Fabriquer · ${quote.goldCost} or`,

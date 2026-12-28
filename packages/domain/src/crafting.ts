@@ -169,7 +169,8 @@ export function applyCraftingInventoryTransaction(
   quantities.set(recipe.output.itemId, outputQuantity);
   return {
     inventory: { ...current, stacks: [...quantities].map(([definitionId, quantity]) => ({ definitionId, quantity })) },
-    consumed: recipe.inputs.map((input) => ({ ...input })),
+    // Ingrédients réellement débités (héritage déjà appliqué), pour le journal et l'affichage.
+    consumed: inputs.map((input) => ({ ...input })),
     produced: { ...recipe.output },
   };
 }
