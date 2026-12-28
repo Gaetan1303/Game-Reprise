@@ -14,7 +14,7 @@ import { MASTER_DOMINATION_ACTS } from '../raid/dominationActs.js';
 import { makeDungeonAction } from './actions.js';
 import { ACT_LABELS } from '../../../../../packages/lust/src/domination.js';
 import { monsters, traps } from '../../../../../packages/content/src/index.js';
-import { combatSpellBonusPercent } from '../soul/spellbook.js';
+import { combatSpellPreview } from '../soul/spellbook.js';
 import { sinCorrectionDamage, sinCombatDamagePercent } from '../sins/engine.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
 import { lustImpulseProfile, simpleAttackProfile } from '../systems/universalAttacks.js';
@@ -324,7 +324,7 @@ export function raidActions(state: GameState): DungeonAction[] {
           image: spell.image,
           manaCost: payment.quote.mana, costLabel: payment.label,
           effect: spell.effect,
-            magnitude: Math.floor(spell.magnitude * (100 + combatSpellBonusPercent(state, spell, { ...target, mana: active.raid.raider.mana }, active.world.tick, active.raid.battle !== null)) / 100),
+            ...combatSpellPreview(state, spell, { ...target, mana: active.raid.raider.mana }, active.world.tick, active.raid.battle !== null),
           durationTicks: spell.durationTicks,
             cooldownTicks: spell.cooldownTicks,
             target: spell.effect === 'heal' || spell.effect === 'buff' ? battleDefender?.name ?? 'Allié' : (target.name ?? 'Adversaire'),

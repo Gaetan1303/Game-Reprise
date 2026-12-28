@@ -1,5 +1,5 @@
 import { quotePower } from './resources.js';
-import { spells, spellTargetMagnitudeMultiplier, type SpellDef } from '../../../../../packages/content/src/spells.js';
+import { scaledSpellMagnitude, spells, spellTargetMagnitudeMultiplier, type SpellDef } from '../../../../../packages/content/src/spells.js';
 import { soulSpells } from '../../../../../packages/content/src/soulSpells.js';
 import type { GameState } from '../state/types.js';
 import type { RaidStatus } from '../../../../../packages/domain/src/models.js';
@@ -38,6 +38,17 @@ export function combatSpellBonusPercent(state: GameState, spell: SpellDef, targe
   }
   return base;
 }
+
+export function combatSpellPreview(...args: Parameters<typeof combatSpellBonusPercent>) {
+  const spell = args[1];
+  const powerBonusPercent = combatSpellBonusPercent(...args);
+  const magnitude = scaledSpellMagnitude(spell, powerBonusPercent);
+  return {
+    powerBonusPercent,
+    magnitude: spell.effect === 'damage' || spell.effect === 'lust' ? Math.floor(magnitude) : magnitude,
+  };
+}
+
 export const tutorialSpells: readonly SpellDef[] = [
   { ...spells.find(item => item.id === 'ember-bolt')!, id: 'tutorial-resonance', title: 'R\u00e9sonance r\u00e9siduelle' },
   { ...soulSpells.find(item => item.id === 'beasts.draconic-shell')!, id: 'tutorial-veil', title: 'Voile de la Cicatrice', tags: ['support', 'buff'] },

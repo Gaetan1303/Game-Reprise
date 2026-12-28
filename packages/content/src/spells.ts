@@ -38,3 +38,11 @@ export function spellRequiresTargetMana(spell: SpellDef): boolean {
 export function spellTargetMagnitudeMultiplier(spell: SpellDef, targetMana: number): number {
   return spell.id === 'spank' && targetMana <= 0 ? 2 : 1;
 }
+
+export function scaledSpellMagnitude(spell: SpellDef, bonusPercent = 0): number {
+  const magnitude = spell.magnitude * (100 + bonusPercent) / 100;
+  // A damage share or miss probability cannot exceed 100%.
+  return spell.soulEffect === 'linked' || spell.soulEffect === 'mirage'
+    ? Math.min(1, magnitude)
+    : magnitude;
+}

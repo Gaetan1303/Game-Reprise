@@ -231,6 +231,44 @@ describe('combat urbain', () => {
     expect(effectiveControlResistance(target, resumed.world.tick)).toBe(50);
   });
 
+  it.each([
+    { magic: 8, focus: false, rank: 1, bonus: 0, damage: 14 },
+    { magic: 10, focus: false, rank: 1, bonus: 16, damage: 16 },
+    { magic: 8, focus: true, rank: 1, bonus: 15, damage: 16 },
+    { magic: 10, focus: true, rank: 2, bonus: 56, damage: 21 },
+  ])('cumule magie, équipement et rang avant résistance ($bonus %)', ({ magic, focus, rank, bonus, damage }) => {
+    const state = readyState();
+    state.player.level = 10;
+    state.player.stats.magic = magic;
+    state.player.spellRanks['ember-bolt'] = rank;
+    state.knownSpellIds.add('ember-bolt');
+    state.preparedSpellIds.add('ember-bolt');
+    if (focus) applyGlobalAction(state, 'equip-equipment', { equipmentId: 'nexus-focus' });
+    const urban = startUrbanBattle(state, 'villageoise');
+    const enemy = urban.battle.actors.find(actor => actor.side === 'invader')!;
+    enemy.resistances.damage = 0;
+    const cast = urbanBattleDto(state)!.actions.find(a => a.payload?.spellId === 'ember-bolt')!;
+    expect(cast.payload).toMatchObject({ magnitude: damage, powerBonusPercent: bonus });
+    const before = enemy.hp;
+    applyGlobalAction(state, 'urban-action', cast.payload);
+    expect(enemy.hp).toBe(before - damage);
+  });
+
+  it('amplifie aussi la protection des sorts d’âme avec la Magie et le focaliseur', () => {
+    const state = readyState();
+    state.player.level = 10;
+    state.player.stats.magic = 10;
+    state.player.soul.coherence = 100;
+    state.player.soul.prepared.push('beasts.draconic-shell');
+    applyGlobalAction(state, 'equip-equipment', { equipmentId: 'nexus-focus' });
+    const urban = startUrbanBattle(state, 'villageoise');
+    const cast = urbanBattleDto(state)!.actions.find(a => a.payload?.spellId === 'beasts.draconic-shell')!;
+    expect(cast.payload).toMatchObject({ magnitude: 5.24, powerBonusPercent: 31 });
+    applyGlobalAction(state, 'urban-action', cast.payload);
+    const shell = urban.battle.actors.flatMap(actor => actor.statuses).find(status => status.id === 'shell');
+    expect(shell?.magnitude).toBeCloseTo(5.24);
+  });
+
   it('respecte le rang du sort, la résistance et le refus sans nouvelle mutation en ville', () => {
     const state = readyState();
     state.player.level = 10;
