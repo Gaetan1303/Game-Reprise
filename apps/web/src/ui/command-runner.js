@@ -20,7 +20,9 @@ export function createCommandRunner({ showToast, refresh }) {
           if (message) showToast(message);
         }
       } catch (error) {
-        showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
+        const message = error instanceof Error ? error.message : 'L’action a échoué.';
+        if (error?.status) showToast(message, 'error', { status: error.status });
+        else showToast(message, 'error');
         try { await refresh(); } catch { /* la vue courante reste disponible pour réessayer. */ }
         return null;
       }

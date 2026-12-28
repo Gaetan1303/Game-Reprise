@@ -85,3 +85,13 @@
   #screen .screen-heading h2 {font-size:1.55rem}
 }
 html[data-calm] :is(main,dialog,.dialogue-overlay) * {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+
+.realm-log {margin:8px 0;padding:8px 14px;border:1px solid var(--realm-border);border-radius:var(--realm-radius);background:var(--realm-panel)}
+.realm-log summary {color:var(--realm-gold);cursor:pointer;font:1rem var(--realm-font)}
+.realm-log select {margin-top:8px;width:auto}
+.realm-log ol,.battle-journal-compact .jrpg-log,.trap-journal .raid-events {max-height:12rem;overflow:auto;overscroll-behavior:contain}
+.realm-log ol {padding:0;list-style:none}
+.realm-log li,.command-feedback {padding:.45rem .65rem;background:var(--realm-raised);border-left:2px solid var(--realm-bronze);margin:4px 0;font-size:.88rem}
+.realm-log small {color:var(--realm-gold);margin-right:.7rem}
+.realm-context {color:var(--realm-danger);border-left:3px solid currentColor;padding:.5rem}
+body.tactical-encounter-active .realm-log,body:has(.narrative-overlay) .realm-log,body:has(#screen[data-view=starter-setup]) .realm-log {display:none}

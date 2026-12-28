@@ -97,6 +97,7 @@ export function createActionControls({
   confirmAction,
   showToast,
   refresh,
+  events,
   roomDialog,
   showRoomDialog,
   getSelectedDungeonRoomId,
@@ -124,6 +125,7 @@ export function createActionControls({
     button.addEventListener('click', async () => {
       if (button.disabled || actionPending) return;
       actionPending = true;
+      events.clearContext();
       if (button.dataset.confirm !== undefined && (await confirmAction(button.dataset.confirm)) !== true) {
         actionPending = false;
         return;
@@ -140,7 +142,7 @@ export function createActionControls({
       try {
         result = await handler(action);
       } catch (error) {
-        showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
+        showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error', { status: error?.status });
         try {
           await refresh();
           restoreProgressionFocus();
@@ -156,7 +158,10 @@ export function createActionControls({
           showActionScene(result.actionScene, createElement, result.spellResult);
         }
         const roomToast = ROOM_ACTION_TOASTS[action.id];
-        if (roomToast !== undefined) {
+        if (['construct-building','upgrade-building','craft-item','use-domain-consumable'].includes(action.id) ||
+            /^(accept|claim|complete|start|collect)-.*mission/.test(action.id)) {
+          events.report([actionLabel(action), action.payload?.buildingId ?? action.payload?.itemId ?? action.payload?.missionId].filter(Boolean).join(' · '));
+        } else if (roomToast !== undefined) {
           showToast(roomToast(action));
         } else if (action.id === 'end-day') {
           const unpaidUpkeep = BigInt(result.economy.upkeepShortfall);
@@ -226,7 +231,7 @@ export function createActionControls({
           showToast(error instanceof Error ? `Action réussie, affichage à actualiser : ${error.message}` : 'Action réussie, affichage à actualiser.', 'warning');
         }
       } catch (error) {
-        showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error');
+        showToast(error instanceof Error ? error.message : 'L’action a échoué.', 'error', { status: error?.status });
         try {
           await refresh();
           restoreProgressionFocus();
