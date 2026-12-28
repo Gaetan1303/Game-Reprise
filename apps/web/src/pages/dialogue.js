@@ -1,3 +1,4 @@
+import { calm } from '../ui/motion.js';
 import { createElement } from '../ui/dom.js';
 import { createPortrait } from '../ui/portrait.js';
 
@@ -76,7 +77,13 @@ function render(dto, handlers, actionScene = null) {
   const main = createElement('div', 'dialogue-main');
   const speaker = createElement('p', 'dialogue-speaker', speakerLabel(dto.speaker, dto.you.name));
   main.append(speaker);
-  main.append(createElement('p', 'dialogue-text', dto.text));
+  const text = createElement('p', 'dialogue-text');
+  for (const word of dto.text.match(/\S+\s*|\s+/gu) ?? []) text.append(createElement('span', undefined, word));
+  main.append(text);
+  const reveal = createElement('button', 'dialogue-reveal', 'Afficher toute la réplique');
+  reveal.type = 'button';
+  reveal.hidden = calm();
+  main.append(reveal);
   if (dto.line) main.append(createElement('p', 'dialogue-resolution', dto.line));
   if (actionScene?.animation === 'geass' || actionScene?.animation === 'lust') {
     const scene = createElement('figure', `dialogue-action-scene dialogue-action-scene-${actionScene.animation}`);
@@ -143,8 +150,48 @@ export function renderDialogueOverlay(dto, handlers) {
  */
 export function createDialogueController({ post, dungeonId, showToast, refresh }) {
   let current = null;
+  let busy = false;
+  let opener;
+  let session = 0;
+  let dispose = () => {};
+
+  function revealLine(overlay) {
+    const reveal = overlay.querySelector('.dialogue-reveal');
+    const words = [...overlay.querySelectorAll('.dialogue-text span')];
+    const animations = calm() ? [] : words.map((word, i) => word.animate(
+      [{ opacity: 0 }, { opacity: 1 }],
+      { duration: 160, delay: i * Math.min(42, 1400 / words.length), fill: 'backwards' },
+    ));
+    const finish = () => {
+      for (const animation of animations) animation.cancel();
+      if (reveal === globalThis.document.activeElement) overlay.querySelector('.dialogue-action')?.focus();
+      reveal.hidden = true;
+    };
+    animations.at(-1)?.addEventListener('finish', finish, { once: true });
+    reveal.addEventListener('click', finish);
+    globalThis.addEventListener('realm-motion', finish);
+    overlay.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (!reveal.hidden) finish();
+        else void close();
+      }
+      if (event.key === 'Tab') {
+        const controls = [...overlay.querySelectorAll('button:not(:disabled):not([hidden]),summary')];
+        if (event.shiftKey && event.target === controls[0]) {
+          event.preventDefault();
+          controls.at(-1)?.focus();
+        } else if (!event.shiftKey && event.target === controls.at(-1)) {
+          event.preventDefault();
+          controls[0]?.focus();
+        }
+      }
+    });
+    dispose = () => { globalThis.removeEventListener('realm-motion', finish); finish(); };
+  }
 
   function mount(dto, actionScene = null) {
+    dispose();
     current = dto;
     const existing = globalThis.document.querySelector('.dialogue-overlay');
     const overlay = render(dto, {
@@ -153,52 +200,84 @@ export function createDialogueController({ post, dungeonId, showToast, refresh }
     }, actionScene);
     if (existing !== null) existing.replaceWith(overlay);
     else globalThis.document.body.append(overlay);
-    overlay.querySelector('.dialogue-action:not(:disabled)')?.focus();
+    revealLine(overlay);
+    overlay.querySelector('.dialogue-action:not(:disabled)')?.focus({ preventScroll: true });
   }
 
   function unmount() {
+    session++;
+    dispose();
+    dispose = () => {};
     current = null;
     globalThis.document.querySelector('.dialogue-overlay')?.remove();
   }
 
   async function send(id, payload) {
+    const token = session;
+    busy = true;
+    const overlay = globalThis.document.querySelector('.dialogue-overlay');
+    overlay?.setAttribute('aria-busy', 'true');
     try {
-      return await post(`/dungeons/${dungeonId}/actions/${id}`, payload);
+      const result = await post(`/dungeons/${dungeonId}/actions/${id}`, payload);
+      return token === session ? result : null;
     } catch (error) {
-      showToast(error instanceof Error ? error.message : 'La conversation n’a pas pu continuer.', 'error');
+      if (token !== session) return null;
+      const message = error instanceof Error ? error.message : 'La conversation n’a pas pu continuer.';
+      showToast(message, 'error', { status: error?.status });
+      if (overlay) {
+        overlay.querySelector('.dialogue-error')?.remove();
+        const feedback = createElement('p', 'dialogue-error', message);
+        feedback.setAttribute('role', 'alert');
+        overlay.querySelector('.dialogue-main').append(feedback);
+      }
       return null;
+    } finally {
+      busy = false;
+      overlay?.removeAttribute('aria-busy');
+      for (const button of overlay?.querySelectorAll('.dialogue-action') ?? []) button.disabled = false;
     }
   }
 
+  async function leave() {
+    unmount();
+    await refresh();
+    const matches = [...globalThis.document.querySelectorAll('button')].filter(button => button.textContent === opener?.label);
+    matches[opener?.index]?.focus({ preventScroll: true });
+  }
+
   async function runAction(actionId) {
-    if (current === null) return;
+    if (current === null || busy) return;
     const result = await send('dialogue-action', {
       dialogueId: current.dialogueId,
       revision: current.revision,
       actionId,
     });
+    if (result?.dialogue?.line) showToast(result.dialogue.line, 'success', {
+      category: 'Dialogue', id: 'dialogue-' + current.dialogueId + '-' + current.revision,
+    });
     if (result?.dialogue !== undefined && result?.dialogue !== null) {
       if (result.dialogue.status === 'CLOSED') {
-        unmount();
-        await refresh();
+        await leave();
         return;
       }
       mount(result.dialogue, result.actionScene ?? null);
     } else if (result?.dialogue === null) {
-      unmount();
-      await refresh();
+      await leave();
     }
   }
 
   async function open(npcId) {
+    if (busy || current) return;
+    const active = globalThis.document.activeElement;
+    const label = active?.textContent;
+    opener = { label, index: [...globalThis.document.querySelectorAll('button')].filter(button => button.textContent === label).indexOf(active) };
     const result = await send('start-dialogue', { npcId });
     if (result?.dialogue !== undefined && result?.dialogue !== null) mount(result.dialogue);
   }
 
   async function close() {
-    if (current !== null) await send('end-dialogue', { dialogueId: current.dialogueId });
-    unmount();
-    await refresh();
+    if (busy || !current) return;
+    if (await send('end-dialogue', { dialogueId: current.dialogueId })) await leave();
   }
 
   return { openDialogue: open, dismiss: unmount };
