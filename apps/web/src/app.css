@@ -14,6 +14,7 @@
 @import url('./styles/urban-combat.css');
 @import url('./styles/hero-progression.css');
 @import url('./styles/dialogue.css');
+@import url('./styles/helliyard.css');
 
 .ntr-panel { display: flex; flex-direction: column; gap: 0.75rem; }
 .ntr-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }

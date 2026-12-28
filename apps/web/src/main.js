@@ -1,3 +1,4 @@
+import { installMotionPreference } from './ui/motion.js';
 import { renderRaidResult } from './pages/raid-result.js';
 import { createElement, createArtwork, createHeading } from './ui/dom.js';
 import { createActionControls, showActionScene } from './ui/action-controls.js';
@@ -102,6 +103,7 @@ const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, re
 const settingsButton = globalThis.document.querySelector('#settings-button');
 const settingsDialog = globalThis.document.querySelector('#settings-dialog');
 const settingsContent = globalThis.document.querySelector('#settings-content');
+installMotionPreference(settingsContent);
 settingsContent.append(renderSaveLoadPage());
 settingsButton.hidden = false;
 settingsButton.addEventListener('click', () => settingsDialog.showModal());
@@ -183,6 +185,8 @@ function renderNavigation(actions, view) {
 }
 
 function renderScreen(dungeon, data) {
+  screen.toggleAttribute('data-enter', screen.dataset.view !== dungeon.view);
+  screen.dataset.view = dungeon.view;
   disposeHeroPage();
   disposeStarterView();
   screen.replaceChildren();

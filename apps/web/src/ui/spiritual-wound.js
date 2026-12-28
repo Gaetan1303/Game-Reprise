@@ -130,7 +130,7 @@ export function createSpiritualWound(architecture) {
     frameId = undefined;
     if (!width || !height || !cells.length) return;
     started ??= timestamp;
-    const reduced = motion.matches;
+    const reduced = motion.matches || globalThis.document.documentElement.hasAttribute('data-calm');
     const time = reduced ? 0 : timestamp / 1000;
     const pad = 16;
     const step = (width - 2 * pad) / cells.length;
@@ -303,6 +303,7 @@ export function createSpiritualWound(architecture) {
 
   const observer = new globalThis.ResizeObserver(resize);
   observer.observe(canvas);
+  globalThis.addEventListener('realm-motion', schedule, { signal: listeners.signal });
   motion.addEventListener('change', schedule);
   canvas.addEventListener('pointermove', move, { signal: listeners.signal });
   canvas.addEventListener('pointerleave', leave, { signal: listeners.signal });

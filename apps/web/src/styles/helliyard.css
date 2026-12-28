@@ -1,0 +1,87 @@
+/* Couleurs du cycle et des destinations du tableau de bord. */
+:root {
+  --realm-night:#17131e;
+  --realm-panel:#16131d;
+  --realm-raised:#1d1825;
+  --realm-border:#362d3a;
+  --realm-bronze:#6c5240;
+  --realm-ivory:#f0e6d2;
+  --realm-gold:#d5b577;
+  --realm-light:#f3d8a0;
+  --realm-action:linear-gradient(180deg,#5e2b3c,#3b1826);
+  --realm-aura:radial-gradient(ellipse at 50% 0%,#362132,transparent 65%),var(--realm-night);
+  --realm-shadow:0 12px 30px #0005;
+  --realm-font:Georgia,serif;
+  --realm-gap:16px;
+  --realm-radius:7px;
+  --realm-hover:120ms;
+  --realm-enter:180ms ease-out;
+  --realm-health:#b94a53;
+  --realm-mana:#6099d6;
+  --realm-energy:var(--state-warning);
+  --realm-spirit:#a88bde;
+  --realm-success:#9bc59b;
+  --realm-danger:#f19991;
+}
+#screen :is(.jrpg-panel,.building-card,.craft-card,.hero-profile-card,.forge-panel,.urban-fighter,.progression-detail),
+:is(.dialogue-card,#settings-dialog,.battle-action-dialog) {
+  min-width:0;
+  background:var(--realm-panel);
+  border:1px solid var(--realm-border);
+  border-radius:var(--realm-radius);
+  box-shadow:var(--realm-shadow);
+  color:var(--realm-ivory);
+}
+#screen :is(.hero-profile-card,.forge-recipes,.building-card,.jrpg-panel):focus-within,
+#screen .hero-profile-card:first-of-type, #screen .forge-recipes, .dialogue-overlay .dialogue-card {
+  background:var(--realm-aura);
+  border-color:var(--realm-bronze);
+}
+#screen :is(.hero-page,.building-grid,.forge-section,.jrpg-page,.workshop-section,.progression-detail) :is(h2,h3,h4),
+.dialogue-overlay .dialogue-speaker {
+  color:var(--realm-gold);
+  font-family:var(--realm-font);
+  font-weight:400;
+  text-wrap:balance;
+}
+#screen :is(.hero-page,.forge-section,.building-grid,.jrpg-page,.workshop-section) .primary-button,
+#settings-dialog .primary-button {
+  background:var(--realm-action);
+  border-color:#b39259;
+  color:var(--realm-light);
+  font:1rem var(--realm-font);
+}
+#screen :is(.forge-filter,.action-button,.primary-button,.dialogue-action), .dialogue-actions button {
+  transition:background-color var(--realm-hover),border-color var(--realm-hover),transform var(--realm-hover);
+}
+#screen :is(.action-button,.primary-button,.forge-filter):enabled:hover,.dialogue-actions button:enabled:hover {
+  border-color:var(--realm-gold);
+  transform:translateY(-1px);
+}
+:is(main,dialog,.dialogue-overlay) :is(button,input,select,summary,[tabindex]):focus-visible {
+  outline:2px solid var(--realm-light);
+  outline-offset:3px;
+}
+#screen .action-wrap[aria-busy=true] {cursor:wait;opacity:.72}
+#screen :is(.hero-page,.jrpg-page,.building-grid,.forge-layout,.workshop-section) > * {min-width:0}
+#screen :is(.hero-page,.jrpg-page,.forge-section) :is(input,select,textarea,img,progress) {max-width:100%}
+#screen .hero-page :is(.hero-profile-card,.field-label,.action-wrap,.hero-stats,.hero-derived-stats) {
+  min-width:0; overflow-wrap:anywhere;
+}
+#screen :is(.hero-page,.jrpg-page) table {border-collapse:collapse;font-variant-numeric:tabular-nums}
+#screen :is(.hero-page,.jrpg-page) :is(td,th) {border-bottom:1px solid var(--realm-border);padding:.55rem}
+#screen :is(.hero-page,.jrpg-page) th {color:var(--realm-gold)}
+#screen .forge-empty {border-color:var(--realm-bronze);color:var(--realm-ivory)}
+#screen .forge-status:not(.is-locked) {color:var(--realm-success)}
+#screen .forge-status.is-locked {color:var(--realm-danger)}
+#screen .urban-fighter progress {accent-color:var(--realm-health)}
+#screen[data-enter] > :is(.game-section,.jrpg-page,.helliyard-dashboard) {animation:realm-in 200ms ease-out}
+@keyframes realm-in {from {opacity:.55;transform:translateY(4px)}}
+@media(max-width:680px){
+  #screen .hero-page {max-width:100%;overflow-wrap:anywhere}
+  #screen .hero-page :is(.hero-profile-card,.hero-stats,.hero-derived-stats) {grid-template-columns:minmax(0,1fr)}
+  #screen .hero-page :is(.profile-tabs,.raider-tabs,.progression-tabs) {max-width:100%;overflow:auto}
+  #screen .screen-heading {flex-wrap:wrap;text-align:left;gap:6px}
+  #screen .screen-heading h2 {font-size:1.55rem}
+}
+html[data-calm] :is(main,dialog,.dialogue-overlay) * {animation:none!important;transition:none!important;scroll-behavior:auto!important}
