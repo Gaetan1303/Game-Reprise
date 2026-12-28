@@ -9,7 +9,11 @@ describe('domain crafting persistence and DTO', () => {
   it('initializes the independent domain reserve and exposes the forge', () => {
     const state = createGameState();
     expect(state.domainInventory.kind).toBe('domain');
-    expect(state.domainInventory.stacks).toEqual([]);
+    // Réserve nominative : le stock de départ de 20 unités est réparti sur
+    // les 9 matériaux bruts nommés (répartition cyclique déterministe).
+    expect(state.domainInventory.stacks.filter((stack) => stack.quantity > 0)).toHaveLength(9);
+    expect(state.domainInventory.stacks.reduce((total, stack) => total + stack.quantity, 0)).toBe(20);
+    expect(state.dungeon.materials).toBe(20);
     expect(state.craftingHistory).toEqual([]);
     expect(dungeonDto(state).forge.history).toEqual([]);
     expect(dungeonDto(state).forge.recipes).toHaveLength(16);
@@ -34,6 +38,24 @@ describe('domain crafting persistence and DTO', () => {
     const restored = restoreSave(createGameState(), exportSave(state));
     expect(restored.domainInventory.kind).toBe('domain');
     expect(restored.craftingHistory).toEqual(state.craftingHistory);
+  });
+
+  it('migrates the legacy generic material counter into named stacks without player action', () => {
+    const state = createGameState();
+    state.setupComplete = true;
+    // Vieille sauvegarde : compteur générique 50, aucune réserve nominative.
+    const snapshot = JSON.parse(exportSave(state)) as Record<string, unknown>;
+    delete snapshot.domainInventory;
+    snapshot.dungeon = { ...(snapshot.dungeon as Record<string, unknown>), materials: 50 };
+
+    const migrated = restoreSave(createGameState(), JSON.stringify(snapshot));
+    expect(migrated.dungeon.materials).toBe(50);
+    expect(migrated.domainInventory.stacks.reduce((total, stack) => total + stack.quantity, 0)).toBe(50);
+    expect(migrated.domainInventory.stacks.every((stack) => stack.quantity > 0)).toBe(true);
+
+    // Idempotent au rechargement : aucune conversion supplémentaire.
+    const reloaded = restoreSave(createGameState(), exportSave(migrated));
+    expect(reloaded.dungeon.materials).toBe(50);
   });
 
   it('normalizes only known positive domain stacks and merges duplicate ids', () => {

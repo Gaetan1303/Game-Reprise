@@ -1,4 +1,7 @@
 import type { GameState } from '../state/types.js';
+import { stackQuantity } from '../../../../../packages/domain/src/crafting.js';
+import type { ItemStack } from '../../../../../packages/domain/src/equipment.js';
+import { MATERIAL_DEFINITIONS } from '../../../../../packages/content/src/index.js';
 import { heroMaterialsCapacityPercent } from './hero.js';
 
 // --- Bâtiments, matériaux et atelier (boucles de gestion) ---
@@ -24,22 +27,64 @@ export function materialsCap(state: Pick<GameState, 'buildings' | 'player'>): nu
   return Math.round(base * (1 + heroMaterialsCapacityPercent(state) / 100));
 }
 
-export function dungeonMaterials(state: Pick<GameState, 'dungeon'>): number {
-  return Math.max(0, state.dungeon.materials ?? 0);
+/** Les 9 matériaux bruts nommés de la réserve du domaine (source de vérité du stock générique). */
+export const RAW_MATERIAL_IDS: readonly string[] = MATERIAL_DEFINITIONS.map((definition) => definition.id);
+
+/** Répartition cyclique déterministe d'un crédit sur les matériaux bruts nommés. */
+function distributeRawMaterials(stacks: ItemStack[], amount: number): void {
+  for (let offset = 0; offset < amount; offset += 1) {
+    const itemId = RAW_MATERIAL_IDS[offset % RAW_MATERIAL_IDS.length]!;
+    const stack = stacks.find((entry) => entry.definitionId === itemId);
+    if (stack) stack.quantity += 1;
+    else stacks.push({ definitionId: itemId, quantity: 1 });
+  }
 }
 
+/** Total des matériaux bruts nommés de la réserve du domaine. */
+export function rawMaterialsTotal(state: Pick<GameState, 'domainInventory'>): number {
+  return RAW_MATERIAL_IDS.reduce((total, id) => total + stackQuantity(state.domainInventory, id), 0);
+}
+
+export function dungeonMaterials(state: Pick<GameState, 'domainInventory'>): number {
+  return rawMaterialsTotal(state);
+}
+
+/**
+ * Crédite des matériaux génériques sous forme de matériaux nommés (réserve unique).
+ * Retourne la quantité effectivement créditée, plafonnée par l'entrepôt.
+ */
 export function addMaterials(
-  state: Pick<GameState, 'dungeon' | 'buildings' | 'player'>,
+  state: Pick<GameState, 'dungeon' | 'buildings' | 'player' | 'domainInventory'>,
+  amount: number,
+): number {
+  const credited = Math.max(0, Math.min(amount, materialsCap(state) - rawMaterialsTotal(state)));
+  if (credited > 0) {
+    distributeRawMaterials(state.domainInventory.stacks, credited);
+    state.dungeon.materials = rawMaterialsTotal(state);
+  }
+  return credited;
+}
+
+/** Débite le stock générique dans les matériaux nommés (plus gros stacks d'abord). */
+export function spendMaterials(
+  state: Pick<GameState, 'dungeon' | 'domainInventory'>,
   amount: number,
 ): void {
-  state.dungeon.materials = Math.min(materialsCap(state), dungeonMaterials(state) + amount);
-}
-
-export function spendMaterials(state: Pick<GameState, 'dungeon'>, amount: number): void {
-  if (dungeonMaterials(state) < amount) {
+  if (rawMaterialsTotal(state) < amount) {
     throw new Error('Not enough Materials.');
   }
-  state.dungeon.materials = dungeonMaterials(state) - amount;
+  let remaining = amount;
+  const consumable = [...state.domainInventory.stacks]
+    .filter((stack) => RAW_MATERIAL_IDS.includes(stack.definitionId))
+    .sort((left, right) => right.quantity - left.quantity);
+  for (const stack of consumable) {
+    if (remaining <= 0) break;
+    const taken = Math.min(stack.quantity, remaining);
+    stack.quantity -= taken;
+    remaining -= taken;
+  }
+  state.domainInventory.stacks = state.domainInventory.stacks.filter((stack) => stack.quantity > 0);
+  state.dungeon.materials = rawMaterialsTotal(state);
 }
 
 /** Remise or des recettes : -5% par niveau d'atelier (max -15%). */

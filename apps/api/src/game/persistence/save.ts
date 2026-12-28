@@ -17,7 +17,7 @@ import { createGameState } from '../state/factory.js';
 import { migrateCharacterRegistry, normalizePlayer } from './migrations.js';
 import { normalizeItemStock, normalizeDomainInventory, normalizeCraftingHistory } from './saveValidator.js';
 import { craftingItemFor } from '../../../../../packages/content/src/craftingCatalog.js';
-import { materialsCap } from '../systems/materials.js';
+import { addMaterials, dungeonMaterials, materialsCap } from '../systems/materials.js';
 import { ensureCityState } from '../city/state.js';
 import { normalizeSinState } from '../sins/engine.js';
 import { normalizeRelationsSnapshot } from '../relations/normalize.js';
@@ -199,14 +199,22 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.itemStock = normalizeItemStock(snapshot.itemStock, (itemId) => itemId === MANA_PHIAL_ID || itemFor(itemId) !== undefined);
   state.domainInventory = normalizeDomainInventory(snapshot.domainInventory, (itemId) => craftingItemFor(itemId) !== undefined, state.dungeon.id);
   state.craftingHistory = normalizeCraftingHistory(snapshot.craftingHistory);
-  // Les matériaux d'une vieille sauvegarde démarrent vides, plafonnés par l'entrepôt.
-  snapshot.dungeon.materials = Math.max(
-    0,
-    Math.min(
-      materialsCap(state),
-      isInteger(snapshot.dungeon.materials) ? snapshot.dungeon.materials! : 0,
-    ),
-  );
+  // Réserve unique nominative : les matériaux bruts nommés font foi.
+  // Migration des vieilles sauvegardes : le compteur générique restant au-dessus
+  // du total nommé est converti en matériaux nommés (aucun geste demandé au joueur),
+  // puis le miroir est resynchronisé sur les stacks. Idempotent au rechargement.
+  {
+    const legacyMaterials = Math.max(
+      0,
+      Math.min(
+        materialsCap(state),
+        isInteger(snapshot.dungeon.materials) ? snapshot.dungeon.materials! : 0,
+      ),
+    );
+    const missing = legacyMaterials - dungeonMaterials(state);
+    if (missing > 0) addMaterials(state, missing);
+    snapshot.dungeon.materials = dungeonMaterials(state);
+  }
   state.layoutEditing = snapshot.layoutEditing;
   state.setupComplete = snapshot.setupComplete;
   state.onboardingStage = (snapshot.onboardingStage as string | undefined) === 'last-faithful' ? 'first-night' : snapshot.onboardingStage ?? (snapshot.setupComplete ? 'day-one' : 'awakening');

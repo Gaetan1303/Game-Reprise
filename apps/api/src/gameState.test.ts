@@ -25,6 +25,7 @@ import { ensureSinState } from './game/sins/engine.js';
 import { SIN_TAINT_GAINS } from '../../../packages/content/src/index.js';
 import { invasionThreatBudget, raiderThreatCost } from '../../../packages/domain/src/invasion.js';
 import { TRAP_COSTS } from './game/state/definitions.js';
+import { addMaterials } from './game/systems/materials.js';
 import type { DomainEvent } from '../../../packages/sim/src/world.js';
 
 function eventIsForRoom(event: DomainEvent, type: string, roomId: string): boolean {
@@ -42,6 +43,13 @@ function startReadyGame(state: ReturnType<typeof createGameState>): void {
   applyRoomAction(state, 'floor-1', 'place-trap', { occupantId: 'snare' });
   applyRoomAction(state, 'floor-2', 'place-monster', { occupantId: 'goblin-guard' });
   applyGlobalAction(state, 'start-game', {signatureId:'blood.vital-trace'});
+}
+
+/** Fixe la réserve du domaine à `total` matériaux nommés (réserve unique nominative). */
+function grantMaterials(state: ReturnType<typeof createGameState>, total: number): void {
+  state.domainInventory.stacks = [];
+  state.dungeon.materials = 0;
+  addMaterials(state, total);
 }
 
 function travelTo(state: ReturnType<typeof createGameState>, destination: string): void {
@@ -2513,7 +2521,7 @@ describe('buildings, crafting and management loops', () => {
   it('applies workshop guards before spending either currency', () => {
     const state = createGameState();
     startReadyGame(state);
-    state.dungeon.materials = 0;
+    grantMaterials(state, 0);
     const workshop = requireValue(dungeonDto(state).buildings.find(b => b.id === 'workshop'));
     expect(workshop.upkeep).toBe('0');
     expect(workshop.action.enabled).toBe(false);
@@ -2545,7 +2553,7 @@ describe('buildings, crafting and management loops', () => {
     const state = createGameState();
     startReadyGame(state);
     state.dungeon.gold = 2_000n;
-    state.dungeon.materials = 100;
+    grantMaterials(state, 100);
 
     const dto = dungeonDto(state);
     expect(dto.materials).toBe(100);
@@ -2584,7 +2592,7 @@ describe('buildings, crafting and management loops', () => {
     const state = createGameState();
     startReadyGame(state);
     state.dungeon.gold = 10_000n;
-    state.dungeon.materials = 1_000;
+    grantMaterials(state, 120);
     const gold = state.dungeon.gold;
     const materials = state.dungeon.materials;
 
@@ -2600,7 +2608,7 @@ describe('buildings, crafting and management loops', () => {
     const state = createGameState();
     startReadyGame(state);
     state.dungeon.gold = 1_000n;
-    state.dungeon.materials = 50;
+    grantMaterials(state, 50);
 
     // Sans atelier : recette verrouillée.
     expect(() =>
@@ -2635,7 +2643,7 @@ describe('buildings, crafting and management loops', () => {
     const state = createGameState();
     startReadyGame(state);
     state.dungeon.gold = 5_000n;
-    state.dungeon.materials = 100;
+    grantMaterials(state, 100);
 
     applyGlobalAction(state, 'construct-building', { buildingId: 'workshop' });
     applyGlobalAction(state, 'construct-building', { buildingId: 'quarry' });
@@ -2664,7 +2672,7 @@ describe('buildings, crafting and management loops', () => {
     const state = createGameState();
     startReadyGame(state);
     state.dungeon.gold = 2_000n;
-    state.dungeon.materials = 80;
+    grantMaterials(state, 80);
     applyGlobalAction(state, 'construct-building', { buildingId: 'workshop' });
     applyGlobalAction(state, 'craft-item', { recipeId: 'craft-silk-collar' });
 
@@ -2679,6 +2687,7 @@ describe('buildings, crafting and management loops', () => {
     delete parsed.buildings;
     delete parsed.itemStock;
     parsed.dungeon = { ...(parsed.dungeon as Record<string, unknown>), materials: undefined };
+    delete parsed.domainInventory;
     const migrated = restoreSave(state, JSON.stringify(parsed));
     expect(migrated.buildings.get('workshop')).toBe(0);
     expect(migrated.dungeon.materials).toBe(0);

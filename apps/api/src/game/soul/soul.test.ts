@@ -5,6 +5,7 @@ import { architectureLoad, gainMastery, activeHybrids } from './architecture.js'
 import { resolveSoulOperation, settleSoulClock } from './sanctuary.js';
 import { architectureQuote, soulMinute, spiritualLoad } from './charge.js';
 import { raidSpellbook } from './spellbook.js';
+import { addMaterials } from '../systems/materials.js';
 
 function setup() {
   const state=createGameState();
@@ -203,7 +204,9 @@ it('discounts each signature by its own mastery and caps the discount at 30%',()
 
 it('charges construction once and unlocks assimilation under a live pact',()=>{
   const state=start(), soul=state.player.soul;
-  state.dungeon.materials=10;
+  state.domainInventory.stacks = [];
+  state.dungeon.materials = 0;
+  addMaterials(state, 10);
   command(state,{mode:'upgrade-sanctuary'});
   expect(state.dungeon.materials).toBe(0);
   expect(soul.sanctuaryLevel).toBe(2);

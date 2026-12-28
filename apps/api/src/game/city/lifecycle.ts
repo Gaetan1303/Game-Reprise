@@ -11,6 +11,7 @@ import {
 } from '../../../../../packages/sim/src/index.js';
 import { CityError, ensureCityState, pushCityLog } from './state.js';
 import { captureRollback, restoreRollback } from '../state/rollback.js';
+import { addMaterials, dungeonMaterials, spendMaterials } from '../systems/materials.js';
 
 /**
  * Single entry point for every chaos change that happens outside the daily tick
@@ -118,7 +119,7 @@ export function assertCityAvailable(state: GameState): CityState {
 
 
 function cityMaterials(state: GameState): number {
-  return Math.max(0, state.dungeon.materials ?? 0);
+  return dungeonMaterials(state);
 }
 
 export function cityHasResources(
@@ -146,7 +147,7 @@ export function spendCityResources(
     state.services.ledger.apply(state.dungeon, -cost.gold, 'city:cost');
   }
   if (cost.materials !== undefined && cost.materials > 0) {
-    state.dungeon.materials = cityMaterials(state) - cost.materials;
+    spendMaterials(state, cost.materials);
   }
 }
 
@@ -174,11 +175,14 @@ export function applyCityEffects(
           break;
         }
         case 'materials': {
-          const next = cityMaterials(state) + effect.amount;
-          if (next < 0) {
-            throw new CityError('CITY_INSUFFICIENT_RESOURCES', 'You lack the materials for this.');
+          if (effect.amount < 0) {
+            if (cityMaterials(state) < -effect.amount) {
+              throw new CityError('CITY_INSUFFICIENT_RESOURCES', 'You lack the materials for this.');
+            }
+            spendMaterials(state, -effect.amount);
+          } else {
+            addMaterials(state, effect.amount);
           }
-          state.dungeon.materials = next;
           break;
         }
         case 'infamy': {

@@ -80,6 +80,23 @@ export function stackQuantity(inventory: Pick<InventoryState, 'stacks'>, itemId:
     .reduce((total, stack) => total + stack.quantity, 0);
 }
 
+/** Pure transaction: consumes `quantity` units of `itemId`; the caller commits the returned inventory. */
+export function applyCraftingConsumption(
+  inventory: InventoryState,
+  itemId: string,
+  quantity: number,
+): InventoryState {
+  if (!Number.isSafeInteger(quantity) || quantity <= 0) throw new Error('Invalid consumption quantity.');
+  const stacks = normalizeStacks(inventory.stacks);
+  const total = stackQuantity({ ...inventory, stacks }, itemId);
+  if (total < quantity) throw new Error('Matériaux ou composants insuffisants.');
+  const quantities = new Map(stacks.map((stack) => [stack.definitionId, stack.quantity]));
+  const remaining = total - quantity;
+  if (remaining === 0) quantities.delete(itemId);
+  else quantities.set(itemId, remaining);
+  return { ...inventory, stacks: [...quantities].map(([definitionId, count]) => ({ definitionId, quantity: count })) };
+}
+
 export function validateCraftingItem(item: CraftingItemDefinition): void {
   if (!item.id || !item.name || !item.description || item.stackable !== true) throw new Error('Invalid crafting item definition.');
   if (item.kind === 'consumable') {
