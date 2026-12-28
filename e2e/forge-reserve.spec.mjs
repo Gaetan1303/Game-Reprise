@@ -1,0 +1,189 @@
+import { expect, test, startCampaign, E2E_API } from './fixtures.mjs';
+
+const api = E2E_API;
+
+test('forge du domaine : réserve nominative, fabrication multiple, potions, pièges et sauvegarde', async ({ page, request }) => {
+  test.setTimeout(300_000);
+  const url = api + '/dungeons/demo';
+  const post = async (path, data) => {
+    const response = await request.post(url + path, { data });
+    expect(response.ok(), await response.text()).toBe(true);
+    return response.json();
+  };
+  const action = (id, data = {}) => post('/actions/' + id, data);
+  const read = async () => (await request.get(url)).json();
+  const rawSave = async () => (await request.get(url + '/save')).json();
+  const loadSave = async (fixture) => post('/save', { save: JSON.stringify(fixture) });
+
+  // Résout tout raid / narration jusqu'au retour en gestion du domaine.
+  const settleToManagement = async () => {
+    for (let step = 0; step < 400; step += 1) {
+      const state = await read();
+      if (state.raid && !state.raid.complete) {
+        const enabled = (state.actions ?? []).filter((a) => a.enabled);
+        const pick = enabled.find((a) => ['continue-domination', 'perform-domination', 'resolve-capture'].includes(a.id))
+          ?? enabled.find((a) => a.id === 'continue-trap')
+          ?? enabled.find((a) => a.id === 'end-battle-turn')
+          ?? enabled.find((a) => a.id === 'advance-raid')
+          ?? enabled.find((a) => a.id === 'continue-raid')
+          ?? enabled[0];
+        expect(pick, 'Le raid en cours doit proposer au moins une action.').toBeDefined();
+        const payload = { ...(pick.payload ?? {}) };
+        if (pick.id === 'resolve-capture' && payload.choice === undefined) payload.choice = 'enslave';
+        await action(pick.id, payload);
+        continue;
+      }
+      if (state.raid?.complete) {
+        await action('return-to-dungeon');
+        continue;
+      }
+      if (state.narrative) {
+        await action('narrative-continue', { stepId: state.narrative.stepId, revision: state.narrative.revision });
+        continue;
+      }
+      return state;
+    }
+    throw new Error('Retour en gestion impossible après la journée.');
+  };
+
+  // 1. Nouvelle campagne, ouverture de l'écran Bâtiments, construction de l'atelier.
+  await startCampaign(action);
+  await action('open-buildings');
+  await action('construct-building', { buildingId: 'workshop' });
+
+  // 2. Ingrédients obtenus par les actions normales : journées de gestion
+  //    (l'atelier produit 2 matériaux/jour, répartis sur les 9 matériaux nommés).
+  for (let day = 0; day < 4; day += 1) {
+    await action('end-day');
+    await settleToManagement();
+  }
+  await action('open-buildings');
+  let state = await read();
+  expect(state.materials).toBeGreaterThanOrEqual(28);
+  const reserve = (id) => state.forge.items.find((item) => item.id === id)?.quantity ?? 0;
+  expect(reserve('spring-water')).toBeGreaterThanOrEqual(3);
+  expect(reserve('healing-herb')).toBeGreaterThanOrEqual(3);
+  expect(reserve('charcoal')).toBeGreaterThanOrEqual(3);
+  expect(reserve('arcane-crystal')).toBeGreaterThanOrEqual(3);
+
+  // 3. Chaîne de fabrication par actions normales : solvant → extrait → teinture de mana.
+  const goldBeforeChain = BigInt(state.dungeon.gold);
+  await action('craft-domain-item', { recipeId: 'alchemy-distilled-solvent' });
+  await action('craft-domain-item', { recipeId: 'alchemy-herbal-extract' });
+  await action('craft-domain-item', { recipeId: 'alchemy-mana-tincture' });
+  state = await read();
+  expect(reserve('mana-tincture')).toBe(1);
+  expect(BigInt(state.dungeon.gold)).toBe(goldBeforeChain - 20n);
+
+  // 4. Navigateur : réserve nominative avec onglets Types, bouton Boire, journal.
+  await page.goto('/');
+  await expect(page.locator('.forge-section')).toBeVisible();
+  // Onglet par défaut de la réserve : Matériaux.
+  await expect(page.locator('.forge-stock .forge-tabs button[aria-pressed="true"]')).toHaveText('Matériaux');
+  await expect(page.locator('.forge-item-row', { hasText: 'Minerai de fer' })).toBeVisible();
+  // Onglet Consommables : la teinture apparaît avec son bouton Boire.
+  await page.locator('.forge-stock .forge-tabs button', { hasText: 'Consommables' }).click();
+  const tinctureRow = page.locator('.forge-item-row', { hasText: 'Teinture de mana' });
+  await expect(tinctureRow).toBeVisible();
+  await expect(tinctureRow).toContainText('× 1');
+  const drinkButton = tinctureRow.locator('button[data-action-id="use-domain-consumable"]');
+  await expect(drinkButton).toBeDisabled(); // mana plein au départ
+  // Onglets Disciplines du catalogue : Alchimie filtre les recettes.
+  await page.locator('.forge-recipes .forge-tabs button', { hasText: 'Alchimie' }).click();
+  await expect(page.locator('.forge-recipe-card', { hasText: 'Teinture de mana' })).toBeVisible();
+  await expect(page.locator('.forge-recipe-card', { hasText: 'Lingot de fer' })).toBeHidden();
+  // Journal : une entrée par fabrication.
+  await expect(page.locator('.forge-history li')).toHaveCount(3);
+
+  // 5. Potion buvable : mana baissé, double clic = une seule consommation.
+  const fixture = JSON.parse((await rawSave()).save);
+  fixture.player.mana = 4;
+  await loadSave(fixture);
+  await page.reload();
+  await expect(page.locator('.forge-section')).toBeVisible();
+  await page.locator('.forge-stock .forge-tabs button', { hasText: 'Consommables' }).click();
+  const drinkable = page.locator('.forge-item-row', { hasText: 'Teinture de mana' })
+    .locator('button[data-action-id="use-domain-consumable"]');
+  await expect(drinkable).toBeEnabled();
+  await page.evaluate(() => {
+    const button = [...document.querySelectorAll('.forge-item-row button[data-action-id="use-domain-consumable"]')]
+      .find((candidate) => !candidate.disabled);
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  });
+  await expect.poll(async () => (await read()).player.mana).toBe(6); // +2, une seule fois
+  await expect.poll(async () => (await read()).forge.items.find((item) => item.id === 'mana-tincture')?.quantity).toBe(0);
+
+  // 6. MAX serveur : fabrication multiple en un clic, une entrée de journal par unité.
+  const maxFixture = JSON.parse((await rawSave()).save);
+  maxFixture.domainInventory.stacks = [
+    { definitionId: 'iron-ore', quantity: 15 },
+    { definitionId: 'charcoal', quantity: 5 },
+    { definitionId: 'hardwood', quantity: 3 },
+    { definitionId: 'hemp-fiber', quantity: 3 },
+    { definitionId: 'cured-hide', quantity: 3 },
+    { definitionId: 'healing-herb', quantity: 3 },
+    { definitionId: 'spring-water', quantity: 3 },
+    { definitionId: 'sulfur', quantity: 3 },
+    { definitionId: 'arcane-crystal', quantity: 3 },
+  ];
+  maxFixture.dungeon.materials = 38;
+  await loadSave(maxFixture);
+  const goldBeforeMax = BigInt((await read()).dungeon.gold);
+  await page.reload();
+  const ingotCard = page.locator('.forge-recipe-card', { hasText: 'Lingot de fer' });
+  await expect(ingotCard).toBeVisible();
+  const maxButton = ingotCard.locator('button.forge-max');
+  await expect(maxButton).toHaveText(/MAX \(5\)/); // min(15/3, 5/1) — autorité serveur
+  await maxButton.click();
+  await expect(ingotCard.locator('input.forge-quantity-input')).toHaveValue('5');
+  await ingotCard.locator('button[data-action-id="craft-domain-item"]').click();
+  await expect.poll(async () => (await read()).forge.items.find((item) => item.id === 'iron-ingot')?.quantity).toBe(5);
+  await expect.poll(async () => BigInt((await read()).dungeon.gold)).toBe(goldBeforeMax - 50n); // 10 or × 5, débit unique
+  await expect.poll(async () => (await read()).forge.history.length).toBe(8); // 3 + 5 entrées
+  await expect(page.locator('.forge-history li')).toHaveCount(8);
+  await expect(ingotCard.locator('button[data-action-id="craft-domain-item"]')).toBeDisabled(); // réserve épuisée
+
+  // 7. Stock insuffisant : refus serveur explicite, rien n'est écrit.
+  const before = await read();
+  const refused = await request.post(`${url}/actions/craft-domain-item`, { data: { recipeId: 'forge-iron-ingot' } });
+  expect(refused.ok()).toBe(false);
+  expect(await refused.text()).toContain('insuffisants');
+  expect((await read()).forge.history.length).toBe(before.forge.history.length);
+
+  // 8. Piège fabriqué installable depuis la réserve, sans deuxième paiement.
+  await action('craft-domain-item', { recipeId: 'forge-iron-spikes' });
+  await action('craft-domain-item', { recipeId: 'forge-rope' });
+  await action('craft-domain-item', { recipeId: 'trapwork-snare' });
+  state = await read();
+  expect(state.forge.items.find((item) => item.id === 'trap:snare')?.quantity).toBe(1);
+  const goldBeforePlace = BigInt(state.dungeon.gold);
+  const floors = await (await request.get(`${url}/floors?category=dungeon_floor`)).json();
+  const targetRoom = floors.find((room) => room.actions.some((a) => a.id === 'place-trap' && a.payload?.occupantId === 'snare' && a.enabled));
+  expect(targetRoom, 'Une salle doit accepter le collet fabriqué.').toBeDefined();
+  const placedResponse = await request.post(`${api}/rooms/${targetRoom.id}/actions/place-trap`, { data: { occupantId: 'snare' } });
+  expect(placedResponse.ok(), await placedResponse.text()).toBe(true);
+  state = await read();
+  expect(state.forge.items.find((item) => item.id === 'trap:snare')?.quantity ?? 0).toBe(0); // pris de la réserve
+  expect(BigInt(state.dungeon.gold)).toBe(goldBeforePlace); // aucun second paiement
+  const placedFloors = await (await request.get(`${url}/floors?category=dungeon_floor`)).json();
+  const placed = placedFloors.find((room) => room.id === targetRoom.id);
+  expect(placed.occupants.some((occupant) => occupant.kind === 'trap' && occupant.label === 'Snare' && occupant.armed)).toBe(true);
+
+  // 9. Migration d'une vieille sauvegarde : compteur générique → matériaux nommés, sans geste joueur.
+  const legacy = JSON.parse((await rawSave()).save);
+  delete legacy.domainInventory;
+  legacy.dungeon.materials = 30;
+  await loadSave(legacy);
+  state = await read();
+  expect(state.materials).toBe(30);
+  const namedTotal = state.forge.items
+    .filter((item) => item.kind === 'material' && item.id !== 'trap:snare')
+    .reduce((total, item) => total + item.quantity, 0);
+  expect(namedTotal).toBe(30);
+  await page.reload();
+  await expect(page.locator('.forge-item-row', { hasText: 'Minerai de fer' })).toContainText('× 4');
+  // La sauvegarde/recharge conserve le stock et le journal (idempotent).
+  await expect(page.locator('.forge-history li')).toHaveCount(11); // 3 + 5 + spikes + corde + collet
+  await expect(page.locator('.forge-history li', { hasText: 'Teinture de mana' })).toHaveCount(1);
+});

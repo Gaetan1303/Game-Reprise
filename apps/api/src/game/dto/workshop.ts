@@ -5,27 +5,10 @@ import { buildingLevel } from '../systems/materials.js';
 import type { DungeonAction } from '../../../../../packages/contracts/src/rooms.js';
 import { CRAFTING_ITEM_DEFINITIONS, CRAFTING_RECIPE_DEFINITIONS } from '../../../../../packages/content/src/craftingCatalog.js';
 import { scaledRecipeInputs, stackQuantity } from '../../../../../packages/domain/src/crafting.js';
-import { domainCraftingQuote } from '../systems/crafting.js';
+import { domainCraftingQuote, maxCraftableQuantity } from '../systems/crafting.js';
 import { heritageMultiplier } from '../soul/heritages.js';
 import { craftComments } from '../dialogue/heroTalk.js';
-
-/** Nombre maximal de fabrications réalisables maintenant (stock, or) ; 0 si la recette est indisponible. */
-function maxCraftableQuantity(
-  state: GameState,
-  scaledInputs: readonly { itemId: string; quantity: number }[],
-  quote: { available: boolean; goldCost: bigint },
-): number {
-  if (!quote.available) return 0;
-  let max = Infinity;
-  for (const input of scaledInputs) {
-    const stock = stackQuantity(state.domainInventory, input.itemId);
-    max = Math.min(max, Math.floor(stock / input.quantity));
-  }
-  if (quote.goldCost > 0n) {
-    max = Math.min(max, Number(state.dungeon.gold / quote.goldCost));
-  }
-  return Math.max(0, Math.min(max, Number.MAX_SAFE_INTEGER));
-}
+import { DOMAIN_POTION_MANA, PLAYER_MANA_CAP } from '../state/definitions.js';
 
 function buildingAction(
   state: GameState,
@@ -97,14 +80,40 @@ export function listCraftRecipeDtos(state: GameState) {
 
 /** DTO for the deterministic materials/components/consumables forge. */
 export function listForgeDto(state: GameState) {
-  const items = CRAFTING_ITEM_DEFINITIONS.map((item) => ({
-    id: item.id,
-    name: item.name,
-    kind: item.kind,
-    description: item.description,
-    quantity: stackQuantity(state.domainInventory, item.id),
-    usableBy: item.usableBy ?? [],
-  }));
+  const items = CRAFTING_ITEM_DEFINITIONS.map((item) => {
+    const quantity = stackQuantity(state.domainInventory, item.id);
+    // Potions de la forge : action « Boire » portée par le serveur (autorité sur coût nul et succès).
+    const recovery = item.kind === 'consumable' && (item.usableBy ?? []).includes('hero')
+      ? DOMAIN_POTION_MANA[item.id]
+      : undefined;
+    const disabledReason = recovery === undefined
+      ? undefined
+      : state.activeRaid !== null && !state.activeRaid.complete
+        ? 'Terminez le raid en cours avant d’utiliser la forge.'
+        : quantity <= 0
+          ? 'Aucune potion de ce type en réserve.'
+          : state.player.mana >= PLAYER_MANA_CAP
+            ? 'Votre mana est déjà plein.'
+            : undefined;
+    return {
+      id: item.id,
+      name: item.name,
+      kind: item.kind,
+      description: item.description,
+      quantity,
+      usableBy: item.usableBy ?? [],
+      ...(recovery !== undefined ? {
+        manaRecovery: recovery,
+        action: {
+          id: 'use-domain-consumable' as const,
+          label: `Boire · +${recovery} mana · 0 or`,
+          enabled: disabledReason === undefined,
+          ...(disabledReason ? { disabledReason } : {}),
+          payload: { itemId: item.id },
+        } as DungeonAction,
+      } : {}),
+    };
+  });
   const recipes = CRAFTING_RECIPE_DEFINITIONS.map((recipe) => {
     const quote = domainCraftingQuote(state, recipe);
     // Coût affiché = coût réellement débité (héritage Technomancien déjà appliqué).

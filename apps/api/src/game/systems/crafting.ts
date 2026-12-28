@@ -1,7 +1,25 @@
-import { quoteCrafting, type CraftingRecipeDefinition } from '../../../../../packages/domain/src/crafting.js';
+import { quoteCrafting, stackQuantity, type CraftingRecipeDefinition } from '../../../../../packages/domain/src/crafting.js';
 import type { GameState } from '../state/types.js';
 import { buildingLevel } from './materials.js';
 import { heritageMultiplier } from '../soul/heritages.js';
+
+/** Nombre maximal de fabrications réalisables maintenant (stock échelonné, or) ; 0 si indisponible. */
+export function maxCraftableQuantity(
+  state: GameState,
+  scaledInputs: readonly { itemId: string; quantity: number }[],
+  quote: { available: boolean; goldCost: bigint },
+): number {
+  if (!quote.available) return 0;
+  let max = Infinity;
+  for (const input of scaledInputs) {
+    const stock = stackQuantity(state.domainInventory, input.itemId);
+    max = Math.min(max, Math.floor(stock / input.quantity));
+  }
+  if (quote.goldCost > 0n) {
+    max = Math.min(max, Number(state.dungeon.gold / quote.goldCost));
+  }
+  return Math.max(0, Math.min(max, Number.MAX_SAFE_INTEGER));
+}
 
 export function domainCraftingQuote(state: GameState, recipe: CraftingRecipeDefinition) {
   const quote = quoteCrafting(state.domainInventory, recipe, {

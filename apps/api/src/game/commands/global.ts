@@ -80,7 +80,7 @@ import {
 } from './characterTraining.js';
 import { upgradeResearchCommand, buildAmenityCommand, backToAmenitiesCommand } from './dungeon.js';
 import { constructBuildingCommand, craftItemCommand } from './workshop.js';
-import { craftDomainItemCommand } from './crafting.js';
+import { craftDomainItemCommand, useDomainConsumableCommand } from './crafting.js';
 import { openSanctuaryCommand } from '../soul/access.js';
 import { assertSurfaceCommand, openCurrentPlace } from '../world/navigation.js';
 import { applyCityCommand } from '../city/commands.js';
@@ -685,6 +685,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['upgrade-building', constructBuildingCommand],
   ['craft-item', craftItemCommand],
   ['craft-domain-item', (state, payload) => craftDomainItemCommand(state, payload)],
+  ['use-domain-consumable', (state, payload) => useDomainConsumableCommand(state, payload)],
   ['open-raid-diary', openRaidDiaryCommand],
   ['sin-learn', sinLearnCommand],
   ['sin-pardon', sinPardonCommand],

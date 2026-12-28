@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyGlobalAction, applyRoomAction, createGameState } from '../gameState.js';
-import { craftDomainItemCommand } from './commands/crafting.js';
+import { craftDomainItemCommand, useDomainConsumableCommand } from './commands/crafting.js';
+import { exportSave } from './persistence/save.js';
 import { listForgeDto } from './dto/workshop.js';
 import type { GameState } from './state/types.js';
 
@@ -11,6 +12,10 @@ function readyState(): GameState {
   applyGlobalAction(state, 'start-game', { signatureId: 'blood.vital-trace' });
   state.buildings.set('workshop', 3);
   state.dungeon.gold = 1000n;
+  // Réserve vierge : le stock de départ de 20 matériaux nommés est retiré
+  // pour que chaque test contrôle exactement son propre stock.
+  state.domainInventory.stacks = [];
+  state.dungeon.materials = 0;
   return state;
 }
 
@@ -111,5 +116,97 @@ describe('forge du domaine : bonus Technomancien et atomicité', () => {
       .toThrow('Or insuffisant.');
     expect(state.domainInventory.stacks).toEqual(inventoryBefore);
     expect(state.craftingHistory).toHaveLength(0);
+  });
+
+  it('fabrique plusieurs unités d’un coup : or débité une fois × N, une entrée de journal par unité', () => {
+    const state = readyState();
+    give(state, 'iron-ore', 30);
+    give(state, 'charcoal', 10);
+    const goldBefore = state.dungeon.gold;
+    applyGlobalAction(state, 'craft-domain-item', { recipeId: 'forge-iron-ingot', quantity: 4 });
+    expect(state.dungeon.gold).toBe(goldBefore - 40n); // 10 or × 4, débit unique
+    expect(stock(state, 'iron-ore')).toBe(30 - 12);
+    expect(stock(state, 'charcoal')).toBe(10 - 4);
+    expect(stock(state, 'iron-ingot')).toBe(4);
+    expect(state.craftingHistory).toHaveLength(4);
+    expect(new Set(state.craftingHistory.map((entry) => entry.id)).size).toBe(4);
+    for (const entry of state.craftingHistory) {
+      expect(entry).toMatchObject({ recipeId: 'forge-iron-ingot', outputItemId: 'iron-ingot', outputQuantity: 1, goldCost: 10n });
+    }
+  });
+
+  it('refuse une quantité au-delà du MAX serveur sans rien écrire', () => {
+    const state = readyState();
+    give(state, 'iron-ore', 6);
+    give(state, 'charcoal', 2);
+    state.dungeon.gold = 25n; // MAX = 2 (or)
+    const before = exportSave(state);
+    expect(() => applyGlobalAction(state, 'craft-domain-item', { recipeId: 'forge-iron-ingot', quantity: 3 }))
+      .toThrow('Réserves ou or insuffisants pour cette quantité.');
+    expect(exportSave(state)).toBe(before);
+  });
+
+  it('refuse les quantités invalides (0, négatif, non entier)', () => {
+    const state = readyState();
+    give(state, 'iron-ore', 30);
+    give(state, 'charcoal', 10);
+    for (const quantity of [0, -1, 1.5, 'trois']) {
+      expect(() => applyGlobalAction(state, 'craft-domain-item', { recipeId: 'forge-iron-ingot', quantity }))
+        .toThrow('Quantité de fabrication invalide.');
+    }
+    expect(state.craftingHistory).toHaveLength(0);
+  });
+
+  it('exécute le MAX exact du serveur : matériaux et or épuisés juste après', () => {
+    const state = readyState();
+    give(state, 'iron-ore', 6); // 2 lingots max en matériaux
+    give(state, 'charcoal', 2);
+    state.dungeon.gold = 1000n;
+    applyGlobalAction(state, 'craft-domain-item', { recipeId: 'forge-iron-ingot', quantity: 2 });
+    expect(stock(state, 'iron-ore')).toBe(0);
+    expect(stock(state, 'charcoal')).toBe(0);
+    expect(stock(state, 'iron-ingot')).toBe(2);
+    expect(state.craftingHistory).toHaveLength(2);
+  });
+
+  it('expose l’action Boire sur les potions et applique +2/+5 mana plafonné à 10', () => {
+    const state = readyState();
+    give(state, 'mana-tincture', 2);
+    give(state, 'greater-mana-elixir', 1);
+    state.player.mana = 5;
+    const forge = listForgeDto(state);
+    const tincture = forge.items.find((item) => item.id === 'mana-tincture')!;
+    expect(tincture.action).toMatchObject({ id: 'use-domain-consumable', enabled: true, payload: { itemId: 'mana-tincture' } });
+    expect(tincture.manaRecovery).toBe(2);
+    applyGlobalAction(state, 'use-domain-consumable', { itemId: 'mana-tincture' });
+    expect(state.player.mana).toBe(7); // 5 + 2
+    expect(stock(state, 'mana-tincture')).toBe(1);
+    applyGlobalAction(state, 'use-domain-consumable', { itemId: 'greater-mana-elixir' });
+    expect(state.player.mana).toBe(10); // 7 + 5 plafonné à 10
+    expect(stock(state, 'greater-mana-elixir')).toBe(0);
+    // Mana plein : action désactivée avec motif, commande refusée.
+    const after = listForgeDto(state).items.find((item) => item.id === 'mana-tincture')!;
+    expect(after.action!.enabled).toBe(false);
+    expect(after.action!.disabledReason).toBe('Votre mana est déjà plein.');
+    expect(() => applyGlobalAction(state, 'use-domain-consumable', { itemId: 'mana-tincture' }))
+      .toThrow('Votre mana est déjà plein.');
+  });
+
+  it('refuse de boire sans potion, en raid ou avec un id inconnu', () => {
+    const state = readyState();
+    expect(() => applyGlobalAction(state, 'use-domain-consumable', { itemId: 'mana-tincture' }))
+      .toThrow('Aucune potion de ce type en réserve.');
+    give(state, 'mana-tincture', 1);
+    expect(() => applyGlobalAction(state, 'use-domain-consumable', { itemId: 'not-a-potion' }))
+      .toThrow('Consommable du domaine inconnu.');
+    state.activeRaid = { complete: false } as GameState['activeRaid'];
+    // Garde du dispatcher global, puis garde propre à la commande (direct).
+    expect(() => applyGlobalAction(state, 'use-domain-consumable', { itemId: 'mana-tincture' }))
+      .toThrow('Finish the active raid before using other dungeon actions.');
+    expect(() => useDomainConsumableCommand(state, { itemId: 'mana-tincture' }))
+      .toThrow('entre deux raids');
+    state.activeRaid = null;
+    expect(() => applyGlobalAction(state, 'use-domain-consumable', {}))
+      .toThrow('consommable du domaine est requis');
   });
 });
