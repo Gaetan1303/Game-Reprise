@@ -27,7 +27,7 @@ import {
 import { architectureQuote } from './game/soul/charge.ts';
 import { createPortraitStorage } from './portraitStorage.mjs';
 import { syncEncyclopediaKnowledge, encyclopediaDto } from './gameState.ts';
-import { npcAssetContentType, readNpcAsset } from './game/npc/assets.ts';
+import { npcAssetContentType, readNpcAsset, watchNpcAssets, npcAssetsChanged } from './game/npc/assets.ts';
 import { CityError } from './game/city/state.ts';
 import { syncDiscoveredNpcs } from './game/npc/discovery.ts';
 
@@ -132,7 +132,7 @@ export function createHttpServer({
       if (request.method === 'GET' && url.pathname === '/health') {
         return sendJson(response, 200, { status: 'ok' });
       }
-      syncDiscoveredNpcs(state);
+      if (npcAssetsChanged()) syncDiscoveredNpcs(state);
       if (request.method === 'GET' && segments[0] === 'pnj-assets' && (segments.length === 4 || segments.length === 5)) {
         const decoded = segments.slice(1).map(decodeURIComponent);
         const filename = decoded.at(-1);
@@ -194,6 +194,7 @@ export function createHttpServer({
           throw error;
         }
         state = restoredState;
+        syncDiscoveredNpcs(state);
         if (
           previousPortraitUrl !== null &&
           previousPortraitUrl !== state.player.customPortraitUrl
@@ -376,6 +377,7 @@ export function createHttpServer({
   };
 
   const server = createServer(handle);
+  server.once('close', watchNpcAssets());
   return server;
 }
 
