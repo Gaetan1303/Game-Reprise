@@ -73,7 +73,7 @@ function showToast(message, kind = 'success', options) {
 }
 
 const runCommand = createCommandRunner({ showToast, refresh });
-const dialogueController = createDialogueController({ post, dungeonId: DUNGEON_ID, showToast, refresh });
+const dialogueController = createDialogueController({ post, request, dungeonId: DUNGEON_ID, showToast, refresh });
 
 const {
   createActionButton,

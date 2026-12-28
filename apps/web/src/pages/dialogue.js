@@ -148,12 +148,53 @@ export function renderDialogueOverlay(dto, handlers) {
  * Chaque réponse remplace le contenu de l'overlay en place (pas de
  * rechargement complet) ; la fermeture seule déclenche un rafraîchissement.
  */
-export function createDialogueController({ post, dungeonId, showToast, refresh }) {
+export function createDialogueController({ post, request, dungeonId, showToast, refresh }) {
   let current = null;
   let busy = false;
   let opener;
   let session = 0;
   let dispose = () => {};
+
+  // Une erreur réseau (fetch refusé, réponse perdue) n'a pas de statut HTTP.
+  function isNetworkError(error) {
+    return typeof error?.status !== 'number';
+  }
+
+  // Rejeu avec le MÊME commandId : le serveur rejoue le reçu d'idempotence sans
+  // ré-exécuter l'action, donc une action sociale déjà payée n'est jamais relancée.
+  async function postWithReplay(path, body) {
+    try {
+      return await post(path, body);
+    } catch (error) {
+      if (!isNetworkError(error)) throw error;
+      return await post(path, body);
+    }
+  }
+
+  // Après une réponse perdue, on relit l'état autoritaire du jeu plutôt que de
+  // ré-exécuter la commande : un combat actif remplace l'overlay, une session
+  // toujours active est remontée avec sa révision courante, et une remise de
+  // quête suspendue n'est jamais fermée ni consommée.
+  async function recoverAuthoritativeState(token) {
+    try {
+      const [dungeon, dialogueState] = await Promise.all([
+        request(`/dungeons/${dungeonId}`),
+        request(`/dungeons/${dungeonId}/dialogue`),
+      ]);
+      if (token !== session) return;
+      const fresh = dialogueState?.dialogue ?? null;
+      const sameSession = fresh !== null && current !== null && fresh.dialogueId === current.dialogueId;
+      const inCombat = dungeon.view === 'urban-combat' || dungeon.urbanBattle !== null;
+      if (!inCombat && sameSession && fresh.status === 'ACTIVE') {
+        mount(fresh);
+        return;
+      }
+      unmount();
+      await refresh();
+    } catch {
+      showToast('Connexion perdue. L’écran se resynchronisera au prochain actualiser.', 'error');
+    }
+  }
 
   function revealLine(overlay) {
     const reveal = overlay.querySelector('.dialogue-reveal');
@@ -217,11 +258,16 @@ export function createDialogueController({ post, dungeonId, showToast, refresh }
     busy = true;
     const overlay = globalThis.document.querySelector('.dialogue-overlay');
     overlay?.setAttribute('aria-busy', 'true');
+    const body = { ...payload, commandId: globalThis.crypto.randomUUID() };
     try {
-      const result = await post(`/dungeons/${dungeonId}/actions/${id}`, payload);
+      const result = await postWithReplay(`/dungeons/${dungeonId}/actions/${id}`, body);
       return token === session ? result : null;
     } catch (error) {
       if (token !== session) return null;
+      if (isNetworkError(error)) {
+        await recoverAuthoritativeState(token);
+        return null;
+      }
       const message = error instanceof Error ? error.message : 'La conversation n’a pas pu continuer.';
       showToast(message, 'error', { status: error?.status });
       if (overlay) {

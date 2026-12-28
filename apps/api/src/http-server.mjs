@@ -30,6 +30,7 @@ import { syncEncyclopediaKnowledge, encyclopediaDto } from './gameState.ts';
 import { npcAssetContentType, readNpcAsset, watchNpcAssets, npcAssetsChanged } from './game/npc/assets.ts';
 import { CityError } from './game/city/state.ts';
 import { syncDiscoveredNpcs } from './game/npc/discovery.ts';
+import { dialogueDto } from './game/dialogue/dto.ts';
 
 const DEFAULT_PORT = 3001;
 const DEFAULT_HOST = '127.0.0.1';
@@ -243,6 +244,11 @@ export function createHttpServer({
         }
         if (segments[2] === 'raids' && segments.length === 3) {
           return sendJson(response, 200, listRaidReports(state));
+        }
+        if (segments[2] === 'dialogue' && segments.length === 3) {
+          const session = state.dialogue;
+          const active = session && session.status === 'ACTIVE' ? session : null;
+          return sendJson(response, 200, { dialogue: active === null ? null : dialogueDto(state, active) });
         }
         if (segments[2] === 'battle' && segments.length === 3) {
           const battle = battleDto(state);

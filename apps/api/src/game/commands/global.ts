@@ -168,6 +168,7 @@ const RECEIPTED_ACTIONS = new Set([
   'sin-lust-act', 'sin-craft-mold', 'sin-craft-onahole', 'sin-use-onahole',
   'npc-seduce', 'npc-hypnotize', 'npc-lust-act', 'npc-infiltrate', 'npc-geass',
   'npc-purify', 'npc-break', 'npc-satisfy', 'npc-corrupt', 'npc-recruit-dette', 'npc-setting', 'npc-service',
+  'start-dialogue', 'dialogue-action', 'dialogue-choice', 'end-dialogue',
 ]);
 
 function skipLearning(state: GameState) {
@@ -232,7 +233,8 @@ export function applyGlobalAction(
     payload,
     operation,
     feedback => ({ ...feedback, dungeon: dungeonDto(state) }),
-    actionId === 'craft-domain-item' || actionId.startsWith('npc-') || ['cast-spell', 'shadow-strike', 'simple-strike', 'lust-impulse', 'urban-action', 'sin-lust-act'].includes(actionId)
+    actionId === 'craft-domain-item' || actionId.startsWith('npc-') || ['cast-spell', 'shadow-strike', 'simple-strike', 'lust-impulse', 'urban-action', 'sin-lust-act',
+      'start-dialogue', 'dialogue-action', 'dialogue-choice', 'end-dialogue'].includes(actionId)
       ? result => Object.fromEntries(Object.entries(result ?? {}).filter(([key]) => key !== 'dungeon'))
       : undefined,
   );
