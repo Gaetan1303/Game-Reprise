@@ -42,6 +42,9 @@ import { sanctuaryReason } from '../soul/access.js';
 import { makeDungeonAction } from './actions.js';
 import { heroProgressionDto } from './heroProgression.js';
 import {
+  ARCANE_SPELL_MAGNITUDE_BONUS_PERCENT,
+  BASE_STAT_VALUE,
+  SPELL_RANK_MAGNITUDE_BONUS_PERCENT,
   MAX_EQUIPPED_SKILLS,
   SHADOW_STRIKE_ENERGY_COST,
   MAX_PREPARED_SPELLS,
@@ -233,7 +236,7 @@ export function heroDto(state: GameState) {
     })),
     derivedStats: [
       { id: 'shadow-strike-damage', label: 'Dégâts Frappe Ombre', value: shadowStrikeDamage(state), base: SHADOW_STRIKE_BASE_DAMAGE, formula: '16 base + force × 2', sources: ['Force', 'talents équipés', 'équipement'] },
-      { id: 'spell-magnitude', label: 'Puissance des sorts', value: spellMagnitudeBonusPercent(state, ''), base: 0, formula: '25 % par rang + 3 % par point de magie', sources: ['Rangs de sort', 'Magie', 'talents', 'équipement'] },
+      { id: 'spell-magnitude', label: 'Puissance des sorts', value: spellMagnitudeBonusPercent(state, ''), base: 0, formula: `+${SPELL_RANK_MAGNITUDE_BONUS_PERCENT} % par rang après le premier, +${ARCANE_SPELL_MAGNITUDE_BONUS_PERCENT} % par point de Magie au-delà de ${BASE_STAT_VALUE}, plus talents et équipement actif`, sources: ['Rangs de sort', 'Magie', 'talents', 'équipement'] },
       { id: 'capture-xp', label: 'Bonus XP de capture', value: heroCaptureExperienceBonusPercent(state), base: 0, formula: '2 % par point d’espionnage au-delà de 8', sources: ['Espionnage', 'talents', 'équipement'] },
       { id: 'upkeep-discount', label: 'Réduction entretien', value: heroUpkeepDiscountPercent(state), base: 0, formula: 'Somme des talents équipés, plafonnée à 80 %', sources: ['talents équipés'] },
       { id: 'prepared-spells', label: 'Emplacements de sorts', value: heroPreparedSpellLimit(state), base: MAX_PREPARED_SPELLS, formula: '4 + bonus talents équipés', sources: ['talents équipés'] },

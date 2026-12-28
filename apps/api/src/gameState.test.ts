@@ -896,7 +896,7 @@ it('applies equipped spell gear without a historical class bonus in combat', () 
   const beforeSpell = state.activeRaid!.raid.raider.hp;
   applyGlobalAction(state, 'cast-spell', { spellId: 'ember-bolt' });
   expect(state.activeRaid!.raid.raider.hp).toBe(
-    beforeSpell - Math.floor(14 * 1.08 * (100 - damageResistance) / 100),
+    beforeSpell - Math.floor(14 * 1.15 * (100 - damageResistance) / 100),
   );
 });
 

@@ -1,3 +1,5 @@
+import { applyGlobalAction } from '../commands/global.js';
+import { startDialogueCommand, dialogueActionCommand } from '../commands/dialogue.js';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -33,6 +35,42 @@ it('détecte un nouveau dossier en cours de partie et conserve son identité à 
     const resumed = restoreSave(createGameState(), exportSave(state));
     expect(resumed.dungeon.characters.get(`npc-${id}`)).toEqual(character);
     expect(resumed.surface.knownNpcs[id]).toBe('city-streets');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('permet d’attaquer un habitant découvert depuis sa fiche ou son dialogue dans le bon quartier', () => {
+  const root = mkdtempSync(join(tmpdir(), 'reprise-urban-'));
+  try {
+    mkdirSync(join(root, 'Urban Fixture'));
+    const npcId = 'asset-urban-fixture';
+    const state = createGameState();
+    state.setupComplete = true;
+    state.surface.position = 'city';
+    state.surface.district = 'city-streets';
+    state.surface.visited.push('city');
+    syncDiscoveredNpcs(state, root);
+    const available = () => dungeonDto(state).npcs.npcs.find(npc => npc.npcId === npcId)?.urbanAttackAvailable;
+    expect(available()).toBe(true);
+    state.surface.district = 'city-gate';
+    expect(available()).toBe(false);
+    expect(() => applyGlobalAction(state, 'urban-start', { npcId })).toThrow(/quartier/);
+    state.surface.district = 'city-streets';
+    const before = exportSave(state);
+    applyGlobalAction(state, 'urban-start', { npcId });
+    const resumed = restoreSave(createGameState(), exportSave(state));
+    expect(resumed.urbanBattle).toMatchObject({ npcId, cause: 'attack', companionId: null });
+    expect(resumed.urbanBattle?.battle.actors).toContainEqual(expect.objectContaining({
+      id: 'npc-' + npcId, name: 'Urban Fixture', maxHp: 64, attack: 14,
+    }));
+
+    const other = restoreSave(createGameState(), before);
+    const dialogue = startDialogueCommand(other, { npcId }).dialogue;
+    expect(dialogue.actions).toContainEqual(expect.objectContaining({ id: 'attack', enabled: true }));
+    dialogueActionCommand(other, { dialogueId: dialogue.dialogueId, revision: dialogue.revision, actionId: 'attack' });
+    expect(other.dialogue).toBeNull();
+    expect(other.urbanBattle).toMatchObject({ npcId, cause: 'hostile-dialogue' });
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

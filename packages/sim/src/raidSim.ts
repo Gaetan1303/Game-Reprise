@@ -1,5 +1,5 @@
 import { spellClock } from '../../content/src/spells.js';
-import type { SpellDef } from '../../content/src/spells.js';
+import { scaledSpellMagnitude, type SpellDef } from '../../content/src/spells.js';
 import { monsters, type MonsterCommandAct } from '../../content/src/monsters.js';
 import type { DomainEvent } from './world.js';
 import {
@@ -563,7 +563,7 @@ export class RaidSim {
       }
       raid.playerActionUsed = true;
       raid.lastSpellAt.set(spell.id, clock);
-      const magnitude = spell.magnitude * (100 + (options.magnitudeBonusPercent ?? 0)) / 100;
+      const magnitude = scaledSpellMagnitude(spell, options.magnitudeBonusPercent);
       this.applySpellToRaider(spell, magnitude, raid);
       this.stealMana(raid, spell, options.manaStealLimit);
       this.checkCapture(room, raid);

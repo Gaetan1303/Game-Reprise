@@ -2,7 +2,7 @@ import { spellExpiry, advanceSoulDurations, applySoulEffect } from './soulCombat
 import type { CombatStyle, RaidActor, RaidStatus } from '../../domain/src/models.js';
 import { lustAdjusted, resistanceAdjusted, effectiveControlResistance, effectiveResistance, wrathMarkBonus, applyWrathCorrection, applyWrathBreak, type ResistanceAxis } from '../../domain/src/models.js';
 import type { Rng } from '../../domain/src/ports.js';
-import type { SpellDef } from '../../content/src/spells.js';
+import { scaledSpellMagnitude, type SpellDef } from '../../content/src/spells.js';
 import {
   MONSTER_LIMIT_BREAK_ACT_GAINS,
   MONSTER_LIMIT_BREAK_MAX,
@@ -567,12 +567,12 @@ export class BattleSim {
     if (battle.playerActionUsed) {
       throw new Error('You have already taken an action this turn.');
     }
-    const magnitude = spell.magnitude * (100 + (options.magnitudeBonusPercent ?? 0)) / 100;
+    const magnitude = scaledSpellMagnitude(spell, options.magnitudeBonusPercent);
     const target = this.raider(battle);
     if (target === undefined) {
       throw new Error('No raider is present in this battle.');
     }
-    if (applySoulEffect(battle, target, spell, this.world.tick, {
+    if (applySoulEffect(battle, target, { ...spell, magnitude }, this.world.tick, {
       summonAttackBonusPercent: options.summonAttackBonusPercent,
     })) {
       battle.playerActionUsed = true;

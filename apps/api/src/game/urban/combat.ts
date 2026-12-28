@@ -5,7 +5,7 @@ import { outcomeOf, resolutionActions, urbanDutyAllowed } from './registry.js';
 import { createBattle, BattleSim, MAX_BATTLE_ROUNDS, type BattleState } from '../../../../../packages/sim/src/battleSim.js';
 import { SeededRandom } from '../../../../../packages/sim/src/rng/seeded.js';
 import { World, type WorldSnapshot } from '../../../../../packages/sim/src/world.js';
-import { raidSpellbook, combatSpellBonusPercent } from '../soul/spellbook.js';
+import { raidSpellbook, combatSpellBonusPercent, combatSpellPreview } from '../soul/spellbook.js';
 import { heritageBattleModifiers, heritagePercentBonus } from '../soul/heritages.js';
 import { resistanceAdjusted, effectiveControlResistance, effectiveResistance } from '../../../../../packages/domain/src/models.js';
 import { spellRequiresTargetMana, type SpellDef } from '../../../../../packages/content/src/spells.js';
@@ -97,7 +97,11 @@ export function urbanBattleBlockReason(state: GameState, npcId: string): string 
   if (state.surface.position === 'helliyard') return 'Le combat urbain se déroule en ville ou au village.';
   const definition = npcDefinitionById(npcId);
   if (!definition) return 'PNJ inconnu.';
-  if (definition.assetDiscovered) return 'Profil de combat non défini.';
+  // Les habitants découverts ont déjà un rang, une force mentale et un charisme.
+  // La résolution du combat exige leur identité persistante dans cette partie.
+  if (definition.assetDiscovered && state.dungeon.characters.get('npc-' + npcId)?.originNpcId !== npcId) {
+    return 'Personnage absent de cette partie.';
+  }
   const access = npcAccessReason(state, npcId);
   if (access) return access;
   return null;
@@ -602,7 +606,7 @@ export function urbanBattleDto(state: GameState) {
           `${spell.tags.includes('soul') ? 'Héritage' : spell.effect === 'lust' ? 'LUST' : 'Magie'} · ${spell.title} · ${spellPayment(state, spell, 'urban').label}`,
           enabled: reason === undefined, ...(reason ? { disabledReason: reason } : {}),
           payload: { ...payload, action: 'spell', spellId: spell.id, effect: spell.effect,
-            magnitude: Math.floor(spell.magnitude * (100 + combatSpellBonusPercent(state, spell, enemy, urban.world.tick)) / 100),
+            ...combatSpellPreview(state, spell, enemy, urban.world.tick),
             durationTicks: spell.durationTicks, cooldownTicks: spell.cooldownTicks,
             target: spell.effect === 'heal' || spell.effect === 'buff' ? ally.name : enemy.name,
             targetId: spell.effect === 'heal' || spell.effect === 'buff' ? ally.id : enemy.id,

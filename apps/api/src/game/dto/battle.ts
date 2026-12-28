@@ -20,7 +20,7 @@ import { makeDungeonAction } from './actions.js';
 import { sinEdgeDeferLust, sinFingersLust, sinCorrectionDamage, sinCorrectionMarks, sinCombatDamagePercent } from '../sins/engine.js';
 import { effectiveResistance } from '../../../../../packages/domain/src/models.js';
 import { sinBreakMagnitude } from '../sins/engine.js';
-import { combatSpellBonusPercent } from '../soul/spellbook.js';
+import { combatSpellPreview } from '../soul/spellbook.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
 import { lustImpulseProfile, simpleAttackProfile } from '../systems/universalAttacks.js';
 
@@ -232,7 +232,7 @@ export function battleDto(state: GameState): BattleDto | null {
             image: spell.image,
             manaCost: payment.quote.mana, costLabel: payment.label,
             effect: spell.effect,
-            magnitude: Math.floor(spell.magnitude * (100 + combatSpellBonusPercent(state, spell, { ...(sinTarget ?? active.raid.raider), mana: active.raid.raider.mana }, active.world.tick)) / 100),
+            ...combatSpellPreview(state, spell, { ...(sinTarget ?? active.raid.raider), mana: active.raid.raider.mana }, active.world.tick),
             durationTicks: spell.durationTicks,
             cooldownTicks: spell.cooldownTicks,
             target: spell.effect === 'heal' || spell.effect === 'buff' ? defender?.name ?? 'Allié' : sinTarget?.name ?? 'Adversaire',

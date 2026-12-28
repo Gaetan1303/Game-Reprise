@@ -2,6 +2,12 @@ import { targetPicker } from './battle-feedback.js';
 import { createElement, createArtwork } from './dom.js';
 
 export function spellEffectText(payload = {}) {
+  const bonus = payload.powerBonusPercent;
+  const effect = baseSpellEffectText(payload);
+  return bonus ? effect + ' Puissance ' + (bonus > 0 ? '+' : '') + bonus + ' %.' : effect;
+}
+
+function baseSpellEffectText(payload) {
   const magnitude = typeof payload.magnitude === 'number' ? payload.magnitude : 0;
   const duration = typeof payload.durationTicks === 'number' ? payload.durationTicks : 0;
   const turns = duration > 1 ? 'tours' : 'tour';
