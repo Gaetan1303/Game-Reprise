@@ -82,6 +82,11 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   await page.goto('/');
   // Carte de recette identifiée par son titre h4 (le nom peut figurer en ingrédient d'autres cartes).
   const recipeCard = (name) => page.locator('.forge-recipe-card').filter({ has: page.locator('h4', { hasText: name }) });
+  // POST /save remet la vue sur main-menu : il faut rouvrir « Bâtiments et atelier ».
+  const openForge = async () => {
+    await page.locator('button[data-action-id="open-buildings"]').click();
+    await expect(page.locator('.forge-section')).toBeVisible();
+  };
   await expect(page.locator('.forge-section')).toBeVisible();
   // Onglet par défaut de la réserve : Matériaux.
   await expect(page.locator('.forge-stock .forge-tabs button[aria-pressed="true"]')).toHaveText('Matériaux');
@@ -103,7 +108,7 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   fixture.player.mana = 10;
   await loadSave(fixture);
   await page.reload();
-  await expect(page.locator('.forge-section')).toBeVisible();
+  await openForge();
   await page.locator('.forge-stock .forge-tabs button', { hasText: 'Consommables' }).click();
   const fullDrink = page.locator('.forge-item-row', { hasText: 'Teinture de mana' })
     .locator('button[data-action-id="use-domain-consumable"]');
@@ -113,7 +118,7 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   fixture.player.mana = 4;
   await loadSave(fixture);
   await page.reload();
-  await expect(page.locator('.forge-section')).toBeVisible();
+  await openForge();
   await page.locator('.forge-stock .forge-tabs button', { hasText: 'Consommables' }).click();
   const drinkable = page.locator('.forge-item-row', { hasText: 'Teinture de mana' })
     .locator('button[data-action-id="use-domain-consumable"]');
@@ -144,6 +149,7 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   await loadSave(maxFixture);
   const goldBeforeMax = BigInt((await read()).gold);
   await page.reload();
+  await openForge();
   const ingotCard = recipeCard('Lingot de fer');
   await expect(ingotCard).toBeVisible();
   const maxButton = ingotCard.locator('button.forge-max');
@@ -195,6 +201,7 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
     .reduce((total, item) => total + item.quantity, 0);
   expect(namedTotal).toBe(30);
   await page.reload();
+  await openForge();
   await expect(page.locator('.forge-item-row', { hasText: 'Minerai de fer' })).toContainText('× 4');
   // La sauvegarde/recharge conserve le stock et le journal (idempotent).
   await expect(page.locator('.forge-history li')).toHaveCount(11); // 3 + 5 + spikes + corde + collet
