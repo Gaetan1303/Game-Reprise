@@ -1,3 +1,4 @@
+import { targetOptions } from '../ui/battle-feedback.js';
 import { describe, expect, it, vi } from 'vitest';
 import { renderUrbanCombat, renderUrbanCompanionSelect } from './urban-combat.js';
 
@@ -30,6 +31,12 @@ describe('écran de combat urbain', () => {
     const arena = flatten(screen).find(node => node.className === 'urban-arena');
     expect(flatten(arena.children[0]).map(node => node.textContent)).toContain('Nina');
     expect(flatten(arena.children[2]).map(node => node.textContent)).toContain('Villageoise');
+    expect(flatten(screen).find(node => node.attributes?.['aria-current'] === 'step').textContent).toContain('You');
+    urban.battle.activeActorId = 'slave-1';
+    urban.battle.round++;
+    const next = flatten(renderUrbanCombat(urban, renderAction));
+    expect(next.find(node => node.attributes?.['aria-current'] === 'step').textContent).toContain('Nina');
+    expect(next.some(node => node.textContent.includes('Tour 2'))).toBe(true);
     expect(renderAction.mock.calls[0][0]).toBe(action);
     expect(flatten(screen).some(node => node.textContent === 'Journal du combat')).toBe(true);
   });
@@ -51,4 +58,13 @@ describe('écran de combat urbain', () => {
     renderUrbanCompanionSelect({ urbanCompanions: [{ id: 'a', name: 'Nina', available: true, selected: true }, { id: 'b', name: 'Luna', available: false, selected: false }] }, renderAction);
     expect(renderAction.mock.calls.map(([item]) => item.enabled)).toEqual([true, false]);
   });
+});
+
+it('ne propose que les cibles autorisées par les commandes du serveur', () => {
+  const choices = targetOptions([
+    { enabled: false, payload: { targetId: 'x', target: 'Interdit' } },
+    { enabled: true, payload: { targetId: 'a' } },
+    { enabled: true, payload: { targetId: 'a' } },
+  ], [{ id: 'a', name: 'Nina' }]);
+  expect([...choices]).toEqual([['a','Nina']]);
 });

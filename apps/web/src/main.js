@@ -1,3 +1,4 @@
+import { animateBattle, readBattle } from './ui/battle-feedback.js';
 import { createEventLog } from './ui/event-log.js';
 import { installMotionPreference } from './ui/motion.js';
 import { renderRaidResult } from './pages/raid-result.js';
@@ -379,9 +380,11 @@ async function refresh() {
   const topbar = globalThis.document.querySelector('.topbar');
   if (topbar) topbar.hidden = dungeon.view === 'starter-setup' || tacticalEncounter;
   renderNavigation(dungeon.navigation ?? [], dungeon.view);
+  const previousBattle = readBattle(screen);
   events.beforeRender(dungeon);
   screen.dataset.version = String(dungeon.version);
   renderScreen(dungeon, { rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopedia: encyclopediaData === null ? null : encyclopediaData.encyclopedia });
+  animateBattle(screen, dungeon, previousBattle);
   events.afterRender();
   bindEncyclopediaRerender(() => renderScreen(dungeon, { rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopedia: encyclopediaData === null ? null : encyclopediaData.encyclopedia }));
   renderScreenActions(

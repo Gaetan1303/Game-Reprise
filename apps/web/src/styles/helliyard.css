@@ -95,3 +95,29 @@ html[data-calm] :is(main,dialog,.dialogue-overlay) * {animation:none!important;t
 .realm-log small {color:var(--realm-gold);margin-right:.7rem}
 .realm-context {color:var(--realm-danger);border-left:3px solid currentColor;padding:.5rem}
 body.tactical-encounter-active .realm-log,body:has(.narrative-overlay) .realm-log,body:has(#screen[data-view=starter-setup]) .realm-log {display:none}
+
+#screen .monster-combat-panel .battle-party-members {grid-auto-rows:auto;align-content:start}
+#screen .monster-combat-panel .battle-player-summary {display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px;color:var(--realm-light)}
+#screen .monster-combat-panel .battle-hub-header {grid-template-columns:1fr auto}
+#screen :is(.battle-order-active,.battle-actor-active,.urban-fighter[aria-current],.battle-lord-card[aria-current]) {
+  outline:2px solid var(--realm-gold);outline-offset:-2px;box-shadow:inset 0 0 18px #d5b57726;
+}
+#screen :is(.battle-actor,.urban-fighter) {position:relative}
+#screen .battle-journal-compact {max-height:24vh;overflow:auto}
+#screen .battle-journal-compact summary,.trap-journal summary {color:var(--realm-light);cursor:pointer}
+#screen .battle-journal-compact :is(.raid-events,.jrpg-log) {max-height:16vh;overflow:auto}
+#screen .trap-journal {overflow:auto;max-height:20vh}
+#screen .new-turn {animation:turn-in .3s ease-out}
+#screen .impact {animation:realm-hit .22s ease-out}
+#screen .raid-status {animation:realm-in var(--realm-enter)}
+.battle-delta {position:absolute;top:10%;right:8%;color:var(--realm-danger);background:var(--realm-panel);padding:4px 8px;animation:float-points 1.2s ease-out forwards;pointer-events:none}
+.recovery .battle-delta {color:var(--realm-success)}
+html[data-calm] .battle-delta {display:none}
+.target-name {display:block;color:var(--realm-gold)}
+.battle-action-dialog-choices > [hidden] {display:none}
+#screen progress.meter-change {position:relative}
+#screen progress.meter-change::after {content:"";position:absolute;inset:0;background:var(--realm-light);transform-origin:left;animation:realm-meter 350ms ease-out forwards}
+@keyframes realm-meter {from {transform:scaleX(var(--from));opacity:.8} to {transform:scaleX(var(--to));opacity:0}}
+@keyframes realm-hit {25% {transform:translateX(-5px)} 65% {transform:translateX(3px)}}
+@keyframes turn-in {from {transform:translateY(-5px);opacity:.5}}
+@keyframes float-points {70% {opacity:1} to {opacity:0;transform:translateY(-22px)}}
