@@ -1,7 +1,8 @@
 import { sinPayment } from '../sins/payment.js';
 import { spellPayment } from '../soul/spellbook.js';
 import { usePower } from '../soul/resources.js';
-import { outcomeOf, resolutionActions, urbanDutyAllowed } from './registry.js';
+import { outcomeOf, resolutionPhaseActions, urbanDutyAllowed } from './registry.js';
+import type { PactFlow } from './registry.js';
 import { createBattle, BattleSim, MAX_BATTLE_ROUNDS, type BattleState } from '../../../../../packages/sim/src/battleSim.js';
 import { SeededRandom } from '../../../../../packages/sim/src/rng/seeded.js';
 import { World, type WorldSnapshot } from '../../../../../packages/sim/src/world.js';
@@ -54,6 +55,8 @@ export interface UrbanBattle {
   detail?: 'hp-victory' | 'lust-victory' | 'defeat' | 'fled' | 'stalemate' | null;
   receiptId?: string;
   legacyVictory?: true;
+  /** Parcours de recrutement par pacte en cours (victoire LUST) ; null sinon. */
+  pact?: PactFlow | null;
   consequencesApplied: boolean;
   log: string[];
 }
@@ -550,6 +553,10 @@ export function urbanBattleDto(state: GameState) {
       title: s.title, reason: s.soulEffect === 'summon' ? 'Aucune place pour une invocation en ville.' : 'Le pacte exige deux défenseurs.',
     })),
     phase: urban.phase, detail: urban.detail,
+    pact: urban.pact ? {
+      step: urban.pact.step, primary: urban.pact.primary, specialty: urban.pact.specialty,
+      sceneId: urban.pact.sceneId, sceneKind: urban.pact.sceneKind, consent: urban.pact.consent,
+    } : null,
     resolution: state.urbanRegistry?.resolutions.find(e => e.battleId === urban.id),
     witnesses: urban.witnesses, tick: urban.world.tick,
     battle: { ...urban.battle, actors: urban.battle.actors.map(actor => ({
@@ -562,7 +569,7 @@ export function urbanBattleDto(state: GameState) {
       portrait: state.player.customPortraitUrl ?? heroClassArtwork(state.player.originId ?? 'dimensional-architect'),
       equipment: activeHeroEquipment(state).map(item => ({ id: item.id, title: item.title })),
       ...(urban.companionId === null ? { hp: ally.hp, maxHp: ally.maxHp } : {}) },
-    actions: urban.phase === 'awaiting-resolution' ? resolutionActions(urban) : urban.result ? [
+    actions: urban.phase === 'awaiting-resolution' ? resolutionPhaseActions(urban) : urban.result ? [
       ...(captureBlockReason(state) === null ? [{
         id: 'urban-capture', label: urban.battle.outcome?.type === 'raider-captured'
           ? `Sceller un pacte · ${enemy.name}` : `Capturer · ${enemy.name} vaincu`, enabled: true, payload: { battleId: urban.id },

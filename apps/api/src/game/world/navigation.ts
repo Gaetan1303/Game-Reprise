@@ -24,6 +24,7 @@ const GENERAL_ACTIONS = new Set([
   'equip-equipment', 'unequip-equipment', 'use-consumable', 'upgrade-spell', 'toggle-prepared-spell', 'sin-learn', 'npc-setting',
   'start-dialogue', 'dialogue-action', 'dialogue-choice', 'end-dialogue',
   'urban-select-companion', 'urban-start', 'urban-action', 'urban-capture', 'urban-resolve', 'urban-leave',
+  'urban-pact-start', 'urban-pact-contract', 'urban-pact-scene', 'urban-pact-conclude', 'urban-pact-cancel',
 ]);
 const CITY_VIEWS = new Set(['open-town', 'back-to-town', 'open-church', 'open-merchants',
   'open-factions', 'open-faction-war', 'open-sewer', 'open-npcs', 'enter-town-location']);
