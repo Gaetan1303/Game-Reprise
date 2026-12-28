@@ -8,7 +8,7 @@ export function createCraftStage(forge, selection) {
   const title = node('h4');
   const toggle = node('button', 'forge-filter', 'Calmer les animations');
   toggle.type = 'button';
-  toggle.setAttribute('aria-pressed', String(selection.reduced));
+  toggle.setAttribute('aria-pressed', String(Boolean(selection.reduced)));
   toggle.addEventListener('click', () => {
     selection.reduced = !selection.reduced;
     toggle.setAttribute('aria-pressed', String(selection.reduced));

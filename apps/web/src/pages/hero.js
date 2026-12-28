@@ -166,7 +166,7 @@ export function createHeroView({ createDungeonAction, post, request, showToast, 
         await post(`/dungeons/${DUNGEON_ID}/actions/soul-action`, payload);
         await refresh();
       } catch (error) {
-        showToast(error.message, 'error');
+        showToast(error.message, 'error', { status: error.status });
       }
     }, {
       quoteArchitecture: (ids, signal) => {

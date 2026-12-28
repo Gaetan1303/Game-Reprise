@@ -332,7 +332,7 @@ async function runNpcAction(id, payload = {}) {
       if (result?.actionScene) showActionScene(result.actionScene, createElement);
       if (id === 'npc-infiltrate') {
         const scene = infiltrationToast(result);
-        if (scene) showToast(scene.message, scene.kind, { duration: scene.duration });
+        if (scene) events.report(scene.message, { category: 'Dialogue' });
       }
       return '';
     } },
@@ -426,7 +426,12 @@ async function refresh() {
 }
 
 async function runDungeonAction(action) {
-  return runCommand({ send: () => postDungeonAction(action) });
+  events.clearContext();
+  return runCommand({ send: () => postDungeonAction(action) }, { feedback: () => {
+    if (action.id === 'mission-start') return 'Expédition lancée · ' + action.payload.agentIds.length + ' participant(s)';
+    if (action.id === 'mission-archive') return 'Rapport de mission archivé.';
+    return '';
+  } });
 }
 
 globalThis.document.querySelector('#close-room-dialog').addEventListener('click', () => {

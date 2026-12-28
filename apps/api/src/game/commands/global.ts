@@ -219,9 +219,8 @@ export function applyGlobalAction(
       gold: (entry.goldCost * BigInt(quantity)).toString(),
     };
     if (completed.length > 0) state.dungeon.version += 1;
-    if (batch || completed.length) return {
-      ...result, ...(batch ? { batch } : {}), dungeon: dungeonDto(state),
-    };
+    if (completed.length) return { ...result, ...(batch ? { batch } : {}), dungeon: dungeonDto(state) };
+    if (batch) return { ...result, batch };
     return result;
   };
   if (!RECEIPTED_ACTIONS.has(actionId) && actionId !== 'soul-action') return operation();

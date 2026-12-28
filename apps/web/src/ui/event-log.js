@@ -37,6 +37,12 @@ export function createEventLog(screen) {
   context.setAttribute('role', 'status');
   context.hidden = true;
   panel.after(context);
+  function clearContext() {
+    context.hidden = true;
+    context.textContent = '';
+  }
+  screen.addEventListener('change', clearContext);
+  screen.addEventListener('input', clearContext);
   let current;
   let encounter;
   let sequence = 0;
@@ -47,6 +53,7 @@ export function createEventLog(screen) {
     summary.textContent = 'Événements · ' + history.entries.length;
     const top = scrollAnchor(list);
     list.replaceChildren();
+    if (!panel.open) return;
     for (const entry of history.entries) {
       if (filter.value !== 'Tout' && filter.value !== entry.category) continue;
       const row = createElement('li');
@@ -57,7 +64,10 @@ export function createEventLog(screen) {
     if (panel.open) list.scrollTop = top ?? list.scrollHeight;
   }
   filter.addEventListener('change', draw);
-  panel.addEventListener('toggle', () => { if (panel.open) list.scrollTop = list.scrollHeight; });
+  panel.addEventListener('toggle', () => {
+    if (panel.open) clearContext();
+    draw();
+  });
   draw();
 
   function report(message, options = {}) {
@@ -65,7 +75,7 @@ export function createEventLog(screen) {
     const category = options.refused ? 'Refus' : options.category ?? (battle ? 'Combat' : 'Domaine');
     const day = current?.day;
     history.add({ message, category, id: options.id, encounter: battle ? encounter : null,
-      label: [day && 'J' + day, category, battle && current?.world.location].filter(Boolean).join(' · ') });
+      label: [day && 'J' + day, current?.world.hour, category, battle && current?.world.location].filter(Boolean).join(' · ') });
     if (options.refused) {
       context.textContent = 'Action refusée · ' + message;
       context.hidden = false;
@@ -87,7 +97,20 @@ export function createEventLog(screen) {
       anchor = scrollAnchor(previous);
       battleOpen = previous.closest('details').open;
     }
-    current = { day: dungeon.day, world: dungeon.world, key };
+    const missions = dungeon.missions?.missions ?? [];
+    if (current) {
+      for (const mission of missions) {
+        if (!mission.result || current.finished.has(mission.id)) continue;
+        const outcome = mission.result.attempted === false ? 'annulée' : mission.result.outcome === 'success' ? 'réussie' : 'échouée';
+        report('Mission ' + outcome + ' · ' + (mission.agentNames ?? [mission.agentId]).join(', '),
+          { id: 'mission-' + mission.id, battle: false });
+      }
+      if (current.day !== dungeon.day && dungeon.event?.title) {
+        report('Jour ' + dungeon.day + ' · ' + dungeon.event.title, { id: 'day-' + dungeon.day, battle: false });
+      }
+    }
+    current = { day: dungeon.day, world: dungeon.world, key,
+      finished: new Set(missions.filter(mission => mission.result).map(mission => mission.id)) };
   }
 
   function afterRender() {
@@ -105,7 +128,7 @@ export function createEventLog(screen) {
     log.scrollTop = anchor ?? log.scrollHeight;
   }
   return { report, beforeRender, afterRender,
-    clearContext() { context.hidden = true; },
+    clearContext,
     reset() {
       history.clear();
       current = encounter = null;

@@ -165,6 +165,7 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   await page.locator('#close-settings-dialog').click();
   await openForge();
   await expect(page.locator('.craft-stage .result')).toBeEmpty();
+  await page.locator('.realm-log summary').click();
   await expect(page.locator('.realm-log li').filter({ hasText: '+1 Lingot' })).toHaveCount(0);
   await loadSave(maxFixture);
   const goldBeforeMax = BigInt((await read()).gold);
@@ -207,7 +208,10 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   await expect(page.locator('.craft-stage .run')).toHaveCount(1);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('.craft-stage .run')).toHaveCount(0);
+  await page.locator('.realm-log summary').click();
   await expect(page.locator('.realm-log li').filter({ hasText: '+5 Lingot' })).toHaveCount(1);
+  await page.locator('.realm-log select').selectOption({ label: 'Refus' });
+  await expect(page.locator('.realm-log li')).toContainText('Réserve refusée');
   await expect(page.locator('.craft-stage .result')).toContainText('+5 Lingot de fer', { timeout: 10000 });
   await expect(page.locator('.craft-stage .chip')).toHaveText(['15 × Minerai de fer', '5 × Charbon de bois']);
   expect((await read()).materials).toBe(21);

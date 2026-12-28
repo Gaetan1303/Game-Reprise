@@ -24,7 +24,10 @@ export function createSpiritualWound(architecture) {
   const detail = createElement('p', 'wound-canvas-detail');
   detail.setAttribute('role', 'status');
   const legend = createElement('ul', 'wound-canvas-legend');
-  panel.append(head, canvas, meta, legend, detail);
+  const resonance = createElement('progress', 'spirit-reserve');
+  resonance.hidden = true;
+  resonance.setAttribute('aria-label', 'Résonance disponible');
+  panel.append(head, canvas, meta, resonance, legend, detail);
   if (!architecture) {
     canvas.hidden = true;
     detail.textContent = 'Charge spirituelle indisponible.';
@@ -60,6 +63,11 @@ export function createSpiritualWound(architecture) {
     const load = next ?? architecture;
     const bonus = load.temporaryBonus;
     const reserve = load.resonanceResource;
+    resonance.hidden = !reserve?.maximum;
+    if (reserve?.maximum) {
+      resonance.max = reserve.maximum;
+      resonance.value = reserve.current;
+    }
     const warning = preview?.warning ?? architecture.warning;
     value.textContent = preview ? `${preview.used} / ${preview.capacity}` : `${architecture.used} / ${architecture.capacity}`;
     panel.classList.toggle('wound-over', Boolean(shortage || warning));

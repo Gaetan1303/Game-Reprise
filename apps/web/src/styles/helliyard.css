@@ -121,3 +121,15 @@ html[data-calm] .battle-delta {display:none}
 @keyframes realm-hit {25% {transform:translateX(-5px)} 65% {transform:translateX(3px)}}
 @keyframes turn-in {from {transform:translateY(-5px);opacity:.5}}
 @keyframes float-points {70% {opacity:1} to {opacity:0;transform:translateY(-22px)}}
+
+.spirit-reserve {width:100%;height:.55rem;accent-color:var(--realm-spirit)}
+#screen .wound-canvas-panel {background:var(--realm-aura);border-color:var(--realm-bronze)}
+#screen .wound-canvas-panel.wound-over {border-color:var(--realm-danger)}
+#screen .wound-canvas-panel .wound-label {padding-right:34px}
+#screen .hero-page .raider-tab[aria-selected=true] {background:var(--realm-action);color:var(--realm-light);border-color:var(--realm-gold)}
+#screen[data-view=missions] .slave-card,#screen[data-view=slave-room-manager] .slave-card {
+  background:var(--realm-panel);border:1px solid var(--realm-border);border-radius:var(--realm-radius);box-shadow:var(--realm-shadow)
+}
+#screen[data-view=missions] h3 {color:var(--realm-gold);font:1.35rem var(--realm-font)}
+#screen .forge-section {scroll-margin-top:110px}
+@media(max-width:680px){#screen .forge-section {scroll-margin-top:10px}}
