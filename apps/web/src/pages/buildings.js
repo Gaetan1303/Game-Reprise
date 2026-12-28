@@ -6,6 +6,7 @@ const FORGE_TYPE_TABS = [
   { id: 'material', label: 'Matériaux' },
   { id: 'component', label: 'Composants' },
   { id: 'consumable', label: 'Consommables' },
+  { id: 'trap', label: 'Pièges' },
 ];
 
 // Onglets Disciplines du catalogue (préfixe d'id des recettes).
@@ -23,7 +24,7 @@ function forgeDisciplineOf(recipe) {
 }
 
 /** Groupe d'onglets : un seul actif, les lignes portant data-* visibles ou masquées. */
-function createForgeTabs(tabs, rows, attribute, emptyMessage, emptyHost) {
+function createForgeTabs(tabs, rows, attribute, emptyMessage, emptyHost, selection, selectFirst) {
   const bar = createElement('div', 'forge-filters forge-tabs');
   const empty = createElement('p', 'forge-empty', emptyMessage);
   empty.hidden = true;
@@ -36,6 +37,7 @@ function createForgeTabs(tabs, rows, attribute, emptyMessage, emptyHost) {
       for (const candidate of bar.querySelectorAll('button')) {
         candidate.setAttribute('aria-pressed', String(candidate.dataset.filter === tab.id));
       }
+      selection[attribute] = tab.id;
       let visible = 0;
       for (const row of rows) {
         const show = tab.id === 'all' || row.dataset[attribute] === tab.id;
@@ -43,14 +45,17 @@ function createForgeTabs(tabs, rows, attribute, emptyMessage, emptyHost) {
         if (show) visible += 1;
       }
       empty.hidden = visible > 0;
+      selectFirst?.(rows.find(row => !row.hidden));
     });
     bar.append(button);
   }
   emptyHost.append(empty);
+  const initial = selection[attribute] ?? tabs[0].id;
+  bar.querySelector('[data-filter="' + initial + '"]').click();
   return bar;
 }
 
-function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS) {
+function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS, selection, events) {
   const forge = dungeon.forge ?? { items: [], recipes: [], history: [] };
   const section = createElement('section', 'game-section forge-section');
   section.append(createHeading(
@@ -68,7 +73,7 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS) {
   for (const item of forge.items) {
     const row = createElement('article', 'forge-item-row');
     row.dataset.kind = item.kind;
-    row.append(createElement('span', 'forge-item-kind', item.kind === 'material' ? 'Matériau' : item.kind === 'component' ? 'Composant' : 'Consommable'));
+    row.append(createElement('span', 'forge-item-kind', item.kind === 'trap' ? 'Piège' : item.kind === 'material' ? 'Matériau' : item.kind === 'component' ? 'Composant' : 'Consommable'));
     const copy = createElement('div', 'forge-item-copy');
     copy.append(createElement('strong', undefined, item.name));
     copy.append(createElement('p', undefined, item.description));
@@ -86,23 +91,37 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS) {
   }
   // Onglets Types de la réserve : Matériaux / Composants / Consommables.
   const typeTabs = createForgeTabs(FORGE_TYPE_TABS, itemRows, 'kind',
-    'Aucun objet de ce type dans la réserve du domaine.', itemList);
+    'Aucun objet de ce type dans la réserve du domaine.', itemList, selection);
   stockPanel.append(typeTabs, itemList);
 
   const recipePanel = createElement('section', 'forge-panel forge-recipes');
   recipePanel.append(createElement('h3', undefined, 'Catalogue de fabrication'));
   recipePanel.append(createElement('p', 'forge-muted', 'Chaque recette affiche ses ingrédients, son poste et son coût fixe. Aucune fabrication aléatoire.'));
-  const stage = createCraftStage(forge);
+  const stage = createCraftStage(forge, selection);
+  selection.dispose = stage.dispose;
+  const picker = createElement('select', 'text-input forge-picker');
+  picker.setAttribute('aria-label', 'Recette au poste');
+  function choose(id) {
+    picker.value = id;
+    recipeList.scrollTop = 0;
+    for (const card of recipeCards) card.classList.toggle('selected', card.dataset.recipe === id);
+    const recipe = forge.recipes.find(item => item.id === id);
+    if (recipe) stage.preview(recipe, craftQuantityByRecipe.get(id));
+  }
+  picker.addEventListener('change', () => choose(picker.value));
+  recipePanel.append(picker);
   recipePanel.append(stage.element);
   const recipeList = createElement('div', 'forge-recipe-list');
   const recipeCards = [];
   const craftQuantityByRecipe = new Map();
   for (const recipe of forge.recipes) {
     const card = createElement('article', 'forge-recipe-card');
+    card.dataset.recipe = recipe.id;
+    card.classList.toggle('selected', recipe.id === selection.recipe);
     card.dataset.discipline = forgeDisciplineOf(recipe);
     const header = createElement('div', 'forge-recipe-heading');
     header.append(createElement('h4', undefined, recipe.name));
-    header.append(createElement('span', recipe.enabled ? 'forge-status' : 'forge-status is-locked', recipe.enabled ? 'Validée' : 'En attente de validation'));
+    header.append(createElement('span', recipe.available ? 'forge-status' : 'forge-status is-locked', recipe.available ? 'Disponible' : 'Indisponible'));
     card.append(header, createElement('p', undefined, recipe.description));
     const inputs = createElement('ul', 'forge-recipe-inputs');
     for (const input of recipe.inputs) inputs.append(createElement('li', undefined, `${input.quantity} × ${input.itemName}`));
@@ -126,12 +145,14 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS) {
         const clamped = Math.min(Math.max(Number.isFinite(parsed) ? parsed : 1, 1), maxQuantity);
         quantityInput.value = String(clamped);
         craftQuantityByRecipe.set(recipe.id, clamped);
+        choose(recipe.id);
       });
       const maxButton = createElement('button', 'forge-filter forge-max', `MAX (${maxQuantity})`);
       maxButton.type = 'button';
       maxButton.addEventListener('click', () => {
         quantityInput.value = String(maxQuantity);
         craftQuantityByRecipe.set(recipe.id, maxQuantity);
+        choose(recipe.id);
       });
       craftControls.append(createElement('span', 'forge-muted', 'Quantité'), quantityInput, maxButton);
       card.append(craftControls);
@@ -139,14 +160,22 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS) {
 
     const preview = createElement('button', 'forge-filter', 'Voir le poste');
     preview.type = 'button';
-    preview.addEventListener('click', () => stage.preview(recipe, craftQuantityByRecipe.get(recipe.id)));
-    const action = createActionButton(recipe.action, (selected) => {
+    preview.addEventListener('click', () => choose(recipe.id));
+    const action = createActionButton(recipe.action, async (selected) => {
       const quantity = craftQuantityByRecipe.get(recipe.id) ?? 1;
-      stage.request(recipe, quantity);
+      choose(recipe.id);
       const payloadAction = quantity > 1
         ? { ...selected, payload: { ...selected.payload, quantity } }
         : selected;
-      return DUNGEON_ACTION_HANDLERS[payloadAction.id](payloadAction);
+      const response = await DUNGEON_ACTION_HANDLERS[payloadAction.id](payloadAction);
+      const batch = response?.batch;
+      const latest = response?.dungeon?.forge?.history[0];
+      if (section.isConnected && batch && latest?.id === batch.id && batch.id !== forge.history[0]?.id) {
+        selection.confirmed = { ...batch, outputName: latest.outputName };
+        selection.recipe = recipe.id;
+        events.report('Fabrication · +' + batch.produced + ' ' + latest.outputName + ' · ' + batch.gold + ' or', { id: batch.id });
+      }
+      return response;
     }, 'primary-button');
     card.append(preview, action);
     recipeCards.push(card);
@@ -154,8 +183,14 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS) {
   }
   // Onglets Disciplines du catalogue : Forge / Alchimie / Pièges (plus Toutes).
   const disciplineTabs = createForgeTabs(FORGE_DISCIPLINE_TABS, recipeCards, 'discipline',
-    'Aucune recette dans cette discipline.', recipeList);
-  recipePanel.append(disciplineTabs, recipeList);
+    'Aucune recette dans cette discipline.', recipeList, selection, first => {
+      const visible = recipeCards.filter(card => !card.hidden);
+      picker.replaceChildren(...visible.map(card => new globalThis.Option(card.querySelector('h4').textContent, card.dataset.recipe)));
+      if (visible.some(card => card.dataset.recipe === selection.recipe)) picker.value = selection.recipe;
+      else if (first) choose(first.dataset.recipe);
+    });
+  recipePanel.prepend(disciplineTabs);
+  recipePanel.append(recipeList);
 
   const journal = createElement('section', 'forge-panel forge-journal');
   journal.append(createElement('h3', undefined, 'Journal des fabrications'));
@@ -177,14 +212,29 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS) {
   return section;
 }
 
-export function createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS }) {
+export function createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS, events }) {
+  let selection = {};
+  function disposeBuildings(reset) {
+    selection.dispose?.();
+    if (reset) selection = {};
+  }
   function renderBuildings(dungeon) {
     const section = createElement('section', 'game-section');
     section.append(createHeading(
       'Bâtiments et atelier',
-      `Matériaux historiques ${dungeon.materials ?? 0}/${dungeon.materialsCap ?? 0} · entretien payé à la fin de journée`,
+      `Stock de matériaux ${dungeon.materials ?? 0}/${dungeon.materialsCap ?? 0} · entretien payé à la fin de journée`,
     ));
 
+    const upkeep = (dungeon.buildings ?? []).reduce((total, building) =>
+      total + (building.built ? BigInt(building.upkeep) : 0n), 0n);
+    const summary = createElement('div', 'domain-balance');
+    for (const [label, value] of [['Matériaux', dungeon.materials + ' / ' + dungeon.materialsCap],
+      ['Trésor', dungeon.gold + ' or'], ['Entretien des bâtiments', upkeep + ' or / jour']]) {
+      const row = createElement('div');
+      row.append(createElement('small', undefined, label), createElement('strong', undefined, value));
+      summary.append(row);
+    }
+    section.append(summary);
     const buildingsGrid = createElement('div', 'amenity-grid building-grid');
     for (const building of dungeon.buildings ?? []) {
       const card = createElement('article', 'amenity-card building-card');
@@ -207,7 +257,7 @@ export function createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLER
       buildingsGrid.append(card);
     }
     section.append(buildingsGrid);
-    section.append(renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS));
+    section.append(renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS, selection, events));
 
     // Legacy resident equipment crafting remains operational and intentionally separate.
     const workshop = createElement('div', 'game-section workshop-section');
@@ -230,5 +280,5 @@ export function createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLER
     return section;
   }
 
-  return { renderBuildings };
+  return { renderBuildings, disposeBuildings };
 }

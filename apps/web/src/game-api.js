@@ -291,6 +291,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     request,
     post,
     postDungeonAction,
+    resetForgeCommands: () => unconfirmed.clear(),
     roomActionHandlers,
     dungeonActionHandlers,
   };

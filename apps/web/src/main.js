@@ -41,6 +41,7 @@ const {
   request,
   post,
   postDungeonAction,
+  resetForgeCommands,
   roomActionHandlers: ROOM_ACTION_HANDLERS,
   dungeonActionHandlers: DUNGEON_ACTION_HANDLERS,
 } = createGameApi({
@@ -105,7 +106,7 @@ const { renderRaiderProfileSheet } = createRaiderProfileRenderer({
 const { createRoomCard, showRoomDialog, renderRoomGrid } = createRoomsView({ createRoomAction, roomDialog, roomDetail });
 const { renderDashboard } = createDashboardView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
 const { renderHeroPage, disposeHeroPage } = createHeroView({ createDungeonAction, post, request, showToast, refresh });
-const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, refresh, onLoaded: () => { dialogueController.dismiss(); events.reset(); } });
+const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, refresh, onLoaded: () => { dialogueController.dismiss(); disposeBuildings(true); resetForgeCommands(); events.reset(); } });
 const settingsButton = globalThis.document.querySelector('#settings-button');
 const settingsDialog = globalThis.document.querySelector('#settings-dialog');
 const settingsContent = globalThis.document.querySelector('#settings-content');
@@ -141,7 +142,7 @@ const { renderCityPanel, renderCityEventOverlay } = createCityView({
 const { cityButton } = createCityActions({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const jrpg = createJrpgPages({ createDungeonAction, cityButton, runNpcAction, openDialogue: dialogueController.openDialogue });
 const { renderTownLocation } = createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS });
-const { renderBuildings } = createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS });
+const { renderBuildings, disposeBuildings } = createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS, events });
 const { renderAmenities, renderAmenityDetail } = createAmenitiesView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
 const { renderSlaves } = createResidentsView({ createDungeonAction, renderRaiderProfileSheet });
 const { renderEncyclopedia, bindRerender: bindEncyclopediaRerender } = createEncyclopediaView({ createElement, createArtwork, createHeading });
@@ -193,6 +194,7 @@ function renderNavigation(actions, view) {
 function renderScreen(dungeon, data) {
   screen.toggleAttribute('data-enter', screen.dataset.view !== dungeon.view);
   screen.dataset.view = dungeon.view;
+  disposeBuildings(dungeon.view !== 'buildings');
   disposeHeroPage();
   disposeStarterView();
   screen.replaceChildren();

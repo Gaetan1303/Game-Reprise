@@ -1,0 +1,67 @@
+ .craft-stage { margin: 12px 0; padding: 10px; border: 1px solid currentColor; border-radius: 12px; } .craft-stage .scene {position:relative;height:290px;overflow:hidden;border-radius:10px;background:linear-gradient(transparent,rgba(0,0,0,.25));} .craft-stage .stage {position:absolute;left:50%;bottom:20px;width:230px;height:200px;margin-left:-115px;} .craft-stage .chips {position:absolute;top:10px;left:10px;display:grid;gap:4px;z-index:3;} .craft-stage .chip {padding:3px 8px;border:1px solid currentColor;border-radius:8px;font-size:.85rem;} .craft-stage .result {position:absolute;right:10px;top:10px;z-index:4;font-weight:bold;} .craft-stage progress {width:100%;} .craft-stage .st{display:none;position:absolute;inset:0}
+.craft-stage .m-f .st-f,.craft-stage .m-a .st-a,.craft-stage .m-t .st-t{display:block}
+.craft-stage .anvil{position:absolute;bottom:0;left:35px;width:160px;height:56px;background:#4a4f5c;clip-path:polygon(0 0,100% 0,88% 55%,70% 55%,76% 100%,24% 100%,30% 55%,12% 55%)}
+.craft-stage .metal{position:absolute;bottom:56px;left:90px;width:52px;height:14px;border-radius:4px;background:#8a8f9b}
+.craft-stage .hammer{position:absolute;bottom:62px;left:108px;font-size:58px;transform-origin:85% 85%;transform:rotate(-55deg)}
+.craft-stage .sp{position:absolute;bottom:70px;left:112px;width:5px;height:5px;border-radius:50%;background:#ffd36a;opacity:0}
+.craft-stage .run .metal{animation:craft-glow 2.3s forwards}
+.craft-stage .run .hammer{animation:craft-hit .575s ease-in 4}
+.craft-stage .run .sp{animation:craft-spark .575s ease-out 4}
+@keyframes craft-glow{0%{background:#8a8f9b}35%{background:#ff9d3c;box-shadow:0 0 20px #ff7a18}100%{background:#ffb24d;box-shadow:0 0 32px #ff7a18}}
+@keyframes craft-hit{0%,55%{transform:rotate(-55deg)}75%{transform:rotate(14deg)}100%{transform:rotate(-55deg)}}
+@keyframes craft-spark{0%,62%{opacity:0;transform:translate(0,0)}64%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy))}}
+.craft-stage .cauldron{position:absolute;bottom:0;left:45px;width:140px;height:92px;background:#2d2a35;border-radius:10px 10px 70px 70px}
+.craft-stage .liq{position:absolute;bottom:80px;left:51px;width:128px;height:22px;border-radius:50%;background:var(--liq,#4fb59b);filter:saturate(1.2)}
+.craft-stage .bub{position:absolute;bottom:88px;width:9px;height:9px;border-radius:50%;background:var(--liq,#4fb59b);opacity:0}
+.craft-stage .spoon{position:absolute;bottom:84px;left:112px;width:6px;height:84px;background:#b9884f;border-radius:3px;transform-origin:50% 100%}
+.craft-stage .run .bub{animation:craft-bub 1.1s ease-out infinite}
+.craft-stage .run .spoon{animation:craft-stir 1.3s ease-in-out infinite}
+@keyframes craft-bub{0%{opacity:.9;transform:translateY(0) scale(.6)}100%{opacity:0;transform:translateY(-62px) scale(1.2)}}
+@keyframes craft-stir{0%,100%{transform:rotate(-24deg)}50%{transform:rotate(24deg)}}
+.craft-stage .bench{position:absolute;bottom:0;left:15px;width:200px;height:30px;background:#7a5a3a;border-radius:6px}
+.craft-stage .gear{position:absolute;bottom:34px;font-size:56px}
+.craft-stage .g1{left:36px}
+.craft-stage .g2{left:132px}
+.craft-stage .part{position:absolute;bottom:44px;font-size:36px}
+.craft-stage .pl{left:92px}
+.craft-stage .pr{left:112px}
+.craft-stage .run .g1{animation:craft-spin 1.2s linear infinite}
+.craft-stage .run .g2{animation:craft-spin 1.2s linear infinite reverse}
+.craft-stage .run .pl{animation:craft-snapl .8s ease-in-out 3}
+.craft-stage .run .pr{animation:craft-snapr .8s ease-in-out 3}
+@keyframes craft-spin{to{transform:rotate(360deg)}}
+@keyframes craft-snapl{0%{transform:translateX(-70px)}60%,100%{transform:translateX(-6px)}}
+@keyframes craft-snapr{0%{transform:translateX(70px)}60%,100%{transform:translateX(6px)}}
+
+@media (prefers-reduced-motion: reduce){.craft-stage *{animation:none!important;}}
+
+#screen .forge-layout {gap:var(--realm-gap)}
+.forge-panel .forge-picker {width:100%;margin-top:.65rem}
+.forge-panel .forge-recipe-list {max-height:34rem;overflow:auto;scrollbar-gutter:stable;align-content:start}
+.forge-recipe-list .forge-recipe-card.selected {order:-1;border-color:var(--realm-gold);background:var(--realm-raised)}
+.forge-item-list .forge-item-row {flex-wrap:wrap}
+.forge-item-list .forge-item-copy {flex:1 1 98px}
+.forge-recipe-card[hidden],.forge-item-row[hidden] {display:none}
+.forge-history {max-height:45rem;overflow:auto}
+.forge-stock .forge-item-list {max-height:48rem;overflow:auto}
+.craft-stage {border-color:var(--realm-bronze);background:#100e16;border-radius:var(--realm-radius)}
+.craft-stage h4 {margin:0 0 .45rem;font-size:1.15rem}
+.craft-stage .scene {margin-top:8px;background:radial-gradient(ellipse at 50% 95%,#563140,transparent 65%),#15121b}
+.craft-stage .chip {background:#17131ee8;border-color:var(--realm-bronze)}
+.craft-stage .result {top:auto;bottom:2px;background:#17131ee8;color:var(--realm-light)}
+.craft-stage .hammer {width:75px;height:10px;background:linear-gradient(#d09c61,#71442b);border-radius:3px;bottom:85px}
+.craft-stage .hammer::before {content:"";position:absolute;top:-21px;left:-4px;width:28px;height:50px;border-radius:5px;background:linear-gradient(90deg,#616474,#cbc1af,#777885);border:2px solid #393241}
+.craft-stage .gear {color:#b39259}
+.craft-stage .st-t::before {content:"";position:absolute;inset:auto 0 28px;margin:auto;width:80px;height:80px;background:url('/images/icons/trap_icon.webp') center/contain no-repeat}
+.craft-stage .run {animation:workshop-cycle 2.4s linear}
+.craft-stage .run .chip {animation:workshop-feed .6s ease-in both}
+@keyframes workshop-cycle {from {opacity:.85} to {opacity:1}}
+@keyframes workshop-feed {to {transform:translate(65px,120px) scale(.25);opacity:0}}
+@media(max-width:680px){
+  .forge-layout .forge-recipes {grid-row:1}
+  .forge-stock .forge-item-list,.forge-panel .forge-recipe-list {max-height:27rem}
+}
+
+.domain-balance {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
+.domain-balance div {display:grid;gap:4px;padding:12px 16px;background:var(--realm-aura);border:1px solid var(--realm-bronze);border-radius:var(--realm-radius)}
+.domain-balance strong {color:var(--realm-light);font:1.25rem var(--realm-font)}
