@@ -16,9 +16,9 @@ const activities: Record<SinId, string> = {
   pride: 'Représentation', greed: 'Logistique', lust: 'Rencontres sociales', envy: 'Renseignement',
   gluttony: 'Approvisionnement', wrath: 'Entraînement', sloth: 'Organisation',
 };
-const roles = { combat: 'Combat', company: 'Compagnie', sin: 'Péché' };
-type Role = keyof typeof roles;
-const specialties = {
+export const roles = { combat: 'Combat', company: 'Compagnie', sin: 'Péché' } as const;
+export type Role = keyof typeof roles;
+export const specialties: Record<Role, readonly string[]> = {
   combat: ['Escorte', 'Défense'],
   company: ['Repos', 'Soutien'],
   sin: ['Activités', 'Missions'],
@@ -152,6 +152,191 @@ export function resolveUrban(state: GameState, payload: Readonly<Record<string, 
     pushCityLog(state.city, state.day, 'urban-combat', description, () => state.nextId());
     state.dungeon.version++;
   });
+}
+
+/**
+ * Parcours de recrutement par pacte (victoire LUST contre un PNJ).
+ * Le combat reste en `awaiting-resolution` pendant tout le parcours ; la
+ * conclusion est transactionnelle et produit une résidente liée par pacte
+ * (contrat urbain + profil de raider), sans passer par le transfert d'esclave.
+ */
+export interface PactFlow {
+  step: 'contract' | 'scene' | 'confirm';
+  primary: Role | null;
+  specialty: string | null;
+  sceneId: string | null;
+  sceneKind: 'symbolic' | 'intimate' | null;
+  consent: boolean;
+}
+
+/** Scènes de scellement : une scène symbolique toujours disponible, des scènes
+ * intimes du catalogue LUST soumises à un consentement distinct du personnage. */
+export const PACT_SCENES: readonly { id: string; kind: 'symbolic' | 'intimate'; title: string }[] = [
+  { id: 'pact-serment', kind: 'symbolic', title: 'Serment symbolique · lien scellé sans engagement intime' },
+  { id: 'pact-velours', kind: 'intimate', title: 'Voile de velours · scène intime (consentement requis)' },
+];
+
+function pactBattle(state: GameState): UrbanBattle {
+  const battle = state.urbanBattle;
+  if (!battle?.npcId || battle.phase !== 'awaiting-resolution' || battle.detail !== 'lust-victory' || outcomeOf(battle) !== 'lust-victory') {
+    throw new Error('Aucun parcours de pacte disponible.');
+  }
+  return battle;
+}
+
+function pactFlowOf(battle: UrbanBattle, step: PactFlow['step']): PactFlow {
+  const flow = battle.pact;
+  if (!flow || flow.step !== step) throw new Error('Étape du parcours de pacte inactive.');
+  return flow;
+}
+
+export function startPact(state: GameState): void {
+  return runInTransaction(state, () => {
+    const battle = pactBattle(state);
+    if (battle.pact) throw new Error('Un parcours de pacte est déjà en cours.');
+    battle.pact = { step: 'contract', primary: null, specialty: null, sceneId: null, sceneKind: null, consent: false };
+  });
+}
+
+export function setPactContract(state: GameState, payload: Readonly<Record<string, unknown>>): void {
+  return runInTransaction(state, () => {
+    const battle = pactBattle(state);
+    const flow = pactFlowOf(battle, 'contract');
+    const primary = payload.primary as Role;
+    const specialty = payload.specialty as string;
+    if (!Object.hasOwn(roles, primary) || !specialties[primary].includes(specialty)) {
+      throw new Error('Contrat principal ou spécialité invalide.');
+    }
+    flow.primary = primary;
+    flow.specialty = specialty;
+    flow.step = 'scene';
+  });
+}
+
+export function setPactScene(state: GameState, payload: Readonly<Record<string, unknown>>): void {
+  return runInTransaction(state, () => {
+    const battle = pactBattle(state);
+    const flow = pactFlowOf(battle, 'scene');
+    const scene = PACT_SCENES.find(entry => entry.id === payload.sceneId);
+    if (!scene) throw new Error('Scène de scellement inconnue.');
+    // Aucune scène intime sans consentement distinct et explicite du personnage.
+    if (scene.kind === 'intimate' && payload.consent !== true) {
+      throw new Error('Consentement distinct requis pour une scène intime.');
+    }
+    flow.sceneId = scene.id;
+    flow.sceneKind = scene.kind;
+    flow.consent = scene.kind === 'intimate' ? payload.consent === true : false;
+    flow.step = 'confirm';
+  });
+}
+
+export function cancelPact(state: GameState, payload: Readonly<Record<string, unknown>>): void {
+  return runInTransaction(state, () => {
+    const battle = pactBattle(state);
+    if (battle.id !== payload.battleId) throw new Error('Combat obsolète.');
+    // Refus explicite : issue « decline », le combat se résout sans recrutement.
+    battle.pact = null;
+    resolveUrban(state, { battleId: battle.id, revision: 1, choice: 'decline' });
+  });
+}
+
+export function concludePact(state: GameState, payload: Readonly<Record<string, unknown>>): void {
+  return runInTransaction(state, () => {
+    const battle = pactBattle(state);
+    if (battle.id !== payload.battleId) throw new Error('Combat obsolète.');
+    const flow = pactFlowOf(battle, 'confirm');
+    if (!flow.primary || !flow.specialty || !flow.sceneId || !flow.sceneKind) {
+      throw new Error('Parcours de pacte incomplet.');
+    }
+    const person = state.dungeon.characters.get('npc-' + battle.npcId);
+    const data = registry(state);
+    if (!person || person.originNpcId !== battle.npcId || data.resolutions.some(e => e.battleId === battle.id)) {
+      throw new Error('Identité ou reçu invalide.');
+    }
+    const npc = npcDefinitionById(battle.npcId)!;
+    const enemy = battle.battle.actors.find(actor => actor.id === 'npc-' + battle.npcId);
+
+    // 1) Résolution « recruit » directement hébergée (résidente liée par pacte,
+    //    sans transfert d'esclave ni attente de chambre).
+    const receiptId = state.nextId();
+    const event: Resolution = { battleId: battle.id, receiptId, personId: person.id, day: state.day,
+      choice: 'recruit', transfer: 'housed' };
+    data.resolutions.push(event);
+
+    // 2) Résidente liée : même personId/originNpcId, profil de raider repris du
+    //    combat et de la fiche PNJ, hébergement séparé (chambre à organiser).
+    let resident = [...state.dungeon.slaves.values()].find(s => s.characterId === person.id);
+    if (resident) throw new Error('Une résidente existe déjà pour ce personnage.');
+    resident = {
+      id: state.nextId(), dungeonId: state.dungeon.id, characterId: person.id,
+      originNpcId: npc.id, name: person.identity.name,
+      portrait: person.identity.portrait || npcPortrait(npc.id, 'calm') || null,
+      roomId: null, assignedAt: null, job: 'idle', charm: npc.cha, level: npc.rank,
+      stats: { will: npc.ment, might: npc.cha }, obedience: 0, corruption: 0, fatigue: 0,
+      raidHp: enemy?.hp ?? undefined, raidMaxHp: enemy?.maxHp ?? undefined,
+      raidEquipped: false,
+      physicalTraits: [...(person.personality.traits ?? [])],
+      kinks: [...(person.preferences.liked ?? [])],
+      turnOffs: [...(person.preferences.disliked ?? [])],
+    };
+    state.dungeon.slaves.set(resident.id, resident);
+    person.status = 'resident';
+
+    // 3) Contrat urbain choisi à la résolution, activé avec la conclusion.
+    const contract: Contract = {
+      id: state.nextId(), personId: person.id, revision: 1,
+      primary: flow.primary, secondary: [], degree: 1, specialty: flow.specialty,
+      active: true, sin: null, secondarySin: null, since: state.day,
+      history: [roles[flow.primary] + ' · ' + flow.specialty],
+    };
+    data.contracts.push(contract);
+
+    const scene = PACT_SCENES.find(entry => entry.id === flow.sceneId)!;
+    const description = `Pacte scellé · ${person.identity.name} · ${roles[flow.primary]} · ${flow.specialty} · ${scene.title}`;
+    person.history.push({ id: receiptId, day: state.day, description, type: 'recruit' });
+    battle.phase = 'resolved';
+    battle.receiptId = receiptId;
+    battle.pact = null;
+    battle.log.push(description);
+    pushCityLog(state.city, state.day, 'urban-combat', description, () => state.nextId());
+    state.dungeon.version++;
+  });
+}
+
+/** Actions de la phase de résolution, parcours de pacte inclus (victoire LUST). */
+export function resolutionPhaseActions(battle: UrbanBattle) {
+  if (battle.detail === 'lust-victory' && battle.npcId) {
+    if (battle.pact) return pactStepActions(battle);
+    return [
+      ...resolutionActions(battle),
+      { id: 'urban-pact-start', enabled: true, label: 'Sceller un pacte d’âme', payload: { battleId: battle.id } },
+    ];
+  }
+  return resolutionActions(battle);
+}
+
+function pactStepActions(battle: UrbanBattle) {
+  const flow = battle.pact!;
+  const battleId = battle.id;
+  if (flow.step === 'contract') {
+    return (Object.keys(roles) as Role[]).flatMap(role =>
+      specialties[role].map(specialty => ({
+        id: 'urban-pact-contract', enabled: true, label: `${roles[role]} · ${specialty}`,
+        payload: { battleId, primary: role, specialty },
+      })),
+    );
+  }
+  if (flow.step === 'scene') {
+    return PACT_SCENES.map(scene => ({
+      id: 'urban-pact-scene', enabled: true,
+      label: scene.kind === 'intimate' ? `${scene.title} · consentement distinct requis` : scene.title,
+      payload: { battleId, sceneId: scene.id, requiresConsent: scene.kind === 'intimate' || undefined },
+    }));
+  }
+  return [
+    { id: 'urban-pact-conclude', enabled: true, label: 'Conclure le pacte', payload: { battleId } },
+    { id: 'urban-pact-cancel', enabled: true, label: 'Annuler le pacte', payload: { battleId } },
+  ];
 }
 
 function residentFor(state: GameState, id: string) {

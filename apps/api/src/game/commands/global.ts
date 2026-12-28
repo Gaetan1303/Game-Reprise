@@ -110,7 +110,7 @@ import {
   npcServiceCommand,
 } from './npc.js';
 import { startDialogueCommand, dialogueActionCommand, dialogueChoiceCommand, endDialogueCommand } from './dialogue.js';
-import { resolveUrban, manageContract } from '../urban/registry.js';
+import { resolveUrban, manageContract, startPact, setPactContract, setPactScene, concludePact, cancelPact } from '../urban/registry.js';
 import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle, confirmContractCapture } from '../urban/combat.js';
 import { runInTransaction } from '../state/rollback.js';
 import { runReceiptedCommand } from '../progression/receipts.js';
@@ -252,7 +252,8 @@ function applyGlobalActionInternal(
       throw new Error('Cette action est indisponible pour ce résident.');
     }
   }
-  if (state.urbanBattle && !['urban-action', 'urban-capture', 'urban-resolve', 'urban-leave', 'save-load'].includes(actionId)) throw new Error('Résolvez le combat urbain en cours.');
+  if (state.urbanBattle && !['urban-action', 'urban-capture', 'urban-resolve', 'urban-leave', 'save-load',
+    'urban-pact-start', 'urban-pact-contract', 'urban-pact-scene', 'urban-pact-conclude', 'urban-pact-cancel'].includes(actionId)) throw new Error('Résolvez le combat urbain en cours.');
 
   if (VERSIONED_PROGRESSION_ACTIONS.has(actionId) && Object.hasOwn(payload, 'version') && payload.version !== state.dungeon.version) {
     throw new Error('Actualisez la fiche avant de confirmer.');
@@ -720,6 +721,11 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   }],
   ['urban-leave', (state) => { leaveUrbanBattle(state); }],
   ['urban-resolve', (state, payload) => { resolveUrban(state, payload); }],
+  ['urban-pact-start', (state) => { startPact(state); }],
+  ['urban-pact-contract', (state, payload) => { setPactContract(state, payload); }],
+  ['urban-pact-scene', (state, payload) => { setPactScene(state, payload); }],
+  ['urban-pact-conclude', (state, payload) => { concludePact(state, payload); }],
+  ['urban-pact-cancel', (state, payload) => { cancelPact(state, payload); }],
   ['urban-contract', (state, payload) => { manageContract(state, payload); }],
   ['urban-capture', (state) => { confirmContractCapture(state); }],
   ['npc-seduce', npcSeduceCommand],
