@@ -72,3 +72,26 @@ describe('reçus d’idempotence frontend', () => {
     expect(requests[1].commandId).toBe(requests[0].commandId);
   });
 });
+
+it('conserve le reçu de potion après deux pertes puis le renouvelle après confirmation', async () => {
+  const ids = [];
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, options) => {
+    ids.push(JSON.parse(options.body).commandId);
+    if (ids.length <= 2) throw new TypeError('réseau');
+    return { ok: true, text: async () => '{}' };
+  };
+  try {
+    const drink = () => dungeonActionHandlers['use-domain-consumable']({
+      id: 'use-domain-consumable', payload: { itemId: 'mana-tincture' },
+    });
+    await expect(drink()).rejects.toThrow('réseau');
+    await drink();
+    await drink();
+    expect(ids[0]).toBeTruthy();
+    expect(ids.slice(0, 3)).toEqual([ids[0], ids[0], ids[0]]);
+    expect(ids[3]).not.toBe(ids[0]);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});

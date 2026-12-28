@@ -1,15 +1,19 @@
+import { dayEvents } from '../../../../packages/content/src/index.js';
+import { startNightRaid } from './raid/start.js';
+import { usePower } from './soul/resources.js';
+import { addMaterials, spendMaterials } from './systems/materials.js';
 import { describe, expect, it } from 'vitest';
 import { applyGlobalAction, applyRoomAction, createGameState } from '../gameState.js';
 import { craftDomainItemCommand, useDomainConsumableCommand } from './commands/crafting.js';
-import { exportSave } from './persistence/save.js';
+import { exportSave, restoreSave } from './persistence/save.js';
 import { listForgeDto } from './dto/workshop.js';
 import type { GameState } from './state/types.js';
 
-function readyState(): GameState {
+function readyState(signatureId = 'blood.vital-trace'): GameState {
   const state = createGameState();
   applyRoomAction(state, 'floor-1', 'place-trap', { occupantId: 'snare' });
   applyRoomAction(state, 'floor-2', 'place-monster', { occupantId: 'goblin-guard' });
-  applyGlobalAction(state, 'start-game', { signatureId: 'blood.vital-trace' });
+  applyGlobalAction(state, 'start-game', { signatureId });
   state.buildings.set('workshop', 3);
   state.dungeon.gold = 1000n;
   // Réserve vierge : le stock de départ de 20 matériaux nommés est retiré
@@ -199,7 +203,8 @@ describe('forge du domaine : bonus Technomancien et atomicité', () => {
     give(state, 'mana-tincture', 1);
     expect(() => applyGlobalAction(state, 'use-domain-consumable', { itemId: 'not-a-potion' }))
       .toThrow('Consommable du domaine inconnu.');
-    state.activeRaid = { complete: false } as GameState['activeRaid'];
+    state.dayEvent = dayEvents[0]!;
+    startNightRaid(state);
     // Garde du dispatcher global, puis garde propre à la commande (direct).
     expect(() => applyGlobalAction(state, 'use-domain-consumable', { itemId: 'mana-tincture' }))
       .toThrow('Finish the active raid before using other dungeon actions.');
@@ -209,4 +214,91 @@ describe('forge du domaine : bonus Technomancien et atomicité', () => {
     expect(() => applyGlobalAction(state, 'use-domain-consumable', {}))
       .toThrow('consommable du domaine est requis');
   });
+});
+
+it('ne recrédite aucun matériau après deux rechargements du lingot', () => {
+  let state = readyState();
+  give(state, 'iron-ore', 6);
+  give(state, 'charcoal', 2);
+  state.dungeon.materials = 8;
+  applyGlobalAction(state, 'craft-domain-item', { recipeId: 'forge-iron-ingot' });
+  expect(state.dungeon.materials).toBe(4);
+  const history = structuredClone(state.craftingHistory);
+  for (let reload = 0; reload < 2; reload++) {
+    state = restoreSave(createGameState(), exportSave(state));
+    expect(state.dungeon.materials).toBe(4);
+    expect(stock(state, 'iron-ore')).toBe(3);
+    expect(stock(state, 'charcoal')).toBe(1);
+    expect(stock(state, 'iron-ingot')).toBe(1);
+    expect(state.dungeon.gold).toBe(990n);
+    expect(state.craftingHistory).toEqual(history);
+  }
+});
+
+it('conserve le MAX Technomancien et les reçus de fabrication et de potion', () => {
+  let state = readyState('surface.synthetic-trace');
+  state.player.mana = 3;
+  give(state, 'iron-ore', 10);
+  give(state, 'charcoal', 5);
+  give(state, 'mana-tincture', 2);
+  const batch = { recipeId: 'forge-iron-ingot', quantity: 5, commandId: 'lot' };
+  const potion = { itemId: 'mana-tincture', commandId: 'boire' };
+  const execute = () => {
+    applyGlobalAction(state, 'craft-domain-item', batch);
+    applyGlobalAction(state, 'use-domain-consumable', potion);
+  };
+  execute();
+  const version = state.dungeon.version;
+  for (let i = 0; i < 2; i++) {
+    state = restoreSave(createGameState(), exportSave(state));
+    execute();
+    expect(state.dungeon.version).toBe(version);
+    expect(state.dungeon.gold).toBe(950n);
+    expect(state.dungeon.materials).toBe(0);
+    expect(stock(state, 'iron-ingot')).toBe(5);
+    expect(stock(state, 'mana-tincture')).toBe(1);
+    expect(state.player.mana).toBe(5);
+    expect(state.craftingHistory).toHaveLength(5);
+    expect(state.craftingHistory[0]?.consumed[0]?.quantity).toBe(2);
+  }
+  expect(() => applyGlobalAction(state, 'craft-domain-item', { ...batch, quantity: 1 })).toThrow('déjà utilisé');
+});
+
+it('annule le débit et le reçu si la création du journal échoue', () => {
+  const state = readyState();
+  give(state, 'iron-ore', 3);
+  give(state, 'charcoal', 1);
+  state.dungeon.materials = 4;
+  const before = exportSave(state);
+  const command = { commandId: 'incident', recipeId: 'forge-iron-ingot' };
+  const nextId = state.nextId;
+  state.nextId = () => { throw new Error('incident'); };
+  expect(() => applyGlobalAction(state, 'craft-domain-item', command)).toThrow('incident');
+  state.nextId = nextId;
+  expect(exportSave(state)).toBe(before);
+  applyGlobalAction(state, 'craft-domain-item', command);
+  expect(stock(state, 'iron-ingot')).toBe(1);
+});
+
+it('poursuit la rotation après dépenses génériques et nominatives du Sanctuaire', () => {
+  const state = createGameState();
+  usePower(state, 'test', [{ resource: 'material', id: 'iron-ore', amount: 1 }], () => {});
+  expect(state.dungeon.materials).toBe(19);
+  spendMaterials(state, 1);
+  const restored = restoreSave(createGameState(), exportSave(state));
+  addMaterials(restored, 1);
+  expect(stock(restored, 'hardwood')).toBe(3);
+  expect(restored.dungeon.materials).toBe(19);
+});
+
+it('restaure la potion et le mana si le reçu échoue après consommation', () => {
+  const state = readyState();
+  state.player.mana = 3;
+  give(state, 'mana-tincture', 2);
+  const before = exportSave(state);
+  Object.freeze(state.player.soul.receipts);
+  expect(() => applyGlobalAction(state, 'use-domain-consumable', {
+    commandId: 'incident-potion', itemId: 'mana-tincture',
+  })).toThrow(TypeError);
+  expect(exportSave(state)).toBe(before);
 });

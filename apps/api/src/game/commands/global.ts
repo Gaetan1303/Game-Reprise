@@ -159,6 +159,7 @@ const VERSIONED_PROGRESSION_ACTIONS = new Set([
  * charge ne redépense rien ; un identifiant réutilisé avec une autre charge est refusé.
  */
 const RECEIPTED_ACTIONS = new Set([
+  'craft-domain-item', 'use-domain-consumable',
   'unlock-skill', 'upgrade-skill', 'purchase-spell', 'purchase-trap', 'upgrade-spell', 'sin-learn', 'allocate-stat',
   'sin-pardon', 'sin-full-pardon', 'sin-nap', 'battle-command', 'cast-spell', 'end-battle-turn',
   'shadow-strike', 'simple-strike', 'lust-impulse', 'urban-action', 'urban-capture', 'urban-resolve', 'urban-contract',

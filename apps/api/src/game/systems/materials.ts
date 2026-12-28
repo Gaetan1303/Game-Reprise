@@ -30,16 +30,8 @@ export function materialsCap(state: Pick<GameState, 'buildings' | 'player'>): nu
 /** Les 9 matériaux bruts nommés de la réserve du domaine (source de vérité du stock générique). */
 export const RAW_MATERIAL_IDS: readonly string[] = MATERIAL_DEFINITIONS.map((definition) => definition.id);
 
-/**
- * Répartition cyclique déterministe d'un crédit sur les matériaux bruts nommés.
- * Le cycle reprend à (total des matériaux bruts % 9) : les petits crédits
- * quotidiens (production 2/jour) parcourent bien les 9 matériaux au fil des
- * jours au lieu de gonfler indéfiniment le premier.
- */
-function distributeRawMaterials(stacks: ItemStack[], amount: number): void {
-  const start = stacks
-    .filter((stack) => RAW_MATERIAL_IDS.includes(stack.definitionId))
-    .reduce((total, stack) => total + stack.quantity, 0) % RAW_MATERIAL_IDS.length;
+// Seuls les crédits font avancer la rotation.
+function distributeRawMaterials(stacks: ItemStack[], amount: number, start: number): void {
   for (let offset = 0; offset < amount; offset += 1) {
     const itemId = RAW_MATERIAL_IDS[(start + offset) % RAW_MATERIAL_IDS.length]!;
     const stack = stacks.find((entry) => entry.definitionId === itemId);
@@ -62,12 +54,13 @@ export function dungeonMaterials(state: Pick<GameState, 'domainInventory'>): num
  * Retourne la quantité effectivement créditée, plafonnée par l'entrepôt.
  */
 export function addMaterials(
-  state: Pick<GameState, 'dungeon' | 'buildings' | 'player' | 'domainInventory'>,
+  state: Pick<GameState, 'dungeon' | 'buildings' | 'player' | 'domainInventory' | 'materialCursor'>,
   amount: number,
 ): number {
   const credited = Math.max(0, Math.min(amount, materialsCap(state) - rawMaterialsTotal(state)));
   if (credited > 0) {
-    distributeRawMaterials(state.domainInventory.stacks, credited);
+    distributeRawMaterials(state.domainInventory.stacks, credited, state.materialCursor);
+    state.materialCursor = (state.materialCursor + credited) % RAW_MATERIAL_IDS.length;
     state.dungeon.materials = rawMaterialsTotal(state);
   }
   return credited;

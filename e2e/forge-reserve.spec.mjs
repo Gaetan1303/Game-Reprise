@@ -62,12 +62,18 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   // 20 de départ − 10 (atelier) + 8 (production 2/jour × 4 journées) = 18.
   expect(state.materials).toBe(18);
   const reserve = (id) => state.forge.items.find((item) => item.id === id)?.quantity ?? 0;
-  // La répartition cyclique reprend au total courant : les 8 unités produites
+  // La rotation reprend après les 20 crédits initiaux : les 8 unités produites
   // parcourent les 9 matériaux et complètent eau, herbes et cristal.
   expect(reserve('spring-water')).toBeGreaterThanOrEqual(3);
   expect(reserve('healing-herb')).toBeGreaterThanOrEqual(3);
   expect(reserve('arcane-crystal')).toBeGreaterThanOrEqual(3);
-  expect(reserve('charcoal')).toBeGreaterThanOrEqual(1);
+  // Le charbon est le neuvième crédit après la construction de l'atelier.
+  expect(reserve('charcoal')).toBe(0);
+  await action('end-day');
+  await settleToManagement();
+  await action('open-buildings');
+  state = await read();
+  expect(reserve('charcoal')).toBe(1);
 
   // 3. Chaîne de fabrication par actions normales : solvant → extrait → teinture de mana.
   const goldBeforeChain = BigInt(state.gold);
@@ -156,11 +162,26 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   await expect(maxButton).toHaveText(/MAX \(5\)/); // min(15/3, 5/1) — autorité serveur
   await maxButton.click();
   await expect(ingotCard.locator('input.forge-quantity-input')).toHaveValue('5');
+  // Le serveur a validé le lot mais le navigateur perd la première réponse.
+  const attempts = [];
+  await page.route('**/actions/craft-domain-item', async route => {
+    attempts.push(route.request().postDataJSON().commandId);
+    if (attempts.length === 1) {
+      expect((await route.fetch()).ok()).toBe(true);
+      await route.abort();
+    } else await route.continue();
+  });
   await ingotCard.locator('button[data-action-id="craft-domain-item"]').click();
   await expect.poll(async () => (await read()).forge.items.find((item) => item.id === 'iron-ingot')?.quantity).toBe(5);
   await expect.poll(async () => BigInt((await read()).gold)).toBe(goldBeforeMax - 50n); // 10 or × 5, débit unique
   await expect.poll(async () => (await read()).forge.history.length).toBe(8); // 3 + 5 entrées
   await expect(page.locator('.forge-history li')).toHaveCount(8);
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0]).toBeTruthy();
+  expect(attempts[1]).toBe(attempts[0]);
+  await expect(page.locator('.craft-stage .result')).toContainText('+5 Lingot de fer', { timeout: 10000 });
+  await expect(page.locator('.craft-stage .chip')).toHaveText(['15 × Minerai de fer', '5 × Charbon de bois']);
+  expect((await read()).materials).toBe(21);
   await expect(ingotCard.locator('button[data-action-id="craft-domain-item"]')).toBeDisabled(); // réserve épuisée
 
   // 7. Stock insuffisant : refus serveur explicite, rien n'est écrit.
@@ -191,6 +212,8 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
 
   // 9. Migration d'une vieille sauvegarde : compteur générique → matériaux nommés, sans geste joueur.
   const legacy = JSON.parse((await rawSave()).save);
+  delete legacy.materialsVersion;
+  delete legacy.materialCursor;
   delete legacy.domainInventory;
   legacy.dungeon.materials = 30;
   await loadSave(legacy);

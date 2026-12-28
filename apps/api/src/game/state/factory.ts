@@ -264,6 +264,7 @@ export function createGameState(prologueV04 = false): GameState {
     ),
     buildings: new Map(BUILDING_DEFINITIONS.map((building) => [building.id, 0])),
     itemStock: {},
+    materialCursor: 0,
     domainInventory: createDomainInventory(dungeonId),
     craftingHistory: [],
     layoutEditing: false,

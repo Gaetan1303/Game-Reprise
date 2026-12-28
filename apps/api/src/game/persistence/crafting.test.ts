@@ -45,6 +45,8 @@ describe('domain crafting persistence and DTO', () => {
     state.setupComplete = true;
     // Vieille sauvegarde : compteur générique 50, aucune réserve nominative.
     const snapshot = JSON.parse(exportSave(state)) as Record<string, unknown>;
+    delete snapshot.materialsVersion;
+    delete snapshot.materialCursor;
     delete snapshot.domainInventory;
     snapshot.dungeon = { ...(snapshot.dungeon as Record<string, unknown>), materials: 50 };
 
@@ -78,4 +80,21 @@ describe('domain crafting persistence and DTO', () => {
     expect(normalizeCraftingHistory([valid, { ...valid, id: 2 }])).toEqual([valid]);
     expect(normalizeCraftingHistory(Array.from({ length: 35 }, (_, index) => ({ ...valid, id: `c${index}` }))).length).toBe(30);
   });
+});
+
+it('migre le compteur avec des pièges anciens et ignore tout écart moderne', () => {
+  const state = createGameState();
+  state.domainInventory.stacks = [{ definitionId: 'trap:snare', quantity: 2 }];
+  state.dungeon.materials = 50;
+  const save = JSON.parse(exportSave(state));
+  expect(save.dungeon.materials).toBe(0);
+  save.dungeon.materials = 50;
+  expect(restoreSave(createGameState(), JSON.stringify(save)).dungeon.materials).toBe(0);
+  delete save.materialsVersion;
+  delete save.materialCursor;
+  const migrated = restoreSave(createGameState(), JSON.stringify(save));
+  expect(migrated.dungeon.materials).toBe(50);
+  expect(migrated.domainInventory.stacks).toContainEqual({ definitionId: 'trap:snare', quantity: 2 });
+  save.domainInventory.stacks.push({ definitionId: 'iron-ore', quantity: 4 });
+  expect(restoreSave(createGameState(), JSON.stringify(save)).dungeon.materials).toBe(4);
 });

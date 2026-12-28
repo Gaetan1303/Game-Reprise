@@ -1,7 +1,9 @@
 const API_BASE = globalThis.location?.port === '3001' ? '' : 'http://127.0.0.1:3001';
 
 // Actions dont le serveur conserve un reçu d'idempotence.
+const forgeActions = new Set(['craft-domain-item', 'use-domain-consumable']);
 const RECEIPTED_ACTION_IDS = new Set([
+  ...forgeActions,
   'unlock-skill',
   'upgrade-skill',
   'purchase-spell',
@@ -35,7 +37,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     const raw = await response.text();
     const result = raw.trim() === '' ? {} : JSON.parse(raw);
     if (!response.ok) {
-      throw new Error(result.error ?? `Request failed with ${response.status}`);
+      throw Object.assign(new Error(result.error ?? `Request failed with ${response.status}`), { status: response.status });
     }
     return result;
   }
@@ -62,7 +64,30 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     return { ...action, payload: { ...(action.payload ?? {}), commandId } };
   }
 
+  // Un nouveau clic après une coupure peut recréer l'objet action du lot.
+  const unconfirmed = new Map();
+  async function postForgeAction(action) {
+    const key = JSON.stringify([action.id, action.payload]);
+    const command = unconfirmed.get(key) ?? withCommandReceipt(action);
+    unconfirmed.set(key, command);
+    const send = () => post(`/dungeons/${DUNGEON_ID}/actions/${command.id}`, command.payload);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const result = await send();
+        unconfirmed.delete(key);
+        return result;
+      } catch (error) {
+        if (error.status >= 400 && error.status < 500) {
+          unconfirmed.delete(key);
+          throw error;
+        }
+        if (attempt > 0) throw error;
+      }
+    }
+  }
+
   function postDungeonAction(action) {
+    if (forgeActions.has(action.id)) return postForgeAction(action);
     const command = withCommandReceipt(action);
     return post(
       `/dungeons/${DUNGEON_ID}/actions/${command.id}`,

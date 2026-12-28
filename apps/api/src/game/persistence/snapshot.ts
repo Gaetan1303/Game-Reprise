@@ -55,6 +55,8 @@ export interface SaveSnapshot {
   buildings?: Map<string, number>;
   itemStock?: Record<string, number>;
   /** Added after v3; absent from legacy saves. */
+  materialsVersion?: 1;
+  materialCursor?: number;
   domainInventory?: InventoryState;
   craftingHistory?: CraftingHistoryEntry[];
   layoutEditing: boolean;
@@ -199,6 +201,8 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     !(value.builtAmenities instanceof Set) ||
     (value.buildings !== undefined && !(value.buildings instanceof Map)) ||
     (value.itemStock !== undefined && !isRecord(value.itemStock)) ||
+    (value.materialsVersion !== undefined && value.materialsVersion !== 1) ||
+    (value.materialCursor !== undefined && (!Number.isSafeInteger(value.materialCursor) || Number(value.materialCursor) < 0)) ||
     (value.domainInventory !== undefined && (!isRecord(value.domainInventory) || !Array.isArray(value.domainInventory.stacks) || !Array.isArray(value.domainInventory.instances))) ||
     (value.craftingHistory !== undefined && !Array.isArray(value.craftingHistory)) ||
     typeof value.layoutEditing !== 'boolean' ||

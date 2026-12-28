@@ -139,10 +139,10 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS) {
 
     const preview = createElement('button', 'forge-filter', 'Voir le poste');
     preview.type = 'button';
-    preview.addEventListener('click', () => stage.preview(recipe));
+    preview.addEventListener('click', () => stage.preview(recipe, craftQuantityByRecipe.get(recipe.id)));
     const action = createActionButton(recipe.action, (selected) => {
-      stage.request(recipe);
       const quantity = craftQuantityByRecipe.get(recipe.id) ?? 1;
+      stage.request(recipe, quantity);
       const payloadAction = quantity > 1
         ? { ...selected, payload: { ...selected.payload, quantity } }
         : selected;

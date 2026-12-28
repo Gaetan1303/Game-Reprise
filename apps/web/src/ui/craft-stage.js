@@ -65,14 +65,15 @@ export function createCraftStage(forge) {
   const progress=node('progress');progress.max=1;progress.value=0;progress.setAttribute('aria-label','Animation de fabrication');
   element.append(title,toggle,scene,progress);
   let generation=0;
-  function preview(recipe){generation++;selectedId=recipe.id;title.textContent=recipe.name;scene.className=`scene m-${discipline(recipe.id)}`;result.textContent='';progress.value=0;chips.replaceChildren(...recipe.inputs.map(input=>node('span','chip',`${input.quantity} × ${input.itemName}`)));}
-  function request(recipe){preview(recipe);pending={recipeId:recipe.id,previous:forge.history[0]?.id};}
+  function preview(recipe, quantity = 1){generation++;selectedId=recipe.id;title.textContent=recipe.name;scene.className=`scene m-${discipline(recipe.id)}`;result.textContent='';progress.value=0;chips.replaceChildren(...recipe.inputs.map(input=>node('span','chip',`${input.quantity * quantity} × ${input.itemName}`)));}
+  function request(recipe, quantity){preview(recipe, quantity);pending={quantity,recipeId:recipe.id,previous:forge.history[0]?.id};}
   const recipe=forge.recipes.find(r=>r.id===selectedId)??forge.recipes[0];
   if(recipe)preview(recipe);else title.textContent='Aucune recette disponible';
   const entry=forge.history[0];
   if(pending && entry && entry.id!==pending.previous && entry.recipeId===pending.recipeId){
+    const quantity = pending.quantity;
     const completed=forge.recipes.find(r=>r.id===entry.recipeId);pending=null;
-    if(completed){preview(completed);const token=generation;const finish=()=>{if(token!==generation||!element.isConnected)return;scene.classList.remove('run');progress.value=1;result.textContent=`✓ +${entry.outputQuantity} ${entry.outputName}`;};
+    if(completed){preview(completed, quantity);const token=generation;const finish=()=>{if(token!==generation||!element.isConnected)return;scene.classList.remove('run');chips.getAnimations({subtree:true}).forEach(animation=>animation.cancel());progress.value=1;result.textContent=`✓ +${entry.outputQuantity * quantity} ${entry.outputName}`;};
       requestAnimationFrame(()=>{if(!element.isConnected||token!==generation)return;if(reduced||matchMedia('(prefers-reduced-motion: reduce)').matches){finish();return;}
         const target=stage.getBoundingClientRect();for(const [i,chip] of [...chips.children].entries()){const r=chip.getBoundingClientRect();chip.animate([{transform:'none',opacity:1},{transform:`translate(${target.left+target.width/2-r.left-r.width/2}px,${target.bottom-70-r.top}px) scale(.25)`,opacity:0}],{duration:650,delay:i*110,fill:'forwards'});}
         setTimeout(()=>{if(!element.isConnected||token!==generation)return;scene.classList.add('run');const duration={f:2300,a:2600,t:2400}[discipline(completed.id)];const start=performance.now();function tick(now){if(!element.isConnected||token!==generation)return;progress.value=Math.min(1,(now-start)/duration);if(progress.value<1)requestAnimationFrame(tick);else finish();}requestAnimationFrame(tick);},650+chips.children.length*110);

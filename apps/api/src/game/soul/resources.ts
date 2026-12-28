@@ -69,6 +69,7 @@ export function usePower<T>(state: GameState, action: string, costs: readonly Po
       stack.quantity -= n;
       if (!stack.quantity) state.domainInventory.stacks.splice(state.domainInventory.stacks.indexOf(stack), 1);
     }
+    if (quote.materials.length) state.dungeon.materials = dungeonMaterials(state);
     if (quote.supplies) spendMaterials(state, quote.supplies);
     if (quote.minutes) consumeDayMinutes(state, quote.minutes);
     const result = effect();

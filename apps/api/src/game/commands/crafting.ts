@@ -1,3 +1,4 @@
+import { dungeonMaterials } from '../systems/materials.js';
 import { CRAFTING_HISTORY_LIMIT, applyCraftingConsumption, applyCraftingInventoryTransaction, scaledRecipeInputs, stackQuantity } from '../../../../../packages/domain/src/crafting.js';
 import { craftingRecipeFor } from '../../../../../packages/content/src/craftingCatalog.js';
 import type { GameState } from '../state/types.js';
@@ -43,6 +44,7 @@ export function craftDomainItemCommand(state: GameState, payload: Readonly<Recor
     state.services.ledger.apply(state.dungeon, -totalGold, `craft-domain:${recipe.id}`);
   }
   state.domainInventory = inventory;
+  state.dungeon.materials = dungeonMaterials(state);
   // Journal : une entrée par unité fabriquée, même pour un clic MAX.
   const entries = transactions.map((transaction) => ({
     id: `craft-${state.nextId()}`,
@@ -70,5 +72,6 @@ export function useDomainConsumableCommand(state: GameState, payload: Readonly<R
   if (stackQuantity(state.domainInventory, itemId) <= 0) throw new Error('Aucune potion de ce type en réserve.');
   if (state.player.mana >= PLAYER_MANA_CAP) throw new Error('Votre mana est déjà plein.');
   state.domainInventory = applyCraftingConsumption(state.domainInventory, itemId, 1);
+  state.dungeon.materials = dungeonMaterials(state);
   state.player.mana = Math.min(PLAYER_MANA_CAP, state.player.mana + recovery);
 }

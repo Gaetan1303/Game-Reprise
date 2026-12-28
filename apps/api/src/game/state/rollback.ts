@@ -45,6 +45,7 @@ export interface StateRollback {
   readonly builtAmenities: Set<string>;
   readonly buildings: Map<string, number>;
   readonly itemStock: Record<string, number>;
+  readonly materialCursor: number;
   readonly domainInventory: GameState['domainInventory'];
   readonly craftingHistory: GameState['craftingHistory'];
   readonly layoutEditing: boolean;
@@ -126,6 +127,7 @@ export function captureRollback(state: GameState): StateRollback {
     builtAmenities: structuredClone(state.builtAmenities),
     buildings: structuredClone(state.buildings),
     itemStock: structuredClone(state.itemStock),
+    materialCursor: state.materialCursor,
     domainInventory: structuredClone(state.domainInventory),
     craftingHistory: structuredClone(state.craftingHistory),
     layoutEditing: state.layoutEditing,
@@ -182,6 +184,7 @@ export function restoreRollback(state: GameState, snapshot: StateRollback): void
   state.builtAmenities = snapshot.builtAmenities;
   state.buildings = snapshot.buildings;
   state.itemStock = snapshot.itemStock;
+  state.materialCursor = snapshot.materialCursor;
   state.domainInventory = snapshot.domainInventory;
   state.craftingHistory = snapshot.craftingHistory;
   state.layoutEditing = snapshot.layoutEditing;

@@ -148,6 +148,7 @@ export interface GameState {
   /** Stock historique d'équipement pour les résidents ; conservé pour compatibilité. */
   itemStock: Record<string, number>;
   /** Réserve persistante du nouveau crafting, distincte du stock historique et du héros. */
+  materialCursor: number;
   domainInventory: InventoryState;
   /** Historique récent des fabrications du nouveau crafting. */
   craftingHistory: CraftingHistoryEntry[];
