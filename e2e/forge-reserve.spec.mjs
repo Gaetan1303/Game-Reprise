@@ -89,8 +89,6 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   const tinctureRow = page.locator('.forge-item-row', { hasText: 'Teinture de mana' });
   await expect(tinctureRow).toBeVisible();
   await expect(tinctureRow).toContainText('× 1');
-  const drinkButton = tinctureRow.locator('button[data-action-id="use-domain-consumable"]');
-  await expect(drinkButton).toBeDisabled(); // mana plein au départ
   // Onglets Disciplines du catalogue : Alchimie filtre les recettes.
   await page.locator('.forge-recipes .forge-tabs button', { hasText: 'Alchimie' }).click();
   await expect(page.locator('.forge-recipe-card', { hasText: 'Teinture de mana' })).toBeVisible();
@@ -98,8 +96,18 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   // Journal : une entrée par fabrication.
   await expect(page.locator('.forge-history li')).toHaveCount(3);
 
-  // 5. Potion buvable : mana baissé, double clic = une seule consommation.
+  // 5. Potion buvable : d'abord mana plein (motif serveur), puis mana baissé.
   const fixture = JSON.parse((await rawSave()).save);
+  fixture.player.mana = 10;
+  await loadSave(fixture);
+  await page.reload();
+  await expect(page.locator('.forge-section')).toBeVisible();
+  await page.locator('.forge-stock .forge-tabs button', { hasText: 'Consommables' }).click();
+  const fullDrink = page.locator('.forge-item-row', { hasText: 'Teinture de mana' })
+    .locator('button[data-action-id="use-domain-consumable"]');
+  await expect(fullDrink).toBeDisabled();
+  await expect(fullDrink).toHaveAttribute('title', 'Votre mana est déjà plein.');
+  // Mana baissé : double clic = une seule consommation.
   fixture.player.mana = 4;
   await loadSave(fixture);
   await page.reload();
