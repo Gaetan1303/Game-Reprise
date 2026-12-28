@@ -30,10 +30,18 @@ export function materialsCap(state: Pick<GameState, 'buildings' | 'player'>): nu
 /** Les 9 matériaux bruts nommés de la réserve du domaine (source de vérité du stock générique). */
 export const RAW_MATERIAL_IDS: readonly string[] = MATERIAL_DEFINITIONS.map((definition) => definition.id);
 
-/** Répartition cyclique déterministe d'un crédit sur les matériaux bruts nommés. */
+/**
+ * Répartition cyclique déterministe d'un crédit sur les matériaux bruts nommés.
+ * Le cycle reprend à (total des matériaux bruts % 9) : les petits crédits
+ * quotidiens (production 2/jour) parcourent bien les 9 matériaux au fil des
+ * jours au lieu de gonfler indéfiniment le premier.
+ */
 function distributeRawMaterials(stacks: ItemStack[], amount: number): void {
+  const start = stacks
+    .filter((stack) => RAW_MATERIAL_IDS.includes(stack.definitionId))
+    .reduce((total, stack) => total + stack.quantity, 0) % RAW_MATERIAL_IDS.length;
   for (let offset = 0; offset < amount; offset += 1) {
-    const itemId = RAW_MATERIAL_IDS[offset % RAW_MATERIAL_IDS.length]!;
+    const itemId = RAW_MATERIAL_IDS[(start + offset) % RAW_MATERIAL_IDS.length]!;
     const stack = stacks.find((entry) => entry.definitionId === itemId);
     if (stack) stack.quantity += 1;
     else stacks.push({ definitionId: itemId, quantity: 1 });

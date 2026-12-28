@@ -59,12 +59,15 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   }
   await action('open-buildings');
   let state = await read();
-  expect(state.materials).toBeGreaterThanOrEqual(28);
+  // 20 de départ − 10 (atelier) + 8 (production 2/jour × 4 journées) = 18.
+  expect(state.materials).toBe(18);
   const reserve = (id) => state.forge.items.find((item) => item.id === id)?.quantity ?? 0;
+  // La répartition cyclique reprend au total courant : les 8 unités produites
+  // parcourent les 9 matériaux et complètent eau, herbes et cristal.
   expect(reserve('spring-water')).toBeGreaterThanOrEqual(3);
   expect(reserve('healing-herb')).toBeGreaterThanOrEqual(3);
-  expect(reserve('charcoal')).toBeGreaterThanOrEqual(3);
   expect(reserve('arcane-crystal')).toBeGreaterThanOrEqual(3);
+  expect(reserve('charcoal')).toBeGreaterThanOrEqual(1);
 
   // 3. Chaîne de fabrication par actions normales : solvant → extrait → teinture de mana.
   const goldBeforeChain = BigInt(state.dungeon.gold);
@@ -127,7 +130,7 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
     { definitionId: 'sulfur', quantity: 3 },
     { definitionId: 'arcane-crystal', quantity: 3 },
   ];
-  maxFixture.dungeon.materials = 38;
+  maxFixture.dungeon.materials = 41;
   await loadSave(maxFixture);
   const goldBeforeMax = BigInt((await read()).dungeon.gold);
   await page.reload();
