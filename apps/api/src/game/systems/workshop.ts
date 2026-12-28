@@ -3,7 +3,7 @@ import type { GameState } from '../state/types.js';
 import { buildingLevel, craftGoldCost, dungeonMaterials } from './materials.js';
 import { heritageMaterialCost } from '../soul/heritages.js';
 
-type WorkshopState = Pick<GameState, 'buildings' | 'dungeon' | 'activeRaid' | 'setupComplete' | 'itemStock' | 'player'>;
+type WorkshopState = Pick<GameState, 'buildings' | 'dungeon' | 'activeRaid' | 'setupComplete' | 'itemStock' | 'player' | 'domainInventory'>;
 
 function spendingError(state: WorkshopState, gold: bigint, materials: number) {
   if (state.dungeon.gold < gold) return 'Not enough Gold.';

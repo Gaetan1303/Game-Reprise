@@ -7,7 +7,7 @@ import {
 } from '../../../../../packages/content/src/index.js';
 import { resolveCurrentRaidStep } from './raid.js';
 import { dungeonDto } from '../dto/dungeon.js';
-import { spendMaterials } from '../systems/materials.js';
+import { dungeonMaterials, spendMaterials } from '../systems/materials.js';
 import { ensureCityState, consumeDayMinutes } from '../city/state.js';
 import { requireString } from './validation.js';
 import {
@@ -84,7 +84,7 @@ export function sinCraftMoldCommand(state: GameState, payload: Readonly<Record<s
     throw new Error('This captive is already molded.');
   }
   if (state.player.energy < 1) throw new Error('Not enough Energy.');
-  if ((state.dungeon.materials ?? 0) < 2) throw new Error('Not enough Materials.');
+  if (dungeonMaterials(state) < 2) throw new Error('Not enough Materials.');
   ensureCityState(state);
   consumeDayMinutes(state, 60);
   state.player.energy -= 1;
@@ -109,7 +109,7 @@ export function sinCraftOnaholeCommand(state: GameState, payload: Readonly<Recor
     throw new Error('This mold already produced its onahole.');
   }
   if (state.player.energy < 2) throw new Error('Not enough Energy.');
-  if ((state.dungeon.materials ?? 0) < 3) throw new Error('Not enough Materials.');
+  if (dungeonMaterials(state) < 3) throw new Error('Not enough Materials.');
   ensureCityState(state);
   consumeDayMinutes(state, 120);
   state.player.energy -= 2;

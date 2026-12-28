@@ -111,6 +111,7 @@ export type DungeonActionId =
   | 'upgrade-building'
   | 'craft-item'
   | 'craft-domain-item'
+  | 'use-domain-consumable'
   | 'urban-select-companion'
   | 'urban-start'
   | 'urban-action'

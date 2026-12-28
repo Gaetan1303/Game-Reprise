@@ -53,6 +53,16 @@ describe('crafting domain', () => {
     expect(result.produced).toEqual({ itemId: tonic.id, quantity: 1 });
   });
 
+  it('reports the scaled ingredients actually consumed when an inheritance multiplier applies', () => {
+    const inventory = { ...createDomainInventory(), stacks: [{ definitionId: ore.id, quantity: 4 }] };
+    const result = applyCraftingInventoryTransaction(inventory, recipe, { materialCostMultiplier: 0.5 });
+    expect(result.inventory.stacks).toEqual([
+      { definitionId: ore.id, quantity: 3 }, { definitionId: tonic.id, quantity: 1 },
+    ]);
+    expect(result.consumed).toEqual([{ itemId: ore.id, quantity: 1 }]);
+    expect(result.produced).toEqual({ itemId: tonic.id, quantity: 1 });
+  });
+
   it('requires an explicit user allow-list for consumables', () => {
     expect(canUseCraftingConsumable(tonic, 'hero')).toBe(true);
     expect(canUseCraftingConsumable(tonic, 'resident')).toBe(true);

@@ -201,6 +201,12 @@ export const MANA_PHIAL_COST = 120n;
 export const MANA_PHIAL_RECOVERY = 2;
 export const PLAYER_MANA_CAP = 10;
 
+/** Potions de la forge du domaine : rendu de mana par potion (plafond héros 10). */
+export const DOMAIN_POTION_MANA: Record<string, number> = {
+  'mana-tincture': 2,
+  'greater-mana-elixir': 5,
+};
+
 export const SLAVE_JOB_LABELS: Record<SlaveJob, string> = {
   idle: 'Repos',
   courtesan: 'Accueil des visiteurs',

@@ -11,6 +11,7 @@ import { awaken, availablePowers, gainMastery, pathOf, activeHybrids, mutations,
 import { beginFragmentation, architectureQuote, configurationIds, spiritualLoad, soulMinute } from './charge.js';
 import { sanctuaryReason } from './access.js';
 import { spendProgressionPoints } from '../progression/spending.js';
+import { dungeonMaterials, spendMaterials } from '../systems/materials.js';
 
 export { soulMinute } from './charge.js';
 
@@ -216,8 +217,8 @@ export function soulCommand(state: GameState, payload: Readonly<Record<string, u
   if (payload.mode === 'contract') return changePact(state, id, payload.operation, payload.talentId);
   if (payload.mode === 'upgrade-sanctuary') {
     const cost=soul.sanctuaryLevel*10;
-    if (soul.sanctuaryLevel>=5 || (state.dungeon.materials ?? 0)<cost) throw new Error('Matériaux insuffisants ou Sanctuaire au maximum.');
-    state.dungeon.materials=(state.dungeon.materials ?? 0)-cost;
+    if (soul.sanctuaryLevel>=5 || dungeonMaterials(state)<cost) throw new Error('Matériaux insuffisants ou Sanctuaire au maximum.');
+    spendMaterials(state, cost);
     soul.sanctuaryLevel++;
     return;
   }

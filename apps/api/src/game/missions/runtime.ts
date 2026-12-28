@@ -1,6 +1,6 @@
 import type { GameState } from '../state/types.js';
 import { MANA_PHIAL_ID } from '../state/definitions.js';
-import { dungeonMaterials, materialsCap } from '../systems/materials.js';
+import { addMaterials } from '../systems/materials.js';
 import { CITY_INFAMY_THEFT_FAILURE, CITY_INFAMY_THEFT_SUCCESS } from '../../../../../packages/content/src/city/balance.js';
 import type { CityEffect } from '../../../../../packages/domain/src/city.js';
 import { applyCityEffects } from '../city/lifecycle.js';
@@ -55,12 +55,11 @@ export function syncMissions(state: GameState) {
     if (result.outcome === 'success') {
       creditMission(state, mission.id, mission.agentIds ?? [mission.agentId], Math.floor(mission.dueAt / 1440) + 1);
       const offer = missionLoot(mission.kind, result.eventId !== null);
-      const materialsBefore = dungeonMaterials(state);
-      const materials = Math.min(offer.materials, Math.max(0, materialsCap(state) - materialsBefore));
+      // Réserve unique nominative : le butin crédite des matériaux nommés (plafond entrepôt respecté).
+      const materials = addMaterials(state, offer.materials);
       const phials = (state.itemStock[MANA_PHIAL_ID] ?? 0) + offer.manaPhials;
       if (!Number.isSafeInteger(phials)) throw new Error('Stock de fioles trop élevé.');
       if (reward > 0) state.services.ledger.apply(state.dungeon, BigInt(reward), `mission-reward:${result.missionId}`);
-      if (materials > 0) state.dungeon.materials = materialsBefore + materials;
       if (offer.manaPhials > 0) state.itemStock[MANA_PHIAL_ID] = phials;
       if (offer.materials || offer.manaPhials) result.loot = { materials, manaPhials: offer.manaPhials };
     }

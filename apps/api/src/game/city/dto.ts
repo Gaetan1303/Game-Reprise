@@ -39,6 +39,7 @@ import {
 import { adventureChoices } from '../../../../../packages/sim/src/city/adventure.js';
 import { cityAdventureById } from '../../../../../packages/content/src/city/adventures.js';
 import { cityBlocked } from '../../../../../packages/domain/src/city.js';
+import { dungeonMaterials } from '../systems/materials.js';
 
 function action(
   id: DungeonAction['id'],
@@ -63,7 +64,7 @@ function cityResourceSummary(state: GameState): { mana: number; energy: number; 
     mana: state.player.mana,
     energy: state.player.energy,
     gold: state.dungeon.gold,
-    materials: Math.max(0, state.dungeon.materials ?? 0),
+    materials: dungeonMaterials(state),
   };
 }
 

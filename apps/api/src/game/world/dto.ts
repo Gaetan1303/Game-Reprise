@@ -8,6 +8,7 @@ import { npcRemovedFromCity } from './navigation.js';
 import { pendingTurnIn, TURN_IN_NPC_ID } from '../dialogue/turnIn.js';
 import { formatCityClock } from '../../../../../packages/domain/src/city.js';
 import { MANA_PHIAL_ID, MANA_PHIAL_RECOVERY, PLAYER_MANA_CAP } from '../state/definitions.js';
+import { dungeonMaterials } from '../systems/materials.js';
 import { gamePhaseOf } from '../lifecycle/gamePhase.js';
 import { explorationMinutes } from '../soul/context.js';
 import { cityAccessReason, placeUnlocked, routeBetween, surfaceBlock, timeReason, travelMinutes, travelReason } from './rules.js';
@@ -60,7 +61,7 @@ export function journalDto(state: GameState): QuestEntryDto[] {
 
 export function inventoryDto(state: GameState) {
   return {
-    materials: Math.max(0, state.dungeon.materials ?? 0),
+    materials: dungeonMaterials(state),
     consumables: (state.itemStock[MANA_PHIAL_ID] ?? 0) > 0 ? [{ title: 'Fiole de mana', quantity: state.itemStock[MANA_PHIAL_ID]!,
       action: worldAction('use-consumable', 'Boire une fiole', state.activeRaid ? 'Disponible entre deux raids.' : state.player.mana >= PLAYER_MANA_CAP ? 'Votre mana est déjà plein.' : undefined,
         { itemId: MANA_PHIAL_ID }, 0, `Récupérez ${MANA_PHIAL_RECOVERY} mana.`) }] : [],

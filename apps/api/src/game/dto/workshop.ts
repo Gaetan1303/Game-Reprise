@@ -4,9 +4,11 @@ import { BUILDING_DEFINITIONS, CRAFT_RECIPES } from '../../../../../packages/con
 import { buildingLevel } from '../systems/materials.js';
 import type { DungeonAction } from '../../../../../packages/contracts/src/rooms.js';
 import { CRAFTING_ITEM_DEFINITIONS, CRAFTING_RECIPE_DEFINITIONS } from '../../../../../packages/content/src/craftingCatalog.js';
-import { stackQuantity } from '../../../../../packages/domain/src/crafting.js';
-import { domainCraftingQuote } from '../systems/crafting.js';
+import { scaledRecipeInputs, stackQuantity } from '../../../../../packages/domain/src/crafting.js';
+import { domainCraftingQuote, maxCraftableQuantity } from '../systems/crafting.js';
+import { heritageMultiplier } from '../soul/heritages.js';
 import { craftComments } from '../dialogue/heroTalk.js';
+import { DOMAIN_POTION_MANA, PLAYER_MANA_CAP } from '../state/definitions.js';
 
 function buildingAction(
   state: GameState,
@@ -78,29 +80,59 @@ export function listCraftRecipeDtos(state: GameState) {
 
 /** DTO for the deterministic materials/components/consumables forge. */
 export function listForgeDto(state: GameState) {
-  const items = CRAFTING_ITEM_DEFINITIONS.map((item) => ({
-    id: item.id,
-    name: item.name,
-    kind: item.kind,
-    description: item.description,
-    quantity: stackQuantity(state.domainInventory, item.id),
-    usableBy: item.usableBy ?? [],
-  }));
+  const items = CRAFTING_ITEM_DEFINITIONS.map((item) => {
+    const quantity = stackQuantity(state.domainInventory, item.id);
+    // Potions de la forge : action « Boire » portée par le serveur (autorité sur coût nul et succès).
+    const recovery = item.kind === 'consumable' && (item.usableBy ?? []).includes('hero')
+      ? DOMAIN_POTION_MANA[item.id]
+      : undefined;
+    const disabledReason = recovery === undefined
+      ? undefined
+      : state.activeRaid !== null && !state.activeRaid.complete
+        ? 'Terminez le raid en cours avant d’utiliser la forge.'
+        : quantity <= 0
+          ? 'Aucune potion de ce type en réserve.'
+          : state.player.mana >= PLAYER_MANA_CAP
+            ? 'Votre mana est déjà plein.'
+            : undefined;
+    return {
+      id: item.id,
+      name: item.name,
+      kind: item.kind,
+      description: item.description,
+      quantity,
+      usableBy: item.usableBy ?? [],
+      ...(recovery !== undefined ? {
+        manaRecovery: recovery,
+        action: {
+          id: 'use-domain-consumable' as const,
+          label: `Boire · +${recovery} mana · 0 or`,
+          enabled: disabledReason === undefined,
+          ...(disabledReason ? { disabledReason } : {}),
+          payload: { itemId: item.id },
+        } as DungeonAction,
+      } : {}),
+    };
+  });
   const recipes = CRAFTING_RECIPE_DEFINITIONS.map((recipe) => {
     const quote = domainCraftingQuote(state, recipe);
+    // Coût affiché = coût réellement débité (héritage Technomancien déjà appliqué).
+    const scaledInputs = scaledRecipeInputs(recipe, heritageMultiplier(state, 'crafting-material-cost'));
     return {
       id: recipe.id,
       name: recipe.name,
       description: recipe.description,
       station: recipe.station,
       requiredStationLevel: recipe.requiredStationLevel,
-      inputs: recipe.inputs.map((part) => ({ ...part, itemName: CRAFTING_ITEM_DEFINITIONS.find((item) => item.id === part.itemId)?.name ?? part.itemId })),
+      inputs: scaledInputs.map((part) => ({ ...part, itemName: CRAFTING_ITEM_DEFINITIONS.find((item) => item.id === part.itemId)?.name ?? part.itemId })),
       output: { ...recipe.output, itemName: CRAFTING_ITEM_DEFINITIONS.find((item) => item.id === recipe.output.itemId)?.name ?? recipe.output.itemId },
       goldCost: quote.goldCost.toString(),
       enabled: recipe.enabled,
       available: quote.available,
       reason: quote.reason,
       missing: quote.missing,
+      /** Autorité serveur pour le bouton MAX : 0 si la recette est indisponible. */
+      maxQuantity: maxCraftableQuantity(state, scaledInputs, quote),
       action: {
         id: 'craft-domain-item' as const,
         label: `Fabriquer · ${quote.goldCost} or`,

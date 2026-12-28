@@ -32,6 +32,7 @@ import { catalogCharacters } from '../systems/characterCatalog.js';
 import { createEquipmentState } from '../../../../../packages/domain/src/equipment.js';
 import { equipment } from '../../../../../packages/content/src/equipment.js';
 import { createDomainInventory } from '../../../../../packages/domain/src/crafting.js';
+import { addMaterials } from '../systems/materials.js';
 
 export function createRoom(id: string, title: string, dungeonId: string, kind: Room['kind'], mediaId: string): Room {
   return {
@@ -190,7 +191,7 @@ export function createGameState(prologueV04 = false): GameState {
     ...catalogCharacters(1),
   ]);
   // Stock de départ : de quoi construire l'atelier et amorcer la boucle de craft.
-  dungeon.materials = 20;
+  // (crédité en matériaux nommés une fois la réserve du domaine créée, plus bas)
   for (const room of dungeon.rooms.values()) {
     dungeon.upgrades.set(`room:${room.id}`, room.tier);
   }
@@ -217,7 +218,7 @@ export function createGameState(prologueV04 = false): GameState {
     ),
   };
 
-  return {
+  const state: GameState = {
     dungeon,
     player: {
       name: prologueV04 ? 'Inconnu' : 'Loki',
@@ -322,4 +323,7 @@ export function createGameState(prologueV04 = false): GameState {
       clock = nextTick;
     },
   };
+  // Stock de départ crédité en matériaux nommés de la réserve du domaine.
+  addMaterials(state, 20);
+  return state;
 }
