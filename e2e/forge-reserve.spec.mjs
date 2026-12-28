@@ -70,13 +70,13 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   expect(reserve('charcoal')).toBeGreaterThanOrEqual(1);
 
   // 3. Chaîne de fabrication par actions normales : solvant → extrait → teinture de mana.
-  const goldBeforeChain = BigInt(state.dungeon.gold);
+  const goldBeforeChain = BigInt(state.gold);
   await action('craft-domain-item', { recipeId: 'alchemy-distilled-solvent' });
   await action('craft-domain-item', { recipeId: 'alchemy-herbal-extract' });
   await action('craft-domain-item', { recipeId: 'alchemy-mana-tincture' });
   state = await read();
   expect(reserve('mana-tincture')).toBe(1);
-  expect(BigInt(state.dungeon.gold)).toBe(goldBeforeChain - 20n);
+  expect(BigInt(state.gold)).toBe(goldBeforeChain - 20n);
 
   // 4. Navigateur : réserve nominative avec onglets Types, bouton Boire, journal.
   await page.goto('/');
@@ -114,7 +114,7 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
     button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   });
-  await expect.poll(async () => (await read()).player.mana).toBe(6); // +2, une seule fois
+  await expect.poll(async () => (await read()).mana).toBe(6); // +2, une seule fois
   await expect.poll(async () => (await read()).forge.items.find((item) => item.id === 'mana-tincture')?.quantity).toBe(0);
 
   // 6. MAX serveur : fabrication multiple en un clic, une entrée de journal par unité.
@@ -132,7 +132,7 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   ];
   maxFixture.dungeon.materials = 41;
   await loadSave(maxFixture);
-  const goldBeforeMax = BigInt((await read()).dungeon.gold);
+  const goldBeforeMax = BigInt((await read()).gold);
   await page.reload();
   const ingotCard = page.locator('.forge-recipe-card', { hasText: 'Lingot de fer' });
   await expect(ingotCard).toBeVisible();
@@ -142,7 +142,7 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   await expect(ingotCard.locator('input.forge-quantity-input')).toHaveValue('5');
   await ingotCard.locator('button[data-action-id="craft-domain-item"]').click();
   await expect.poll(async () => (await read()).forge.items.find((item) => item.id === 'iron-ingot')?.quantity).toBe(5);
-  await expect.poll(async () => BigInt((await read()).dungeon.gold)).toBe(goldBeforeMax - 50n); // 10 or × 5, débit unique
+  await expect.poll(async () => BigInt((await read()).gold)).toBe(goldBeforeMax - 50n); // 10 or × 5, débit unique
   await expect.poll(async () => (await read()).forge.history.length).toBe(8); // 3 + 5 entrées
   await expect(page.locator('.forge-history li')).toHaveCount(8);
   await expect(ingotCard.locator('button[data-action-id="craft-domain-item"]')).toBeDisabled(); // réserve épuisée
@@ -160,7 +160,7 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   await action('craft-domain-item', { recipeId: 'trapwork-snare' });
   state = await read();
   expect(state.forge.items.find((item) => item.id === 'trap:snare')?.quantity).toBe(1);
-  const goldBeforePlace = BigInt(state.dungeon.gold);
+  const goldBeforePlace = BigInt(state.gold);
   const floors = await (await request.get(`${url}/floors?category=dungeon_floor`)).json();
   const targetRoom = floors.find((room) => room.actions.some((a) => a.id === 'place-trap' && a.payload?.occupantId === 'snare' && a.enabled));
   expect(targetRoom, 'Une salle doit accepter le collet fabriqué.').toBeDefined();
@@ -168,7 +168,7 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   expect(placedResponse.ok(), await placedResponse.text()).toBe(true);
   state = await read();
   expect(state.forge.items.find((item) => item.id === 'trap:snare')?.quantity ?? 0).toBe(0); // pris de la réserve
-  expect(BigInt(state.dungeon.gold)).toBe(goldBeforePlace); // aucun second paiement
+  expect(BigInt(state.gold)).toBe(goldBeforePlace); // aucun second paiement
   const placedFloors = await (await request.get(`${url}/floors?category=dungeon_floor`)).json();
   const placed = placedFloors.find((room) => room.id === targetRoom.id);
   expect(placed.occupants.some((occupant) => occupant.kind === 'trap' && occupant.label === 'Snare' && occupant.armed)).toBe(true);
