@@ -80,6 +80,8 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
 
   // 4. Navigateur : réserve nominative avec onglets Types, bouton Boire, journal.
   await page.goto('/');
+  // Carte de recette identifiée par son titre h4 (le nom peut figurer en ingrédient d'autres cartes).
+  const recipeCard = (name) => page.locator('.forge-recipe-card').filter({ has: page.locator('h4', { hasText: name }) });
   await expect(page.locator('.forge-section')).toBeVisible();
   // Onglet par défaut de la réserve : Matériaux.
   await expect(page.locator('.forge-stock .forge-tabs button[aria-pressed="true"]')).toHaveText('Matériaux');
@@ -91,8 +93,8 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   await expect(tinctureRow).toContainText('× 1');
   // Onglets Disciplines du catalogue : Alchimie filtre les recettes.
   await page.locator('.forge-recipes .forge-tabs button', { hasText: 'Alchimie' }).click();
-  await expect(page.locator('.forge-recipe-card', { hasText: 'Teinture de mana' })).toBeVisible();
-  await expect(page.locator('.forge-recipe-card', { hasText: 'Lingot de fer' })).toBeHidden();
+  await expect(recipeCard('Teinture de mana')).toBeVisible();
+  await expect(recipeCard('Lingot de fer')).toBeHidden();
   // Journal : une entrée par fabrication.
   await expect(page.locator('.forge-history li')).toHaveCount(3);
 
@@ -142,7 +144,7 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   await loadSave(maxFixture);
   const goldBeforeMax = BigInt((await read()).gold);
   await page.reload();
-  const ingotCard = page.locator('.forge-recipe-card', { hasText: 'Lingot de fer' });
+  const ingotCard = recipeCard('Lingot de fer');
   await expect(ingotCard).toBeVisible();
   const maxButton = ingotCard.locator('button.forge-max');
   await expect(maxButton).toHaveText(/MAX \(5\)/); // min(15/3, 5/1) — autorité serveur
