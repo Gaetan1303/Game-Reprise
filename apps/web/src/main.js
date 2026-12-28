@@ -1,3 +1,6 @@
+import { animateBattle, readBattle } from './ui/battle-feedback.js';
+import { createEventLog } from './ui/event-log.js';
+import { installMotionPreference } from './ui/motion.js';
 import { renderRaidResult } from './pages/raid-result.js';
 import { createElement, createArtwork, createHeading } from './ui/dom.js';
 import { createActionControls, showActionScene } from './ui/action-controls.js';
@@ -38,6 +41,7 @@ const {
   request,
   post,
   postDungeonAction,
+  resetForgeCommands,
   roomActionHandlers: ROOM_ACTION_HANDLERS,
   dungeonActionHandlers: DUNGEON_ACTION_HANDLERS,
 } = createGameApi({
@@ -60,9 +64,12 @@ const roomDialog = globalThis.document.querySelector('#room-dialog');
 const roomDetail = globalThis.document.querySelector('#room-detail');
 
 const toast = createToastHost();
+const events = createEventLog(screen);
 
 function showToast(message, kind = 'success', options) {
-  toast.show(message, kind, options);
+  if (kind === 'success' || kind === 'info') events.report(message, options);
+  else if (kind === 'error' && options?.status >= 400 && options.status < 500) events.report(message, { refused: true });
+  else toast.show(message, kind, options);
 }
 
 const runCommand = createCommandRunner({ showToast, refresh });
@@ -79,6 +86,7 @@ const {
   confirmAction: async () => true,
   showToast,
   refresh,
+  events,
   roomDialog,
   showRoomDialog: (room) => showRoomDialog(room),
   getSelectedDungeonRoomId: () => roomSelection.id,
@@ -98,10 +106,11 @@ const { renderRaiderProfileSheet } = createRaiderProfileRenderer({
 const { createRoomCard, showRoomDialog, renderRoomGrid } = createRoomsView({ createRoomAction, roomDialog, roomDetail });
 const { renderDashboard } = createDashboardView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
 const { renderHeroPage, disposeHeroPage } = createHeroView({ createDungeonAction, post, request, showToast, refresh });
-const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, refresh, onLoaded: dialogueController.dismiss });
+const { renderSaveLoadPage } = createSaveLoadView({ request, post, showToast, refresh, onLoaded: () => { dialogueController.dismiss(); disposeBuildings(true); resetForgeCommands(); events.reset(); } });
 const settingsButton = globalThis.document.querySelector('#settings-button');
 const settingsDialog = globalThis.document.querySelector('#settings-dialog');
 const settingsContent = globalThis.document.querySelector('#settings-content');
+installMotionPreference(settingsContent);
 settingsContent.append(renderSaveLoadPage());
 settingsButton.hidden = false;
 settingsButton.addEventListener('click', () => settingsDialog.showModal());
@@ -133,7 +142,7 @@ const { renderCityPanel, renderCityEventOverlay } = createCityView({
 const { cityButton } = createCityActions({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const jrpg = createJrpgPages({ createDungeonAction, cityButton, runNpcAction, openDialogue: dialogueController.openDialogue });
 const { renderTownLocation } = createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS });
-const { renderBuildings } = createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS });
+const { renderBuildings, disposeBuildings } = createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS, events });
 const { renderAmenities, renderAmenityDetail } = createAmenitiesView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
 const { renderSlaves } = createResidentsView({ createDungeonAction, renderRaiderProfileSheet });
 const { renderEncyclopedia, bindRerender: bindEncyclopediaRerender } = createEncyclopediaView({ createElement, createArtwork, createHeading });
@@ -183,6 +192,9 @@ function renderNavigation(actions, view) {
 }
 
 function renderScreen(dungeon, data) {
+  screen.toggleAttribute('data-enter', screen.dataset.view !== dungeon.view);
+  screen.dataset.view = dungeon.view;
+  disposeBuildings(dungeon.view !== 'buildings');
   disposeHeroPage();
   disposeStarterView();
   screen.replaceChildren();
@@ -320,7 +332,7 @@ async function runNpcAction(id, payload = {}) {
       if (result?.actionScene) showActionScene(result.actionScene, createElement);
       if (id === 'npc-infiltrate') {
         const scene = infiltrationToast(result);
-        if (scene) showToast(scene.message, scene.kind, { duration: scene.duration });
+        if (scene) events.report(scene.message, { category: 'Dialogue' });
       }
       return '';
     } },
@@ -370,8 +382,12 @@ async function refresh() {
   const topbar = globalThis.document.querySelector('.topbar');
   if (topbar) topbar.hidden = dungeon.view === 'starter-setup' || tacticalEncounter;
   renderNavigation(dungeon.navigation ?? [], dungeon.view);
+  const previousBattle = readBattle(screen);
+  events.beforeRender(dungeon);
   screen.dataset.version = String(dungeon.version);
   renderScreen(dungeon, { rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopedia: encyclopediaData === null ? null : encyclopediaData.encyclopedia });
+  animateBattle(screen, dungeon, previousBattle);
+  events.afterRender();
   bindEncyclopediaRerender(() => renderScreen(dungeon, { rooms, floors, slaves, town, amenities, townLocation, amenity, raidReports, encyclopedia: encyclopediaData === null ? null : encyclopediaData.encyclopedia }));
   renderScreenActions(
     dungeon.actions,
@@ -410,7 +426,12 @@ async function refresh() {
 }
 
 async function runDungeonAction(action) {
-  return runCommand({ send: () => postDungeonAction(action) });
+  events.clearContext();
+  return runCommand({ send: () => postDungeonAction(action) }, { feedback: () => {
+    if (action.id === 'mission-start') return 'Expédition lancée · ' + action.payload.agentIds.length + ' participant(s)';
+    if (action.id === 'mission-archive') return 'Rapport de mission archivé.';
+    return '';
+  } });
 }
 
 globalThis.document.querySelector('#close-room-dialog').addEventListener('click', () => {

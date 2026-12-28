@@ -209,10 +209,18 @@ export function applyGlobalAction(
   const operation = () => {
     const result = applyGlobalActionInternal(state, actionId, payload);
     const completed = syncMissions(state);
-    if (completed.length > 0) {
-      state.dungeon.version += 1;
-      return { ...result, dungeon: dungeonDto(state) };
-    }
+    const entry = actionId === 'craft-domain-item' ? state.craftingHistory.at(-1) : undefined;
+    // Le lot est intégralement validé ou annulé. Le journal unitaire est borné.
+    const quantity = entry ? Number(payload.quantity ?? 1) : 1;
+    const batch = entry && {
+      id: entry.id, recipeId: entry.recipeId, quantity,
+      produced: entry.outputQuantity * quantity,
+      consumed: entry.consumed.map(part => ({ ...part, quantity: part.quantity * quantity })),
+      gold: (entry.goldCost * BigInt(quantity)).toString(),
+    };
+    if (completed.length > 0) state.dungeon.version += 1;
+    if (completed.length) return { ...result, ...(batch ? { batch } : {}), dungeon: dungeonDto(state) };
+    if (batch) return { ...result, batch };
     return result;
   };
   if (!RECEIPTED_ACTIONS.has(actionId) && actionId !== 'soul-action') return operation();
@@ -224,7 +232,7 @@ export function applyGlobalAction(
     payload,
     operation,
     feedback => ({ ...feedback, dungeon: dungeonDto(state) }),
-    actionId.startsWith('npc-') || ['cast-spell', 'shadow-strike', 'simple-strike', 'lust-impulse', 'urban-action', 'sin-lust-act'].includes(actionId)
+    actionId === 'craft-domain-item' || actionId.startsWith('npc-') || ['cast-spell', 'shadow-strike', 'simple-strike', 'lust-impulse', 'urban-action', 'sin-lust-act'].includes(actionId)
       ? result => Object.fromEntries(Object.entries(result ?? {}).filter(([key]) => key !== 'dungeon'))
       : undefined,
   );

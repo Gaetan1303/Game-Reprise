@@ -123,8 +123,8 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
     right.append(renderRaidStatuses(raid.raiderStatuses), renderRaiderSheet(raid.currentRaider));
     arena.append(left, center, right);
     section.append(arena);
-    const journal = createElement('details', 'trap-journal');
-    journal.append(createElement('summary', undefined, 'Journal de rencontre'), renderRaidJournal(raid.events, false));
+    const journal = renderRaidJournal(raid.events, true);
+    journal.classList.add('trap-journal');
     section.append(journal);
     updatePreview();
     return section;

@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
@@ -25,6 +25,29 @@ it('relie les préliminaires tagués aux actes d’un PNJ découvert et montre u
     writeFileSync(join(root, folder, 'acts', 'fixture_spank_00001_.png'), 'spank');
     discoverNpcAssets(root);
     expect(npcActImage(id, 'spank')).toContain('fixture_spank_00001_.png');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('actualise le sous-dossier d’un acte sans dépendre de la date de son parent', () => {
+  const root = mkdtempSync(join(tmpdir(), 'nested-npc-'));
+  const folder = 'Nested Fixture';
+  const nested = join(root, folder, 'acts', 'kiss');
+  try {
+    mkdirSync(nested, { recursive: true });
+    writeFileSync(join(nested, 'scene_a.webp'), 'a');
+    discoverNpcAssets(root);
+    const id = 'asset-nested-fixture';
+    expect(npcActImage(id, 'kiss')).toContain('scene_a.webp');
+    rmSync(join(nested, 'scene_a.webp'));
+    writeFileSync(join(nested, 'scene_b.webp'), 'b');
+    utimesSync(nested, 100, 100);
+    expect(npcActImage(id, 'kiss')).toContain('scene_a.webp');
+    discoverNpcAssets(root);
+    expect(npcActImage(id, 'kiss')).toContain('scene_b.webp');
+    expect(readNpcAsset(folder, 'acts', 'kiss/scene_a.webp')).toBeNull();
+    expect(readNpcAsset(folder, 'acts', 'kiss/scene_b.webp')).toBe(join(nested, 'scene_b.webp'));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

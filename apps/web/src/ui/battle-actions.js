@@ -1,3 +1,4 @@
+import { targetPicker } from './battle-feedback.js';
 import { createElement, createArtwork } from './dom.js';
 
 export function spellEffectText(payload = {}) {
@@ -15,7 +16,7 @@ export function spellEffectText(payload = {}) {
   }
 }
 
-export function createActionPopup(title, actions, createDungeonAction, { spellCards = false } = {}) {
+export function createActionPopup(title, actions, createDungeonAction, { spellCards = false, actors = [] } = {}) {
   const trigger = createElement('button', `battle-action-category battle-action-popup-trigger${spellCards ? ' battle-action-spells' : ''}`, title);
   trigger.type = 'button';
   const dialog = createElement('dialog', 'battle-action-dialog');
@@ -62,6 +63,7 @@ export function createActionPopup(title, actions, createDungeonAction, { spellCa
     card.append(control);
     choices.append(card);
   }
+  targetPicker(actions, actors, choices);
   dialog.append(choices);
   dialog.addEventListener('close', () => dialog.remove(), { once: true });
   dialog.addEventListener('click', (event) => {
@@ -79,7 +81,7 @@ export function createActionPopup(title, actions, createDungeonAction, { spellCa
   return trigger;
 }
 
-export function renderBattleActions(actions, createDungeonAction) {
+export function renderBattleActions(actions, createDungeonAction, actors) {
   const panel = createElement('section', 'battle-action-dock');
   panel.setAttribute('aria-label', 'Actions de combat');
   const categories = [
@@ -114,7 +116,7 @@ export function renderBattleActions(actions, createDungeonAction) {
   const actionGrid = createElement('div', 'battle-action-grid');
   for (const category of categories) {
     actionGrid.append(createActionPopup(category.title, category.actions, createDungeonAction,
-      { spellCards: category.id === 'spells' || category.id === 'lust' }));
+      { actors, spellCards: category.id === 'spells' || category.id === 'lust' }));
   }
   panel.append(actionGrid);
   const endTurn = actions.find((action) => action.id === 'end-battle-turn');

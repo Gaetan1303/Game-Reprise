@@ -1,0 +1,135 @@
+/* Couleurs du cycle et des destinations du tableau de bord. */
+:root {
+  --realm-night:#17131e;
+  --realm-panel:#16131d;
+  --realm-raised:#1d1825;
+  --realm-border:#362d3a;
+  --realm-bronze:#6c5240;
+  --realm-ivory:#f0e6d2;
+  --realm-gold:#d5b577;
+  --realm-light:#f3d8a0;
+  --realm-action:linear-gradient(180deg,#5e2b3c,#3b1826);
+  --realm-aura:radial-gradient(ellipse at 50% 0%,#362132,transparent 65%),var(--realm-night);
+  --realm-shadow:0 12px 30px #0005;
+  --realm-font:Georgia,serif;
+  --realm-gap:16px;
+  --realm-radius:7px;
+  --realm-hover:120ms;
+  --realm-enter:180ms ease-out;
+  --realm-health:#b94a53;
+  --realm-mana:#6099d6;
+  --realm-energy:var(--state-warning);
+  --realm-spirit:#a88bde;
+  --realm-success:#9bc59b;
+  --realm-danger:#f19991;
+}
+#screen :is(.jrpg-panel,.building-card,.craft-card,.hero-profile-card,.forge-panel,.urban-fighter,.progression-detail),
+:is(.dialogue-card,#settings-dialog,.battle-action-dialog) {
+  min-width:0;
+  background:var(--realm-panel);
+  border:1px solid var(--realm-border);
+  border-radius:var(--realm-radius);
+  box-shadow:var(--realm-shadow);
+  color:var(--realm-ivory);
+}
+#screen :is(.hero-profile-card,.forge-recipes,.building-card,.jrpg-panel):focus-within,
+#screen .hero-profile-card:first-of-type, #screen .forge-recipes, .dialogue-overlay .dialogue-card {
+  background:var(--realm-aura);
+  border-color:var(--realm-bronze);
+}
+#screen :is(.hero-page,.building-grid,.forge-section,.jrpg-page,.workshop-section,.progression-detail) :is(h2,h3,h4),
+.dialogue-overlay .dialogue-speaker {
+  color:var(--realm-gold);
+  font-family:var(--realm-font);
+  font-weight:400;
+  text-wrap:balance;
+}
+#screen :is(.hero-page,.forge-section,.building-grid,.jrpg-page,.workshop-section) .primary-button,
+#settings-dialog .primary-button {
+  background:var(--realm-action);
+  border-color:#b39259;
+  color:var(--realm-light);
+  font:1rem var(--realm-font);
+}
+#screen :is(.forge-filter,.action-button,.primary-button,.dialogue-action), .dialogue-actions button {
+  transition:background-color var(--realm-hover),border-color var(--realm-hover),transform var(--realm-hover);
+}
+#screen :is(.action-button,.primary-button,.forge-filter):enabled:hover,.dialogue-actions button:enabled:hover {
+  border-color:var(--realm-gold);
+  transform:translateY(-1px);
+}
+:is(main,dialog,.dialogue-overlay) :is(button,input,select,summary,[tabindex]):focus-visible {
+  outline:2px solid var(--realm-light);
+  outline-offset:3px;
+}
+#screen .action-wrap[aria-busy=true] {cursor:wait;opacity:.72}
+#screen :is(.hero-page,.jrpg-page,.building-grid,.forge-layout,.workshop-section) > * {min-width:0}
+#screen :is(.hero-page,.jrpg-page,.forge-section) :is(input,select,textarea,img,progress) {max-width:100%}
+#screen .hero-page :is(.hero-profile-card,.field-label,.action-wrap,.hero-stats,.hero-derived-stats) {
+  min-width:0; overflow-wrap:anywhere;
+}
+#screen :is(.hero-page,.jrpg-page) table {border-collapse:collapse;font-variant-numeric:tabular-nums}
+#screen :is(.hero-page,.jrpg-page) :is(td,th) {border-bottom:1px solid var(--realm-border);padding:.55rem}
+#screen :is(.hero-page,.jrpg-page) th {color:var(--realm-gold)}
+#screen .forge-empty {border-color:var(--realm-bronze);color:var(--realm-ivory)}
+#screen .forge-status:not(.is-locked) {color:var(--realm-success)}
+#screen .forge-status.is-locked {color:var(--realm-danger)}
+#screen .urban-fighter progress {accent-color:var(--realm-health)}
+#screen[data-enter] > :is(.game-section,.jrpg-page,.helliyard-dashboard) {animation:realm-in 200ms ease-out}
+@keyframes realm-in {from {opacity:.55;transform:translateY(4px)}}
+@media(max-width:680px){
+  #screen .hero-page {max-width:100%;overflow-wrap:anywhere}
+  #screen .hero-page :is(.hero-profile-card,.hero-stats,.hero-derived-stats) {grid-template-columns:minmax(0,1fr)}
+  #screen .hero-page :is(.profile-tabs,.raider-tabs,.progression-tabs) {max-width:100%;overflow:auto}
+  #screen .screen-heading {flex-wrap:wrap;text-align:left;gap:6px}
+  #screen .screen-heading h2 {font-size:1.55rem}
+}
+html[data-calm] :is(main,dialog,.dialogue-overlay) * {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+
+.realm-log {margin:8px 0;padding:8px 14px;border:1px solid var(--realm-border);border-radius:var(--realm-radius);background:var(--realm-panel)}
+.realm-log summary {color:var(--realm-gold);cursor:pointer;font:1rem var(--realm-font)}
+.realm-log select {margin-top:8px;width:auto}
+.realm-log ol,.battle-journal-compact .jrpg-log,.trap-journal .raid-events {max-height:12rem;overflow:auto;overscroll-behavior:contain}
+.realm-log ol {padding:0;list-style:none}
+.realm-log li,.command-feedback {padding:.45rem .65rem;background:var(--realm-raised);border-left:2px solid var(--realm-bronze);margin:4px 0;font-size:.88rem}
+.realm-log small {color:var(--realm-gold);margin-right:.7rem}
+.realm-context {color:var(--realm-danger);border-left:3px solid currentColor;padding:.5rem}
+body.tactical-encounter-active .realm-log,body:has(.narrative-overlay) .realm-log,body:has(#screen[data-view=starter-setup]) .realm-log {display:none}
+
+#screen .monster-combat-panel .battle-party-members {grid-auto-rows:auto;align-content:start}
+#screen .monster-combat-panel .battle-player-summary {display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:6px;color:var(--realm-light)}
+#screen .monster-combat-panel .battle-hub-header {grid-template-columns:1fr auto}
+#screen :is(.battle-order-active,.battle-actor-active,.urban-fighter[aria-current],.battle-lord-card[aria-current]) {
+  outline:2px solid var(--realm-gold);outline-offset:-2px;box-shadow:inset 0 0 18px #d5b57726;
+}
+#screen :is(.battle-actor,.urban-fighter) {position:relative}
+#screen .battle-journal-compact {max-height:24vh;overflow:auto}
+#screen .battle-journal-compact summary,.trap-journal summary {color:var(--realm-light);cursor:pointer}
+#screen .battle-journal-compact :is(.raid-events,.jrpg-log) {max-height:16vh;overflow:auto}
+#screen .trap-journal {overflow:auto;max-height:20vh}
+#screen .new-turn {animation:turn-in .3s ease-out}
+#screen .impact {animation:realm-hit .22s ease-out}
+#screen .raid-status {animation:realm-in var(--realm-enter)}
+.battle-delta {position:absolute;top:10%;right:8%;color:var(--realm-danger);background:var(--realm-panel);padding:4px 8px;animation:float-points 1.2s ease-out forwards;pointer-events:none}
+.recovery .battle-delta {color:var(--realm-success)}
+html[data-calm] .battle-delta {display:none}
+.target-name {display:block;color:var(--realm-gold)}
+.battle-action-dialog-choices > [hidden] {display:none}
+#screen progress.meter-change {position:relative}
+#screen progress.meter-change::after {content:"";position:absolute;inset:0;background:var(--realm-light);transform-origin:left;animation:realm-meter 350ms ease-out forwards}
+@keyframes realm-meter {from {transform:scaleX(var(--from));opacity:.8} to {transform:scaleX(var(--to));opacity:0}}
+@keyframes realm-hit {25% {transform:translateX(-5px)} 65% {transform:translateX(3px)}}
+@keyframes turn-in {from {transform:translateY(-5px);opacity:.5}}
+@keyframes float-points {70% {opacity:1} to {opacity:0;transform:translateY(-22px)}}
+
+.spirit-reserve {width:100%;height:.55rem;accent-color:var(--realm-spirit)}
+#screen .wound-canvas-panel {background:var(--realm-aura);border-color:var(--realm-bronze)}
+#screen .wound-canvas-panel.wound-over {border-color:var(--realm-danger)}
+#screen .wound-canvas-panel .wound-label {padding-right:34px}
+#screen .hero-page .raider-tab[aria-selected=true] {background:var(--realm-action);color:var(--realm-light);border-color:var(--realm-gold)}
+#screen[data-view=missions] .slave-card,#screen[data-view=slave-room-manager] .slave-card {
+  background:var(--realm-panel);border:1px solid var(--realm-border);border-radius:var(--realm-radius);box-shadow:var(--realm-shadow)
+}
+#screen[data-view=missions] h3 {color:var(--realm-gold);font:1.35rem var(--realm-font)}
+#screen .forge-section {scroll-margin-top:110px}
+@media(max-width:680px){#screen .forge-section {scroll-margin-top:10px}}

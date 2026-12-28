@@ -46,7 +46,8 @@ test('Correction dans le menu LUST applique les dégâts et affiche le statut sa
   expect(result.combatResult.damage).toBeGreaterThan(0);
   expect(result.combatResult.lustGained).toBe(0);
   await expect.poll(async () => (await read()).raid.raiderHp).toBe(before.raid.raiderHp - result.combatResult.damage);
-  await expect(page.locator('.toast-message').filter({ hasText: /Correction/ }).first()).toContainText('PV');
+  await expect(arena.locator('.raid-events .command-feedback').filter({ hasText: /Correction/ }).first()).toContainText('PV');
+  await expect(page.locator('.toast-message').filter({ hasText: /Correction/ })).toHaveCount(0);
   await expect(arena.locator('.raid-status').filter({ hasText: 'wrath-correction' })).toContainText('2 tours');
   await expect(page.locator('.action-scene')).toHaveCount(0);
 });

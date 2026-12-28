@@ -32,16 +32,17 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     const turnState = createElement('div', 'battle-turn-state');
     turnState.append(createElement('span', 'battle-round-chip', `Tour ${battle.round}`));
     turnState.append(createElement('span', 'battle-active-label', activeActor));
+    let player;
     if (battle.lord !== null) {
-      const player = createElement('div', 'battle-player-summary');
+      player = createElement('div', 'battle-player-summary');
       player.append(renderBattleLord(battle.lord, dungeon, battle.activeActorId), renderPlayerResources(dungeon));
-      header.append(player);
+      player.append(createElement('strong', undefined, battle.lord.name));
     }
     header.append(identity, turnState);
     panel.append(header);
 
     const order = createElement('div', 'battle-turn-order');
-    order.append(createElement('span', 'battle-order-label', 'Ordre d’initiative'));
+    order.append(createElement('span', 'battle-order-label', 'Tour ' + battle.round + ' · Initiative'));
     for (const actorId of battle.turnOrder) {
       const isActive = actorId === battle.activeActorId;
       if (battle.lord !== null && actorId === battle.lord.id) {
@@ -87,6 +88,7 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     for (const actor of monsters) {
       partyMembers.append(renderBattleActor(actor, battle.activeActorId));
     }
+    if (player) partyMembers.append(player);
     const battleSlaves = battle.actors.filter(
       (actor) => actor.side === 'dungeon' && slaveIds.has(actor.id),
     );
@@ -162,9 +164,9 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     inspect(battle.activeActorId ?? battle.actors[0]?.id);
     info.classList.add('battle-inspector');
     controls.append(info);
-    if (battle.outcome === null) controls.append(renderBattleActions(battle.actions, createDungeonAction));
+    if (battle.outcome === null) controls.append(renderBattleActions(battle.actions, createDungeonAction, battle.actors));
     journal.classList.add('battle-journal-compact');
-    journal.open = false;
+    journal.open = true;
     controls.append(journal);
     panel.append(controls);
     return panel;

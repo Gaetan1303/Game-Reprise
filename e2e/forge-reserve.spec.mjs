@@ -153,11 +153,36 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   ];
   maxFixture.dungeon.materials = 41;
   await loadSave(maxFixture);
+  // Recharger une partie pendant le cycle doit démonter le poste précédent.
+  await page.reload();
+  await openForge();
+  await page.evaluate(save => localStorage.setItem('game-reprise-save-v1', JSON.stringify(save)), maxFixture);
+  await recipeCard('Lingot de fer').locator('[data-action-id="craft-domain-item"]').click();
+  await expect(page.locator('.craft-stage .run')).toHaveCount(1);
+  await page.locator('#settings-button').click();
+  await page.locator('#settings-dialog').getByRole('button', { name: 'Charger depuis ce navigateur' }).click();
+  await expect(page.locator('.craft-stage')).toHaveCount(0);
+  await page.locator('#close-settings-dialog').click();
+  await openForge();
+  await expect(page.locator('.craft-stage .result')).toBeEmpty();
+  await page.locator('.realm-log summary').click();
+  await expect(page.locator('.realm-log li').filter({ hasText: '+1 Lingot' })).toHaveCount(0);
+  await loadSave(maxFixture);
   const goldBeforeMax = BigInt((await read()).gold);
   await page.reload();
   await openForge();
   const ingotCard = recipeCard('Lingot de fer');
   await expect(ingotCard).toBeVisible();
+  await page.locator('.forge-stock [data-filter="trap"]').click();
+  await expect(page.locator('.forge-item-row[data-kind="trap"]').first()).toBeVisible();
+  await page.route('**/actions/craft-domain-item', route => route.fulfill({
+    status: 400, json: { error: 'Réserve refusée' },
+  }), { times: 1 });
+  await ingotCard.locator('[data-action-id="craft-domain-item"]').click();
+  await expect(page.locator('.realm-context')).toContainText('Réserve refusée');
+  await expect(page.locator('.craft-stage .result')).toBeEmpty();
+  await expect(page.locator('.craft-stage .run')).toHaveCount(0);
+  await expect(ingotCard.locator('button[data-action-id="craft-domain-item"]')).toBeEnabled();
   const maxButton = ingotCard.locator('button.forge-max');
   await expect(maxButton).toHaveText(/MAX \(5\)/); // min(15/3, 5/1) — autorité serveur
   await maxButton.click();
@@ -179,6 +204,14 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   expect(attempts).toHaveLength(2);
   expect(attempts[0]).toBeTruthy();
   expect(attempts[1]).toBe(attempts[0]);
+  await expect(page.locator('.forge-stock [data-filter="trap"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.craft-stage .run')).toHaveCount(1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.craft-stage .run')).toHaveCount(0);
+  await page.locator('.realm-log summary').click();
+  await expect(page.locator('.realm-log li').filter({ hasText: '+5 Lingot' })).toHaveCount(1);
+  await page.locator('.realm-log select').selectOption({ label: 'Refus' });
+  await expect(page.locator('.realm-log li')).toContainText('Réserve refusée');
   await expect(page.locator('.craft-stage .result')).toContainText('+5 Lingot de fer', { timeout: 10000 });
   await expect(page.locator('.craft-stage .chip')).toHaveText(['15 × Minerai de fer', '5 × Charbon de bois']);
   expect((await read()).materials).toBe(21);

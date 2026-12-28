@@ -302,3 +302,19 @@ it('restaure la potion et le mana si le reçu échoue après consommation', () =
   })).toThrow(TypeError);
   expect(exportSave(state)).toBe(before);
 });
+
+it('rejoue le reçu de lot complet au-delà des trente unités du journal', () => {
+  const state = readyState('surface.synthetic-trace');
+  give(state, 'iron-ore', 70);
+  give(state, 'charcoal', 35);
+  const payload = { commandId: 'grand-lot', recipeId: 'forge-iron-ingot', quantity: 35 };
+  const result = applyGlobalAction(state, 'craft-domain-item', payload);
+  const expected = { batch: { quantity: 35, produced: 35, gold: '350', consumed: [
+    { itemId: 'iron-ore', quantity: 70 }, { itemId: 'charcoal', quantity: 35 },
+  ] } };
+  expect(result).toMatchObject(expected);
+  expect(state.craftingHistory).toHaveLength(30);
+  const restored = restoreSave(createGameState(), exportSave(state));
+  expect(applyGlobalAction(restored, 'craft-domain-item', payload)).toMatchObject(expected);
+  expect(restored.dungeon.gold).toBe(650n);
+});

@@ -54,11 +54,19 @@ test('dialogue Visual Novel : Parler ouvre la session, Saluer fait évoluer la c
   expect(npcBox.width).toBeGreaterThan(heroBox.width);
 
   const textBefore = await overlay.locator('.dialogue-text').textContent();
-  await overlay.getByRole('button', { name: /Saluer/ }).click();
+  let requests = 0;
+  page.on('request', request => { if (request.url().endsWith('/actions/dialogue-action')) requests++; });
+  const greet = overlay.getByRole('button', { name: /Saluer/ });
+  await greet.focus();
+  await expect(greet).toBeFocused();
+  await greet.evaluate(button => { button.click(); button.click(); });
   await expect(overlay.locator('.dialogue-text')).not.toHaveText(textBefore);
   await expect(overlay.getByRole('button', { name: /S'excuser|S’excuser/ })).toHaveCount(0);
   await expect(overlay.getByRole('button', { name: /LUST/ })).toHaveCount(0);
 
+  expect(requests).toBe(1);
+  await page.keyboard.press('Tab');
+  expect(await overlay.evaluate(element => element.contains(document.activeElement))).toBe(true);
   // Aucun rechargement de page : le marqueur posé avant l'ouverture survit.
   await expect.poll(() => page.evaluate(() => window.__dialogueMarker)).toBe('session-persistante');
   await page.screenshot({ path: testInfo.outputPath('dialogue-vn.png') });

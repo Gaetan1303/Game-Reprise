@@ -1,7 +1,7 @@
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, watch } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, extname, join } from 'node:path';
-import type { Dirent } from 'node:fs';
+import type { Dirent, FSWatcher } from 'node:fs';
 import { classImageRoot, classImageVariants, preferredClassVariant } from '../assets/classes.js';
 import { actForImageTag } from '../assets/actTags.js';
 import { stagePortrait } from '../raid/images.js';
@@ -18,6 +18,9 @@ const folderRoots = new Map<string, string>();
 const files = new Map<string, string>();
 const scenes = new Map<string, { tag: string; url: string }[]>();
 const acts = new Map<string, { act: string; url: string }[]>();
+const portraits = new Map<string, string>();
+const nestedSections = new Map<string, string[]>();
+const classActs = new Map<string, { act: string; url: string }[]>();
 const folderScanStamps = new Map<string, string>();
 
 const fallbackPortraits: Readonly<Record<string, string>> = {
@@ -78,16 +81,16 @@ function tagTokens(filename: string) {
 function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse' : normalized(folder), assetRoot = pnjRoot) {
   const root = join(assetRoot, folder);
   const sections = ['calm', 'horny', 'edging', 'broken', 'acts'];
-  const stamp = sections.map(section => {
+  const stamp = () => [...sections, ...(nestedSections.get(root) ?? [])].map(section => {
     try {
-      const info = statSync(join(root, section));
-      return `${info.mtimeMs}:${info.size}`;
+      const info = statSync(join(root, section), { bigint: true });
+      return info.mtimeNs + ':' + info.ctimeNs + ':' + info.size;
     } catch { return '-'; }
   }).join('|');
-  // Un scan explicite doit voir deux ajouts dans le même tick du système de fichiers.
-  if ((assetRoot === pnjRoot || assetRoot === packagedPnjRoot) &&
-      folderRoots.get(folder) === root && folderScanStamps.get(root) === stamp) return;
-  folderScanStamps.set(root, stamp);
+  if (folderRoots.get(folder) === root && folderScanStamps.get(root) === stamp()) return;
+  const nestedPaths: string[] = [];
+  nestedSections.set(root, nestedPaths);
+  for (const section of sections) portraits.delete(folder + '/' + section);
   folders.set(npcId, folder);
   folderRoots.set(folder, root);
   acts.set(npcId, []);
@@ -103,6 +106,7 @@ function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse
         if (!/^[\w-]+$/.test(tag)) continue;
         let nested: Dirent[];
         try { nested = readdirSync(join(sectionPath, tag), { withFileTypes: true }); } catch { continue; }
+        nestedPaths.push(join(section, tag));
         for (const entry of nested.sort((a, b) => a.name.localeCompare(b.name))) {
           if (!entry.isFile() || /^(?:thumb|profile)/i.test(entry.name)) continue;
           candidates.push({ filename: `${tag}/${entry.name}`, directoryTag: tag });
@@ -116,7 +120,12 @@ function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse
       const encodedFolder = folder.split('/').map(encodeURIComponent).join('/');
       const url = `/pnj-assets/${encodedFolder}/${section}/${encodeURIComponent(filename)}`;
       files.set(`${folder}/${section}/${filename}`, absolute);
-      if (section !== 'acts') continue;
+      if (section !== 'acts') {
+        const key = folder + '/' + section;
+        const previous = portraits.get(key);
+        if (!previous || (filename.startsWith('0') && !previous.includes('/' + section + '/0'))) portraits.set(key, url);
+        continue;
+      }
 
       const tokens = tagTokens(filename);
       const filtered = [...new Set([...(directoryTag ? [normalized(directoryTag)] : []),
@@ -136,6 +145,7 @@ function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse
       }
     }
   }
+  folderScanStamps.set(root, stamp());
 }
 
 function scanNpcFolders(assetRoot: string): void {
@@ -163,11 +173,36 @@ function scanNpcFolders(assetRoot: string): void {
     // Personal PNJ folders are optional. Core/class assets remain usable.
   }
 }
-scanNpcFolders(pnjRoot);
-if (packagedPnjRoot !== pnjRoot) scanNpcFolders(packagedPnjRoot);
+let dirty = true;
+
+/** Seul le serveur vivant surveille les ajouts. Les lectures DTO restent en mémoire. */
+export function watchNpcAssets() {
+  const watchers: FSWatcher[] = [];
+  for (const root of new Set([pnjRoot, packagedPnjRoot])) {
+    if (!existsSync(root)) continue;
+    try {
+      const watcher = watch(root, { persistent: false, recursive: true }, (_, filename) => {
+        dirty = true;
+        if (!filename) { folderScanStamps.clear(); return; }
+        const parts = filename.replaceAll('\\', '/').split('/');
+        const depth = parts[0]?.toLowerCase() === 'taimanin' ? 2 : 1;
+        folderScanStamps.delete(join(root, ...parts.slice(0, depth)));
+      });
+      watcher.on('error', () => { dirty = true; watcher.close(); });
+      watchers.push(watcher);
+    } catch { /* La découverte explicite reste disponible sans surveillance native. */ }
+  }
+  return () => { for (const watcher of watchers) watcher.close(); };
+}
+
+export function npcAssetsChanged() { return dirty; }
 
 /** Découvre les dossiers personnels, sans écraser un PNJ scénarisé. */
 export function discoverNpcAssets(assetRoot?: string): readonly NpcDefinition[] {
+  if (assetRoot === undefined) {
+    if (!dirty) return [];
+    dirty = false;
+  }
   scanNpcFolders(assetRoot ?? pnjRoot);
   if (assetRoot === undefined && packagedPnjRoot !== pnjRoot) scanNpcFolders(packagedPnjRoot);
   const found: NpcDefinition[] = [];
@@ -189,6 +224,8 @@ export function discoverNpcAssets(assetRoot?: string): readonly NpcDefinition[] 
   return found;
 }
 
+discoverNpcAssets();
+
 function folderFor(npcId: string) {
   return folders.get(normalized(npcId));
 }
@@ -197,6 +234,8 @@ function folderFor(npcId: string) {
 function classFallbackActs(npcId: string): { act: string; url: string }[] {
   const fallbackClass = fallbackClassByNpcId[normalized(npcId)];
   if (fallbackClass === undefined) return [];
+  const cached = classActs.get(fallbackClass);
+  if (cached) return cached;
   const result: { act: string; url: string }[] = [];
   const variants = classImageVariants(fallbackClass);
   for (const variant of new Set([preferredClassVariant(fallbackClass), ...variants])) {
@@ -219,24 +258,18 @@ function classFallbackActs(npcId: string): { act: string; url: string }[] {
       }
     }
   }
+  classActs.set(fallbackClass, result);
   return result;
 }
+
+for (const id of Object.keys(fallbackClassByNpcId)) classFallbackActs(id);
 
 /** Sections d'images d'un PNJ ; le portrait de profil suit l'état de la PNJ. */
 export type NpcPortraitSection = 'calm' | 'horny' | 'edging' | 'broken';
 
 /** Première image d'une section d'un dossier de PNJ (préférence aux fichiers « 0… »). */
 function personalPortrait(folder: string, section: NpcPortraitSection): string | null {
-  const root = folderRoots.get(folder);
-  if (!root) return null;
-  let entries: Dirent[];
-  try { entries = readdirSync(join(root, section), { withFileTypes: true }); } catch { return null; }
-  const images = entries.filter(entry => entry.isFile() && /\.(png|webp)$/i.test(entry.name)).map(entry => entry.name).sort();
-  const portrait = images.find((name) => name.startsWith('0')) ?? images[0];
-  if (portrait) files.set(`${folder}/${section}/${portrait}`, join(root, section, portrait));
-  return portrait
-    ? `/pnj-assets/${folder.split('/').map(encodeURIComponent).join('/')}/${section}/${encodeURIComponent(portrait)}`
-    : null;
+  return portraits.get(folder + '/' + section) ?? null;
 }
 
 /**

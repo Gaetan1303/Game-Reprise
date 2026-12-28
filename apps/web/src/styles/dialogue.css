@@ -221,3 +221,11 @@
   .dialogue-main { grid-column: 1 / -1; grid-row: 2; max-height: 32vh; margin: 0; }
   .dialogue-actions { flex-shrink: 0; }
 }
+
+.dialogue-overlay .dialogue-text {line-height:1.75;color:var(--realm-ivory);font-family:var(--realm-font)}
+.dialogue-overlay .dialogue-main {border-inline-start:2px solid var(--realm-bronze);padding-inline:var(--realm-gap);animation:realm-in var(--realm-enter)}
+.dialogue-overlay .dialogue-resolution {background:var(--realm-raised);border-left:3px solid var(--realm-gold);padding:.65rem}
+.dialogue-overlay .dialogue-side .portrait {animation:realm-in 250ms ease-out}
+.dialogue-overlay .dialogue-reveal {background:none;border:0;text-decoration:underline;color:var(--realm-light);font-size:.8rem;cursor:pointer}
+.dialogue-overlay .dialogue-error {color:var(--realm-danger)}
+.dialogue-overlay[aria-busy] .dialogue-actions {opacity:.65;pointer-events:none}

@@ -2,8 +2,10 @@ import { createElement, createHeading } from '../ui/dom.js';
 import { createPortrait } from '../ui/portrait.js';
 import { spellEffectText } from '../ui/battle-actions.js';
 
-function fighter(actor, label, tick = 0) {
+function fighter(actor, label, tick, activeId) {
   const card = createElement('article', 'urban-fighter');
+  card.setAttribute('data-actor-id', actor.id ?? 'lord');
+  if ((actor.id ?? 'lord') === activeId) card.setAttribute('aria-current', 'step');
   card.append(createPortrait({ src: actor.image ?? actor.portrait, alt: actor.name, className: 'urban-portrait', placeholder: 'Portrait indisponible' }));
   card.append(createElement('h3', undefined, actor.name), createElement('small', undefined, label));
   if (typeof actor.hp === 'number') {
@@ -29,19 +31,24 @@ export function renderUrbanCombat(urban, createDungeonAction) {
   const slave = urban.battle.actors.find(actor => actor.id === urban.companionId);
   section.append(createHeading(`Combat · ${urban.locationId}`, `Manche ${urban.battle.round} · ${urban.witnesses} témoin(s)`));
   const order = createElement('div', 'battle-turn-order');
-  order.append(createElement('strong', undefined, 'Initiative'));
+  order.append(createElement('strong', undefined, 'Tour ' + urban.battle.round + ' · Initiative'));
   for (const id of urban.battle.turnOrder) {
     const actor = urban.battle.actors.find(item => item.id === id);
     const chip = createElement('span', `battle-order-chip${urban.battle.activeActorId === id ? ' battle-order-active' : ''}`, actor?.name ?? urban.hero.name);
+    if (actor?.initiative != null) chip.textContent += ' · ' + actor.initiative;
+    if (id === urban.battle.activeActorId) {
+      chip.setAttribute('aria-current', 'step');
+      chip.textContent += ' · actif';
+    }
     order.append(chip);
   }
   section.append(order);
   const arena = createElement('div', 'urban-arena');
   const allies = createElement('div', 'urban-side');
-  allies.append(fighter(urban.hero, 'Héros'));
-  if (slave) allies.append(fighter(slave, 'Esclave accompagnateur', urban.tick));
+  allies.append(fighter(urban.hero, 'Héros', urban.tick, urban.battle.activeActorId));
+  if (slave) allies.append(fighter(slave, 'Esclave accompagnateur', urban.tick, urban.battle.activeActorId));
   const enemies = createElement('div', 'urban-side');
-  if (npc) enemies.append(fighter(npc, 'PNJ', urban.tick));
+  if (npc) enemies.append(fighter(npc, urban.monsterId ? 'Monstre' : 'PNJ', urban.tick, urban.battle.activeActorId));
   arena.append(allies, createElement('strong', 'urban-versus', 'VS'), enemies);
   section.append(arena);
   if (urban.result) section.append(createElement('p', 'battle-outcome', `Résolution : ${urban.result === 'victory' ? 'victoire' : urban.result === 'fled' ? 'fuite' : urban.result === 'defeat' ? 'défaite' : 'combat interrompu'}.`));
@@ -80,9 +87,10 @@ export function renderUrbanCombat(urban, createDungeonAction) {
   for (const power of urban.unavailablePowers ?? []) actions.append(createElement('small', 'muted', power.title + ' · ' + power.reason));
   section.append(actions);
   const log = createElement('details', 'battle-journal-compact');
+  log.open = true;
   log.append(createElement('summary', undefined, 'Journal du combat'));
   const list = createElement('ol', 'jrpg-log');
-  list.append(...urban.log.slice(-12).map(line => createElement('li', undefined, line)));
+  list.append(...urban.log.slice(-100).map(line => createElement('li', undefined, line)));
   log.append(list);
   section.append(log);
   return section;
