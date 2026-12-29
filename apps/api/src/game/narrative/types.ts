@@ -261,4 +261,5 @@ export const NARRATIVE_LIMITS = {
   maxEffectReceipts: 2048,
   maxCommandReceipts: 256,
   maxMemoryEntries: 512,
+  maxCheckpoints: 256,
 } as const;

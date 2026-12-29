@@ -190,6 +190,26 @@ export function setVariable(id: string, key: string, value: Scalar): void {
   touch(instance);
 }
 
+export function compactCheckpoints(limit = NARRATIVE_LIMITS.maxCheckpoints): NarrativeCheckpoint[] {
+  if (!Number.isSafeInteger(limit) || limit < 1) {
+    throw new TypeError('La limite de checkpoints narratifs doit être un entier positif.');
+  }
+  const removed: NarrativeCheckpoint[] = [];
+  while (checkpoints.size > limit) {
+    const oldest = [...checkpoints.values()].sort((left, right) =>
+      left.createdAt - right.createdAt || left.id.localeCompare(right.id))[0];
+    if (!oldest) break;
+    checkpoints.delete(oldest.id);
+    removed.push(structuredClone(oldest));
+    for (const instance of instances.values()) {
+      if (instance.checkpointId !== oldest.id) continue;
+      instance.checkpointId = getLatestCheckpoint(instance.id)?.id ?? null;
+      touch(instance);
+    }
+  }
+  return removed;
+}
+
 export function saveCheckpoint(checkpoint: NarrativeCheckpoint): void {
   checkpoints.set(checkpoint.id, checkpoint);
   const instance = instances.get(checkpoint.instanceId);
@@ -197,6 +217,7 @@ export function saveCheckpoint(checkpoint: NarrativeCheckpoint): void {
     instance.checkpointId = checkpoint.id;
     touch(instance);
   }
+  compactCheckpoints();
 }
 
 export function getCheckpoint(id: string): NarrativeCheckpoint | undefined {
@@ -206,7 +227,7 @@ export function getCheckpoint(id: string): NarrativeCheckpoint | undefined {
 export function getLatestCheckpoint(instanceId: string): NarrativeCheckpoint | undefined {
   const all = [...checkpoints.values()].filter((checkpoint) => checkpoint.instanceId === instanceId);
   if (all.length === 0) return undefined;
-  return all.sort((left, right) => right.createdAt - left.createdAt)[0];
+  return all.sort((left, right) => right.createdAt - left.createdAt || right.id.localeCompare(left.id))[0];
 }
 
 export function nextEventSequence(): number {
