@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { createGameState } from '../state/factory.js';
 import { ensureCityState } from '../city/state.js';
-import { tsunadeQuestStartCommand, tsunadeQuestChoiceCommand, tsunadeQuestDto } from './tsunadeDebt.js';
+import { tsunadeChoiceBlockReason, tsunadeExpectedNpc, tsunadeQuestStartCommand, tsunadeQuestChoiceCommand, tsunadeQuestDto } from './tsunadeDebt.js';
+import { TSUNADE_SCENARIO } from './tsunadeDebtScenario.js';
+import { dialogueDto } from '../dialogue/dto.js';
 import { newTsunadeDebtState, normalizeTsunadeDebtState } from './tsunadeDebtState.js';
 import { exportSave, restoreSave } from '../persistence/save.js';
 import { npcAccessReason } from '../world/navigation.js';
@@ -21,11 +23,29 @@ function readyState() {
 }
 
 function choose(state: ReturnType<typeof readyState>, choiceId: string) {
-  const npcId = state.tsunadeDebt?.chapter === 4 || state.tsunadeDebt?.chapter === 5 ? 'marraine' : 'tsunade';
+  const npcId = tsunadeExpectedNpc(state.tsunadeDebt!.nodeId);
   if (!state.dialogue || state.dialogue.status !== 'ACTIVE' || state.dialogue.targetNpcId !== npcId) {
     state.dialogue = openDialogueSession(state, npcId);
   }
   return tsunadeQuestChoiceCommand(state, { nodeId: state.tsunadeDebt!.nodeId, choiceId });
+}
+
+function chapterFiveState() {
+  const state = readyState();
+  state.surface.district = 'city-streets';
+  state.surface.knownNpcs.marraine = 'city-streets';
+  state.tsunadeDebt = newTsunadeDebtState();
+  state.tsunadeDebt.chapter = 5;
+  state.tsunadeDebt.nodeId = 'ch5.confrontation';
+  state.tsunadeDebt.checkpoint = { chapter: 5, nodeId: 'ch5.confrontation' };
+  state.dialogue = openDialogueSession(state, 'marraine');
+  return state;
+}
+
+function chapterFiveChoice(state: ReturnType<typeof chapterFiveState>, id: string) {
+  const choice = TSUNADE_SCENARIO[state.tsunadeDebt!.nodeId]!.choices.find(entry => entry.id === id);
+  if (!choice) throw new Error(`Choix absent : ${id}`);
+  return choice;
 }
 
 describe('refonte de la dette de Tsunade', () => {
@@ -97,6 +117,28 @@ describe('refonte de la dette de Tsunade', () => {
     expect(restored.tsunadeDebt?.casinoRound?.playerCards).toEqual(state.tsunadeDebt?.casinoRound?.playerCards);
   });
 
+  it('abandonne atomiquement vers le résultat sans rembourser ni autoriser une seconde abandon', () => {
+    const state = readyState();
+    state.tsunadeDebt = newTsunadeDebtState();
+    state.tsunadeDebt.chapter = 3;
+    state.tsunadeDebt.nodeId = 'ch3.casino';
+    choose(state, 'tsunade.c3.blackjack');
+    const tokens = state.tsunadeDebt.tokens;
+    choose(state, 'tsunade.c3.fold');
+    expect(state.tsunadeDebt?.nodeId).toBe('ch3.casino-result');
+    expect(state.tsunadeDebt?.casinoRound?.turn).toBe('abandoned');
+    expect(state.tsunadeDebt?.casinoRound?.result).toBe('loss');
+    expect(state.tsunadeDebt?.decisions.casinoResult).toBe('abandoned');
+    expect(state.tsunadeDebt?.tokens).toBe(tokens);
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(restored.tsunadeDebt?.nodeId).toBe('ch3.casino-result');
+    expect(() => choose(restored, 'tsunade.c3.fold')).toThrow();
+    expect(restored.tsunadeDebt?.tokens).toBe(tokens);
+    choose(restored, 'tsunade.c3.copy');
+    expect(restored.tsunadeDebt?.chapter).toBe(4);
+    expect(restored.tsunadeDebt?.nodeId).toBe('ch4.reveal');
+  });
+
   it('refuse les mises sans jetons et n’utilise jamais l’or comme jetons', () => {
     const state = readyState();
     state.tsunadeDebt = newTsunadeDebtState();
@@ -115,6 +157,7 @@ describe('refonte de la dette de Tsunade', () => {
     state.tsunadeDebt = newTsunadeDebtState();
     state.tsunadeDebt.chapter = 5;
     state.tsunadeDebt.nodeId = 'ch5.confrontation';
+    state.tsunadeDebt.decisions.askedForContract = true;
     const before = state.dungeon.gold;
     choose(state, 'tsunade.c5.support');
     expect(state.tsunadeDebt?.route).toBe('love');
@@ -135,6 +178,156 @@ describe('refonte de la dette de Tsunade', () => {
     expect(state.urbanBattle?.cause).toBe('quest');
     expect(state.tsunadeDebt?.status).toBe('waiting');
     expect(restoreSave(createGameState(), exportSave(state)).tsunadeDebt?.status).toBe('waiting');
+  });
+
+  it('propose le personnel, une seconde partie et l’enquête sans mise', () => {
+    const state = readyState();
+    state.tsunadeDebt = newTsunadeDebtState();
+    state.tsunadeDebt.chapter = 3;
+    state.tsunadeDebt.nodeId = 'ch3.casino';
+    const tokens = state.tsunadeDebt.tokens;
+    choose(state, 'tsunade.c3.staff-talk');
+    expect(state.tsunadeDebt?.nodeId).toBe('ch3.staff');
+    choose(state, 'tsunade.c3.staff-croupier');
+    expect(state.tsunadeDebt?.clues).toContain('dealer-method');
+    choose(state, 'tsunade.c3.staff-serveuse');
+    expect(state.tsunadeDebt?.nodeId).toBe('ch3.casino-result');
+    expect(state.tsunadeDebt?.decisions.staffAlliance).toBe(true);
+    expect(state.tsunadeDebt?.clues).toContain('staff-testimony');
+    choose(state, 'tsunade.c3.replay');
+    expect(state.tsunadeDebt?.nodeId).toBe('ch3.casino');
+    choose(state, 'tsunade.c3.ledger');
+    expect(state.tsunadeDebt?.chapter).toBe(4);
+    expect(state.tsunadeDebt?.decisions.casinoBypassed).toBe(true);
+    expect(state.tsunadeDebt?.tokens).toBe(tokens);
+  });
+
+  it('conditionne les issues du chapitre cinq aux garanties, preuves et alliances', () => {
+    const state = chapterFiveState();
+    const quest = state.tsunadeDebt!;
+    expect(tsunadeChoiceBlockReason(state, quest, chapterFiveChoice(state, 'tsunade.c5.support'))).toMatch(/garantie/);
+    quest.decisions.askedForContract = true;
+    expect(tsunadeChoiceBlockReason(state, quest, chapterFiveChoice(state, 'tsunade.c5.support'))).toBeNull();
+    state.dungeon.gold = 1_000n;
+    expect(tsunadeChoiceBlockReason(state, quest, chapterFiveChoice(state, 'tsunade.c5.retake'))).toMatch(/prouvés/);
+    quest.clues.push('ledger-proof');
+    expect(tsunadeChoiceBlockReason(state, quest, chapterFiveChoice(state, 'tsunade.c5.retake'))).toBeNull();
+    expect(tsunadeChoiceBlockReason(state, quest, chapterFiveChoice(state, 'tsunade.c5.dismantle'))).toBeNull();
+    expect(tsunadeChoiceBlockReason(state, quest, chapterFiveChoice(state, 'tsunade.c5.ally'))).toMatch(/contact/);
+    quest.decisions.casinoMetContact = true;
+    expect(tsunadeChoiceBlockReason(state, quest, chapterFiveChoice(state, 'tsunade.c5.ally'))).toBeNull();
+    quest.decisions.rejectedOffer = true;
+    expect(tsunadeChoiceBlockReason(state, quest, chapterFiveChoice(state, 'tsunade.c5.ally'))).toMatch(/close/);
+  });
+
+  it('lie le contrôle du casino à une victoire et aux comptes vérifiés', () => {
+    const state = chapterFiveState();
+    const quest = state.tsunadeDebt!;
+    quest.decisions.spiedOnCartel = true;
+    quest.decisions.casinoChoice = 'blackjack';
+    quest.decisions.casinoResult = 'loss';
+    expect(tsunadeChoiceBlockReason(state, quest, chapterFiveChoice(state, 'tsunade.c5.control-casino'))).toMatch(/victoire/);
+    quest.decisions.casinoResult = 'win';
+    expect(tsunadeChoiceBlockReason(state, quest, chapterFiveChoice(state, 'tsunade.c5.control-casino'))).toBeNull();
+    quest.decisions.casinoBypassed = true;
+    expect(tsunadeChoiceBlockReason(state, quest, chapterFiveChoice(state, 'tsunade.c5.control-casino'))).toMatch(/fréquenté/);
+  });
+
+  it('expose le nœud, le temps disponible après le retour et verrouille un choix trop long', () => {
+    const state = chapterFiveState();
+    state.tsunadeDebt!.decisions.askedForContract = true;
+    state.city.minuteOfDay = 1_100;
+    expect(dialogueDto(state, state.dialogue!).quest?.minutesRemaining).toBe(55);
+    expect(tsunadeQuestDto(state).minutesRemaining).toBe(55);
+    state.city.minuteOfDay = 1_190;
+    const dto = dialogueDto(state, state.dialogue!);
+    const action = dto.actions.find(entry => entry.id === 'tsunade-quest-choice-tsunade.c5.support');
+    expect(dto.quest?.nodeId).toBe('ch5.confrontation');
+    expect(dto.quest?.minutesRemaining).toBe(0);
+    expect(tsunadeQuestDto(state).minutesRemaining).toBe(0);
+    expect(action?.minutes).toBe(30);
+    expect(action?.enabled).toBe(false);
+    expect(action?.disabledReason).toMatch(/Temps|journée/);
+    expect(() => choose(state, 'tsunade.c5.support')).toThrow(/Temps|journée/);
+  });
+
+  it('crée la voie secrète de l’avarice après la domination et la couronne une seule fois', () => {
+    const state = chapterFiveState();
+    const quest = state.tsunadeDebt!;
+    quest.decisions.spiedOnCartel = true;
+    quest.decisions.casinoChoice = 'dice';
+    quest.decisions.casinoResult = 'win';
+    const skillPoints = state.player.skillPoints;
+    choose(state, 'tsunade.c5.control-casino');
+    expect(quest.nodeId).toBe('ch6.greed');
+    expect(quest.status).toBe('active');
+    expect(quest.decisions.secretQuest).toBe('active');
+    expect(tsunadeQuestDto(state).completed).toBe(false);
+    expect(tsunadeQuestDto(state).secretQuest).toMatchObject({ id: 'la-voie-du-peche-avarice', status: 'active' });
+    expect(state.storyFlags.SIN_QUEST_IV_GREED_STARTED).toBe(true);
+    expect(state.storyFlags.SIN_QUEST_IV_GREED).toBeUndefined();
+    expect(dialogueDto(state, state.dialogue!).quest?.secretQuest?.status).toBe('active');
+    choose(state, 'tsunade.greed.collect');
+    expect(quest.nodeId).toBe('ch6.greed-ledger');
+    expect(quest.checkpoint.nodeId).toBe('ch6.greed-ledger');
+    choose(state, 'tsunade.greed.bind');
+    choose(state, 'tsunade.greed.crown');
+    expect(quest.status).toBe('completed');
+    expect(quest.nodeId).toBe('ch6.epilogue');
+    expect(quest.decisions.secretQuest).toBe('completed');
+    expect(state.storyFlags.SIN_QUEST_IV_GREED).toBe(true);
+    expect(state.player.skillPoints).toBe(skillPoints + 4);
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(restored.storyFlags.SIN_QUEST_IV_GREED).toBe(true);
+    expect(restored.tsunadeDebt?.decisions.secretQuest).toBe('completed');
+    expect(restored.player.skillPoints).toBe(state.player.skillPoints);
+  });
+
+  it('permet de refermer la voie secrète sans débloquer la couronne', () => {
+    const state = chapterFiveState();
+    const quest = state.tsunadeDebt!;
+    quest.decisions.spiedOnCartel = true;
+    quest.decisions.casinoChoice = 'dice';
+    quest.decisions.casinoResult = 'win';
+    const skillPoints = state.player.skillPoints;
+    choose(state, 'tsunade.c5.control-casino');
+    choose(state, 'tsunade.greed.refuse');
+    expect(quest.status).toBe('completed');
+    expect(quest.decisions.secretQuest).toBe('completed');
+    expect(state.storyFlags.SIN_QUEST_IV_GREED_REFUSED).toBe(true);
+    expect(state.storyFlags.SIN_QUEST_IV_GREED).toBeUndefined();
+    expect(state.player.skillPoints).toBe(skillPoints);
+  });
+
+  it('aligne les verrous du DTO et de la commande sur les ressources et les preuves', () => {
+    const cases: Array<{
+      id: string;
+      reason: RegExp;
+      setup: (state: ReturnType<typeof chapterFiveState>) => void;
+    }> = [
+      { id: 'tsunade.c5.support', reason: /garantie/, setup: () => {} },
+      { id: 'tsunade.c5.retake', reason: /500 or/, setup: state => { state.dungeon.gold = 0n; state.tsunadeDebt!.clues.push('ledger-proof'); } },
+      { id: 'tsunade.c5.retake', reason: /prouvés/, setup: state => { state.dungeon.gold = 1_000n; } },
+      { id: 'tsunade.c5.ally', reason: /contact/, setup: () => {} },
+    ];
+    for (const entry of cases) {
+      const state = chapterFiveState();
+      entry.setup(state);
+      const action = dialogueDto(state, state.dialogue!).actions.find(item => item.id === `tsunade-quest-choice-${entry.id}`);
+      expect(action?.enabled).toBe(false);
+      expect(action?.disabledReason).toMatch(entry.reason);
+      expect(() => choose(state, entry.id)).toThrow(entry.reason);
+    }
+    const casino = readyState();
+    casino.tsunadeDebt = newTsunadeDebtState();
+    casino.tsunadeDebt.chapter = 3;
+    casino.tsunadeDebt.nodeId = 'ch3.casino';
+    casino.tsunadeDebt.tokens = 0;
+    casino.dialogue = openDialogueSession(casino, 'tsunade');
+    const action = dialogueDto(casino, casino.dialogue).actions.find(item => item.id === 'tsunade-quest-choice-tsunade.c3.blackjack');
+    expect(action?.enabled).toBe(false);
+    expect(action?.disabledReason).toMatch(/deux jetons/);
+    expect(() => choose(casino, 'tsunade.c3.blackjack')).toThrow(/deux jetons/);
   });
 
   it('reconstruit les flags PR57 sans inventer les choix ou parties absents', () => {

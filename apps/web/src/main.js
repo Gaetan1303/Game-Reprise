@@ -92,6 +92,11 @@ const {
   getSelectedDungeonRoomId: () => roomSelection.id,
   dungeonActionHandlers: DUNGEON_ACTION_HANDLERS,
   roomActionHandlers: ROOM_ACTION_HANDLERS,
+  afterAction: async action => {
+    if (action.id !== 'urban-leave') return;
+    const result = await request(`/dungeons/${DUNGEON_ID}/dialogue`);
+    if (result.dialogue?.status === 'ACTIVE') dialogueController.resume(result.dialogue);
+  },
 });
 const { renderBattle } = createCombatRenderer({
   createElement,

@@ -4,6 +4,7 @@ import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
 import { npcPortrait } from '../npc/assets.js';
 import { npcPortraitMood } from '../npc/perks.js';
 import { npcAccessReason, npcLustContextReason } from '../world/navigation.js';
+import { minutesRemainingBeforeNight } from '../world/rules.js';
 import { SOCIAL_CONTEXTS } from '../relations/context.js';
 import { suspicionTierLabel } from '../relations/suspicion.js';
 import { socialOdds } from '../relations/modifiers.js';
@@ -19,6 +20,7 @@ import { urbanBattleBlockReason } from '../urban/combat.js';
 import type { DialogueDto, DialogueActionDto } from '../../../../../packages/contracts/src/dialogue.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 import { TSUNADE_SCENARIO } from '../quests/tsunadeDebtScenario.js';
+import { tsunadeSecretQuestDto } from '../quests/tsunadeDebt.js';
 
 const TSUNADE_CLUE_LABELS: Readonly<Record<string, string>> = {
   'table-pattern': 'Un détail étrange à la table', 'losses-ongoing': 'Les pertes durent depuis un moment',
@@ -26,7 +28,7 @@ const TSUNADE_CLUE_LABELS: Readonly<Record<string, string>> = {
   'taverniere-testimony': 'Le témoignage de la tavernière', 'due-date': 'Un billet d’échéance',
   'cartel-rumor': 'Une rumeur sur le cartel', 'debt-500': 'Le montant annoncé : 500 pièces',
   'casino-location': 'L’adresse de l’arrière-salle', 'contract-copy': 'Une copie partielle du contrat',
-  'dealer-method': 'La méthode du croupier', 'marraine-identity': 'Le nom de la responsable',
+  'dealer-method': 'La méthode du croupier', 'staff-testimony': 'Le témoignage du personnel', 'marraine-identity': 'Le nom de la responsable',
   'soul-contract': 'Le contrat d’âme', 'debt-ledger': 'Le détail des comptes', 'ledger-proof': 'Une preuve dans les livres',
 };
 
@@ -153,7 +155,10 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
       quest: {
         id: 'tsunade-debt' as const,
         chapter: state.tsunadeDebt.chapter,
+        nodeId: state.tsunadeDebt.nodeId,
+        secretQuest: tsunadeSecretQuestDto(state),
         objective: TSUNADE_SCENARIO[state.tsunadeDebt.nodeId]?.objective ?? 'Reprendre depuis le checkpoint.',
+        minutesRemaining: minutesRemainingBeforeNight(state),
         clues: state.tsunadeDebt.clues.map(id => ({ id, label: TSUNADE_CLUE_LABELS[id] ?? 'Indice consigné' })),
         tokens: state.tsunadeDebt.tokens,
         game: state.tsunadeDebt.casinoRound?.game ?? null,

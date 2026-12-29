@@ -189,8 +189,13 @@ export function advanceDialogue(state: GameState): DialogueSession | null {
 }
 
 /** Un combat interrompt la conversation, mais le rapport payé reste en tête. */
-export function interruptForBattle(state: GameState): void {
+export function interruptForBattle(state: GameState, preserve = false): void {
   const session = state.dialogue;
+  if (preserve && session) {
+    session.status = 'SUSPENDED';
+    state.dialogue = session;
+    return;
+  }
   if (session?.turnIn?.choices.length) suspendDialogue(state, session);
   else {
     state.dialogue = null;

@@ -98,8 +98,20 @@ export const TSUNADE_SCENARIO: Readonly<Record<string, TsunadeNodeDefinition>> =
       { id: 'tsunade.c3.blackjack', label: 'S’asseoir à la table de vingt-et-un (2 jetons)', next: 'ch3.blackjack', minutes: 10, decision: ['casinoChoice', 'blackjack'], kind: 'tactical' },
       { id: 'tsunade.c3.dice', label: 'Tenter le jeu des deux dés (2 jetons)', next: 'ch3.dice', minutes: 10, decision: ['casinoChoice', 'dice'], kind: 'tactical' },
       { id: 'tsunade.c3.observe', label: 'Observer le croupier sans miser', next: 'ch3.casino', minutes: 10, clue: 'dealer-method', kind: 'tactical' },
+      { id: 'tsunade.c3.staff-talk', label: 'Parler au personnel de la salle', next: 'ch3.staff', minutes: 5, kind: 'relationship' },
       { id: 'tsunade.c3.ledger', label: 'Chercher le registre des contrats', next: 'ch4.reveal', minutes: 20, clue: 'contract-copy', decision: ['casinoBypassed', true], kind: 'tactical' },
       { id: 'tsunade.c3.leave', label: 'Quitter la salle avec Tsunade', next: 'ch3.lead', minutes: 0, decision: ['leftCasino', true], kind: 'expression' },
+    ],
+  },
+  'ch3.staff': {
+    id: 'ch3.staff', chapter: 3, speaker: 'narration',
+    line: 'Le croupier compte les jetons sans les regarder, tandis qu’une serveuse surveille les entrées. Ils connaissent les routines de la maison mieux que ses propriétaires.',
+    objective: 'Obtenir un témoignage du personnel ou trouver une autre entrée vers les comptes.',
+    choices: [
+      { id: 'tsunade.c3.staff-croupier', label: 'Demander au croupier comment les contrats circulent', next: 'ch3.staff', minutes: 5, clue: 'dealer-method', decision: ['staffCroupier', true], kind: 'tactical' },
+      { id: 'tsunade.c3.staff-serveuse', label: 'Échanger avec la serveuse et proposer une alliance', next: 'ch3.casino-result', minutes: 10, clue: 'staff-testimony', decision: ['staffAlliance', true], kind: 'relationship' },
+      { id: 'tsunade.c3.staff-ledger', label: 'Suivre la serveuse jusqu’aux archives', next: 'ch4.reveal', minutes: 15, clue: 'contract-copy', decision: ['casinoBypassed', true], kind: 'tactical' },
+      { id: 'tsunade.c3.staff-leave', label: 'Revenir à la table sans mise', next: 'ch3.casino-result', minutes: 0, kind: 'expression' },
     ],
   },
   'ch3.blackjack': {
@@ -129,6 +141,9 @@ export const TSUNADE_SCENARIO: Readonly<Record<string, TsunadeNodeDefinition>> =
     choices: [
       { id: 'tsunade.c3.meet', label: 'Demander une audience à Kuroba Marraine', next: 'ch4.reveal', minutes: 10, clue: 'marraine-identity', decision: ['casinoMetContact', true], kind: 'structural' },
       { id: 'tsunade.c3.copy', label: 'Copier les numéros du registre puis partir', next: 'ch4.reveal', minutes: 15, clue: 'contract-copy', kind: 'tactical' },
+      { id: 'tsunade.c3.replay', label: 'Revenir à une autre table pour une seconde partie', next: 'ch3.casino', minutes: 5, kind: 'tactical' },
+      { id: 'tsunade.c3.staff', label: 'Interroger le personnel avant de décider', next: 'ch3.staff', minutes: 5, kind: 'relationship' },
+      { id: 'tsunade.c3.leave-result', label: 'Quitter la salle sans autre mise', next: 'ch3.lead', minutes: 0, decision: ['leftCasino', true], kind: 'expression' },
       { id: 'tsunade.c3.refuse', label: 'Refuser de jouer et chercher une autre entrée', next: 'ch4.reveal', minutes: 10, decision: ['refusedCasino', true], kind: 'structural' },
     ],
   },
@@ -163,8 +178,35 @@ export const TSUNADE_SCENARIO: Readonly<Record<string, TsunadeNodeDefinition>> =
       { id: 'tsunade.c5.retake', label: 'Imposer une reprise politique des comptes', next: 'ch6.epilogue', minutes: 45, decision: ['resolution', 'takeover'], kind: 'structural' },
       { id: 'tsunade.c5.dismantle', label: 'Démanteler le cartel par les preuves réunies', next: 'ch6.epilogue', minutes: 60, decision: ['resolution', 'dismantle'], kind: 'structural' },
       { id: 'tsunade.c5.ally', label: 'Accepter l’alliance proposée par Kuroba', next: 'ch6.epilogue', minutes: 30, decision: ['resolution', 'betrayal'], kind: 'structural' },
-      { id: 'tsunade.c5.control-casino', label: 'Prendre le contrôle économique de la salle', next: 'ch6.epilogue', minutes: 60, decision: ['resolution', 'domination'], kind: 'structural' },
+      { id: 'tsunade.c5.control-casino', label: 'Prendre le contrôle économique de la salle', next: 'ch6.greed', minutes: 60, decision: ['resolution', 'domination'], kind: 'structural' },
       { id: 'tsunade.c5.face-marraine', label: 'Affronter Kuroba dans le combat urbain', next: 'ch5.confrontation', minutes: 10, decision: ['combatAttempted', true], kind: 'structural' },
+    ],
+  },
+  'ch6.greed': {
+    id: 'ch6.greed', chapter: 6, speaker: 'Kuroba Marraine',
+    line: 'La voie du péché : avarice. Derrière toi, les contrats du casino s’accumulent comme des pièces dans une caisse close. Kuroba te tend le registre : « Tu peux encore refermer cette porte, ou faire de chaque dette un maillon de ta couronne. »',
+    objective: 'Décider si le contrôle du casino devient une quête secrète d’avarice.',
+    choices: [
+      { id: 'tsunade.greed.collect', label: 'Encaisser les contrats du casino', next: 'ch6.greed-ledger', minutes: 10, decision: ['greedStage', 'collect'], kind: 'structural' },
+      { id: 'tsunade.greed.refuse', label: 'Refuser la couronne et refermer le registre', next: 'ch6.epilogue', minutes: 0, decision: ['greedRefused', true], kind: 'expression' },
+    ],
+  },
+  'ch6.greed-ledger': {
+    id: 'ch6.greed-ledger', chapter: 6, speaker: 'Kuroba Marraine',
+    line: 'Les noms des débiteurs se répondent dans le registre. Tu peux lier leurs dettes au casino et rendre cette emprise permanente, ou rendre les comptes à ceux qui les doivent.',
+    objective: 'Choisir entre l’emprise économique et la restitution.',
+    choices: [
+      { id: 'tsunade.greed.bind', label: 'Lier les dettes du cartel au casino', next: 'ch6.greed-crown', minutes: 15, decision: ['greedStage', 'bound'], kind: 'structural' },
+      { id: 'tsunade.greed.stop', label: 'Arrêter là et rendre les comptes', next: 'ch6.epilogue', minutes: 5, decision: ['greedRefused', true], kind: 'expression' },
+    ],
+  },
+  'ch6.greed-crown': {
+    id: 'ch6.greed-crown', chapter: 6, speaker: 'Kuroba Marraine',
+    line: 'La caisse est close et chaque dette porte désormais ton nom. La couronne d’avarice n’attend qu’un dernier geste : sceller les contrats ou les briser.',
+    objective: 'Couronner la voie du péché ou y mettre fin.',
+    choices: [
+      { id: 'tsunade.greed.crown', label: 'Couronner la voie de l’avarice', next: 'ch6.epilogue', minutes: 20, decision: ['greedCrown', true], kind: 'structural' },
+      { id: 'tsunade.greed.abandon', label: 'Abandonner la couronne et briser les contrats', next: 'ch6.epilogue', minutes: 0, decision: ['greedRefused', true], kind: 'expression' },
     ],
   },
   'ch6.epilogue': {

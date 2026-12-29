@@ -24,6 +24,7 @@ import { normalizeRelationsSnapshot } from '../relations/normalize.js';
 import { normalizeProgressionLedger } from '../progression/normalize.js';
 import { normalizeDialogueSession } from '../dialogue/normalize.js';
 import { normalizeTsunadeDebtState } from '../quests/tsunadeDebtState.js';
+import { reconcileTsunadeMarrainePresence } from '../quests/tsunadeDebtBattle.js';
 import { normalizeNpcChainSnapshot } from '../../../../../packages/lust/src/index.js';
 import { normalizeUrbanBattle } from '../urban/combat.js';
 import { migrateLegacyRaiderProfileIndexes } from '../raid/profileRegistry.js';
@@ -282,5 +283,6 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   const load = spiritualLoad(state);
   if (load.violations.length || (load.excess && !state.player.soul.debt)) throw new TypeError('Invalid spiritual load.');
   state.player.soul.resonanceResource = load.resonanceResource.current;
+  reconcileTsunadeMarrainePresence(state);
   return state;
 }

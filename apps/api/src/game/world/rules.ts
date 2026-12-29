@@ -57,6 +57,10 @@ export function timeReason(state: GameState, minutes: number, destination = stat
   }
 }
 
+export function minutesRemainingBeforeNight(state: Pick<GameState, 'city' | 'surface'>): number {
+  return Math.max(0, CITY_CLOCK_CLOSE_MINUTE - state.city.minuteOfDay - returnMinutes(state.surface));
+}
+
 export function travelMinutes(state: GameState, to: string): number {
   const nominal = routeBetween(state.surface.position, to)?.minutes ?? 0;
   return state.surface.legacyReturn && to === HOME ? Math.min(nominal, CITY_CLOCK_CLOSE_MINUTE - state.city.minuteOfDay) : nominal;

@@ -21,6 +21,21 @@ export function syncDiscoveredNpcs(state: GameState, assetRoot?: string): void {
   discoverNpcAssets(assetRoot);
   restoreDiscoveredNpcDefinitions(state.dungeon.characters);
   for (const definition of allNpcDefinitions()) {
+    if (definition.id === 'marraine') {
+      const chapter = state.tsunadeDebt?.chapter ?? 0;
+      if (chapter < 4) {
+        delete state.surface.knownNpcs.marraine;
+        continue;
+      }
+      if (state.surface.position === 'city' && state.surface.district === 'city-streets' && state.tsunadeDebt?.status !== 'completed') {
+        const characterId = `npc-${definition.id}`;
+        if (!state.dungeon.characters.has(characterId)) {
+          state.dungeon.characters.set(characterId, characterForNpcDefinition(definition, state.day));
+        }
+        state.surface.knownNpcs.marraine = 'city-streets';
+      }
+      continue;
+    }
     if (!definition.assetDiscovered) continue;
     const id = `npc-${definition.id}`;
     let character = state.dungeon.characters.get(id);
@@ -34,10 +49,6 @@ export function syncDiscoveredNpcs(state: GameState, assetRoot?: string): void {
         character.identity.portrait = portrait;
         character.identity.appearance.portrait = portrait;
       }
-    }
-    if (definition.id === 'marraine' && (state.tsunadeDebt?.chapter ?? 0) < 4) {
-      delete state.surface.knownNpcs.marraine;
-      continue;
     }
     if (state.surface.position === 'city' && state.surface.district === 'city-streets') {
       state.surface.knownNpcs[definition.id] = definition.id === 'tsunade' ? 'tavern' : 'city-streets';

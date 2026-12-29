@@ -12,8 +12,10 @@ import { runInTransaction } from '../state/rollback.js';
  */
 
 export function startDialogueCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  const session = openDialogueSession(state, payload.npcId);
-  return { dialogue: dialogueDto(state, session) };
+  return runInTransaction(state, () => {
+    const session = openDialogueSession(state, payload.npcId);
+    return { dialogue: dialogueDto(state, session) };
+  });
 }
 
 export function dialogueActionCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {

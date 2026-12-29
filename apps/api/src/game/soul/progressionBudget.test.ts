@@ -64,11 +64,11 @@ describe('PG — sources réellement accordées par le code', () => {
     expect(state.player.skillPoints).toBe(afterFirst);
   });
 
-  it('écart connu : quête IV, couronne et croisements (53 PG déclarés) ne sont pas accordés — contenu encore verrouillé', () => {
+  it('écart connu : les autres quêtes IV, couronnes et croisements restent verrouillés', () => {
     const declared = SIN_IDS.length * (SIN_QUEST_IV_PG_REWARD + SIN_CROWN_PG_REWARD)
       + sinCrossovers.length * SIN_CROSSOVER_PG_REWARD;
     expect(declared).toBe(53);
-    // Aucun code n'accorde ces PG, et le contenu correspondant est derrière un feature flag :
+    // La quête d’avarice est l’exception câblée par Tsunade ; les autres récompenses restent réservées.
     // Les croisements restent verrouillés tant que leur système est absent.
     expect(sinCrossovers.every((crossover) => crossover.featureFlag !== undefined)).toBe(true);
     const state = createGameState();
@@ -77,7 +77,7 @@ describe('PG — sources réellement accordées par le code', () => {
     expect(sinCrossoverBlockers(state, crossover!.id)[0]).toMatch(/Système requis indisponible/);
     expect(() => learnSinCrossover(state, crossover!.id)).toThrow(/Système requis indisponible/);
     expect(state.player.skillPoints).toBe(10);
-    // Les talents de couronne sont eux aussi derrière un flag.
+    // Tous les couronnements ont un flag ; seule la couronne d’avarice a une quête reliée.
     const crown = sinTalents.filter((talent) => talent.branchId === 'crown');
     expect(crown.length).toBeGreaterThan(0);
     expect(crown.every((talent) => talent.featureFlag !== undefined)).toBe(true);

@@ -80,6 +80,10 @@ function render(dto, handlers, actionScene = null) {
     quest.setAttribute('aria-label', 'Journal de la quête de Tsunade');
     quest.append(createElement('p', 'dialogue-quest-chapter', `Chapitre ${dto.quest.chapter} · La dette des âmes`));
     quest.append(createElement('p', 'dialogue-quest-objective', dto.quest.objective));
+    if (dto.quest.secretQuest) {
+      const secret = dto.quest.secretQuest;
+      quest.append(createElement('p', 'dialogue-quest-secret', `Quête secrète · La voie du péché : avarice · ${secret.status === 'active' ? 'en cours' : 'terminée'}`));
+    }
     if (dto.quest.game) {
       quest.append(createElement('p', 'dialogue-quest-tokens', `Jetons de la maison : ${dto.quest.tokens}`));
       if (dto.quest.game === 'blackjack') {
@@ -346,5 +350,5 @@ export function createDialogueController({ post, request, dungeonId, showToast, 
     if (await send('end-dialogue', { dialogueId: current.dialogueId })) await leave();
   }
 
-  return { openDialogue: open, dismiss: unmount };
+  return { openDialogue: open, dismiss: unmount, resume: mount };
 }

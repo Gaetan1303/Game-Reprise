@@ -29,6 +29,13 @@ import { contextForLocation, SOCIAL_CONTEXTS } from '../relations/context.js';
 import { pushCityLog } from '../city/state.js';
 import { runInTransaction } from '../state/rollback.js';
 import { interruptForBattle } from '../dialogue/state.js';
+import {
+  isTsunadeMarraineArcActive,
+  isTsunadeMarraineQuestBattleReady,
+  noteTsunadeMarraineBattleOutcome,
+  reconcileTsunadeMarrainePresence,
+  resumeTsunadeDialogueAfterBattle,
+} from '../quests/tsunadeDebtBattle.js';
 import { isCharacterOnMission } from '../missions/runtime.js';
 import type { GameState } from '../state/types.js';
 
@@ -93,13 +100,20 @@ export function selectUrbanCompanion(state: GameState, rawId: unknown): void {
  * déclencheurs d'incident l'utilisent tous, pour qu'un bouton affiché corresponde toujours
  * à une commande acceptée.
  */
-export function urbanBattleBlockReason(state: GameState, npcId: string): string | null {
+export function urbanBattleBlockReason(state: GameState, npcId: string, cause?: UrbanCause): string | null {
   if (!state.setupComplete || state.activeRaid || state.urbanBattle || state.surface.travel || state.city?.pendingEvent) {
     return 'Un autre événement est en cours.';
   }
   if (state.surface.position === 'helliyard') return 'Le combat urbain se déroule en ville ou au village.';
   const definition = npcDefinitionById(npcId);
   if (!definition) return 'PNJ inconnu.';
+  if (npcId === 'marraine' && isTsunadeMarraineArcActive(state)) {
+    if (cause !== 'quest') return 'Kuroba Marraine ne peut être affrontée que dans la machine de quête.';
+    if (!isTsunadeMarraineQuestBattleReady(state)) return 'Le duel de Kuroba n’est pas au checkpoint prévu.';
+  }
+  if (npcId === 'marraine' && cause === 'quest' && !isTsunadeMarraineQuestBattleReady(state)) {
+    return 'Le duel de Kuroba n’est pas au checkpoint prévu.';
+  }
   // Les habitants découverts ont déjà un rang, une force mentale et un charisme.
   // La résolution du combat exige leur identité persistante dans cette partie.
   if (definition.assetDiscovered && state.dungeon.characters.get('npc-' + npcId)?.originNpcId !== npcId) {
@@ -121,9 +135,9 @@ function allySeed(selected: NonNullable<ReturnType<typeof availableCompanion>>) 
   };
 }
 
-export function startUrbanBattle(state: GameState, rawNpcId: unknown, cause: UrbanCause = 'attack'): UrbanBattle {
+export function startUrbanBattle(state: GameState, rawNpcId: unknown, cause: UrbanCause = 'attack', options: { preserveDialogue?: boolean } = {}): UrbanBattle {
   const npcId = typeof rawNpcId === 'string' ? rawNpcId : '';
-  const blocked = urbanBattleBlockReason(state, npcId);
+  const blocked = urbanBattleBlockReason(state, npcId, cause);
   if (blocked) throw new Error(blocked);
   const npc = npcDefinitionById(npcId)!;
   const companionId = urbanCompanionReady(state) ? state.urbanCompanionId! : null;
@@ -169,7 +183,7 @@ export function startUrbanBattle(state: GameState, rawNpcId: unknown, cause: Urb
     world: world.snapshot(), rng: rng.snapshot(), lastSpellAt: {}, result: null, consequencesApplied: false,
     log: [selected ? `${state.player.name} et ${selected.slave.name} affrontent ${npc.name}.` : `${state.player.name} affronte ${npc.name} seul.`] };
   state.urbanBattle = urban;
-  interruptForBattle(state);
+  interruptForBattle(state, options.preserveDialogue === true);
   state.activeView = 'urban-combat';
   finishUrbanBattle(state, urban);
   return urban;
@@ -304,10 +318,8 @@ function finishUrbanBattle(state: GameState, urban: UrbanBattle): void {
     urban.npcId && urban.result === 'victory' ? 'awaiting-resolution' : 'resolved';
   if (urban.result === null) return;
   urban.consequencesApplied = true;
-  if (urban.cause === 'quest' && urban.npcId === 'marraine' && state.tsunadeDebt?.status === 'waiting' && urban.result !== 'victory') {
-    state.tsunadeDebt.status = 'active';
-    state.tsunadeDebt.decisions.combatOutcome = urban.result;
-    state.tsunadeDebt.checkpoint = { chapter: state.tsunadeDebt.chapter, nodeId: state.tsunadeDebt.nodeId };
+  if (urban.npcId === 'marraine' && isTsunadeMarraineArcActive(state) && urban.result !== 'victory') {
+    noteTsunadeMarraineBattleOutcome(state, urban.result);
   }
   const label = urban.result === 'victory' ? 'victoire' : urban.result === 'fled' ? 'fuite' : 'défaite';
   urban.log.push(`Combat terminé : ${label}.`);
@@ -319,7 +331,7 @@ function finishUrbanBattle(state: GameState, urban: UrbanBattle): void {
     ? monsters.find((monster) => monster.id === urban.monsterId)?.title ?? urban.monsterId
     : urban.npcId;
   pushCityLog(state.city, state.day, 'urban-combat', `${urban.locationId} · ${urban.cause} contre ${enemyName} : ${label}.`, () => state.nextId());
-  if (urban.result === 'defeat' && urban.companionId === null) {
+  if (urban.result === 'defeat' && urban.companionId === null && !(urban.npcId === 'marraine' && isTsunadeMarraineArcActive(state))) {
     state.surface.position = HOME;
     state.surface.service = null;
     state.surface.travel = null;
@@ -328,6 +340,7 @@ function finishUrbanBattle(state: GameState, urban: UrbanBattle): void {
     state.urbanBattle = null;
     state.activeView = 'main-menu';
   }
+  if (urban.npcId === 'marraine') reconcileTsunadeMarrainePresence(state);
 }
 
 function urbanSpells(state: GameState) {
@@ -464,7 +477,9 @@ export function leaveUrbanBattle(state: GameState): void {
   if (urban?.phase === 'awaiting-resolution') throw new Error('Choisissez le sort du personnage.');
   if (!urban?.result) throw new Error('Terminez le combat avant de partir.');
   state.urbanBattle = null;
+  reconcileTsunadeMarrainePresence(state);
   openCurrentPlace(state);
+  resumeTsunadeDialogueAfterBattle(state);
   // « Retour au lieu » : un combat de capture commencé dans un lieu de la ville
   // (la taverne du contrat) ramène à ce lieu, pas à l'accueil général du quartier.
   if (urban.monsterId !== null && state.surface.position === CITY) {
@@ -575,7 +590,7 @@ export function urbanBattleDto(state: GameState) {
       portrait: state.player.customPortraitUrl ?? heroClassArtwork(state.player.originId ?? 'dimensional-architect'),
       equipment: activeHeroEquipment(state).map(item => ({ id: item.id, title: item.title })),
       ...(urban.companionId === null ? { hp: ally.hp, maxHp: ally.maxHp } : {}) },
-    actions: urban.phase === 'awaiting-resolution' ? resolutionPhaseActions(urban) : urban.result ? [
+    actions: urban.phase === 'awaiting-resolution' ? resolutionPhaseActions(state, urban) : urban.result ? [
       ...(captureBlockReason(state) === null ? [{
         id: 'urban-capture', label: urban.battle.outcome?.type === 'raider-captured'
           ? `Sceller un pacte · ${enemy.name}` : `Capturer · ${enemy.name} vaincu`, enabled: true, payload: { battleId: urban.id },

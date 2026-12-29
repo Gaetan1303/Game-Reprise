@@ -64,7 +64,10 @@ export interface DialogueDto extends DialoguePresentationDto {
   quest?: {
     id: 'tsunade-debt';
     chapter: number;
+    nodeId: string;
     objective: string;
+    secretQuest?: { id: 'la-voie-du-peche-avarice'; status: 'active' | 'completed'; nodeId: string } | null;
+    minutesRemaining: number;
     clues: { id: string; label: string }[];
     tokens: number;
     game: 'blackjack' | 'dice' | null;

@@ -190,6 +190,23 @@ describe('Sin purchases', () => {
     expect(sinTalentPurchaseBlockers(state, 'lust.crown.flesh-crown')[0]).toMatch(/Système requis indisponible/);
   });
 
+  it('débloque la couronne d’avarice uniquement après la quête secrète', () => {
+    const state = readyState(20);
+    state.player.skillPoints = 50;
+    const sin = ensureSinState(state.player);
+    sin.taint.greed = 70;
+    sin.learned['greed.lease.lease'] = 2;
+    sin.learned['greed.market.trophy'] = 2;
+    expect(sinTalentPurchaseBlockers(state, 'greed.crown.banker')).toContain('La voie du péché : avarice doit être résolue.');
+    state.storyFlags.SIN_QUEST_IV_GREED = true;
+    expect(sinTalentPurchaseBlockers(state, 'greed.crown.banker')).toEqual([]);
+    learnSinTalent(state, 'greed.crown.banker');
+    expect(sinTalentActiveRank(state, 'greed.crown.banker')).toBe(1);
+    expect(state.player.skillPoints).toBe(48);
+    expect(sinTalentPurchaseBlockers(state, 'lust.crown.flesh-crown')[0]).toMatch(/Système requis indisponible/);
+    expect(heroProgressionDto(state, []).entries.find(entry => entry.id === 'greed.crown.banker')?.availability).toBe('functional');
+  });
+
   it('locks crossovers behind their feature flag until both sins reach tier III', () => {
     const state = readyState(20);
     state.player.skillPoints = 10;
