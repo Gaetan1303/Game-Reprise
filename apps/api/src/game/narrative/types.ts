@@ -79,6 +79,7 @@ export interface ScenarioDefinition {
   title?: string;
   entry: string;
   nodes: Record<string, Node>;
+  graphs?: Record<string, SubgraphDefinition>;
   repeat: RepeatPolicy;
   variables: Record<string, Scalar>;
   participants: Record<string, Ref>;
@@ -97,12 +98,20 @@ export interface WaitState {
 export interface StackFrame {
   graphId: string;
   returnNode: string;
+  variables?: Record<string, Scalar>;
+}
+
+export interface SubgraphDefinition {
+  entry: string;
+  nodes: Record<string, Node>;
+  variables?: Record<string, Scalar>;
 }
 
 export interface NarrativeInstance {
   id: string;
   scenarioId: string;
   scenarioVersion: number;
+  graphId?: string;
   revision: number;
   status: NarrativeStatus;
   nodeId: string;
@@ -122,6 +131,7 @@ export interface NarrativeCheckpoint {
   id: string;
   instanceId: string;
   nodeId: string;
+  graphId?: string;
   visit: number;
   revision: number;
   stack: StackFrame[];

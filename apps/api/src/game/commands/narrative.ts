@@ -8,6 +8,8 @@ import { currentNarrativeMinute, withNarrativeRuntime } from '../narrative/runti
 import { narrativeDto } from '../narrative/dto.js';
 import { TSUNADE_NARRATIVE_SCENARIO_ID } from '../quests/tsunadeNarrativeState.js';
 import { TAVERNIERE_NARRATIVE_SCENARIO_ID } from '../quests/taverniereNarrativeState.js';
+import { registerWorldNarrativeAdapters } from '../narrative/worldAdapters.js';
+import { PROLOGUE_NARRATIVE_SCENARIO_ID } from '../quests/prologueNarrativeState.js';
 
 function requiredString(payload: Readonly<Record<string, unknown>>, key: string): string {
   const value = payload[key];
@@ -80,7 +82,12 @@ function execute(
   payload: Readonly<Record<string, unknown>>,
   operation: (minute: number) => string,
 ) {
+  registerWorldNarrativeAdapters();
   return runInTransaction(state, () => withNarrativeRuntime(state, () => {
+    if (typeof payload.instanceId === 'string' &&
+      narrativeState.getInstance(payload.instanceId)?.scenarioId === PROLOGUE_NARRATIVE_SCENARIO_ID) {
+      throw new Error('La projection du prologue est en lecture seule.');
+    }
     const requestId = payload.requestId === undefined ? undefined : requiredString(payload, 'requestId');
     const fingerprint = stableStringify(Object.fromEntries(
       Object.entries(payload).filter(([key]) => key !== 'requestId'),
@@ -114,6 +121,9 @@ export function narrativeStartCommand(state: GameState, payload: Readonly<Record
   }
   if (scenarioId === TAVERNIERE_NARRATIVE_SCENARIO_ID) {
     throw new Error('La quête de la Tavernière doit être ouverte via taverniere-quest-start.');
+  }
+  if (scenarioId === PROLOGUE_NARRATIVE_SCENARIO_ID) {
+    throw new Error('La projection du prologue reste pilotée par les commandes legacy.');
   }
   const variables = scalarRecord(payload.variables, 'variables');
   const bindings = refRecord(payload.bindings);

@@ -84,6 +84,7 @@ export function createInstance(params: {
   scenarioId: string;
   scenarioVersion: number;
   nodeId: string;
+  graphId?: string;
   variables: Record<string, Scalar>;
   bindings: Record<string, Ref>;
   createdAt: number;
@@ -92,6 +93,7 @@ export function createInstance(params: {
     id: params.id,
     scenarioId: params.scenarioId,
     scenarioVersion: params.scenarioVersion,
+    graphId: params.graphId ?? params.scenarioId,
     revision: 0,
     status: 'active',
     nodeId: params.nodeId,

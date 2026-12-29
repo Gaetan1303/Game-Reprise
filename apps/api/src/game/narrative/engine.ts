@@ -10,6 +10,7 @@ import type {
   Ref,
   DomainEvent,
   WaitState,
+  SubgraphDefinition,
 } from './types.js';
 import { NARRATIVE_LIMITS } from './types.js';
 import { getScenario } from './registry.js';
@@ -31,6 +32,25 @@ export interface EvaluationContext {
   instance: NarrativeInstance;
   definition: ScenarioDefinition;
   minute: number;
+}
+
+export type NarrativeGraph = SubgraphDefinition & { id: string };
+
+export function getCurrentGraph(definition: ScenarioDefinition, instance: NarrativeInstance): NarrativeGraph {
+  const graphId = instance.graphId ?? definition.id;
+  if (graphId === definition.id) {
+    return { id: definition.id, entry: definition.entry, nodes: definition.nodes, variables: definition.variables };
+  }
+  const graph = definition.graphs?.[graphId];
+  if (!graph) throw new Error(`Graphe narratif inconnu : "${graphId}".`);
+  return { id: graphId, ...graph };
+}
+
+export function getCurrentNode(definition: ScenarioDefinition, instance: NarrativeInstance): Node {
+  const graph = getCurrentGraph(definition, instance);
+  const node = graph.nodes[instance.nodeId];
+  if (!node) throw new Error(`Nœud narratif inconnu : "${instance.nodeId}" dans "${graph.id}".`);
+  return node;
 }
 
 /** Adaptateur pour résoudre un prédicat de condition. */
@@ -192,6 +212,64 @@ function handleSpecialNode(node: Node, ctx: EvaluationContext): NodeAdapterResul
   return handler(ctx, node);
 }
 
+function enterSubgraph(instance: NarrativeInstance, definition: ScenarioDefinition, node: Node): void {
+  const graphId = node.config?.graphId;
+  if (typeof graphId !== 'string' || !definition.graphs?.[graphId]) {
+    throw new NarrativeEngineError(`Sous-graphe inconnu : "${String(graphId)}".`, 'SUBGRAPH_NOT_FOUND', instance.id);
+  }
+  if (instance.stack.length >= NARRATIVE_LIMITS.maxSubgraphDepth) {
+    throw new NarrativeEngineError(
+      `Profondeur de sous-graphes dépassée (${NARRATIVE_LIMITS.maxSubgraphDepth}).`,
+      'SUBGRAPH_DEPTH_EXCEEDED',
+      instance.id,
+    );
+  }
+  const args = node.config?.args;
+  if (args !== undefined && (typeof args !== 'object' || args === null || Array.isArray(args))) {
+    throw new NarrativeEngineError('Paramètres de sous-graphe invalides.', 'SUBGRAPH_ARGS_INVALID', instance.id);
+  }
+  const parent = getCurrentGraph(definition, instance);
+  const graph = definition.graphs[graphId];
+  instance.stack.push({
+    graphId: parent.id,
+    returnNode: node.id,
+    variables: structuredClone(instance.variables),
+  });
+  instance.graphId = graphId;
+  instance.nodeId = graph.entry;
+  instance.variables = { ...(graph.variables ?? {}), ...(args as Record<string, Scalar> | undefined) };
+  instance.visit += 1;
+}
+
+function returnFromSubgraph(
+  instance: NarrativeInstance,
+  definition: ScenarioDefinition,
+  minute: number,
+): EffectOutcome {
+  const frame = instance.stack.pop();
+  if (!frame) {
+    throw new NarrativeEngineError('Retour de sous-graphe sans cadre.', 'SUBGRAPH_RETURN_MISSING', instance.id);
+  }
+  instance.graphId = frame.graphId;
+  instance.nodeId = frame.returnNode;
+  if (frame.variables) instance.variables = structuredClone(frame.variables);
+  const callNode = getCurrentNode(definition, instance);
+  const transition = resolveTransition(callNode.transitions, buildContext(instance, definition, minute));
+  if (!transition) {
+    throw new NarrativeEngineError(
+      `Aucune transition de retour depuis le nœud "${callNode.id}".`,
+      'NO_TRANSITION',
+      instance.id,
+    );
+  }
+  const outcome = transition.effects && transition.effects.length > 0
+    ? applyEffects(transition.effects, buildContext(instance, definition, minute))
+    : {};
+  instance.nodeId = outcome.nodeId ?? transition.to;
+  instance.visit += 1;
+  return outcome;
+}
+
 /**
  * Draine les transitions automatiques bornées.
  * Retourne le nœud stabilisé ou lance une erreur si la limite est dépassée.
@@ -203,7 +281,7 @@ function drainAutomaticTransitions(
 ): { node: Node; wait: WaitState | null } {
   const ctx = buildContext(instance, definition, minute);
   let steps = 0;
-  let currentNode = definition.nodes[instance.nodeId];
+  let currentNode = getCurrentGraph(definition, instance).nodes[instance.nodeId];
 
   if (!currentNode) {
     throw new NarrativeEngineError(
@@ -223,6 +301,15 @@ function drainAutomaticTransitions(
       );
     }
 
+    if (currentNode.kind === 'subgraph') {
+      enterSubgraph(instance, definition, currentNode);
+      currentNode = getCurrentGraph(definition, instance).nodes[instance.nodeId];
+      if (!currentNode) {
+        throw new NarrativeEngineError('Nœud d’entrée de sous-graphe inconnu.', 'NODE_NOT_FOUND', instance.id);
+      }
+      continue;
+    }
+
     // Nœuds avec handlers spéciaux (combat, minigame, travel, wait, event...)
     const special = handleSpecialNode(currentNode, ctx);
     if (special) {
@@ -237,6 +324,17 @@ function drainAutomaticTransitions(
 
     // Nœuds terminaux
     if (currentNode.kind === 'ending') {
+      if ((instance.graphId ?? definition.id) !== definition.id) {
+        const outcome = returnFromSubgraph(instance, definition, minute);
+        currentNode = getCurrentGraph(definition, instance).nodes[instance.nodeId];
+        if (!currentNode) {
+          throw new NarrativeEngineError('Nœud de retour de sous-graphe inconnu.', 'NODE_NOT_FOUND', instance.id);
+        }
+        if (outcome.status !== undefined) instance.status = outcome.status;
+        if (outcome.wait !== undefined) instance.wait = outcome.wait;
+        if (instance.wait !== null) return { node: currentNode, wait: instance.wait };
+        continue;
+      }
       const requestedStatus = currentNode.config?.status;
       instance.status = requestedStatus === 'failed' || requestedStatus === 'abandoned'
         ? requestedStatus
@@ -260,7 +358,7 @@ function drainAutomaticTransitions(
       ? applyEffects(transition.effects, ctx)
       : {};
     const nextNodeId = outcome.nodeId ?? transition.to;
-    const nextNode = definition.nodes[nextNodeId];
+    const nextNode = getCurrentGraph(definition, instance).nodes[nextNodeId];
     if (!nextNode) {
       throw new NarrativeEngineError(
         `Transition vers nœud inconnu : "${nextNodeId}".`,
@@ -307,6 +405,7 @@ export function startScenario(params: {
     scenarioId: definition.id,
     scenarioVersion: definition.version,
     nodeId: definition.entry,
+    graphId: definition.id,
     variables: { ...definition.variables, ...params.variables },
     bindings: { ...definition.participants, ...params.bindings },
     createdAt: params.minute,
@@ -366,7 +465,7 @@ export function advance(params: {
     );
   }
 
-  const currentNode = definition.nodes[instance.nodeId];
+  const currentNode = getCurrentGraph(definition, instance).nodes[instance.nodeId];
   if (!currentNode) {
     throw new NarrativeEngineError(
       `Nœud inconnu : "${instance.nodeId}".`,
@@ -395,7 +494,7 @@ export function advance(params: {
   if (instance.wait !== null) {
     state.incrementRevision(instance.id);
     state.saveInstance(instance);
-    return { instance, node: definition.nodes[instance.nodeId]!, wait: instance.wait };
+    return { instance, node: getCurrentNode(definition, instance), wait: instance.wait };
   }
 
   const drained = drainAutomaticTransitions(instance, definition, params.minute);
@@ -446,7 +545,7 @@ export function choose(params: {
     );
   }
 
-  const currentNode = definition.nodes[instance.nodeId];
+  const currentNode = getCurrentGraph(definition, instance).nodes[instance.nodeId];
   if (!currentNode || currentNode.kind !== 'choice' || !currentNode.choices) {
     throw new NarrativeEngineError(
       `Le nœud "${instance.nodeId}" n'est pas un nœud de choix.`,
@@ -487,7 +586,7 @@ export function choose(params: {
   if (instance.wait !== null) {
     state.incrementRevision(instance.id);
     state.saveInstance(instance);
-    return { instance, node: definition.nodes[instance.nodeId]!, wait: instance.wait };
+    return { instance, node: getCurrentNode(definition, instance), wait: instance.wait };
   }
 
   const drained = drainAutomaticTransitions(instance, definition, params.minute);
@@ -542,7 +641,7 @@ export function resumeWithEvent(params: {
   }
 
   state.setInstanceWait(instance.id, null);
-  instance.nodeId = definition.nodes[instance.nodeId]!.transitions[0]?.to ?? instance.nodeId;
+  instance.nodeId = getCurrentNode(definition, instance).transitions[0]?.to ?? instance.nodeId;
   instance.visit += 1;
 
   const drained = drainAutomaticTransitions(instance, definition, params.minute);
@@ -611,6 +710,7 @@ export function createCheckpoint(params: {
     id: checkpointId,
     instanceId: instance.id,
     nodeId: instance.nodeId,
+    graphId: instance.graphId ?? instance.scenarioId,
     visit: instance.visit,
     revision: instance.revision,
     stack: [...instance.stack],
