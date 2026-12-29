@@ -1,4 +1,5 @@
 import type { DomainEvent } from './types.js';
+import { isDeepStrictEqual } from 'node:util';
 import { NARRATIVE_LIMITS } from './types.js';
 import * as state from './state.js';
 import { resumeWithEvent } from './engine.js';
@@ -52,8 +53,15 @@ function assertEventInput(input: NarrativeEventInput): void {
  */
 export function publishEvent(input: NarrativeEventInput): DomainEvent {
   assertEventInput(input);
-  if (input.id !== undefined && state.hasEvent(input.id)) {
-    return state.getEvent(input.id)!;
+  if (input.id !== undefined) {
+    const existing = state.getEvent(input.id);
+    if (existing) {
+      const identical = existing.type === input.type && existing.minute === input.minute &&
+        existing.correlationId === input.correlationId && existing.causationId === input.causationId &&
+        isDeepStrictEqual(existing.payload, input.payload);
+      if (!identical) throw new Error(`Conflit d’ID d’événement narratif : ${input.id}.`);
+      return existing;
+    }
   }
   if (cascadeDepth >= NARRATIVE_LIMITS.maxEventCascade) {
     throw new Error('Cascade d’événements narratifs trop profonde.');
