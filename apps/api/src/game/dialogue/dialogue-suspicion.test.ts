@@ -84,6 +84,10 @@ describe('incidents de suspicion aprÃ¨s un Ã©chec', () => {
     // Excuses acceptÃ©es (ou dÃ©tente quotidienne) : la suspicion redescend, le palier se rouvre.
     applyRelationDelta(state, 'you', 'npc-villageoise', { dimension: 'suspicion', delta: -40, reason: 'excuses' });
     raise(state, 40);
+    // Le premier combat reste actif : la nouvelle confrontation doit attendre.
+    failDiscuss(state);
+    expect(incidents(state)).toBe(1);
+    state.urbanBattle = null;
     failDiscuss(state);
     expect(incidents(state)).toBe(2);
   });

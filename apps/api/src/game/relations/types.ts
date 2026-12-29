@@ -94,6 +94,8 @@ export interface SocialRelation {
   events: RelationEvent[];
   /** Dernier palier de suspicion franchi : évite les déclenchements répétés. */
   suspicionTierCrossed: number;
+  /** An earned confrontation survives cooling down while combat is unavailable. */
+  pendingConfrontation?: 'attack' | 'guard-call';
   /** Le PNJ refuse de vous parler tant que `state.day < lockedUntilDay` (refus, expulsion). `null` = aucun verrou. */
   lockedUntilDay: number | null;
 }

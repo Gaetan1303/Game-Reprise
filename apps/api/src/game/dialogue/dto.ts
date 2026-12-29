@@ -1,3 +1,5 @@
+import { contextualDialogueActions } from './contextActions.js';
+import { townLocationArtwork } from '../dto/town.js';
 import { heroClassArtwork } from '../../../../../packages/content/src/portraits.js';
 import { SOCIAL_ACTIONS } from '../../../../../packages/content/src/dialogue/actions.js';
 import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
@@ -117,11 +119,13 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
   });
 
   return {
+    resources: { gold: state.dungeon.gold.toString(), coherence: state.player.soul.coherence, mana: state.player.mana },
     dialogueId: session.dialogueId,
     revision: session.revision,
     status: session.status,
     locationId: session.locationId,
     locationName: locationNameOf(session.locationId),
+    background: townLocationArtwork(session.locationId),
     context: { type: session.contextType, label: SOCIAL_CONTEXTS[session.contextType].label, witnesses: SOCIAL_CONTEXTS[session.contextType].witnesses },
     you: {
       characterId: YOU_CHARACTER_ID,
@@ -148,7 +152,7 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
     speaker: session.history.at(-1)?.speaker === 'narration' ? '' : session.history.at(-1)?.speaker ?? '',
     text: session.history.at(-1)?.text ?? '',
     history: session.history.map((entry) => ({ ...entry })),
-    actions: [...turnInActions(session), ...tsunadeQuestActions(state, session), ...taverniereQuestActions(state, session), ...actions, ...(urbanBattleBlockReason(state, session.targetNpcId) === null
+    actions: [...turnInActions(session), ...tsunadeQuestActions(state, session), ...taverniereQuestActions(state, session), ...actions, ...contextualDialogueActions(state, session.targetNpcId).map(({ execute, ...action }) => { void execute; return action; }), ...(urbanBattleBlockReason(state, session.targetNpcId) === null
       ? [{ id: 'attack', label: 'Attaquer', category: 'social' as const, cost: '', minutes: 0, chance: null, enabled: true, disabledReason: '', requiresConfirmation: false }] : [])],
     line: session.pendingIncident?.line ?? '',
     ...(state.tsunadeDebt && (session.targetNpcId === 'tsunade' || session.targetNpcId === 'marraine') ? {

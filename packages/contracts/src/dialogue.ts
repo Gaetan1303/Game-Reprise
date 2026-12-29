@@ -54,6 +54,7 @@ export interface DialogueDto extends DialoguePresentationDto {
   status: DialogueStatus;
   locationId: string;
   locationName: string;
+  background?: string;
   context: { type: SocialContextTypeDto; label: string; witnesses: number };
   you: DialoguePortraitDto;
   target: DialoguePortraitDto;
@@ -61,6 +62,7 @@ export interface DialogueDto extends DialoguePresentationDto {
   history: DialogueHistoryEntryDto[];
   actions: DialogueActionDto[];
   line: string;
+  resources?: { gold: string; coherence: number; mana: number };
   quest?: {
     id: 'tsunade-debt';
     chapter: number;

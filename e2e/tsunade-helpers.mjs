@@ -58,14 +58,14 @@ export async function openTsunade(page) {
   if (await page.locator('.dialogue-overlay').count() > 0) return;
   await enterTavern(page);
   const card = page.locator('.ntr-card').filter({ hasText: 'Tsunade' });
-  await card.getByRole('button', { name: 'Parler', exact: true }).click();
+  await card.getByRole('button', { name: 'Discuter', exact: true }).click();
   await expect(page.locator('.dialogue-overlay')).toBeVisible();
 }
 
 export async function openMarraine(page) {
   if (await page.locator('.dialogue-overlay').count() > 0) return;
   const card = page.locator('.ntr-card').filter({ hasText: 'Kuroba Marraine' });
-  await card.getByRole('button', { name: 'Parler', exact: true }).click();
+  await card.getByRole('button', { name: 'Discuter', exact: true }).click();
   await expect(page.locator('.dialogue-overlay')).toBeVisible();
 }
 
@@ -73,6 +73,7 @@ export async function clickDialogue(page, label) {
   const overlay = page.locator('.dialogue-overlay');
   const button = overlay.getByRole('button', { name: label });
   await expect(button).toBeVisible();
+  if (label === 'Lui demander ce qui se passe' || label === 'Affronter Kuroba dans le combat urbain') await page.screenshot({ path: 'test-results/dialogue-scenes/' + (label.startsWith('Lui') ? 'tsunade-introduction' : 'tsunade-confrontation') + '.png', animations: 'disabled' });
   const response = page.waitForResponse(item => item.url().includes('/actions/dialogue-action') && item.request().method() === 'POST');
   await button.click();
   const result = await response;
@@ -92,7 +93,11 @@ export async function waitQuestNode(request, nodeId) {
 
 export async function saveBrowser(page) {
   const settings = page.locator('#settings-dialog');
-  if (!await settings.evaluate(element => element.open)) await page.locator('#settings-button').click();
+  if (!await settings.evaluate(element => element.open)) {
+    const save = page.locator('.dialogue-overlay .dialogue-save');
+    if (await save.isVisible()) await save.click();
+    else await page.locator('#settings-button').click();
+  }
   await settings.getByRole('button', { name: 'Sauvegarder dans ce navigateur' }).click();
   await expect(settings.locator('.save-load-status')).toContainText('Partie sauvegardée dans ce navigateur.');
   await page.locator('#close-settings-dialog').click();
@@ -100,7 +105,11 @@ export async function saveBrowser(page) {
 
 export async function loadBrowser(page) {
   const settings = page.locator('#settings-dialog');
-  if (!await settings.evaluate(element => element.open)) await page.locator('#settings-button').click();
+  if (!await settings.evaluate(element => element.open)) {
+    const save = page.locator('.dialogue-overlay .dialogue-save');
+    if (await save.isVisible()) await save.click();
+    else await page.locator('#settings-button').click();
+  }
   await settings.getByRole('button', { name: 'Charger depuis ce navigateur' }).click();
   await expect(settings.locator('.save-load-status')).toContainText('Partie chargée depuis ce navigateur.');
   await page.locator('#close-settings-dialog').click();

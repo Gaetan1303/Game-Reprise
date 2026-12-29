@@ -16,7 +16,7 @@ function walk(root) { return [root, ...root.children.flatMap(walk)]; }
 describe('NPC LUST panel', () => {
   afterEach(() => { delete globalThis.document; });
 
-  it('renders the gauge and only available actions, without empty categories or refusal messages', async () => {
+  it('exposes exactly three primary commands and keeps unavailable powers disabled', async () => {
     globalThis.document = { createElement: tag => new Element(tag) };
     const calls = [];
     const npc = {
@@ -28,22 +28,17 @@ describe('NPC LUST panel', () => {
       ],
     };
     const panel = renderNtrPanel({ npcs: { ntrEnabled: true, envyGazeOwned: false, npcs: [npc] } },
-      { runNpcAction: async (...args) => { calls.push(args); } });
+      { runNpcAction: async (...args) => { calls.push(args); }, openDialogue: async id => calls.push(['talk', id]) });
     const elements = walk(panel);
     expect(elements.some(el => el.textContent.includes('LUST') && el.textContent.includes('32/100'))).toBe(true);
-    const tease = elements.find(el => el.tag === 'button' && el.textContent === 'Aguicher');
-    const toy = elements.find(el => el.tag === 'button' && el.textContent === 'Jouet');
-    expect(tease.disabled).toBe(false);
-    expect(toy).toBeUndefined();
-    expect(elements.some(el => el.textContent === 'Deshabillage complet requis.')).toBe(false);
-    expect(elements.some(el => el.textContent === 'Actes')).toBe(false);
-    expect(elements.some(el => el.textContent.startsWith('Hypnotiser'))).toBe(false);
-    await tease.events.click();
-    expect(calls).toEqual([['npc-lust-act', { npcId: 'lys', act: 'tease' }]]);
-
-    npc.acts[1].enabled = true;
-    const updated = walk(renderNtrPanel({ npcs: { ntrEnabled: true, envyGazeOwned: false, npcs: [npc] } }, { runNpcAction: async () => {} }));
-    expect(updated.some(el => el.tag === 'button' && el.textContent === 'Jouet')).toBe(true);
-    expect(updated.some(el => el.textContent === 'Actes')).toBe(true);
+    const buttons = elements.filter(el => el.tag === 'button');
+    expect(buttons.map(el => el.textContent)).toEqual(['Attaquer', 'Discuter', 'Hypnotiser']);
+    expect(buttons[0].disabled).toBe(true);
+    expect(buttons[2].disabled).toBe(true);
+    expect(buttons[2].title).toContain('Cohérence insuffisante.');
+    await buttons[2].events.click();
+    expect(calls).toEqual([]);
+    await buttons[1].events.click();
+    expect(calls).toEqual([['talk', 'lys']]);
   });
 });

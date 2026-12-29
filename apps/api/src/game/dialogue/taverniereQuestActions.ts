@@ -60,7 +60,7 @@ export function taverniereQuestActions(state: GameState, session: DialogueSessio
   return [
     questAction(
       'taverniere-quest-route-love',
-      'Voie de l’amour : séduire La Tavernière et envoyer Joran dans la chevalerie',
+      'Proposer à Joran de rejoindre la chevalerie',
       120,
       unavailable === '',
       unavailable,
@@ -68,7 +68,7 @@ export function taverniereQuestActions(state: GameState, session: DialogueSessio
     ),
     questAction(
       'taverniere-quest-route-neutral',
-      'Voie neutre : séduire La Tavernière, briser le couple et faire de Joran ton ennemi',
+      'Lui demander de quitter Joran',
       120,
       unavailable === '',
       unavailable,
@@ -76,7 +76,7 @@ export function taverniereQuestActions(state: GameState, session: DialogueSessio
     ),
     questAction(
       'taverniere-quest-route-yandere',
-      'Voie yandere : la faire tuer Joran et absorber son âme',
+      'Exiger une preuve de son dévouement',
       120,
       unavailable === '' && yandere && breakResourceReason === '',
       unavailable || breakResourceReason || (yandere ? '' : 'Exige 100 d’attachement et 100 de convoitise.'),
@@ -84,7 +84,7 @@ export function taverniereQuestActions(state: GameState, session: DialogueSessio
     ),
     questAction(
       'taverniere-quest-route-espionage',
-      'Voie espionnage : ton esclave séduit Joran et t’obtient un contact chez les chevaliers',
+      'Envoyer une résidente approcher Joran',
       180,
       unavailable === '' && slaveReason === '',
       unavailable || slaveReason,

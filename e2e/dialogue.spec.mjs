@@ -39,8 +39,10 @@ test('dialogue Visual Novel : Parler ouvre la session, Saluer fait évoluer la c
   const npcCard = contacts.locator('.ntr-card', { hasText: 'Villageoise' }).first();
   await expect(npcCard.getByRole('button', { name: /Infiltration|Geass|Aguicher|Jouet/ })).toHaveCount(0);
   await expect(npcCard.locator('.ntr-act-heading')).toHaveCount(0);
-  const talk = npcCard.getByRole('button', { name: 'Parler', exact: true });
+  const talk = npcCard.getByRole('button', { name: 'Discuter', exact: true });
   await expect(talk).toBeVisible();
+  await expect(npcCard.locator('.ntr-actions button')).toHaveText(['Attaquer', 'Discuter', 'Hypnotiser']);
+  await npcCard.screenshot({ path: testInfo.outputPath('npc-card.png') });
   await talk.click();
 
   const overlay = page.locator('.dialogue-overlay');
@@ -61,15 +63,24 @@ test('dialogue Visual Novel : Parler ouvre la session, Saluer fait évoluer la c
   await expect(greet).toBeFocused();
   await greet.evaluate(button => { button.click(); button.click(); });
   await expect(overlay.locator('.dialogue-text')).not.toHaveText(textBefore);
-  await expect(overlay.getByRole('button', { name: /S'excuser|S’excuser/ })).toHaveCount(0);
-  await expect(overlay.getByRole('button', { name: /LUST/ })).toHaveCount(0);
+  await overlay.locator('.dialogue-action-group summary', { hasText: 'Relations' }).click();
+  await expect(overlay.getByRole('button', { name: /S'excuser|S’excuser/ })).toBeDisabled();
+  for (const button of await overlay.getByRole('button', { name: /LUST/ }).all()) await expect(button).toBeDisabled();
 
+  await overlay.locator('.dialogue-action-group summary', { hasText: 'Relations' }).click();
   expect(requests).toBe(1);
   await page.keyboard.press('Tab');
   expect(await overlay.evaluate(element => element.contains(document.activeElement))).toBe(true);
   // Aucun rechargement de page : le marqueur posé avant l'ouverture survit.
   await expect.poll(() => page.evaluate(() => window.__dialogueMarker)).toBe('session-persistante');
-  await page.screenshot({ path: testInfo.outputPath('dialogue-vn.png') });
+  for (const [width, height] of [[1280,720],[1366,768],[1920,1080],[2560,1440]]) {
+    await page.setViewportSize({ width, height });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const end = overlay.getByRole('button', { name: 'Terminer la conversation' });
+    await end.scrollIntoViewIfNeeded();
+    await expect(end).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath('dialogue-' + width + '.png') });
+  }
 
   await overlay.getByRole('button', { name: 'Terminer la conversation' }).click();
   await expect(overlay).toHaveCount(0);

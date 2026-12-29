@@ -100,6 +100,11 @@ export function townDto(state: GameState): TownDto {
   };
 }
 
+/** Use the same authored illustration for a service and its conversations. */
+export function townLocationArtwork(locationId: string): string | undefined {
+  return TOWN_LOCATIONS.find(location => location.id === locationId)?.image;
+}
+
 export function townLocationDto(state: GameState): TownLocationDetailDto {
   const location = TOWN_LOCATIONS.find((item) => item.id === state.activeTownLocationId);
   if (location === undefined || state.surface.position !== 'city' || state.surface.service !== location.id) {

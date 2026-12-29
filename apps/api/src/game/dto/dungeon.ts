@@ -1,4 +1,6 @@
 import { missionsDto } from '../missions/commands.js';
+import { getRelation } from '../relations/engine.js';
+import { suspicionTierLabel } from '../relations/suspicion.js';
 import { worldDto, inventoryDto } from '../world/dto.js';
 import { npcAccessReason, npcLustContextReason } from '../world/navigation.js';
 import { contractsDto } from '../urban/registry.js';
@@ -39,6 +41,7 @@ function visibleNpcs(state: GameState) {
     npcs: dto.npcs.filter((npc) => (!DEFERRED_SURVIVOR_NPC_IDS.includes(npc.npcId as typeof DEFERRED_SURVIVOR_NPC_IDS[number]) || state.storyFlags.MAIN_QUEST_SURVIVORS_UNLOCKED === true) && (Object.hasOwn(state.surface.knownNpcs, npc.npcId) || NPC_LOCATIONS[npc.npcId] === HOME))
       .map((npc) => {
         const accessReason = npcAccessReason(state, npc.npcId);
+        const social = getRelation(state, 'you', `npc-${npc.npcId}`);
         const lustReason = accessReason ?? npcLustContextReason(state, npc.npcId);
         const character = state.dungeon.characters.get(`npc-${npc.npcId}`);
         const captured = character?.status === 'enslaved';
@@ -55,7 +58,7 @@ function visibleNpcs(state: GameState) {
         const profileImage = npcPortrait(npc.npcId, portraitMood) ?? (npc.npcId === 'pretresse'
           ? stagePortrait('priestess', portraitMood, `/images/classes/priestess/0/${portraitMood}/0_00001_.webp`)
           : null);
-        return ({ ...npc, accessReason, urbanAttackAvailable: urbanBattleBlockReason(state, npc.npcId) === null,
+        return ({ ...npc, accessReason, ...(social ? { socialRelation: { suspicion: social.suspicion, suspicionLabel: suspicionTierLabel(social.suspicion) } } : {}), urbanAttackAvailable: urbanBattleBlockReason(state, npc.npcId) === null, urbanAttackReason: urbanBattleBlockReason(state, npc.npcId),
           actions: npc.actions.map(action => accessReason ? { ...action, enabled: false, why: accessReason } : action),
           giftCost: gift.label,
           privateMeetingCost: meeting.label,

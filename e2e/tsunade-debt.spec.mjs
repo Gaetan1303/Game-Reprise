@@ -42,7 +42,7 @@ test('Tsunade est découverte en ville, le chapitre 1 se suspend et reprend dans
   await expect(panel.locator('.ntr-card', { hasText: 'Tsunade' })).toHaveCount(1);
   await expect(panel.locator('.ntr-card', { hasText: 'Kuroba Marraine' })).toHaveCount(0);
   const serviceNpc = page.locator('.ntr-card', { hasText: 'Tsunade' });
-  await serviceNpc.getByRole('button', { name: 'Parler', exact: true }).click();
+  await serviceNpc.getByRole('button', { name: 'Discuter', exact: true }).click();
 
   const overlay = page.locator('.dialogue-overlay');
   await expect(overlay).toBeVisible();
@@ -56,7 +56,7 @@ test('Tsunade est découverte en ville, le chapitre 1 se suspend et reprend dans
   await overlay.getByRole('button', { name: 'Fermer la conversation' }).click();
   await expect(overlay).toHaveCount(0);
 
-  await serviceNpc.getByRole('button', { name: 'Parler', exact: true }).click();
+  await serviceNpc.getByRole('button', { name: 'Discuter', exact: true }).click();
   await expect(page.locator('.dialogue-overlay')).toBeVisible();
   await expect(page.locator('.dialogue-overlay').getByRole('button', { name: /Lui dire ce que tu as remarqué/ })).toBeVisible();
 });
@@ -210,7 +210,7 @@ test('Une fuite du duel de Kuroba rouvre le dialogue de quête', async ({ reques
   await expect(page.locator('.dialogue-quest-chapter')).toContainText('Chapitre 5');
 });
 
-test('Une victoire réelle rouvre l’épilogue de Tsunade après sauvegarde et reprise', async ({ request, page }) => {
+test('Une victoire réelle rouvre l’épilogue de Tsunade après sauvegarde et reprise', async ({ request, page }, testInfo) => {
   test.setTimeout(120_000);
   await startCityCampaign(request, page);
   await playToCasino(request, page);
@@ -219,6 +219,7 @@ test('Une victoire réelle rouvre l’épilogue de Tsunade après sauvegarde et 
   await playToChapterFive(request, page);
   await clickDialogue(page, 'Affronter Kuroba dans le combat urbain');
   await expect(page.locator('.urban-combat')).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('urban-combat.png'), animations: 'disabled' });
 
   // Keep the real quest battle and real attack/resolution commands, but make
   // the victory deterministic so this focuses on the dialogue persistence path.

@@ -242,3 +242,45 @@
 .dialogue-overlay .dialogue-reveal {background:none;border:0;text-decoration:underline;color:var(--realm-light);font-size:.8rem;cursor:pointer}
 .dialogue-overlay .dialogue-error {color:var(--realm-danger)}
 .dialogue-overlay[aria-busy] .dialogue-actions {opacity:.65;pointer-events:none}
+
+/* Shared narrative frame, using the game's existing realm tokens. */
+.dialogue-card-vn, .narrative-card {
+  font-family: var(--realm-font);
+  color: var(--realm-ivory);
+  border-color: var(--realm-bronze);
+}
+.dialogue-card-vn { box-sizing: border-box; padding: clamp(.6rem, 1.5vw, 1.5rem); }
+.dialogue-header { padding-right: 0; flex-wrap: wrap; }
+.dialogue-title { color: var(--realm-gold); font-size: 1.2rem; }
+.dialogue-close { margin-left: auto; min-width: 2.75rem; min-height: 2.75rem; }
+.dialogue-stage { grid-template-columns: minmax(0, 22fr) minmax(0, 48fr) minmax(0, 30fr); }
+.dialogue-stage { background-size: cover; background-position: center; }
+.dialogue-main { align-self: stretch; margin: .5rem 0; }
+.dialogue-actions { flex: 0 0 auto; max-height: 28vh; }
+.dialogue-card-vn .dialogue-actions { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; overflow: hidden; }
+.dialogue-card-vn .dialogue-action-group { display: block; max-height: 26vh; overflow: auto; }
+.dialogue-action-group summary { position: sticky; top: 0; z-index: 1; background: var(--realm-raised); }
+.settings-button[inert] { visibility: hidden; }
+.dialogue-action-group { flex: 1 1 14rem; min-width: 0; display: flex; flex-wrap: wrap; align-content: flex-start; gap: .4rem; }
+.dialogue-action-group summary { width: 100%; margin: 0; padding: .5rem; cursor: pointer; font-size: .85rem; color: var(--realm-gold); }
+.dialogue-action-group:not([open]) > :not(summary) { display: none; }
+.dialogue-action-control { flex: 1 1 10rem; min-width: 0; display: flex; flex-direction: column; }
+.dialogue-action-control .dialogue-action { width: 100%; min-height: 2.75rem; white-space: normal; }
+.dialogue-action-control .disabled-reason { font-size: .72rem; }
+.dialogue-overlay button:focus-visible, .dialogue-overlay summary:focus-visible, .ntr-actions button:focus-visible { outline: 2px solid var(--realm-gold); outline-offset: 3px; }
+.ntr-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.ntr-actions button { min-height: 2.75rem; white-space: normal; }
+.ntr-card .ntr-gauges { display: none; }
+.ntr-card { display: grid; grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr); gap: .5rem .85rem; max-width: 36rem; box-sizing: border-box; }
+.ntr-card > h3, .ntr-card > small, .ntr-card > p, .ntr-card > details { grid-column: 2; margin: 0; }
+.ntr-card > h3 { grid-row: 1; align-self: end; }
+.ntr-card > .ntr-profile-image { grid-column: 1; grid-row: 1 / span 4; width: 100%; height: 18rem; max-width: 100%; object-fit: contain; object-position: center bottom; }
+.ntr-card > .ntr-actions, .ntr-card > .disabled-reason { grid-column: 1 / -1; }
+.dialogue-overlay .dialogue-history { max-height: none; }
+@media (max-width: 48rem) {
+  .dialogue-stage { grid-template-columns: minmax(0, 35fr) minmax(0, 65fr); }
+  .dialogue-actions { max-height: 32vh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dialogue-overlay *, .narrative-overlay * { animation: none !important; transition: none !important; }
+}

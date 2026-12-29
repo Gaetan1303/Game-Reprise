@@ -1,4 +1,5 @@
 import { resolveApiAssetUrl } from '../game-api.js';
+import { conversationFrame } from '../ui/conversation-frame.js';
 
 /**
  * City panel and event overlay for the Town view.
@@ -135,10 +136,10 @@ export function createCityView({ createElement, createActionButton, DUNGEON_ACTI
       return null;
     }
     const event = city.pendingEvent;
-    const overlay = createElement('div', 'narrative-overlay city-event-overlay');
-    overlay.setAttribute('role', 'dialog');
-    overlay.setAttribute('aria-label', `City event — ${event.title}`);
-    const card = createElement('article', 'narrative-card');
+    const { overlay, card } = conversationFrame(createElement, {
+      className: 'narrative-overlay city-event-overlay', label: `Événement urbain — ${event.title}`,
+    });
+    card.classList.add('narrative-card');
     card.append(createElement('p', 'narrative-speaker', 'La ville'));
     card.append(createElement('h3', undefined, event.title));
     card.append(createElement('p', 'narrative-text', event.text));

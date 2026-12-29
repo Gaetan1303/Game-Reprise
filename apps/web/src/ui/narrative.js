@@ -1,14 +1,12 @@
+import { conversationFrame } from './conversation-frame.js';
 /** Shared overlay for story scenes and gameplay guidance. */
 
 export function createNarrativeOverlay({ createElement }) {
   function renderNarrativeOverlay(narrative, { onContinue, onChoice, onSkip }) {
-    const overlay = createElement('div', `narrative-overlay narrative-${narrative.mode ?? 'dialogue'}`);
+    const { overlay, card } = conversationFrame(createElement, { className: 'narrative-overlay narrative-' + (narrative.mode ?? 'dialogue'), label: 'Narration — ' + narrative.speaker, modal: narrative.mode !== 'contextual' });
     overlay.dataset.stepId = narrative.stepId;
-    overlay.setAttribute('role', narrative.mode === 'contextual' ? 'region' : 'dialog');
-    overlay.setAttribute('aria-label', `Narration — ${narrative.speaker}`);
-
+    card.classList.add('narrative-card');
     if (narrative.background) overlay.style.backgroundImage = `linear-gradient(#08070ab0, #08070ae8), url(${narrative.background})`;
-    const card = createElement('article', 'narrative-card');
     if (narrative.speaker) card.append(createElement('p', 'narrative-speaker', narrative.speaker));
     if (narrative.text) card.append(createElement('p', 'narrative-text', narrative.text));
 

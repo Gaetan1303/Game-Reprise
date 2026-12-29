@@ -34,7 +34,7 @@ async function openVillageoise(page) {
   const contacts = page.locator('.ntr-panel');
   await expect(contacts).toBeVisible();
   const npcCard = contacts.locator('.ntr-card', { hasText: 'Villageoise' }).first();
-  await npcCard.getByRole('button', { name: 'Parler', exact: true }).click();
+  await npcCard.getByRole('button', { name: 'Discuter', exact: true }).click();
   const overlay = page.locator('.dialogue-overlay');
   await expect(overlay).toBeVisible();
   return overlay;

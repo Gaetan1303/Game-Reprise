@@ -37,12 +37,6 @@ function cards(items, className = 'world-page-grid') {
   return grid;
 }
 
-const NPC_BREAK_LABELS = {
-  denounce: 'Dénoncer (faction exposée)',
-  sabotage: 'Saboter (défenses âˆ’25 %)',
-  kill: 'Tuer l’ancien amant',
-};
-
 const NPC_ALLEGIANCE_LABELS = {
   holder: 'Liée à son détenteur',
   contested: 'Contestée',
@@ -74,7 +68,7 @@ function ntrButton(deps, id, payload, label, enabled, why) {
   return button;
 }
 
-function renderNtrCard(deps, npc, ntrEnabled) {
+function renderNtrCard(deps, npc) {
   const card = createElement('article', 'world-page-card ntr-card');
   card.append(
     createElement('h3', undefined, npc.name),
@@ -102,6 +96,7 @@ function renderNtrCard(deps, npc, ntrEnabled) {
     card.append(scenes);
   }
   if (npc.lastLocation) card.append(createElement('p', 'muted', `Dernière localisation · ${npc.lastLocation}`));
+  if (npc.socialRelation) card.append(createElement('p', 'npc-social-context', `Méfiance · ${npc.socialRelation.suspicionLabel} · ${npc.socialRelation.suspicion}/100`));
   const gauges = createElement('div', 'ntr-gauges');
   gauges.append(
     ntrMeter('Attachement', npc.attachment),
@@ -113,75 +108,25 @@ function renderNtrCard(deps, npc, ntrEnabled) {
   );
   card.append(gauges);
   const actions = createElement('div', 'ntr-actions');
-  if (typeof deps.openDialogue === 'function' && !npc.dead && !npc.accessReason) {
-    const talk = createElement('button', 'action-button ntr-action dialogue-open', 'Parler');
-    talk.type = 'button';
-    talk.title = 'Ouvrir une conversation';
-    talk.addEventListener('click', async () => {
-      if (talk.disabled) return;
-      talk.disabled = true;
-      try { await deps.openDialogue(npc.npcId); }
-      finally { talk.disabled = false; }
-    });
-    actions.append(talk);
-  }
-  if (!npc.dead && npc.urbanAttackAvailable) {
-    actions.append(ntrButton(deps, 'urban-start', { npcId: npc.npcId }, 'Attaquer', true, ''));
-  }
-  for (const action of npc.actions) {
-    if (!action.enabled) continue;
-    if (action.id === 'seduce') {
-      actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId }, `Séduire · ${action.cost} (${action.chance === null ? '?' : `${action.chance} %`})`, action.enabled, action.why));
-      if (npc.giftAvailable) actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId, gift: true }, `Cadeau · ${npc.giftCost}`, true, ''));
-      if (npc.privateMeetingAvailable) actions.append(ntrButton(deps, 'npc-seduce', { npcId: npc.npcId, teteATete: true }, `Tête-à-tête · ${npc.privateMeetingCost}`, true, ''));
-    } else if (action.id === 'hypnotize') {
-      actions.append(ntrButton(deps, 'npc-hypnotize', { npcId: npc.npcId }, `Hypnotiser · ${action.cost} (${action.chance === null ? '?' : `${action.chance} %`})`, action.enabled, action.why));
-    } else if (action.id === 'infiltrate') {
-      for (const [infiltrationAction, label] of Object.entries({ trap: 'Piège', 'charm-guard': 'Charmé le garde', 'delay-patrol': 'Retarder la patrouille', 'open-gate': 'Ouvrir la porte' })) {
-        if (!npc.infiltrationOptions?.includes(infiltrationAction)) continue;
-        actions.append(ntrButton(deps, 'npc-infiltrate', { npcId: npc.npcId, action: infiltrationAction }, `Infiltration : ${label} · ${action.cost}`, action.enabled, action.why));
-      }
-    } else if (action.id === 'geass') {
-      actions.append(ntrButton(deps, 'npc-geass', { npcId: npc.npcId }, `Geass · ${action.cost}`, action.enabled, action.why));
-    } else if (action.id === 'break') {
-      for (const outcome of npc.breakOptions ?? []) {
-        actions.append(ntrButton(deps, 'npc-break', { npcId: npc.npcId, outcome }, `${NPC_BREAK_LABELS[outcome]} · ${action.cost}`, action.enabled, action.why));
-      }
-    }
-  }
-  for (const [family, heading] of [['foreplay', 'Préliminaires',], ['act', 'Actes']]) {
-    const acts = (npc.acts ?? []).filter((entry) => entry.family === family && entry.enabled);
-    if (acts.length === 0) continue;
-    actions.append(createElement('h4', 'ntr-act-heading', heading));
-    for (const act of acts) {
-      actions.append(ntrButton(deps, 'npc-lust-act', { npcId: npc.npcId, act: act.id }, act.label, act.enabled, act.why));
-    }
-  }
-  if (npc.purifyAvailable) {
-    actions.append(ntrButton(deps, 'npc-purify', { npcId: npc.npcId }, `Purification de l’Église · ${npc.purifyCost}`, !npc.accessReason, npc.accessReason ?? 'Défait le geass sous 3 jours.'));
-  }
-  if (npc.corruptible && !npc.accessReason) {
-    actions.append(ntrButton(deps, 'npc-corrupt', { npcId: npc.npcId }, 'Corrompre (clergé brisé)', !npc.accessReason, npc.accessReason ?? 'La psyché brisée, elle basculera vers la messe noire.'));
-  }
-  if (!ntrEnabled && npc.stealable && !npc.accessReason) {
-    actions.append(ntrButton(deps, 'npc-recruit-dette', { npcId: npc.npcId }, 'Recruter par dette', !npc.accessReason, npc.accessReason ?? ''));
-  }
-  for (const action of npc.serviceActions ?? []) {
-    if (!action.enabled || npc.dead) continue;
-    const service = action.payload.service;
-    actions.append(ntrButton(
-      deps,
-      'npc-service',
-      { npcId: npc.npcId, service },
-      `${action.payload.label ?? service} · ${action.payload.minutes ?? 30} min`,
-      action.enabled && !npc.dead,
-      action.disabledReason ?? 'Interaction de ville',
-    ));
-  }
-  if (npc.dead) {
-    actions.replaceChildren(createElement('p', 'muted', 'Elle est morte. Aucune action NTR.'));
-  }
-  if (actions.childElementCount > 0) card.append(actions);
+  const blocked = npc.accessReason || (npc.dead ? 'Ce personnage est décédé.' : '');
+  const attack = ntrButton(deps, 'urban-start', { npcId: npc.npcId }, 'Attaquer', !blocked && npc.urbanAttackAvailable, blocked || npc.urbanAttackReason || 'Combat indisponible ici.');
+  const talk = createElement('button', 'action-button ntr-action dialogue-open', 'Discuter');
+  talk.type = 'button';
+  talk.disabled = Boolean(blocked) || typeof deps.openDialogue !== 'function';
+  talk.title = blocked || 'Ouvrir ou reprendre la conversation';
+  talk.addEventListener('click', async () => {
+    if (talk.disabled) return;
+    talk.disabled = true;
+    try { await deps.openDialogue(npc.npcId); }
+    finally { talk.disabled = Boolean(blocked); }
+  });
+  const hypnosis = npc.actions.find(action => action.id === 'hypnotize');
+  const hypnotize = ntrButton(deps, 'npc-hypnotize', { npcId: npc.npcId }, 'Hypnotiser', !blocked && hypnosis?.enabled, blocked || hypnosis?.why || 'Pouvoir indisponible.');
+  if (hypnosis) hypnotize.title = [hypnosis.cost, hypnosis.chance == null ? '' : hypnosis.chance + ' %', hypnotize.title].filter(Boolean).join(' · ');
+  actions.append(attack, talk, hypnotize);
+  card.append(actions);
+  if (hypnosis) card.append(createElement('small', 'muted', hypnotize.title));
+  if (blocked) card.append(createElement('small', 'disabled-reason', blocked));
   return card;
 }
 

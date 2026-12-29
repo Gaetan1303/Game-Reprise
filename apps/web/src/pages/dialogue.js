@@ -1,6 +1,15 @@
+import { conversationFrame } from '../ui/conversation-frame.js';
+export function dialogueActionGroup(action) {
+  if (action.id.startsWith('tsunade-quest-') || action.id.startsWith('taverniere-quest-') || action.id.startsWith('turnin:') || action.id === 'ask-quest') return 'Quêtes et aventures';
+  if (action.category === 'psychic' || action.id === 'hypnotize') return 'Pouvoirs';
+  if (['romantic', 'exchange', 'intimate'].includes(action.category) || ['private-meeting', 'apologize'].includes(action.id)) return 'Relations';
+  return 'Conversation';
+}
+
 import { calm } from '../ui/motion.js';
 import { createElement } from '../ui/dom.js';
 import { createPortrait } from '../ui/portrait.js';
+import { resolveApiAssetUrl } from '../game-api.js';
 
 /**
  * Interface Visual Novel d'une session de dialogue (rendu pur).
@@ -47,11 +56,10 @@ function sidePanel(portrait, gauges, role) {
 }
 
 function render(dto, handlers, actionScene = null) {
-  const overlay = createElement('div', 'dialogue-overlay');
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-label', `Conversation — ${dto.target.name}`);
-
-  const card = createElement('article', 'dialogue-card dialogue-card-vn');
+  const { overlay, card } = conversationFrame(createElement, { className: 'dialogue-overlay', label: 'Conversation — ' + dto.target.name });
+  card.classList.add('dialogue-card', 'dialogue-card-vn');
+  const narrative = dto.actions.some(action => action.id.startsWith('tsunade-quest-choice-') || action.id.startsWith('turnin:'));
+  card.dataset.mode = narrative ? 'narrative' : 'social';
   if (actionScene?.animation === 'lust') card.classList.add('has-lust-scene');
 
   const header = createElement('header', 'dialogue-header');
@@ -59,15 +67,33 @@ function render(dto, handlers, actionScene = null) {
   const contextLabel = `${dto.locationName} · ${dto.context.label}`;
   place.append(createElement('span', undefined, contextLabel));
   place.append(createElement('span', 'muted', dto.context.witnesses > 0 ? `· ${dto.context.witnesses} témoin(s)` : '· à l’écart des regards'));
-  header.append(place);
+  header.append(createElement('strong', 'dialogue-title', dto.target.name), place);
   const close = createElement('button', 'dialogue-close', '✕');
   close.type = 'button';
   close.setAttribute('aria-label', 'Fermer la conversation');
   close.addEventListener('click', () => handlers.onClose());
+  if (dto.resources) header.append(createElement('small', 'dialogue-resources', dto.resources.gold + ' or · ' + dto.resources.coherence + ' COH · ' + dto.resources.mana + ' mana'));
   header.append(close);
+  const settings = globalThis.document.querySelector?.('#settings-dialog');
+  if (settings) {
+    const save = createElement('button', 'action-button dialogue-save', 'Sauvegarde');
+    save.type = 'button';
+    save.addEventListener('click', () => {
+      settings.inert = false;
+      settings.addEventListener('close', () => {
+        if (overlay.isConnected) {
+          settings.inert = true;
+          save.focus();
+        }
+      }, { once: true });
+      settings.showModal();
+    });
+    header.append(save);
+  }
   card.append(header);
 
   const stage = createElement('div', 'dialogue-stage');
+  if (dto.background) stage.style.backgroundImage = `linear-gradient(rgb(18 14 26 / .84), rgb(18 14 26 / .94)), url("${resolveApiAssetUrl(dto.background)}")`;
   stage.append(sidePanel(dto.you, [
     ['Familiarité', dto.relation.familiarity],
     ['Confiance', dto.relation.trust],
@@ -137,16 +163,28 @@ function render(dto, handlers, actionScene = null) {
   stage.append(main);
 
   stage.append(sidePanel(dto.target, [
-    ['Méfiance', dto.relation.suspicion],
+    ['Méfiance · ' + (dto.relation.suspicionLabel ?? ''), dto.relation.suspicion],
   ], 'npc'));
   card.append(stage);
 
   const actions = createElement('footer', 'dialogue-actions');
+  const groups = new Map();
   for (const action of dto.actions) {
-    if (!action.enabled) continue;
+    if (narrative && !action.enabled) continue;
+    if (narrative && !action.id.startsWith('tsunade-quest-choice-') && !action.id.startsWith('turnin:') && action.id !== 'end') continue;
+    const group = dialogueActionGroup(action);
+    if (!groups.has(group)) {
+      const section = createElement('details', 'dialogue-action-group');
+      section.open = group === 'Quêtes et aventures' || (!narrative && group === 'Conversation');
+      section.append(createElement('summary', undefined, group));
+      groups.set(group, section);
+      actions.append(section);
+    }
     const button = createElement('button', `action-button dialogue-action dialogue-action-${action.category}`);
     button.type = 'button';
-    const chance = action.chance === null ? '' : ` · ${action.chance} %`;
+    button.dataset.enabled = String(action.enabled);
+    button.dataset.actionId = action.id;
+    const chance = action.chance == null ? '' : ` · ${action.chance} %`;
     button.textContent = action.cost ? `${action.label} (${action.cost})${chance}` : `${action.label}${chance}`;
     button.disabled = !action.enabled;
     button.title = action.disabledReason || '';
@@ -155,7 +193,10 @@ function render(dto, handlers, actionScene = null) {
       button.disabled = true;
       handlers.onAction(action.id);
     });
-    actions.append(button);
+    const control = createElement('div', 'dialogue-action-control');
+    control.append(button);
+    if (!action.enabled && action.disabledReason) control.append(createElement('small', 'disabled-reason', action.disabledReason));
+    groups.get(group).append(control);
   }
   card.append(actions);
 
@@ -178,6 +219,7 @@ export function createDialogueController({ post, request, dungeonId, showToast, 
   let opener;
   let session = 0;
   let dispose = () => {};
+  const background = new Map();
 
   // Une erreur réseau (fetch refusé, réponse perdue) n'a pas de statut HTTP.
   function isNetworkError(error) {
@@ -259,12 +301,22 @@ export function createDialogueController({ post, request, dungeonId, showToast, 
     dispose();
     current = dto;
     const existing = globalThis.document.querySelector('.dialogue-overlay');
+    const historyOpen = existing?.querySelector('.dialogue-history')?.open;
+    const historyScroll = existing?.querySelector('.dialogue-history-log')?.scrollTop ?? 0;
     const overlay = render(dto, {
       onAction: (actionId) => void runAction(actionId),
       onClose: () => void close(),
     }, actionScene);
     if (existing !== null) existing.replaceWith(overlay);
-    else globalThis.document.body.append(overlay);
+    else {
+      for (const element of globalThis.document.body.children) {
+        background.set(element, element.inert);
+        element.inert = true;
+      }
+      globalThis.document.body.append(overlay);
+    }
+    overlay.querySelector('.dialogue-history').open = Boolean(historyOpen);
+    overlay.querySelector('.dialogue-history-log').scrollTop = historyScroll;
     revealLine(overlay);
     overlay.querySelector('.dialogue-action:not(:disabled)')?.focus({ preventScroll: true });
   }
@@ -274,6 +326,8 @@ export function createDialogueController({ post, request, dungeonId, showToast, 
     dispose();
     dispose = () => {};
     current = null;
+    for (const [element, inert] of background) element.inert = inert;
+    background.clear();
     globalThis.document.querySelector('.dialogue-overlay')?.remove();
   }
 
@@ -292,6 +346,10 @@ export function createDialogueController({ post, request, dungeonId, showToast, 
         await recoverAuthoritativeState(token);
         return null;
       }
+      if (error?.status === 409) {
+        await recoverAuthoritativeState(token);
+        return null;
+      }
       const message = error instanceof Error ? error.message : 'La conversation n’a pas pu continuer.';
       showToast(message, 'error', { status: error?.status });
       if (overlay) {
@@ -304,7 +362,7 @@ export function createDialogueController({ post, request, dungeonId, showToast, 
     } finally {
       busy = false;
       overlay?.removeAttribute('aria-busy');
-      for (const button of overlay?.querySelectorAll('.dialogue-action') ?? []) button.disabled = false;
+      for (const button of overlay?.querySelectorAll('.dialogue-action') ?? []) button.disabled = button.dataset.enabled !== 'true';
     }
   }
 

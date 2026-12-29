@@ -1,10 +1,11 @@
+import { contextualDialogueActions } from './contextActions.js';
 import { canonicalNpcId, npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
 import { socialActionById } from '../../../../../packages/content/src/dialogue/actions.js';
 import { npcAccessReason, npcLustContextReason } from '../world/navigation.js';
 import { consumeDayMinutes } from '../city/state.js';
 import { npcHypnotizeCommand, npcLustActCommand, npcRoll, npcSeduceCommand, npcServiceCommand } from '../commands/npc.js';
 import { applyRelationDelta, recordGift, recordInteraction } from '../relations/engine.js';
-import { detectSuspicionTierCrossing } from '../relations/suspicion.js';
+import { detectSuspicionTierCrossing, suspicionTierIndex } from '../relations/suspicion.js';
 import { resolveIncident } from '../relations/incidents.js';
 import { resolveSuspicionTierEvent } from '../relations/suspicionEvents.js';
 import { startUrbanBattle, urbanBattleBlockReason } from '../urban/combat.js';
@@ -84,9 +85,23 @@ function gainPublicSuspicion(state: GameState, session: DialogueSession, publicS
  * hausse vienne de la suspicion publique ou des seuls impacts relationnels de l'échec
  * (échecs de discussion, contexte privé où la suspicion publique est nulle).
  */
-function resolveSuspicionIncident(state: GameState, session: DialogueSession): void {
+export function resolveSuspicionIncident(state: GameState, session: DialogueSession): void {
   const relation = sessionRelation(state, session);
-  const crossing = detectSuspicionTierCrossing(relation);
+  const pending = relation.pendingConfrontation;
+  // A refused battle must leave the threshold pending for the next evaluation.
+  if (pending || relation.suspicion >= 100 && relation.suspicionTierCrossed < 5) {
+    const guarded = pending ? pending === 'guard-call' : contextOf(session).guardsPresent;
+    relation.pendingConfrontation = guarded ? 'guard-call' : 'attack';
+    if (guarded && state.surface.position === 'city') {
+      const location = state.surface.service ?? state.surface.district;
+      if (location) state.surface.knownNpcs.kaede = location;
+    }
+    if (urbanBattleBlockReason(state, guarded ? 'kaede' : session.targetNpcId) !== null) {
+      appendLine(state, session, 'narration', 'La tension reste entière ; la confrontation est en attente.');
+      return;
+    }
+  }
+  const crossing = pending ? { index: 5, escalated: true } : detectSuspicionTierCrossing(relation);
   if (crossing === null) return;
   if (!crossing.escalated) {
     // Paliers 1 à 4 : un événement de contenu (rumeur, distance, avertissement…), pas un incident.
@@ -99,7 +114,7 @@ function resolveSuspicionIncident(state: GameState, session: DialogueSession): v
   const resolution = resolveIncident(
     state,
     relation,
-    context,
+    relation.pendingConfrontation ? { ...context, guardsPresent: relation.pendingConfrontation === 'guard-call' } : context,
     npcNameOf(session.targetNpcId),
     character?.personality.temperament ?? 'unknown',
   );
@@ -109,6 +124,10 @@ function resolveSuspicionIncident(state: GameState, session: DialogueSession): v
   if (resolution.closesDialogue && !suspendOpenTurnIn(state, session)) closeDialogue(state, session);
   if (resolution.reaction === 'guard-call') triggerGuardBattle(state, session);
   else triggerNpcSuspicionAttack(state, session);
+  if (state.urbanBattle) {
+    delete relation.pendingConfrontation;
+    relation.suspicionTierCrossed = suspicionTierIndex(relation.suspicion);
+  }
 }
 
 /** Expulsion : le joueur est reconduit de l'établissement (taverne, guilde…) au quartier de la ville. */
@@ -159,6 +178,11 @@ export function executeDialogueAction(
   payload: Readonly<Record<string, unknown>>,
 ): DialogueActionOutcome {
   const session = requireActiveSession(state, payload.dialogueId, payload.revision);
+  const relationBefore = sessionRelation(state, session);
+  if (relationBefore.pendingConfrontation || relationBefore.suspicion >= 100 && relationBefore.suspicionTierCrossed < 5) {
+    resolveSuspicionIncident(state, session);
+    if (state.urbanBattle) return { line: session.pendingIncident?.line ?? '', incidentTriggered: true };
+  }
   const actionId = typeof payload.actionId === 'string' ? payload.actionId : '';
   if (actionId.startsWith(TURN_IN_PREFIX)) {
     const blocked = npcAccessReason(state, session.targetNpcId, 0);
@@ -210,6 +234,18 @@ export function executeDialogueAction(
     appendLine(state, session, 'narration', result.line);
     touchDialogue(state, session);
     return { line: result.line, incidentTriggered: false };
+  }
+  if (actionId.startsWith('context:')) {
+    const blocked = npcAccessReason(state, session.targetNpcId, 0);
+    if (blocked) throw new Error(blocked);
+    const action = contextualDialogueActions(state, session.targetNpcId).find(entry => entry.id === actionId);
+    if (!action || !action.enabled) throw new Error(action?.disabledReason || 'Action indisponible.');
+    const previousView = state.activeView;
+    const result = action.execute();
+    if (state.activeView !== previousView) closeDialogue(state, session);
+    appendLine(state, session, npcNameOf(session.targetNpcId), result.line);
+    touchDialogue(state, session);
+    return { line: result.line, incidentTriggered: false, ...(result.actionScene ? { actionScene: result.actionScene } : {}) };
   }
   const action = socialActionById(actionId);
   if (action === undefined) {

@@ -3,7 +3,7 @@ import { createGameState } from '../state/factory.js';
 import { ensureCityState, consumeCityMinutes } from '../city/state.js';
 import { exportSave, restoreSave } from '../persistence/save.js';
 import { startDialogueCommand, dialogueActionCommand, endDialogueCommand } from '../commands/dialogue.js';
-import { executeDialogueAction } from './engine.js';
+import { executeDialogueAction, resolveSuspicionIncident } from './engine.js';
 import { currentDialogue } from './state.js';
 import { getRelation, applyRelationDelta } from '../relations/engine.js';
 import { grantTaint, learnSinTalent } from '../sins/engine.js';
@@ -29,6 +29,26 @@ function openOnVillageoise(state: ReturnType<typeof readyState>) {
 }
 
 describe('sessions de dialogue', () => {
+  it('conserve un incident à 100 quand le combat est refusé puis le résout une seule fois', () => {
+    let state = readyState();
+    openOnVillageoise(state);
+    applyRelationDelta(state, 'you', 'npc-villageoise', { dimension: 'suspicion', delta: 100, reason: 'test' });
+    state.setupComplete = false;
+    resolveSuspicionIncident(state, currentDialogue(state)!);
+    expect(getRelation(state, 'you', 'npc-villageoise')!.suspicionTierCrossed).toBeLessThan(5);
+    expect(state.urbanBattle).toBeNull();
+    state = restoreSave(state, exportSave(state));
+    applyRelationDelta(state, 'you', 'npc-villageoise', { dimension: 'suspicion', delta: -4, reason: 'apaisement pendant le report' });
+    state = restoreSave(state, exportSave(state));
+    state.setupComplete = true;
+    const session = currentDialogue(state)!;
+    resolveSuspicionIncident(state, session);
+    expect(state.urbanBattle).not.toBeNull();
+    const count = getRelation(state, 'you', 'npc-villageoise')!.events.filter(entry => entry.type === 'incident').length;
+    resolveSuspicionIncident(state, session);
+    expect(getRelation(state, 'you', 'npc-villageoise')!.events.filter(entry => entry.type === 'incident')).toHaveLength(count);
+    expect(count).toBe(1);
+  });
   it('ouvre une session en ville avec portraits, actions et jauges', () => {
     const state = readyState();
     const dto = openOnVillageoise(state);
