@@ -162,6 +162,8 @@ export function resolveUrban(state: GameState, payload: Readonly<Record<string, 
  */
 export interface PactFlow {
   step: 'contract' | 'scene' | 'confirm';
+  /** Révision du parcours, incrémentée à chaque transition (anti-rejeu obsolète). */
+  revision: number;
   primary: Role | null;
   specialty: string | null;
   sceneId: string | null;
@@ -190,18 +192,26 @@ function pactFlowOf(battle: UrbanBattle, step: PactFlow['step']): PactFlow {
   return flow;
 }
 
+/** Vérifie battleId + étape + révision avant toute transition du parcours. */
+function requirePactTransition(battle: UrbanBattle, payload: Readonly<Record<string, unknown>>, step: PactFlow['step']): PactFlow {
+  if (battle.id !== payload.battleId) throw new Error('Combat obsolète.');
+  const flow = pactFlowOf(battle, step);
+  if (payload.revision !== flow.revision) throw new Error('Parcours de pacte obsolète : actualisez.');
+  return flow;
+}
+
 export function startPact(state: GameState): void {
   return runInTransaction(state, () => {
     const battle = pactBattle(state);
     if (battle.pact) throw new Error('Un parcours de pacte est déjà en cours.');
-    battle.pact = { step: 'contract', primary: null, specialty: null, sceneId: null, sceneKind: null, consent: false };
+    battle.pact = { step: 'contract', revision: 1, primary: null, specialty: null, sceneId: null, sceneKind: null, consent: false };
   });
 }
 
 export function setPactContract(state: GameState, payload: Readonly<Record<string, unknown>>): void {
   return runInTransaction(state, () => {
     const battle = pactBattle(state);
-    const flow = pactFlowOf(battle, 'contract');
+    const flow = requirePactTransition(battle, payload, 'contract');
     const primary = payload.primary as Role;
     const specialty = payload.specialty as string;
     if (!Object.hasOwn(roles, primary) || !specialties[primary].includes(specialty)) {
@@ -210,16 +220,18 @@ export function setPactContract(state: GameState, payload: Readonly<Record<strin
     flow.primary = primary;
     flow.specialty = specialty;
     flow.step = 'scene';
+    flow.revision += 1;
   });
 }
 
 export function setPactScene(state: GameState, payload: Readonly<Record<string, unknown>>): void {
   return runInTransaction(state, () => {
     const battle = pactBattle(state);
-    const flow = pactFlowOf(battle, 'scene');
+    const flow = requirePactTransition(battle, payload, 'scene');
     const scene = PACT_SCENES.find(entry => entry.id === payload.sceneId);
     if (!scene) throw new Error('Scène de scellement inconnue.');
-    // Aucune scène intime sans consentement distinct et explicite du personnage.
+    // Aucune scène intime sans consentement distinct et explicite du personnage,
+    // enregistré côté serveur dans le parcours.
     if (scene.kind === 'intimate' && payload.consent !== true) {
       throw new Error('Consentement distinct requis pour une scène intime.');
     }
@@ -227,24 +239,27 @@ export function setPactScene(state: GameState, payload: Readonly<Record<string, 
     flow.sceneKind = scene.kind;
     flow.consent = scene.kind === 'intimate' ? payload.consent === true : false;
     flow.step = 'confirm';
+    flow.revision += 1;
   });
 }
 
 export function cancelPact(state: GameState, payload: Readonly<Record<string, unknown>>): void {
   return runInTransaction(state, () => {
     const battle = pactBattle(state);
+    const flow = battle.pact;
+    if (!flow) throw new Error('Aucun parcours de pacte en cours.');
     if (battle.id !== payload.battleId) throw new Error('Combat obsolète.');
-    // Refus explicite : issue « decline », le combat se résout sans recrutement.
+    if (payload.revision !== flow.revision) throw new Error('Parcours de pacte obsolète : actualisez.');
+    // Annulation d'étape : retour à la proposition, sans résoudre le combat.
+    // Le « Refuser » (decline) reste une issue distincte, proposée à la proposition.
     battle.pact = null;
-    resolveUrban(state, { battleId: battle.id, revision: 1, choice: 'decline' });
   });
 }
 
 export function concludePact(state: GameState, payload: Readonly<Record<string, unknown>>): void {
   return runInTransaction(state, () => {
     const battle = pactBattle(state);
-    if (battle.id !== payload.battleId) throw new Error('Combat obsolète.');
-    const flow = pactFlowOf(battle, 'confirm');
+    const flow = requirePactTransition(battle, payload, 'confirm');
     if (!flow.primary || !flow.specialty || !flow.sceneId || !flow.sceneKind) {
       throw new Error('Parcours de pacte incomplet.');
     }
@@ -303,13 +318,15 @@ export function concludePact(state: GameState, payload: Readonly<Record<string, 
   });
 }
 
-/** Actions de la phase de résolution, parcours de pacte inclus (victoire LUST). */
+/** Actions de la phase de résolution, parcours de pacte inclus (victoire LUST).
+ * En victoire LUST, le recrutement passe par le pacte : le chemin hérité
+ * « recruit » n'est plus présenté ; on conserve « Refuser » (decline). */
 export function resolutionPhaseActions(battle: UrbanBattle) {
   if (battle.detail === 'lust-victory' && battle.npcId) {
     if (battle.pact) return pactStepActions(battle);
     return [
-      ...resolutionActions(battle),
       { id: 'urban-pact-start', enabled: true, label: 'Sceller un pacte d’âme', payload: { battleId: battle.id } },
+      ...resolutionActions(battle).filter(action => action.payload?.choice !== 'recruit'),
     ];
   }
   return resolutionActions(battle);
@@ -318,25 +335,64 @@ export function resolutionPhaseActions(battle: UrbanBattle) {
 function pactStepActions(battle: UrbanBattle) {
   const flow = battle.pact!;
   const battleId = battle.id;
+  const revision = flow.revision;
+  const cancel = { id: 'urban-pact-cancel', enabled: true, label: 'Annuler', payload: { battleId, revision } };
   if (flow.step === 'contract') {
-    return (Object.keys(roles) as Role[]).flatMap(role =>
-      specialties[role].map(specialty => ({
-        id: 'urban-pact-contract', enabled: true, label: `${roles[role]} · ${specialty}`,
-        payload: { battleId, primary: role, specialty },
-      })),
-    );
+    return [
+      ...(Object.keys(roles) as Role[]).flatMap(role =>
+        specialties[role].map(specialty => ({
+          id: 'urban-pact-contract', enabled: true, label: `${roles[role]} · ${specialty}`,
+          payload: { battleId, primary: role, specialty, revision },
+        })),
+      ),
+      cancel,
+    ];
   }
   if (flow.step === 'scene') {
-    return PACT_SCENES.map(scene => ({
-      id: 'urban-pact-scene', enabled: true,
-      label: scene.kind === 'intimate' ? `${scene.title} · consentement distinct requis` : scene.title,
-      payload: { battleId, sceneId: scene.id, requiresConsent: scene.kind === 'intimate' || undefined },
-    }));
+    return [
+      ...PACT_SCENES.map(scene => ({
+        id: 'urban-pact-scene', enabled: true,
+        label: scene.kind === 'intimate' ? `${scene.title} · consentement distinct requis` : scene.title,
+        payload: { battleId, sceneId: scene.id, revision, requiresConsent: scene.kind === 'intimate' || undefined },
+      })),
+      cancel,
+    ];
   }
   return [
-    { id: 'urban-pact-conclude', enabled: true, label: 'Conclure le pacte', payload: { battleId } },
-    { id: 'urban-pact-cancel', enabled: true, label: 'Annuler le pacte', payload: { battleId } },
+    { id: 'urban-pact-conclude', enabled: true, label: 'Conclure le pacte', payload: { battleId, revision } },
+    cancel,
   ];
+}
+
+/** Valide et normalise le parcours de pacte restauré depuis une sauvegarde. */
+export function normalizePactFlow(raw: unknown, battle: UrbanBattle, state: GameState): PactFlow | null {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw !== 'object' || Array.isArray(raw)) throw new TypeError('Parcours de pacte invalide.');
+  const pact = raw as Partial<PactFlow>;
+  const contextValid = battle.detail === 'lust-victory' && battle.phase === 'awaiting-resolution' &&
+    battle.result === 'victory' && typeof battle.npcId === 'string' &&
+    !state.urbanRegistry?.resolutions.some(e => e.battleId === battle.id);
+  const stepValid = pact.step === 'contract' || pact.step === 'scene' || pact.step === 'confirm';
+  const primaryValid = pact.primary == null || Object.hasOwn(roles, pact.primary);
+  const specialtyValid = pact.specialty == null ||
+    (pact.primary != null && specialties[pact.primary as Role]?.includes(pact.specialty));
+  const sceneValid = pact.sceneId == null || PACT_SCENES.some(s => s.id === pact.sceneId);
+  const kindValid = pact.sceneKind == null || pact.sceneKind === 'symbolic' || pact.sceneKind === 'intimate';
+  const stepConsistent =
+    (pact.step === 'contract' && pact.primary == null && pact.specialty == null && pact.sceneId == null) ||
+    (pact.step === 'scene' && pact.primary != null && pact.specialty != null && pact.sceneId == null) ||
+    (pact.step === 'confirm' && pact.primary != null && pact.specialty != null && pact.sceneId != null && pact.sceneKind != null);
+  if (!contextValid || !stepValid || !primaryValid || !specialtyValid || !sceneValid || !kindValid || !stepConsistent ||
+      !Number.isSafeInteger(pact.revision) || (pact.revision as number) < 1 || typeof pact.consent !== 'boolean') {
+    throw new TypeError('Parcours de pacte invalide.');
+  }
+  return {
+    step: pact.step as PactFlow['step'], revision: pact.revision as number,
+    primary: (pact.primary ?? null) as Role | null, specialty: (pact.specialty ?? null) as string | null,
+    sceneId: (pact.sceneId ?? null) as string | null,
+    sceneKind: (pact.sceneKind ?? null) as 'symbolic' | 'intimate' | null,
+    consent: pact.consent,
+  };
 }
 
 function residentFor(state: GameState, id: string) {

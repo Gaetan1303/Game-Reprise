@@ -111,8 +111,8 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       ...(slave.charmed === undefined ? {} : { charmed: slave.charmed }),
       ...(slave.originRaiderId === undefined ? {} : { originRaiderId: slave.originRaiderId }),
       ...characterSheetDto(state, slave),
-      scenes: urbanResident ? [] : slaveSceneDtos(state, slave),
-      lustActs: urbanResident ? [] : slaveLustActDtos(state, slave),
+      scenes: slaveSceneDtos(state, slave),
+      lustActs: slaveLustActDtos(state, slave),
       actions: [
         makeDungeonAction(
           'toggle-slave-raid',

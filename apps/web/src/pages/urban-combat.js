@@ -51,11 +51,28 @@ export function renderUrbanCombat(urban, createDungeonAction) {
   if (npc) enemies.append(fighter(npc, urban.monsterId ? 'Monstre' : 'PNJ', urban.tick, urban.battle.activeActorId));
   arena.append(allies, createElement('strong', 'urban-versus', 'VS'), enemies);
   section.append(arena);
+  if (urban.pact) {
+    const stepLabel = { contract: 'Choix du contrat', scene: 'Choix de la scène de scellement', confirm: 'Confirmation du scellement' }[urban.pact.step] ?? '';
+    const sealing = createElement('section', 'jrpg-panel pact-sealing');
+    sealing.append(createElement('h3', undefined, 'Scellement du pacte'), createElement('p', 'muted', stepLabel));
+    if (npc?.image) {
+      const portrait = createElement('img', 'pact-sealing-portrait');
+      portrait.src = npc.image;
+      portrait.alt = `${npc.name} · scellement du pacte`;
+      sealing.append(portrait);
+    }
+    if (urban.pact.sceneKind === 'intimate') {
+      sealing.append(createElement('p', 'muted', 'Scène intime : l’accord distinct du personnage est requis et enregistré côté serveur.'));
+    } else if (urban.pact.sceneId) {
+      sealing.append(createElement('p', undefined, 'Serment symbolique · lien scellé sans engagement intime.'));
+    }
+    section.append(sealing);
+  }
   if (urban.result) section.append(createElement('p', 'battle-outcome', `Résolution : ${urban.result === 'victory' ? 'victoire' : urban.result === 'fled' ? 'fuite' : urban.result === 'defeat' ? 'défaite' : 'combat interrompu'}.`));
   if (urban.phase === 'awaiting-resolution') {
     section.append(createElement('p', 'jrpg-panel', urban.detail === 'hp-victory'
       ? 'Adversaire neutralisé. La capture prévoit un transfert à Helliyard et des soins avant le combat.'
-      : 'Victoire LUST. Proposition volontaire de recrutement à Helliyard, sans engagement intime. Les contrats se choisissent séparément dans Hébergement.'));
+      : 'Victoire LUST. Le recrutement volontaire passe par un pacte d’âme : scelle un pacte ou refuse.'));
   }
   if (urban.resolution) section.append(createElement('p', 'jrpg-panel', urban.log.at(-1)));
   const actions = createElement('div', 'jrpg-actions urban-actions');

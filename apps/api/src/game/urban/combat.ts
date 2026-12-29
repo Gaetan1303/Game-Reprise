@@ -1,7 +1,7 @@
 import { sinPayment } from '../sins/payment.js';
 import { spellPayment } from '../soul/spellbook.js';
 import { usePower } from '../soul/resources.js';
-import { outcomeOf, resolutionPhaseActions, urbanDutyAllowed } from './registry.js';
+import { outcomeOf, resolutionPhaseActions, urbanDutyAllowed, normalizePactFlow } from './registry.js';
 import type { PactFlow } from './registry.js';
 import { createBattle, BattleSim, MAX_BATTLE_ROUNDS, type BattleState } from '../../../../../packages/sim/src/battleSim.js';
 import { SeededRandom } from '../../../../../packages/sim/src/rng/seeded.js';
@@ -526,6 +526,7 @@ export function normalizeUrbanBattle(raw: unknown, state: GameState): UrbanBattl
       throw new TypeError('Résolution urbaine invalide.');
     }
   }
+  restored.pact = normalizePactFlow(battle.pact, restored, state);
   return restored;
 }
 
@@ -554,7 +555,7 @@ export function urbanBattleDto(state: GameState) {
     })),
     phase: urban.phase, detail: urban.detail,
     pact: urban.pact ? {
-      step: urban.pact.step, primary: urban.pact.primary, specialty: urban.pact.specialty,
+      step: urban.pact.step, revision: urban.pact.revision, primary: urban.pact.primary, specialty: urban.pact.specialty,
       sceneId: urban.pact.sceneId, sceneKind: urban.pact.sceneKind, consent: urban.pact.consent,
     } : null,
     resolution: state.urbanRegistry?.resolutions.find(e => e.battleId === urban.id),

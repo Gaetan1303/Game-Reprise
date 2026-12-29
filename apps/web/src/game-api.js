@@ -15,6 +15,7 @@ const RECEIPTED_ACTION_IDS = new Set([
   'sin-pardon', 'sin-full-pardon', 'sin-nap',
   'battle-command', 'cast-spell', 'end-battle-turn', 'trigger-trap', 'continue-trap',
   'shadow-strike', 'urban-action', 'urban-resolve', 'urban-contract',
+  'urban-pact-start', 'urban-pact-contract', 'urban-pact-scene', 'urban-pact-conclude', 'urban-pact-cancel',
   'resolve-capture', 'advance-raid', 'continue-raid',
   'train-slave-lust', 'hold-scene', 'perform-domination', 'continue-domination',
   'sin-lust-act', 'sin-craft-mold', 'sin-craft-onahole', 'sin-use-onahole',

@@ -169,6 +169,7 @@ const RECEIPTED_ACTIONS = new Set([
   'npc-seduce', 'npc-hypnotize', 'npc-lust-act', 'npc-infiltrate', 'npc-geass',
   'npc-purify', 'npc-break', 'npc-satisfy', 'npc-corrupt', 'npc-recruit-dette', 'npc-setting', 'npc-service',
   'start-dialogue', 'dialogue-action', 'dialogue-choice', 'end-dialogue',
+  'urban-pact-start', 'urban-pact-contract', 'urban-pact-scene', 'urban-pact-conclude', 'urban-pact-cancel',
 ]);
 
 function skipLearning(state: GameState) {
