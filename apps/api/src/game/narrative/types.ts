@@ -1,0 +1,164 @@
+/**
+ * Types fondamentaux du moteur narratif générique.
+ * Référence : NARRATIVE.md section 5.
+ */
+
+export type NarrativeStatus = 'active' | 'waiting' | 'completed' | 'failed' | 'abandoned';
+
+export type Scalar = string | number | boolean | null;
+
+export type RefKind = 'person' | 'location' | 'faction' | 'item';
+
+export interface Ref {
+  kind: RefKind;
+  id: string;
+}
+
+export type Condition =
+  | { op: 'all' | 'any'; args: Condition[] }
+  | { op: 'not'; arg: Condition }
+  | { op: 'predicate'; id: string; args: Record<string, Scalar> };
+
+export interface Effect {
+  id: string;
+  args: Record<string, Scalar>;
+  key: string;
+}
+
+export interface Transition {
+  to: string;
+  when?: Condition;
+  effects?: Effect[];
+}
+
+export type ChoiceVisibility = 'explicit' | 'hint' | 'hidden';
+
+export interface Choice {
+  id: string;
+  label: string;
+  visibleWhen?: Condition;
+  enabledWhen?: Condition;
+  visibility: ChoiceVisibility;
+  transition: Transition;
+  minutes?: number;
+}
+
+export type NodeKind =
+  | 'dialogue'
+  | 'narration'
+  | 'cinematic'
+  | 'choice'
+  | 'condition'
+  | 'skill-check'
+  | 'combat'
+  | 'minigame'
+  | 'travel'
+  | 'wait'
+  | 'objective'
+  | 'event'
+  | 'checkpoint'
+  | 'reward'
+  | 'subgraph'
+  | 'ending';
+
+export interface Node {
+  id: string;
+  kind: NodeKind;
+  transitions: Transition[];
+  choices?: Choice[];
+  presentation?: string;
+  config?: Record<string, unknown>;
+}
+
+export type RepeatPolicy = 'once' | 'repeatable' | 'cooldown';
+
+export interface ScenarioDefinition {
+  id: string;
+  version: number;
+  entry: string;
+  nodes: Record<string, Node>;
+  repeat: RepeatPolicy;
+  variables: Record<string, Scalar>;
+  participants: Record<string, Ref>;
+}
+
+export interface WaitState {
+  eventType: string;
+  correlationId: string;
+  deadline?: number;
+}
+
+export interface StackFrame {
+  graphId: string;
+  returnNode: string;
+}
+
+export interface NarrativeInstance {
+  id: string;
+  scenarioId: string;
+  scenarioVersion: number;
+  revision: number;
+  status: NarrativeStatus;
+  nodeId: string;
+  visit: number;
+  variables: Record<string, Scalar>;
+  bindings: Record<string, Ref>;
+  stack: StackFrame[];
+  wait: WaitState | null;
+  checkpointId: string | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface NarrativeCheckpoint {
+  id: string;
+  instanceId: string;
+  nodeId: string;
+  visit: number;
+  revision: number;
+  stack: StackFrame[];
+  wait: WaitState | null;
+  presentationCursor: number;
+  createdAt: number;
+  manual: boolean;
+}
+
+/** Événement de domaine pour le bus narratif (section 8). */
+export interface DomainEvent<T = unknown> {
+  id: string;
+  type: string;
+  schemaVersion: number;
+  minute: number;
+  sequence: number;
+  correlationId: string;
+  causationId?: string;
+  payload: T;
+}
+
+/** Types d'événements du catalogue initial (section 8). */
+export const DOMAIN_EVENT_TYPES = [
+  'COMBAT_STARTED',
+  'COMBAT_FINISHED',
+  'COMBAT_RESOLVED',
+  'PERSON_DIED',
+  'PERSON_STATUS_CHANGED',
+  'PERSON_RECRUITED',
+  'PACT_CONCLUDED',
+  'PACT_BROKEN',
+  'LOCATION_ENTERED',
+  'ITEM_ACQUIRED',
+  'TIME_ADVANCED',
+  'MISSION_COMPLETED',
+  'RELATION_CHANGED',
+  'HERO_LEVEL_CHANGED',
+  'DUNGEON_ATTACKED',
+  'ACTIVITY_RESOLVED',
+] as const;
+
+export type DomainEventType = (typeof DOMAIN_EVENT_TYPES)[number];
+
+/** Limites de sécurité (section 6). */
+export const NARRATIVE_LIMITS = {
+  maxAutomaticTransitions: 128,
+  maxSubgraphDepth: 16,
+} as const;
