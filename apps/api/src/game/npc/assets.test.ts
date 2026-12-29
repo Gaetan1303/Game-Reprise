@@ -4,6 +4,11 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { discoverNpcAssets, npcActImage, npcActScenes, npcScenesByTags, readNpcAsset } from './assets.js';
 
+it('does not use raider priestess scenes for the civilian priestess NPC', () => {
+  expect(npcActScenes('pretresse').every(scene => !scene.url.includes('/images/classes/priestess/') || !scene.url.includes('/acts/'))).toBe(true);
+  expect(npcActImage('pretresse', 'tease')).not.toContain('/images/classes/priestess/0/calm/acts/');
+});
+
 it('relie les préliminaires tagués aux actes d’un PNJ découvert et montre un portrait de repli', () => {
   const root = mkdtempSync(join(tmpdir(), 'reprise-npc-acts-'));
   const folder = 'Foreplay Fixture';

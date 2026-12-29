@@ -298,7 +298,10 @@ export function npcPortrait(npcId: string, section: NpcPortraitSection = 'calm')
 export function npcActScenes(npcId: string) {
   const id = normalized(npcId);
   const merged = new Map<string, { act: string; url: string }>();
-  for (const scene of [...(acts.get(id) ?? []), ...classFallbackActs(id), ...(fallbackActs[id] ?? [])]) {
+  // The civilian priestess and the raider priestess share a class but not a
+  // scene target. Keep the class fallback for other NPCs with no personal pack.
+  const classScenes = id === 'pretresse' ? [] : classFallbackActs(id);
+  for (const scene of [...(acts.get(id) ?? []), ...classScenes, ...(fallbackActs[id] ?? [])]) {
     if (!merged.has(scene.act)) merged.set(scene.act, scene);
   }
   return [...merged.values()];

@@ -9,6 +9,7 @@ import { getRelation, applyRelationDelta } from '../relations/engine.js';
 import { grantTaint, learnSinTalent } from '../sins/engine.js';
 import { NPC_VOICES } from './voices.js';
 import type { GameState } from '../state/types.js';
+import { normalizeNpcChainSnapshot } from '../../../../../packages/lust/src/index.js';
 
 function readyState() {
   const state = createGameState();
@@ -29,6 +30,20 @@ function openOnVillageoise(state: ReturnType<typeof readyState>) {
 }
 
 describe('sessions de dialogue', () => {
+  it('active LUST hypnosis remains available after reopening a public conversation', () => {
+    const state = readyState();
+    state.npcs = normalizeNpcChainSnapshot({
+      day: state.day,
+      tick: state.clockTick(),
+      states: [{ npcId: 'villageoise', hypnoUntilTick: state.clockTick() + 8 }],
+    }, state.day);
+    const dto = openOnVillageoise(state);
+    expect(dto.context.type).toBe('PUBLIC');
+    expect(dto.actions.find(action => action.id === 'lust-tease')).toMatchObject({ enabled: true });
+    const result = dialogueActionCommand(state, { dialogueId: dto.dialogueId, revision: dto.revision, actionId: 'lust-tease' });
+    expect(result.actionScene?.animation).toBe('lust');
+    expect(state.npcs?.lust.villageoise).toBeGreaterThan(0);
+  });
   it('conserve un incident à 100 quand le combat est refusé puis le résout une seule fois', () => {
     let state = readyState();
     openOnVillageoise(state);

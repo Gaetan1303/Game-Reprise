@@ -8,6 +8,8 @@ import { cityAccessReason, serviceReason, timeReason } from './rules.js';
 import { npcServiceMinutes } from '../../../../../packages/content/src/index.js';
 
 export function npcLustContextReason(state: GameState, npcId: string): string | undefined {
+  const npcState = state.npcs?.states.find(entry => entry.npcId === canonicalNpcId(npcId));
+  if (npcState && npcState.hypnoUntilTick > state.clockTick()) return;
   const session = state.dialogue;
   if (session?.status === 'ACTIVE' && session.targetNpcId === npcId && session.contextType === 'PUBLIC') return 'Contexte privé requis.';
 }
