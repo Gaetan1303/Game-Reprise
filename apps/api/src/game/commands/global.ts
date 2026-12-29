@@ -110,6 +110,7 @@ import {
   npcServiceCommand,
 } from './npc.js';
 import { startDialogueCommand, dialogueActionCommand, dialogueChoiceCommand, endDialogueCommand } from './dialogue.js';
+import { tsunadeQuestStartCommand, tsunadeQuestCollectDebtCommand, tsunadeQuestRouteCommand } from '../quests/tsunadeDebt.js';
 import { resolveUrban, manageContract, startPact, setPactContract, setPactScene, concludePact, cancelPact, isPactBoundResident } from '../urban/registry.js';
 import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle, confirmContractCapture } from '../urban/combat.js';
 import { runInTransaction } from '../state/rollback.js';
@@ -169,6 +170,7 @@ const RECEIPTED_ACTIONS = new Set([
   'sin-lust-act', 'sin-craft-mold', 'sin-craft-onahole', 'sin-use-onahole',
   'npc-seduce', 'npc-hypnotize', 'npc-lust-act', 'npc-infiltrate', 'npc-geass',
   'npc-purify', 'npc-break', 'npc-satisfy', 'npc-corrupt', 'npc-recruit-dette', 'npc-setting', 'npc-service',
+  'tsunade-quest-start', 'tsunade-quest-collect-debt', 'tsunade-quest-route',
   'start-dialogue', 'dialogue-action', 'dialogue-choice', 'end-dialogue',
   'urban-pact-start', 'urban-pact-contract', 'urban-pact-scene', 'urban-pact-conclude', 'urban-pact-cancel',
 ]);
@@ -759,6 +761,9 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['npc-recruit-dette', npcRecruitDetteCommand],
   ['npc-setting', npcSettingCommand],
   ['npc-service', npcServiceCommand],
+  ['tsunade-quest-start', tsunadeQuestStartCommand],
+  ['tsunade-quest-collect-debt', tsunadeQuestCollectDebtCommand],
+  ['tsunade-quest-route', tsunadeQuestRouteCommand],
   ['city-explore', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-resolve-event', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-infiltrate', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],

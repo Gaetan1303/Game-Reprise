@@ -238,6 +238,39 @@ export const NPC_VOICES: Readonly<Record<string, NpcVoice>> = Object.freeze({
     farewell: ['« Reviens me voir quand j’aurai gagné. Ce qui peut prendre un moment. »'],
   },
 
+  marraine: {
+    opening: [
+      'Elle vous observe depuis l’ombre d’un salon clandestin, un cigare aux lèvres. « Alors, le héros. Tu es venu pour la dette de la petite, ou pour ton propre compte ? »',
+      '« Les bas-fonds ont leurs règles. Et moi, je les écris. »',
+    ],
+    greet: {
+      success: ['« Ah, le sauveur de Tsunade. Assieds-toi, le casino t’attend. »'],
+      fail: ['« Je ne perds pas de temps avec les visiteurs de passage. »'],
+    },
+    discuss: {
+      success: [
+        '« Tsunade ? Une petite joueuse avec de grandes dettes. Mon cartel collectionne les âmes endettées, tu sais. »',
+        '« Le contrat d’âme qui pèse sur elle ? C’est moi qui le tiens. Ce contrat, c’est mon pouvoir. »',
+      ],
+      fail: ['« Parle à mon ombre, elle écoutera plus volontiers que moi. »'],
+    },
+    services: {
+      'debt-quest': [
+        '« Tu veux parler de dettes ? Asseyons-nous. Les chiffres, c’est ma langue maternelle. »',
+        '« La petite Tsunade me doit une fortune. Et moi, je collectionne ce que les autres doivent. »',
+      ],
+    },
+    gift: {
+      success: ['« De l’or ? Tu tries dans le bon panier, héros. »'],
+      fail: ['« Je ne prends pas la charité. Je prends le pouvoir. »'],
+    },
+    seduce: {
+      success: ['« Un baiser contre une dette ? Tu négocies comme un vrai joueur. »'],
+      fail: ['« Je ne vends pas mon sourire. Je vends des destins. »'],
+    },
+    farewell: ['« Reviens quand tu auras décidé de quel côté de la dette tu es. »'],
+  },
+
   ysolt: {
     opening: [
       '« Bienvenue au Boar’s Rest. Les lits sont propres, la soupe est chaude, les questions sont facultatives. »',
