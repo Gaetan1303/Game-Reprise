@@ -5,7 +5,6 @@ import { runInTransaction } from '../state/rollback.js';
 import { setStoryFlag, hasStoryFlag } from '../systems/narrative.js';
 import { newTsunadeDebtState, type TsunadeDebtState } from './tsunadeDebtState.js';
 import { TSUNADE_SCENARIO, type TsunadeChoiceDefinition } from './tsunadeDebtScenario.js';
-import { SeededRandom } from '../../../../../packages/sim/src/index.js';
 import { SIN_QUEST_IV_PG_REWARD } from '../../../../../packages/content/src/sins.js';
 import { grantProgressionReward } from '../progression/rewards.js';
 import { applyRelationDelta, getRelation } from '../relations/engine.js';
@@ -21,6 +20,14 @@ import {
 } from './tsunadeNarrativeState.js';
 import { registerTsunadeNarrativeAdapter } from './tsunadeNarrativeAdapter.js';
 import { processDeadlines } from '../narrative/scheduler.js';
+import {
+  foldBlackjack,
+  foldDice,
+  hitBlackjack,
+  rollDice,
+  startCasinoActivity,
+  standBlackjack,
+} from '../activities/casino.js';
 
 /**
  * Exécution métier du scénario Tsunade. Les quatre orientations sont dérivées
@@ -81,47 +88,20 @@ function startQuestUnsafe(state: GameState): { dungeon: unknown; line: string } 
   return { dungeon: dungeonDto(state), line };
 }
 
-function cardValue(card: number): number {
-  return card === 1 ? 11 : Math.min(card, 10);
-}
-
-function handValue(cards: readonly number[]): number {
-  let total = cards.reduce((sum, card) => sum + cardValue(card), 0);
-  let aces = cards.filter(card => card === 1).length;
-  while (total > 21 && aces > 0) { total -= 10; aces -= 1; }
-  return total;
-}
-
 function startCasinoRound(state: GameState, quest: TsunadeDebtState, game: 'blackjack' | 'dice'): void {
   if (quest.tokens < 2) throw new Error('Il te faut deux jetons de la maison. Tu peux observer ou quitter la table.');
   if (quest.casinoRound?.turn === 'player' || quest.casinoRound?.turn === 'dealer') throw new Error('Une partie est déjà en cours.');
   const seed = (state.city.rngSeed + Math.imul(state.day, 7919) + Math.imul(state.city.rngCounter, 104_729) + 0x2a3b4c5d) >>> 0;
   state.city.rngCounter += 1;
-  const rng = new SeededRandom(seed);
-  const deck = Array.from({ length: 52 }, (_, index) => index % 13 + 1);
-  for (let index = deck.length - 1; index > 0; index -= 1) {
-    const swap = Math.floor(rng.next() * (index + 1));
-    [deck[index], deck[swap]] = [deck[swap]!, deck[index]!];
-  }
-  quest.tokens -= 2;
-  quest.casinoRound = {
-    game, seed, deck: deck.slice(game === 'blackjack' ? 4 : 0),
-    playerCards: game === 'blackjack' ? [deck[0]!, deck[2]!] : [],
-    dealerCards: game === 'blackjack' ? [deck[1]!, deck[3]!] : [],
-    turn: 'player', wager: 2, tokensBefore: quest.tokens + 2, result: null,
-  };
+  const result = startCasinoActivity(game, seed, quest.tokens);
+  quest.tokens = result.tokens;
+  quest.casinoRound = result.state;
 }
 
 function finishBlackjack(quest: TsunadeDebtState, round: NonNullable<TsunadeDebtState['casinoRound']>): string {
-  while (handValue(round.dealerCards) < 17 && round.deck.length > 0) round.dealerCards.push(round.deck.shift()!);
-  const player = handValue(round.playerCards);
-  const dealer = handValue(round.dealerCards);
-  round.result = player > 21 || dealer <= 21 && dealer > player ? 'loss'
-    : dealer > 21 || player > dealer ? 'win' : 'push';
-  round.turn = 'finished';
-  if (round.result === 'win') quest.tokens += 4;
-  if (round.result === 'push') quest.tokens += 2;
-  return `Tu as ${player}, le croupier ${dealer}. ${round.result === 'win' ? 'La maison te rend quatre jetons.' : round.result === 'push' ? 'Égalité : ta mise revient.' : 'La mise est perdue.'}`;
+  const result = standBlackjack(round);
+  quest.tokens += result.tokensDelta ?? 0;
+  return result.line;
 }
 
 function hasFinancialProof(quest: TsunadeDebtState): boolean {
@@ -227,14 +207,15 @@ export function applyTsunadeChoiceUnsafe(state: GameState, payload: Readonly<Rec
       quest.nodeId = choice.next;
     } else if (choice.id === 'tsunade.c3.hit') {
       const round = quest.casinoRound;
-      if (!round || round.game !== 'blackjack' || round.turn !== 'player') throw new Error('Aucune main de vingt-et-un active.');
-      const card = round.deck.shift();
-      if (card === undefined) throw new Error('Le sabot est vide ; termine ou quitte cette manche.');
-      round.playerCards.push(card);
-      const total = handValue(round.playerCards);
-      line = `Tu tires ${card === 1 ? 'un as' : card}. Ta main vaut ${total}.`;
-      if (total > 21) { round.result = 'loss'; round.turn = 'finished'; quest.decisions.casinoResult = 'loss'; line += ' Tu dépasses vingt-et-un ; la mise est perdue.'; quest.nodeId = 'ch3.casino-result'; }
-      else quest.nodeId = 'ch3.blackjack';
+      if (!round) throw new Error('Aucune main de vingt-et-un active.');
+      const outcome = hitBlackjack(round);
+      line = outcome.line;
+      if (outcome.finished) {
+        quest.decisions.casinoResult = outcome.result ?? 'loss';
+        quest.nodeId = 'ch3.casino-result';
+      } else {
+        quest.nodeId = 'ch3.blackjack';
+      }
     } else if (choice.id === 'tsunade.c3.stand') {
       const round = quest.casinoRound;
       if (!round || round.game !== 'blackjack' || round.turn !== 'player') throw new Error('Aucune main de vingt-et-un active.');
@@ -243,30 +224,26 @@ export function applyTsunadeChoiceUnsafe(state: GameState, payload: Readonly<Rec
       quest.nodeId = choice.next;
     } else if (choice.id === 'tsunade.c3.fold') {
       const round = quest.casinoRound;
-      if (!round || round.game !== 'blackjack' || round.turn !== 'player') throw new Error('Aucune main de vingt-et-un active.');
-      round.turn = 'abandoned';
-      round.result = 'loss';
+      if (!round) throw new Error('Aucune main de vingt-et-un active.');
+      const outcome = foldBlackjack(round);
       quest.decisions.casinoResult = 'abandoned';
       quest.nodeId = choice.next;
-      line = 'Tu abandonnes la manche. Les deux jetons restent à la maison ; tu peux quitter la table.';
+      line = outcome.line;
     } else if (choice.id === 'tsunade.c3.dice-even' || choice.id === 'tsunade.c3.dice-odd') {
       const round = quest.casinoRound;
-      if (!round || round.game !== 'dice' || round.result !== null) throw new Error('Aucun pari de dés à résoudre.');
-      const rng = new SeededRandom(round.seed);
-      const first = Math.floor(rng.next() * 6) + 1;
-      const second = Math.floor(rng.next() * 6) + 1;
-      const won = (first + second) % 2 === (choice.id.endsWith('even') ? 0 : 1);
-      round.playerCards = [first, second]; round.result = won ? 'win' : 'loss'; round.turn = 'finished';
-      if (won) quest.tokens += 4;
-      quest.decisions.casinoResult = round.result;
-      line = `Les dés donnent ${first} et ${second}, soit ${first + second} : ${won ? 'tu gagnes quatre jetons' : 'tu perds ta mise'}.`;
+      if (!round) throw new Error('Aucun pari de dés à résoudre.');
+      const outcome = rollDice(round, choice.id.endsWith('even') ? 'even' : 'odd');
+      quest.tokens += outcome.tokensDelta ?? 0;
+      quest.decisions.casinoResult = outcome.result ?? 'loss';
+      line = outcome.line;
       quest.nodeId = choice.next;
     } else if (choice.id === 'tsunade.c3.dice-fold') {
-      if (quest.casinoRound?.game !== 'dice' || quest.casinoRound.result !== null) throw new Error('Aucun pari à retirer.');
-      quest.tokens += quest.casinoRound.wager;
-      quest.casinoRound.turn = 'abandoned';
+      const round = quest.casinoRound;
+      if (!round) throw new Error('Aucun pari à retirer.');
+      const outcome = foldDice(round);
+      quest.tokens += outcome.tokensDelta ?? 0;
       quest.decisions.casinoResult = 'refused';
-      line = 'Tu retires ta mise avant le lancer. Les deux jetons reviennent dans ta bourse.';
+      line = outcome.line;
       quest.nodeId = choice.next;
     } else if (choice.id === 'tsunade.c5.face-marraine') {
       quest.status = 'waiting';

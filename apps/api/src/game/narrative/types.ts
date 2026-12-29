@@ -149,6 +149,59 @@ export interface NarrativeCommandReceipt {
   instanceId: string;
 }
 
+export type NarrativeMemoryVisibility = 'public' | 'player' | 'private';
+
+export interface NarrativeMemoryFact {
+  key: string;
+  value: Scalar;
+  confirmed: boolean;
+}
+
+export interface NarrativeMemoryEntry {
+  id: string;
+  type: string;
+  subject: string;
+  participants: string[];
+  source: { eventId?: string; instanceId?: string };
+  minute: number;
+  importance: number;
+  visibility: NarrativeMemoryVisibility;
+  facts: NarrativeMemoryFact[];
+}
+
+export interface NarrativeAutonomousReceipt {
+  templateId: string;
+  lastEventId: string;
+  lastMinute: number;
+  count: number;
+}
+
+export type AutonomousCondition =
+  | { op: 'all' | 'any'; args: AutonomousCondition[] }
+  | { op: 'not'; arg: AutonomousCondition }
+  | { op: 'event'; types: string[] }
+  | { op: 'memory'; type?: string; subject?: string; confirmed?: boolean }
+  | { op: 'minute'; gte?: number; lt?: number };
+
+export type AutonomousBinding =
+  | { op: 'literal'; value: Scalar }
+  | { op: 'minute' }
+  | { op: 'event'; path: string }
+  | { op: 'memory'; type: string; subject: string; fact: string; confirmed?: boolean };
+
+export interface AutonomousEventTemplate {
+  id: string;
+  version: number;
+  eventType: string;
+  correlationId: string;
+  priority?: number;
+  enabled?: boolean;
+  when?: AutonomousCondition;
+  bindings?: Record<string, AutonomousBinding>;
+  cooldownMinutes?: number;
+  maxRepeats?: number;
+}
+
 /** Bloc narratif autonome, versionné dans la sauvegarde du jeu. */
 export interface NarrativeRuntimeState {
   version: 1;
@@ -158,6 +211,9 @@ export interface NarrativeRuntimeState {
   effectReceipts: string[];
   eventReceipts: string[];
   commandReceipts: NarrativeCommandReceipt[];
+  memory: NarrativeMemoryEntry[];
+  memorySequence: number;
+  autonomousReceipts: NarrativeAutonomousReceipt[];
   instanceCounter: number;
   checkpointCounter: number;
   eventSequence: number;
@@ -194,4 +250,5 @@ export const NARRATIVE_LIMITS = {
   maxEventHistory: 512,
   maxEffectReceipts: 2048,
   maxCommandReceipts: 256,
+  maxMemoryEntries: 512,
 } as const;

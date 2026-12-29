@@ -1,17 +1,9 @@
 export type TsunadeQuestStatus = 'discovered' | 'active' | 'waiting' | 'resolution' | 'completed';
 export type TsunadeQuestRoute = 'love' | 'neutral' | 'betrayal' | 'domination';
 
-export interface TsunadeCasinoRound {
-  game: 'blackjack' | 'dice';
-  seed: number;
-  deck: number[];
-  playerCards: number[];
-  dealerCards: number[];
-  turn: 'player' | 'dealer' | 'finished' | 'abandoned';
-  wager: number;
-  tokensBefore: number;
-  result: 'win' | 'loss' | 'push' | null;
-}
+import type { CasinoActivityState } from '../activities/casino.js';
+
+export type TsunadeCasinoRound = CasinoActivityState;
 
 export interface TsunadeDebtState {
   version: 1;

@@ -3,6 +3,7 @@ import type { DomainEvent, NarrativeRuntimeState } from './types.js';
 import * as narrativeState from './state.js';
 import { publishEvent, type NarrativeEventInput } from './events.js';
 import { processDeadlines } from './scheduler.js';
+import { emitAutonomousEvents } from './autonomous.js';
 
 let runtimeDepth = 0;
 let activeGameState: GameState | undefined;
@@ -110,6 +111,7 @@ export function advanceNarrativeTime(state: GameState, targetMinute: number): Ti
     });
     deadlines.push(...processDeadlines(targetMinute));
     narrativeState.setLastMinute(targetMinute);
+    emitAutonomousEvents({ minute: targetMinute, trigger: event });
     return { event, deadlines };
   });
 }
