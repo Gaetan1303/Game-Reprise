@@ -1100,7 +1100,7 @@ describe('character management', () => {
     startReadyGame(state);
     const hero = requireValue(dungeonDto(state).hero);
     expect(hero.equipment.find((item) => item.id === 'oathblade')).toMatchObject({
-      image: '/images/icons/knight_icon.webp',
+      image: '/images/equipment/oathblade_00001_.webp',
       action: expect.objectContaining({ id: 'equip-equipment', enabled: true }),
     });
 
