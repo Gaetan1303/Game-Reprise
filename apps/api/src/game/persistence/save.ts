@@ -26,6 +26,7 @@ import { normalizeDialogueSession } from '../dialogue/normalize.js';
 import { normalizeTsunadeDebtState } from '../quests/tsunadeDebtState.js';
 import { reconcileTsunadeMarrainePresence } from '../quests/tsunadeDebtBattle.js';
 import { syncTsunadeNarrativeFromQuest } from '../quests/tsunadeNarrativeState.js';
+import { syncTaverniereNarrativeFromFlags } from '../quests/taverniereNarrativeState.js';
 import { normalizeNpcChainSnapshot } from '../../../../../packages/lust/src/index.js';
 import { normalizeUrbanBattle } from '../urban/combat.js';
 import { migrateLegacyRaiderProfileIndexes } from '../raid/profileRegistry.js';
@@ -289,5 +290,6 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.player.soul.resonanceResource = load.resonanceResource.current;
   reconcileTsunadeMarrainePresence(state);
   if (state.tsunadeDebt) syncTsunadeNarrativeFromQuest(state);
+  syncTaverniereNarrativeFromFlags(state);
   return state;
 }

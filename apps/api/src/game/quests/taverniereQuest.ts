@@ -3,12 +3,24 @@ import type { Slave } from '../../../../../packages/domain/src/models.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { ensureCityState, consumeDayMinutes, pushCityLog } from '../city/state.js';
 import { applyCityEffects } from '../city/lifecycle.js';
-import { buildNpcChain, commitNpcChain } from '../npc/chain.js';
+import { buildNpcChain, commitNpcChain, npcActionQuote } from '../npc/chain.js';
 import { npcBreakCommand } from '../commands/npc.js';
 import { setAllegiance } from '../../../../../packages/lust/src/bond.js';
 import { applyRelationDelta, ensureRelation, recordInteraction } from '../relations/engine.js';
 import { runInTransaction } from '../state/rollback.js';
 import { setStoryFlag, hasStoryFlag } from '../systems/narrative.js';
+import { choose } from '../narrative/engine.js';
+import { setVariable } from '../narrative/state.js';
+import { currentNarrativeMinute, withNarrativeRuntime } from '../narrative/runtime.js';
+import { processDeadlines } from '../narrative/scheduler.js';
+import {
+  getTaverniereNarrativeInstance,
+  syncTaverniereNarrativeFromFlags,
+} from './taverniereNarrativeState.js';
+import {
+  registerTaverniereNarrativeAdapter,
+  type TaverniereRoute,
+} from './taverniereNarrativeAdapter.js';
 
 export const TAVERNIERE_QUEST_FLAGS = {
   started: 'TAVERNIERE_QUEST_STARTED',
@@ -76,6 +88,36 @@ function assertRouteReady(state: GameState, chain: ReturnType<typeof buildNpcCha
   }
 }
 
+export function taverniereRouteBlockReason(state: GameState, route: TaverniereRoute): string | null {
+  if (!taverniereQuestStarted(state)) return 'Commence d’abord la quête de la Tavernière.';
+  if (taverniereQuestCompleted(state)) return 'La quête de la Tavernière est déjà terminée.';
+  const chain = buildNpcChain(state);
+  const bond = chain.state('taverniere');
+  const npc = chain.dto('taverniere');
+  const seduced = bond.attachment >= TAVERNIERE_SEDUCTION_REQUIRED;
+  const unavailable = !chain.settings.ntrEnabled
+    ? 'Le vol de PNJ est désactivé.'
+    : npc.dead
+      ? 'La Tavernière est morte.'
+      : bond.brokenAtDay !== null
+        ? 'La Tavernière a déjà vécu une rupture.'
+        : bond.holderId !== 'joran' || chain.deadIds.includes('joran')
+          ? 'Le mariage avec Joran n’est plus actif.'
+          : !seduced
+            ? `Séduis-la jusqu’à ${TAVERNIERE_SEDUCTION_REQUIRED} d’attachement.`
+            : '';
+  if (unavailable) return unavailable;
+  if (route === 'yandere') {
+    if (bond.attachment < 100 || bond.convoitise < 100) return 'Exige 100 d’attachement et 100 de convoitise.';
+    const reason = npcActionQuote(state, 'break')?.reason;
+    if (reason) return reason;
+  }
+  if (route === 'espionage' && state.dungeon.slaves.size === 0) {
+    return 'La voie espionnage exige au moins une esclave.';
+  }
+  return null;
+}
+
 function addHistory(state: GameState, npcId: string, type: 'recruit' | 'betrayal' | 'marriage', description: string): void {
   const character = state.dungeon.characters.get(`npc-${npcId}`);
   if (character === undefined) return;
@@ -127,7 +169,6 @@ function finishRoute(
   consumeDayMinutes(state, minutes);
   commitNpcChain(state, chain);
   pushCityLog(ensureCityState(state), state.day, 'quest', line, () => state.nextId());
-  state.dungeon.version += 1;
   return { dungeon: dungeonDto(state), line, route };
 }
 
@@ -203,7 +244,6 @@ function yandereRouteUnsafe(state: GameState): { dungeon: ReturnType<typeof dung
   questRelation(state, 'npc-taverniere', 'La Tavernière a tué Joran et absorbé son âme.');
   const line = `${result.line} N’ayant jamais été satisfaite de Joran, La Tavernière le tue et absorbe son âme : +${TAVERNIERE_YANDERE_SOUL_COHERENCE} de cohérence.`;
   pushCityLog(state.city, state.day, 'quest', line, () => state.nextId());
-  state.dungeon.version += 1;
   return { dungeon: dungeonDto(state), line, route: 'yandere', success: true };
 }
 
@@ -234,19 +274,55 @@ function espionageRouteUnsafe(state: GameState, payload: Readonly<Record<string,
   return { ...result, slaveId: slave.id, clues: 2, contact: 'olivier' };
 }
 
+export function applyTaverniereRouteUnsafe(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  const route = payload.route;
+  if (route === 'love') return loveRouteUnsafe(state);
+  if (route === 'neutral') return neutralRouteUnsafe(state);
+  if (route === 'yandere') return yandereRouteUnsafe(state);
+  if (route === 'espionage') return espionageRouteUnsafe(state, payload);
+  throw new Error(`Voie de quête inconnue : ${String(route)}.`);
+}
+
+function registerTaverniereBusiness(): void {
+  registerTaverniereNarrativeAdapter({
+    blockReason: taverniereRouteBlockReason,
+    applyRoute: applyTaverniereRouteUnsafe,
+  });
+}
+
 export function taverniereQuestStartCommand(state: GameState) {
-  return runInTransaction(state, () => startQuestUnsafe(state));
+  return runInTransaction(state, () => withNarrativeRuntime(state, () => {
+    registerTaverniereBusiness();
+    const result = startQuestUnsafe(state);
+    syncTaverniereNarrativeFromFlags(state);
+    return result;
+  }));
 }
 
 export function taverniereQuestRouteCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  return runInTransaction(state, () => {
+  return runInTransaction(state, () => withNarrativeRuntime(state, () => {
+    registerTaverniereBusiness();
     const route = payload.route;
-    if (route === 'love') return loveRouteUnsafe(state);
-    if (route === 'neutral') return neutralRouteUnsafe(state);
-    if (route === 'yandere') return yandereRouteUnsafe(state);
-    if (route === 'espionage') return espionageRouteUnsafe(state, payload);
-    throw new Error(`Voie de quête inconnue : ${String(route)}.`);
-  });
+    if (route !== 'love' && route !== 'neutral' && route !== 'yandere' && route !== 'espionage') {
+      throw new Error(`Voie de quête inconnue : ${String(route)}.`);
+    }
+    const blocked = taverniereRouteBlockReason(state, route);
+    if (blocked) throw new Error(blocked);
+    const instance = getTaverniereNarrativeInstance(state);
+    if (instance === null) throw new Error('Commence d’abord la quête de la Tavernière.');
+    if (typeof payload.slaveId === 'string') setVariable(instance.id, 'requestedSlaveId', payload.slaveId);
+    const result = choose({
+      instanceId: instance.id,
+      revision: instance.revision,
+      choiceId: route,
+      minute: currentNarrativeMinute(state),
+    });
+    processDeadlines(currentNarrativeMinute(state));
+    state.dungeon.version += 1;
+    const raw = result.instance.variables.lastResult;
+    const businessResult = typeof raw === 'string' ? JSON.parse(raw) as Record<string, unknown> : {};
+    return { dungeon: dungeonDto(state), ...businessResult } as ReturnType<typeof applyTaverniereRouteUnsafe>;
+  }));
 }
 
 export function taverniereQuestDto(state: GameState) {
@@ -261,4 +337,6 @@ export function taverniereQuestDto(state: GameState) {
     seductionRequired: TAVERNIERE_SEDUCTION_REQUIRED,
   };
 }
+
+registerTaverniereBusiness();
 
