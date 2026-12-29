@@ -1,18 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { createGameState } from '../state/factory.js';
 import { ensureCityState } from '../city/state.js';
-import {
-  tsunadeQuestStartCommand,
-  tsunadeQuestCollectDebtCommand,
-  tsunadeQuestRouteCommand,
-  tsunadeQuestDto,
-  tsunadeQuestStarted,
-  tsunadeQuestCompleted,
-  tsunadeQuestRoute,
-  TSUNADE_QUEST_FLAGS,
-  TSUNADE_DEBT_AMOUNT,
-} from './tsunadeDebt.js';
-import { hasStoryFlag } from '../systems/narrative.js';
+import { tsunadeQuestStartCommand, tsunadeQuestChoiceCommand, tsunadeQuestDto } from './tsunadeDebt.js';
+import { newTsunadeDebtState, normalizeTsunadeDebtState } from './tsunadeDebtState.js';
+import { exportSave, restoreSave } from '../persistence/save.js';
+import { npcAccessReason } from '../world/navigation.js';
+import { getRelation } from '../relations/engine.js';
+import { openDialogueSession } from '../dialogue/engine.js';
 
 function readyState() {
   const state = createGameState();
@@ -20,155 +14,133 @@ function readyState() {
   state.player.level = 6;
   ensureCityState(state);
   state.surface.position = 'city';
+  state.surface.district = 'tavern';
+  state.surface.knownNpcs.tsunade = 'tavern';
   if (!state.surface.visited.includes('city')) state.surface.visited.push('city');
   return state;
 }
 
-describe('tsunade debt quest', () => {
-  it('démarre la quête', () => {
+function choose(state: ReturnType<typeof readyState>, choiceId: string) {
+  const npcId = state.tsunadeDebt?.chapter === 4 || state.tsunadeDebt?.chapter === 5 ? 'marraine' : 'tsunade';
+  if (!state.dialogue || state.dialogue.status !== 'ACTIVE' || state.dialogue.targetNpcId !== npcId) {
+    state.dialogue = openDialogueSession(state, npcId);
+  }
+  return tsunadeQuestChoiceCommand(state, { nodeId: state.tsunadeDebt!.nodeId, choiceId });
+}
+
+describe('refonte de la dette de Tsunade', () => {
+  it('ouvre le chapitre un sans révéler ni débiter les 500 or', () => {
     const state = readyState();
-    expect(tsunadeQuestStarted(state)).toBe(false);
+    const gold = state.dungeon.gold;
+    state.dialogue = openDialogueSession(state, 'tsunade');
     const result = tsunadeQuestStartCommand(state);
-    expect(result.line).toContain('dette');
-    expect(tsunadeQuestStarted(state)).toBe(true);
-    expect(hasStoryFlag(state, TSUNADE_QUEST_FLAGS.started)).toBe(true);
+    expect(result.line).toContain('malchance');
+    expect(state.dungeon.gold).toBe(gold);
+    expect(tsunadeQuestDto(state)).toMatchObject({ chapter: 1, debtAmount: null, status: 'active' });
   });
 
-  it('refuse de redémarrer une quête déjà commencée', () => {
+  it('refuse une ouverture directe hors du dialogue de Tsunade à la taverne', () => {
     const state = readyState();
+    state.surface.position = 'helliyard';
+    expect(() => tsunadeQuestStartCommand(state)).toThrow('auprès de Tsunade');
+    expect(state.tsunadeDebt).toBeUndefined();
+  });
+
+  it('refuse un choix obsolète sans mutation', () => {
+    const state = readyState();
+    state.dialogue = openDialogueSession(state, 'tsunade');
     tsunadeQuestStartCommand(state);
-    expect(() => tsunadeQuestStartCommand(state)).toThrow('déjà commencée');
+    const before = structuredClone(state.tsunadeDebt);
+    expect(() => tsunadeQuestChoiceCommand(state, { nodeId: 'ch2.inquiry', choiceId: 'tsunade.c2.note' })).toThrow('checkpoint courant');
+    expect(state.tsunadeDebt).toEqual(before);
   });
 
-  it('ne permet pas de récupérer la dette sans avoir commencé la quête', () => {
+  it('recoupe plusieurs pistes avant de révéler le montant et conserve les indices', () => {
     const state = readyState();
-    expect(() => tsunadeQuestCollectDebtCommand(state)).toThrow('Commence d’abord');
-  });
-
-  it('récupère la dette si le joueur a assez d’or', () => {
-    const state = readyState();
-    state.dungeon.gold = TSUNADE_DEBT_AMOUNT + 100n;
+    state.dialogue = openDialogueSession(state, 'tsunade');
     tsunadeQuestStartCommand(state);
-    const goldBefore = state.dungeon.gold;
-    const result = tsunadeQuestCollectDebtCommand(state);
-    expect(state.dungeon.gold).toBe(goldBefore - TSUNADE_DEBT_AMOUNT);
-    expect(hasStoryFlag(state, TSUNADE_QUEST_FLAGS.debtCollected)).toBe(true);
-    expect(result.gold).toBe(state.dungeon.gold.toString());
+    choose(state, 'tsunade.c1.observe');
+    choose(state, 'tsunade.c1.tell-observation');
+    choose(state, 'tsunade.c1.ask-losses');
+    choose(state, 'tsunade.c1.ask-dealer');
+    expect(state.tsunadeDebt?.chapter).toBe(2);
+    expect(state.tsunadeDebt?.clues).toEqual(['table-pattern', 'underground-games']);
+    choose(state, 'tsunade.c2.talk');
+    choose(state, 'tsunade.c2.contract');
+    expect(state.tsunadeDebt?.clues).toContain('debt-500');
+    expect(tsunadeQuestDto(state).debtAmount).toBe('500');
   });
 
-  it('refuse de récupérer la dette sans assez d’or', () => {
+  it('ne révèle pas la Marraine avant le chapitre quatre et la rend joignable après', () => {
     const state = readyState();
-    state.dungeon.gold = 10n;
-    tsunadeQuestStartCommand(state);
-    expect(() => tsunadeQuestCollectDebtCommand(state)).toThrow('pieces d’or');
+    state.tsunadeDebt = newTsunadeDebtState();
+    state.tsunadeDebt.chapter = 3;
+    state.tsunadeDebt.nodeId = 'ch3.lead';
+    expect(npcAccessReason(state, 'marraine')).toContain('reste un nom');
+    state.tsunadeDebt.chapter = 4;
+    state.surface.district = 'city-streets';
+    expect(npcAccessReason(state, 'marraine')).toBeUndefined();
   });
 
-  it('voie amour : tue la Marraine et libère le contrat d’âme', () => {
+  it('sauvegarde une main de casino sans changer la pioche au rechargement', () => {
     const state = readyState();
-    state.dungeon.gold = TSUNADE_DEBT_AMOUNT + 100n;
-    tsunadeQuestStartCommand(state);
-    tsunadeQuestCollectDebtCommand(state);
-    const result = tsunadeQuestRouteCommand(state, { route: 'love' });
-    expect(result.line).toContain('Marraine');
-    expect(tsunadeQuestRoute(state)).toBe('love');
-    expect(tsunadeQuestCompleted(state)).toBe(true);
-    expect(hasStoryFlag(state, TSUNADE_QUEST_FLAGS.routeLove)).toBe(true);
-    const marraine = state.dungeon.characters.get('npc-marraine');
-    expect(marraine?.status).toBe('dead');
+    state.tsunadeDebt = newTsunadeDebtState();
+    state.tsunadeDebt.chapter = 3;
+    state.tsunadeDebt.nodeId = 'ch3.casino';
+    choose(state, 'tsunade.c3.blackjack');
+    const round = structuredClone(state.tsunadeDebt.casinoRound);
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(restored.tsunadeDebt?.casinoRound).toEqual(round);
+    const first = choose(state, 'tsunade.c3.hit').line;
+    const second = choose(restored, 'tsunade.c3.hit').line;
+    expect(second).toBe(first);
+    expect(restored.tsunadeDebt?.casinoRound?.playerCards).toEqual(state.tsunadeDebt?.casinoRound?.playerCards);
   });
 
-  it('voie neutre : prendre le contrôle du cartel', () => {
+  it('refuse les mises sans jetons et n’utilise jamais l’or comme jetons', () => {
     const state = readyState();
-    state.dungeon.gold = TSUNADE_DEBT_AMOUNT + 100n;
-    tsunadeQuestStartCommand(state);
-    tsunadeQuestCollectDebtCommand(state);
-    const result = tsunadeQuestRouteCommand(state, { route: 'neutral', option: 'takeover' });
-    expect(result.line).toContain('contrôle');
-    expect(tsunadeQuestRoute(state)).toBe('neutral');
-    expect(tsunadeQuestCompleted(state)).toBe(true);
+    state.tsunadeDebt = newTsunadeDebtState();
+    state.tsunadeDebt.chapter = 3;
+    state.tsunadeDebt.nodeId = 'ch3.casino';
+    state.tsunadeDebt.tokens = 0;
+    const gold = state.dungeon.gold;
+    expect(() => choose(state, 'tsunade.c3.blackjack')).toThrow('deux jetons');
+    expect(state.dungeon.gold).toBe(gold);
+    expect(state.tsunadeDebt.casinoRound).toBeNull();
   });
 
-  it('voie neutre : détruire le cartel', () => {
+  it('applique une conclusion distincte et concrète, sans asservissement implicite', () => {
     const state = readyState();
-    state.dungeon.gold = TSUNADE_DEBT_AMOUNT + 100n;
-    tsunadeQuestStartCommand(state);
-    tsunadeQuestCollectDebtCommand(state);
-    const result = tsunadeQuestRouteCommand(state, { route: 'neutral', option: 'destroy' });
-    expect(result.line).toContain('détruis');
-    expect(tsunadeQuestRoute(state)).toBe('neutral');
+    state.surface.district = 'city-streets';
+    state.tsunadeDebt = newTsunadeDebtState();
+    state.tsunadeDebt.chapter = 5;
+    state.tsunadeDebt.nodeId = 'ch5.confrontation';
+    const before = state.dungeon.gold;
+    choose(state, 'tsunade.c5.support');
+    expect(state.tsunadeDebt?.route).toBe('love');
+    expect(state.storyFlags.TSUNADE_CONTRACT_FREED).toBe(true);
+    expect(state.dungeon.gold).toBe(before);
+    expect([...state.dungeon.slaves.values()].some(slave => slave.originNpcId === 'tsunade')).toBe(false);
+    expect(getRelation(state, 'you', 'npc-tsunade')?.trust).toBe(15);
   });
 
-  it('voie trahison : asservit Tsunade et coûte de la coherence', () => {
+  it('lance un vrai combat urbain contre Kuroba et le sauvegarde comme checkpoint en attente', () => {
     const state = readyState();
-    state.dungeon.gold = TSUNADE_DEBT_AMOUNT + 100n;
-    const coherenceBefore = state.player.soul.coherence;
-    tsunadeQuestStartCommand(state);
-    tsunadeQuestCollectDebtCommand(state);
-    const result = tsunadeQuestRouteCommand(state, { route: 'betrayal' });
-    expect(result.line).toContain('trahison');
-    expect(tsunadeQuestRoute(state)).toBe('betrayal');
-    expect(state.player.soul.coherence).toBe(coherenceBefore - 20);
-    const tsunadeSlave = [...state.dungeon.slaves.values()].find(s => s.originNpcId === 'tsunade');
-    expect(tsunadeSlave).toBeDefined();
+    state.surface.district = 'city-streets';
+    state.tsunadeDebt = newTsunadeDebtState();
+    state.tsunadeDebt.chapter = 5;
+    state.tsunadeDebt.nodeId = 'ch5.confrontation';
+    choose(state, 'tsunade.c5.face-marraine');
+    expect(state.urbanBattle?.npcId).toBe('marraine');
+    expect(state.urbanBattle?.cause).toBe('quest');
+    expect(state.tsunadeDebt?.status).toBe('waiting');
+    expect(restoreSave(createGameState(), exportSave(state)).tsunadeDebt?.status).toBe('waiting');
   });
 
-  it('voie domination : asservit les deux, débloque la quête avarice et donne de l’or', () => {
-    const state = readyState();
-    state.dungeon.gold = TSUNADE_DEBT_AMOUNT + 100n;
-    const goldBefore = state.dungeon.gold;
-    tsunadeQuestStartCommand(state);
-    tsunadeQuestCollectDebtCommand(state);
-    const result = tsunadeQuestRouteCommand(state, { route: 'domination' });
-    expect(result.line).toContain('Roi du casino');
-    expect(tsunadeQuestRoute(state)).toBe('domination');
-    expect(hasStoryFlag(state, 'SIN_QUEST_IV_GREED')).toBe(true);
-    expect(state.dungeon.gold).toBe(goldBefore - TSUNADE_DEBT_AMOUNT + 1000n);
-    const marraineSlave = [...state.dungeon.slaves.values()].find(s => s.originNpcId === 'marraine');
-    const tsunadeSlave = [...state.dungeon.slaves.values()].find(s => s.originNpcId === 'tsunade');
-    expect(marraineSlave).toBeDefined();
-    expect(tsunadeSlave).toBeDefined();
-  });
-
-  it('ne permet pas de choisir une voie sans avoir récupéré la dette', () => {
-    const state = readyState();
-    tsunadeQuestStartCommand(state);
-    expect(() => tsunadeQuestRouteCommand(state, { route: 'love' })).toThrow('Récupère d’abord');
-  });
-
-  it('ne permet pas de choisir une voie si la quête est terminée', () => {
-    const state = readyState();
-    state.dungeon.gold = TSUNADE_DEBT_AMOUNT + 100n;
-    tsunadeQuestStartCommand(state);
-    tsunadeQuestCollectDebtCommand(state);
-    tsunadeQuestRouteCommand(state, { route: 'love' });
-    expect(() => tsunadeQuestRouteCommand(state, { route: 'domination' })).toThrow('déjà terminée');
-  });
-
-  it('refuse une voie inconnue', () => {
-    const state = readyState();
-    state.dungeon.gold = TSUNADE_DEBT_AMOUNT + 100n;
-    tsunadeQuestStartCommand(state);
-    tsunadeQuestCollectDebtCommand(state);
-    expect(() => tsunadeQuestRouteCommand(state, { route: 'unknown' })).toThrow('Voie de quête inconnue');
-  });
-
-  it('DTO de quête reflect l’état', () => {
-    const state = readyState();
-    let dto = tsunadeQuestDto(state);
-    expect(dto.started).toBe(false);
-    expect(dto.completed).toBe(false);
-    tsunadeQuestStartCommand(state);
-    dto = tsunadeQuestDto(state);
-    expect(dto.started).toBe(true);
-    expect(dto.debtCollected).toBe(false);
-    state.dungeon.gold = TSUNADE_DEBT_AMOUNT + 100n;
-    tsunadeQuestCollectDebtCommand(state);
-    dto = tsunadeQuestDto(state);
-    expect(dto.debtCollected).toBe(true);
-    tsunadeQuestRouteCommand(state, { route: 'love' });
-    dto = tsunadeQuestDto(state);
-    expect(dto.completed).toBe(true);
-    expect(dto.route).toBe('love');
-    expect(dto.routes.love).toBe(true);
+  it('reconstruit les flags PR57 sans inventer les choix ou parties absents', () => {
+    const active = normalizeTsunadeDebtState(undefined, { TSUNADE_QUEST_STARTED: true });
+    expect(active).toMatchObject({ migratedFromPr57: true, chapter: 2, nodeId: 'ch2.inquiry', history: [], clues: [], route: null });
+    const completed = normalizeTsunadeDebtState(undefined, { TSUNADE_QUEST_STARTED: true, TSUNADE_ROUTE_NEUTRAL: true });
+    expect(completed).toMatchObject({ migratedFromPr57: true, status: 'completed', chapter: 6, route: 'neutral', history: [], casinoRound: null });
   });
 });

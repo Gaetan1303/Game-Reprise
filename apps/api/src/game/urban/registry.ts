@@ -13,6 +13,7 @@ import { pushCityLog } from '../city/state.js';
 import type { UrbanBattle } from './combat.js';
 import { ACT_LABELS, type ActTag } from '../../../../../packages/lust/src/domination.js';
 import { npcActImage, npcActScenes } from '../npc/assets.js';
+import { settleTsunadeMarraineBattle } from '../quests/tsunadeDebtBattle.js';
 
 const activities: Record<SinId, string> = {
   pride: 'Représentation', greed: 'Logistique', lust: 'Rencontres sociales', envy: 'Renseignement',
@@ -76,6 +77,9 @@ export function outcomeOf(battle: UrbanBattle) {
 
 function allowed(battle: UrbanBattle): Choice[] {
   if (!battle.npcId || battle.phase !== 'awaiting-resolution') return [];
+  if (battle.cause === 'quest' && battle.npcId === 'marraine') {
+    return battle.detail === 'hp-victory' ? ['execute', 'decline'] : ['decline'];
+  }
   return battle.detail === 'hp-victory' ? ['execute', 'capture'] : ['recruit', 'decline'];
 }
 
@@ -160,6 +164,7 @@ export function resolveUrban(state: GameState, payload: Readonly<Record<string, 
     battle.phase = 'resolved';
     battle.receiptId = event.receiptId;
     battle.log.push(description);
+    if (battle.cause === 'quest' && battle.npcId === 'marraine') settleTsunadeMarraineBattle(state, choice === 'execute' ? 'execute' : 'decline');
     pushCityLog(state.city, state.day, 'urban-combat', description, () => state.nextId());
     state.dungeon.version++;
   });
@@ -346,6 +351,7 @@ export function concludePact(state: GameState, payload: Readonly<Record<string, 
  * En victoire LUST, le recrutement passe par le pacte : le chemin hérité
  * « recruit » n'est plus présenté ; on conserve « Refuser » (decline). */
 export function resolutionPhaseActions(battle: UrbanBattle) {
+  if (battle.cause === 'quest' && battle.npcId === 'marraine') return resolutionActions(battle);
   if (battle.detail === 'lust-victory' && battle.npcId) {
     if (battle.pact) return pactStepActions(battle);
     return [

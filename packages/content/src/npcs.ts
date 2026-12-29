@@ -280,7 +280,7 @@ export const NPC_DEFINITIONS: readonly NpcDefinition[] = Object.freeze([
   },
   {
     id: 'marraine',
-    name: 'La Marraine',
+    name: 'Kuroba Marraine',
     role: 'Marraine du cartel des bas-fonds',
     adult: true,
     cha: 16,

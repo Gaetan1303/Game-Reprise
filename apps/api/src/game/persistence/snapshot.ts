@@ -83,6 +83,7 @@ export interface SaveSnapshot {
   dialogue?: unknown;
   /** File des remises narratives en attente ; absent des vieilles sauvegardes. */
   dialogueQueue?: unknown;
+  tsunadeDebt?: unknown;
   urbanCompanionId?: unknown;
   urbanRegistry?: unknown;
   urbanBattle?: unknown;

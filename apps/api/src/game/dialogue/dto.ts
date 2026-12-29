@@ -18,6 +18,17 @@ import type { GameState } from '../state/types.js';
 import { urbanBattleBlockReason } from '../urban/combat.js';
 import type { DialogueDto, DialogueActionDto } from '../../../../../packages/contracts/src/dialogue.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
+import { TSUNADE_SCENARIO } from '../quests/tsunadeDebtScenario.js';
+
+const TSUNADE_CLUE_LABELS: Readonly<Record<string, string>> = {
+  'table-pattern': 'Un détail étrange à la table', 'losses-ongoing': 'Les pertes durent depuis un moment',
+  'underground-games': 'Une piste vers les parties clandestines', 'marked-card': 'Une carte marquée',
+  'taverniere-testimony': 'Le témoignage de la tavernière', 'due-date': 'Un billet d’échéance',
+  'cartel-rumor': 'Une rumeur sur le cartel', 'debt-500': 'Le montant annoncé : 500 pièces',
+  'casino-location': 'L’adresse de l’arrière-salle', 'contract-copy': 'Une copie partielle du contrat',
+  'dealer-method': 'La méthode du croupier', 'marraine-identity': 'Le nom de la responsable',
+  'soul-contract': 'Le contrat d’âme', 'debt-ledger': 'Le détail des comptes', 'ledger-proof': 'Une preuve dans les livres',
+};
 
 /**
  * DTO léger de dialogue : portraits résolus, jauges visibles, actions avec
@@ -138,6 +149,19 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
     actions: [...turnInActions(session), ...tsunadeQuestActions(state, session), ...taverniereQuestActions(state, session), ...actions, ...(urbanBattleBlockReason(state, session.targetNpcId) === null
       ? [{ id: 'attack', label: 'Attaquer', category: 'social' as const, cost: '', minutes: 0, chance: null, enabled: true, disabledReason: '', requiresConfirmation: false }] : [])],
     line: session.pendingIncident?.line ?? '',
+    ...(state.tsunadeDebt && (session.targetNpcId === 'tsunade' || session.targetNpcId === 'marraine') ? {
+      quest: {
+        id: 'tsunade-debt' as const,
+        chapter: state.tsunadeDebt.chapter,
+        objective: TSUNADE_SCENARIO[state.tsunadeDebt.nodeId]?.objective ?? 'Reprendre depuis le checkpoint.',
+        clues: state.tsunadeDebt.clues.map(id => ({ id, label: TSUNADE_CLUE_LABELS[id] ?? 'Indice consigné' })),
+        tokens: state.tsunadeDebt.tokens,
+        game: state.tsunadeDebt.casinoRound?.game ?? null,
+        playerCards: [...(state.tsunadeDebt.casinoRound?.playerCards ?? [])],
+        dealerCards: state.tsunadeDebt.casinoRound?.turn === 'finished' ? [...state.tsunadeDebt.casinoRound.dealerCards] : null,
+        result: state.tsunadeDebt.casinoRound?.result ?? null,
+      },
+    } : {}),
   };
 }
 

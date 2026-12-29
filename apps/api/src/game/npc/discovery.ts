@@ -35,8 +35,12 @@ export function syncDiscoveredNpcs(state: GameState, assetRoot?: string): void {
         character.identity.appearance.portrait = portrait;
       }
     }
+    if (definition.id === 'marraine' && (state.tsunadeDebt?.chapter ?? 0) < 4) {
+      delete state.surface.knownNpcs.marraine;
+      continue;
+    }
     if (state.surface.position === 'city' && state.surface.district === 'city-streets') {
-      state.surface.knownNpcs[definition.id] = 'city-streets';
+      state.surface.knownNpcs[definition.id] = definition.id === 'tsunade' ? 'tavern' : 'city-streets';
     }
   }
 }

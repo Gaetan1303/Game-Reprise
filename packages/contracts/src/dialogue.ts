@@ -61,6 +61,17 @@ export interface DialogueDto extends DialoguePresentationDto {
   history: DialogueHistoryEntryDto[];
   actions: DialogueActionDto[];
   line: string;
+  quest?: {
+    id: 'tsunade-debt';
+    chapter: number;
+    objective: string;
+    clues: { id: string; label: string }[];
+    tokens: number;
+    game: 'blackjack' | 'dice' | null;
+    playerCards: number[];
+    dealerCards: number[] | null;
+    result: 'win' | 'loss' | 'push' | null;
+  };
 }
 
 export interface DialogueActionResultDto {

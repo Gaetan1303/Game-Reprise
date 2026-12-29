@@ -92,6 +92,13 @@ export function resolveCityDay(state: GameState): void {
       state.nextId,
     );
   }
+  if (state.storyFlags.TSUNADE_CASINO_CONTROLLED === true) {
+    state.services.ledger.apply(state.dungeon, 10n, `tsunade:casino-income:${state.day}`);
+    pushCityLog(city, state.day, 'governance', 'La salle clandestine reverse 10 or à son nouveau gestionnaire.', state.nextId);
+  } else if (state.storyFlags.TSUNADE_CARTEL_TAKEOVER === true) {
+    state.services.ledger.apply(state.dungeon, 5n, `tsunade:cartel-income:${state.day}`);
+    pushCityLog(city, state.day, 'governance', 'La reprise des comptes rapporte 5 or, sous surveillance des factions.', state.nextId);
+  }
   city.infamyIncidentToday = false;
   city.lastResolvedDay = state.day;
 }

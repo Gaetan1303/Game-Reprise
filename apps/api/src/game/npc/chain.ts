@@ -177,7 +177,7 @@ export function npcsDto(state: GameState): NpcsDto {
   return {
     ntrEnabled: chain.settings.ntrEnabled,
     envyGazeOwned: chain.settings.envyGazeOwned,
-    npcs: allNpcDefinitions().map((def) => ({
+    npcs: allNpcDefinitions().filter(def => def.id !== 'marraine' || (state.tsunadeDebt?.chapter ?? 0) >= 4).map((def) => ({
       ...pricedNpc(def.id),
       ...(def.assetDiscovered ? { assetDiscovered: true } : {}),
       role: def.role,

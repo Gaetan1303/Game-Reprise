@@ -30,6 +30,7 @@ export interface StateRollback {
   readonly progression: GameState['progression'];
   readonly dialogue: GameState['dialogue'];
   readonly dialogueQueue: GameState['dialogueQueue'];
+  readonly tsunadeDebt: GameState['tsunadeDebt'];
   readonly day: number;
   readonly reputationGoal: number;
   readonly threat: number;
@@ -112,6 +113,7 @@ export function captureRollback(state: GameState): StateRollback {
     progression: state.progression === undefined ? undefined : structuredClone(state.progression),
     dialogue: state.dialogue === undefined ? undefined : structuredClone(state.dialogue),
     dialogueQueue: state.dialogueQueue === undefined ? undefined : structuredClone(state.dialogueQueue),
+    tsunadeDebt: state.tsunadeDebt === undefined ? undefined : structuredClone(state.tsunadeDebt),
     day: state.day,
     reputationGoal: state.reputationGoal,
     threat: state.threat,
@@ -169,6 +171,7 @@ export function restoreRollback(state: GameState, snapshot: StateRollback): void
   state.progression = snapshot.progression;
   state.dialogue = snapshot.dialogue;
   state.dialogueQueue = snapshot.dialogueQueue;
+  state.tsunadeDebt = snapshot.tsunadeDebt;
   state.day = snapshot.day;
   state.reputationGoal = snapshot.reputationGoal;
   state.threat = snapshot.threat;

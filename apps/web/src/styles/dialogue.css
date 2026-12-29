@@ -128,6 +128,19 @@
   color: #d9b3ff;
 }
 
+.dialogue-quest {
+  padding: .55rem .7rem;
+  border: 1px solid #9a6b3b;
+  border-left: 3px solid #d5aa62;
+  background: linear-gradient(135deg, rgb(76 28 39 / .72), rgb(25 15 20 / .94));
+  color: #f0dfc0;
+}
+.dialogue-quest p { margin: .15rem 0; }
+.dialogue-quest-chapter { color: #e7c77f; font-variant: small-caps; letter-spacing: .04em; }
+.dialogue-quest-objective { font-weight: 600; }
+.dialogue-quest-tokens, .dialogue-quest-cards, .dialogue-quest-result { color: #f0d7a0; }
+.dialogue-quest-clues { display: flex; flex-wrap: wrap; gap: .25rem .8rem; margin: .3rem 0 0; padding-left: 1.15rem; font-size: .82rem; }
+
 .dialogue-text {
   margin: 0;
   min-height: 3.5rem;
