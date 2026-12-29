@@ -9,6 +9,7 @@ import type {
   Scalar,
   Ref,
   DomainEvent,
+  WaitState,
 } from './types.js';
 import { NARRATIVE_LIMITS } from './types.js';
 import { getScenario } from './registry.js';
@@ -49,7 +50,7 @@ export interface NodeAdapter {
 
 export type NodeAdapterResult =
   | { type: 'continue' }
-  | { type: 'wait'; eventType: string; correlationId: string; deadline?: number }
+  | { type: 'wait'; wait: WaitState }
   | { type: 'error'; message: string };
 
 interface Adapters {
@@ -152,6 +153,10 @@ function buildContext(instance: NarrativeInstance, definition: ScenarioDefinitio
 
 function applyEffects(effects: Effect[], ctx: EvaluationContext): void {
   for (const effect of effects) {
+    const receiptKey = effect.key.startsWith('unique:')
+      ? effect.key
+      : `${ctx.instance.id}:${ctx.definition.version}:${ctx.instance.nodeId}:${ctx.instance.visit}:${effect.id}`;
+    if (state.hasEffectReceipt(receiptKey)) continue;
     const adapter = adapters.effects.get(effect.id);
     if (!adapter) {
       throw new NarrativeEngineError(
@@ -168,6 +173,7 @@ function applyEffects(effects: Effect[], ctx: EvaluationContext): void {
         ctx.instance.id,
       );
     }
+    state.recordEffectReceipt(receiptKey);
   }
 }
 
@@ -215,13 +221,17 @@ function drainAutomaticTransitions(
         throw new NarrativeEngineError(special.message, 'NODE_ADAPTER_ERROR', instance.id);
       }
       if (special.type === 'wait') {
-        return { node: currentNode, wait: { eventType: special.eventType, correlationId: special.correlationId, deadline: special.deadline } };
+        return { node: currentNode, wait: special.wait };
       }
       // type 'continue' : on suit les transitions
     }
 
     // Nœuds terminaux
     if (currentNode.kind === 'ending') {
+      const requestedStatus = currentNode.config?.status;
+      instance.status = requestedStatus === 'failed' || requestedStatus === 'abandoned'
+        ? requestedStatus
+        : 'completed';
       return { node: currentNode, wait: null };
     }
 
@@ -269,6 +279,7 @@ export function startScenario(params: {
   bindings?: Record<string, Ref>;
   variables?: Record<string, Scalar>;
 }): StartResult {
+  state.setNarrativeMinute(params.minute);
   const definition = getScenario(params.scenarioId);
   if (!definition) {
     throw new NarrativeEngineError(
@@ -310,6 +321,7 @@ export function advance(params: {
   revision: number;
   minute: number;
 }): AdvanceResult {
+  state.setNarrativeMinute(params.minute);
   const instance = state.getInstanceOrThrow(params.instanceId);
   if (instance.revision !== params.revision) {
     throw new NarrativeEngineError(
@@ -389,6 +401,7 @@ export function choose(params: {
   choiceId: string;
   minute: number;
 }): ChoiceResult {
+  state.setNarrativeMinute(params.minute);
   const instance = state.getInstanceOrThrow(params.instanceId);
   if (instance.revision !== params.revision) {
     throw new NarrativeEngineError(
@@ -472,6 +485,7 @@ export function resumeWithEvent(params: {
   event: DomainEvent;
   minute: number;
 }): ResumeResult {
+  state.setNarrativeMinute(params.minute);
   const instance = state.getInstanceOrThrow(params.instanceId);
   if (instance.revision !== params.revision) {
     throw new NarrativeEngineError(
@@ -561,6 +575,7 @@ export function createCheckpoint(params: {
   minute: number;
   manual?: boolean;
 }): { instance: NarrativeInstance; checkpointId: string } {
+  state.setNarrativeMinute(params.minute);
   const instance = state.getInstanceOrThrow(params.instanceId);
   if (instance.revision !== params.revision) {
     throw new NarrativeEngineError('Révision obsolète.', 'STALE_REVISION', instance.id);

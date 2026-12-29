@@ -166,6 +166,8 @@ export interface GameState {
   storyFlags: Record<string, boolean>;
   storyClues: number;
   narrativeStepId: string | null;
+  /** Runtime narratif générique ; absent des saves antérieures au bloc v1. */
+  narrative?: import('../narrative/types.js').NarrativeRuntimeState;
   activeRaid: ActiveRaid | null;
   urbanCompanionId?: string | null;
   urbanRegistry?: import('../urban/registry.js').UrbanRegistry;

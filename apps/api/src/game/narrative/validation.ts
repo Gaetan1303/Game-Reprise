@@ -106,7 +106,7 @@ function validateCondition(condition: Condition, path: string, issues: Validatio
       validateScalarRecord(condition.args, `${path}.args`, issues);
       break;
     default:
-      issues.push({ path: `${path}.op`, message: `Opérateur de condition inconnu : ${String(condition.op)}` });
+      issues.push({ path: `${path}.op`, message: 'Opérateur de condition inconnu.' });
   }
 }
 
@@ -228,12 +228,12 @@ function detectAutomaticCycles(
         break;
       }
       visited.add(current);
-      const node = nodes[current];
+      const node: Node | undefined = nodes[current];
       if (!node) break;
       // Un nœud automatique sans condition sur ses transitions forme un cycle auto.
       if (!AUTOMATIC_KINDS.has(node.kind) && node.kind !== 'subgraph') break;
       // Suit la première transition inconditionnelle.
-      const unconditional = node.transitions.find((t) => !t.when);
+      const unconditional: Transition | undefined = node.transitions.find((transition: Transition) => !transition.when);
       if (!unconditional) break;
       current = unconditional.to;
     }

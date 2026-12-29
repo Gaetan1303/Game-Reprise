@@ -110,6 +110,15 @@ import {
   npcServiceCommand,
 } from './npc.js';
 import { startDialogueCommand, dialogueActionCommand, dialogueChoiceCommand, endDialogueCommand } from './dialogue.js';
+import {
+  narrativeStartCommand,
+  narrativeAdvanceCommand,
+  narrativeChoiceCommand,
+  narrativeInterruptCommand,
+  narrativeResumeCommand,
+  narrativeCheckpointCommand,
+  narrativeAbandonCommand,
+} from './narrative.js';
 import { tsunadeQuestStartCommand } from '../quests/tsunadeDebt.js';
 import { taverniereQuestStartCommand, taverniereQuestRouteCommand } from '../quests/taverniereQuest.js';
 import { resolveUrban, manageContract, startPact, setPactContract, setPactScene, concludePact, cancelPact, isPactBoundResident } from '../urban/registry.js';
@@ -536,6 +545,7 @@ function applyGlobalActionInternal(
     return { dungeon: dungeonDto(state) };
   }
   if (actionId === 'narrative-choice') {
+    if (typeof payload.instanceId === 'string') return narrativeChoiceCommand(state, payload);
     if (state.narrativeStepId !== 'prologue-choice') {
       throw new Error('This narrative step offers no choice.');
     }
@@ -718,6 +728,12 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['dialogue-action', dialogueActionCommand],
   ['dialogue-choice', dialogueChoiceCommand],
   ['end-dialogue', endDialogueCommand],
+  ['narrative-start', narrativeStartCommand],
+  ['narrative-advance', narrativeAdvanceCommand],
+  ['narrative-interrupt', narrativeInterruptCommand],
+  ['narrative-resume', narrativeResumeCommand],
+  ['narrative-checkpoint', narrativeCheckpointCommand],
+  ['narrative-abandon', narrativeAbandonCommand],
   ['urban-select-companion', (state, payload) => { selectUrbanCompanion(state, payload.slaveId); }],
   ['urban-start', (state, payload) => { runInTransaction(state, () => startUrbanBattle(state, payload.npcId)); }],
   ['urban-action', (state, payload) => {
