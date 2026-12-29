@@ -395,6 +395,41 @@ export function normalizePactFlow(raw: unknown, battle: UrbanBattle, state: Game
   };
 }
 
+/**
+ * Parcours de finalisation d'une recrue en attente (ancienne recruitment
+ * `transfer: 'waiting'`). Héberge la recrue sans exiger de chambre libre
+ * (hébergement à organiser) et retourne les options de contrat à signer.
+ * Le manque de place ne bloque jamais la signature.
+ */
+export function finalizeRecruit(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  return runInTransaction(state, () => {
+    if (state.surface.position !== 'helliyard') throw new Error('Rendez-vous à Helliyard pour finaliser un recrutement.');
+    const data = registry(state);
+    const event = data.resolutions.find(e => e.receiptId === payload.receiptId && e.choice === 'recruit' && e.transfer === 'waiting');
+    if (!event) throw new Error('Recrutement en attente introuvable.');
+    const person = state.dungeon.characters.get(event.personId);
+    if (!person || !person.originNpcId) throw new Error('Personnage invalide.');
+    let resident = [...state.dungeon.slaves.values()].find(s => s.characterId === person.id);
+    if (!resident) {
+      const npc = npcDefinitionById(person.originNpcId)!;
+      resident = {
+        id: state.nextId(), dungeonId: state.dungeon.id, characterId: person.id,
+        originNpcId: npc.id, name: person.identity.name,
+        portrait: person.identity.portrait || npcPortrait(npc.id, 'calm') || null,
+        roomId: null, assignedAt: null, job: 'idle', charm: npc.cha, level: npc.rank,
+        stats: { will: npc.ment, might: npc.cha }, obedience: 0, corruption: 0, fatigue: 0,
+      };
+      state.dungeon.slaves.set(resident.id, resident);
+    }
+    person.status = 'resident';
+    event.transfer = 'housed';
+    const history = person.history.find(entry => entry.id === event.receiptId);
+    if (history) history.description = choices[event.choice] + ' · ' + person.identity.name + ' · Helliyard';
+    state.dungeon.version++;
+    return { contracts: contractsDto(state) };
+  });
+}
+
 function residentFor(state: GameState, id: string) {
   return [...state.dungeon.slaves.values()].find(s => s.characterId === id);
 }

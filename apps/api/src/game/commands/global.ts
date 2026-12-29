@@ -110,7 +110,7 @@ import {
   npcServiceCommand,
 } from './npc.js';
 import { startDialogueCommand, dialogueActionCommand, dialogueChoiceCommand, endDialogueCommand } from './dialogue.js';
-import { resolveUrban, manageContract, startPact, setPactContract, setPactScene, concludePact, cancelPact } from '../urban/registry.js';
+import { resolveUrban, manageContract, startPact, setPactContract, setPactScene, concludePact, cancelPact, finalizeRecruit } from '../urban/registry.js';
 import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle, confirmContractCapture } from '../urban/combat.js';
 import { runInTransaction } from '../state/rollback.js';
 import { runReceiptedCommand } from '../progression/receipts.js';
@@ -728,6 +728,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['urban-pact-conclude', (state, payload) => { concludePact(state, payload); }],
   ['urban-pact-cancel', (state, payload) => { cancelPact(state, payload); }],
   ['urban-contract', (state, payload) => { manageContract(state, payload); }],
+  ['urban-finalize-recruit', (state, payload) => { finalizeRecruit(state, payload); }],
   ['urban-capture', (state) => { confirmContractCapture(state); }],
   ['npc-seduce', npcSeduceCommand],
   ['npc-hypnotize', npcHypnotizeCommand],

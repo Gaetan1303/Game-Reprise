@@ -4,7 +4,7 @@ import { exportSave, restoreSave } from '../persistence/save.js';
 import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, urbanBattleDto } from './combat.js';
 import { applyGlobalAction } from '../commands/global.js';
 import {
-  startPact, setPactContract, setPactScene, concludePact, cancelPact, PACT_SCENES, contractsDto,
+  startPact, setPactContract, setPactScene, concludePact, cancelPact, finalizeRecruit, PACT_SCENES, contractsDto,
 } from './registry.js';
 
 function readyState() {
@@ -173,6 +173,42 @@ describe('parcours de recrutement par pacte (victoire LUST)', () => {
   it('propose une scène symbolique dans le catalogue', () => {
     expect(PACT_SCENES.some(s => s.kind === 'symbolic')).toBe(true);
     expect(PACT_SCENES.some(s => s.kind === 'intimate')).toBe(true);
+  });
+
+  describe('finalisation d’une recrue en attente', () => {
+    function pendingRecruit() {
+      const state = wonLust();
+      state.slaveRooms = []; // aucune chambre libre : la recrue reste en attente
+      applyGlobalAction(state, 'urban-resolve', { battleId: state.urbanBattle!.id, revision: 1, choice: 'recruit' });
+      const event = state.urbanRegistry!.resolutions[0]!;
+      expect(event.transfer).toBe('waiting');
+      state.surface.position = 'helliyard';
+      return { state, receiptId: event.receiptId };
+    }
+
+    it('finalise une recrue en attente sans exiger de chambre libre', () => {
+      const { state, receiptId } = pendingRecruit();
+      const result = finalizeRecruit(state, { receiptId }) as { contracts: unknown[] };
+      const person = state.dungeon.characters.get('npc-villageoise')!;
+      expect(person.status).toBe('resident');
+      expect(state.urbanRegistry!.resolutions[0]!.transfer).toBe('housed');
+      const resident = [...state.dungeon.slaves.values()].find(s => s.characterId === person.id)!;
+      expect(resident.roomId).toBeNull(); // hébergement à organiser, sans blocage
+      expect(result.contracts).toHaveLength(1); // options de contrat à signer
+    });
+
+    it('exige Helliyard pour finaliser', () => {
+      const { state, receiptId } = pendingRecruit();
+      state.surface.position = 'city';
+      expect(() => finalizeRecruit(state, { receiptId })).toThrow(/Helliyard/i);
+    });
+
+    it('refuse un reçu invalide ou déjà finalisé', () => {
+      const { state, receiptId } = pendingRecruit();
+      expect(() => finalizeRecruit(state, { receiptId: 'inconnu' })).toThrow(/introuvable/i);
+      finalizeRecruit(state, { receiptId });
+      expect(() => finalizeRecruit(state, { receiptId })).toThrow(/introuvable/i);
+    });
   });
 
   it('est exposée via les commandes globales', () => {
