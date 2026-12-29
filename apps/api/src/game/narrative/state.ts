@@ -3,6 +3,8 @@ import type {
   NarrativeCheckpoint,
   NarrativeCommandReceipt,
   NarrativeInstance,
+  NarrativeAutonomousReceipt,
+  NarrativeMemoryEntry,
   NarrativeRuntimeState,
   NarrativeStatus,
   Ref,
@@ -24,8 +26,14 @@ const events: DomainEvent[] = [];
 const effectReceipts: string[] = [];
 const eventReceipts: string[] = [];
 const commandReceipts: NarrativeCommandReceipt[] = [];
+const memory: NarrativeMemoryEntry[] = [];
+const memoryBySubject = new Map<string, Set<NarrativeMemoryEntry>>();
+const memoryByType = new Map<string, Set<NarrativeMemoryEntry>>();
+const memoryByInstance = new Map<string, Set<NarrativeMemoryEntry>>();
+const autonomousReceipts: NarrativeAutonomousReceipt[] = [];
 
 let instanceCounter = 0;
+let memorySequence = 0;
 let checkpointCounter = 0;
 let eventSequence = 0;
 let lastMinute = 0;
@@ -40,6 +48,9 @@ export function createEmptyNarrativeRuntimeState(): NarrativeRuntimeState {
     effectReceipts: [],
     eventReceipts: [],
     commandReceipts: [],
+    memory: [],
+    memorySequence: 0,
+    autonomousReceipts: [],
     instanceCounter: 0,
     checkpointCounter: 0,
     eventSequence: 0,
@@ -268,6 +279,97 @@ export function recordCommandReceipt(receipt: NarrativeCommandReceipt): void {
   }
 }
 
+export interface NarrativeMemoryFilter {
+  subject?: string;
+  type?: string;
+  instanceId?: string;
+  visibility?: NarrativeMemoryEntry['visibility'];
+  confirmed?: boolean;
+}
+
+function addMemoryIndex(index: Map<string, Set<NarrativeMemoryEntry>>, key: string, entry: NarrativeMemoryEntry): void {
+  const entries = index.get(key) ?? new Set<NarrativeMemoryEntry>();
+  entries.add(entry);
+  index.set(key, entries);
+}
+
+function rebuildMemoryIndexes(): void {
+  memoryBySubject.clear();
+  memoryByType.clear();
+  memoryByInstance.clear();
+  for (const entry of memory) {
+    addMemoryIndex(memoryBySubject, entry.subject, entry);
+    addMemoryIndex(memoryByType, entry.type, entry);
+    if (entry.source.instanceId) addMemoryIndex(memoryByInstance, entry.source.instanceId, entry);
+  }
+}
+
+function memoryMatches(entry: NarrativeMemoryEntry, filter: NarrativeMemoryFilter): boolean {
+  if (filter.subject !== undefined && entry.subject !== filter.subject) return false;
+  if (filter.type !== undefined && entry.type !== filter.type) return false;
+  if (filter.instanceId !== undefined && entry.source.instanceId !== filter.instanceId) return false;
+  if (filter.visibility !== undefined && entry.visibility !== filter.visibility) return false;
+  if (filter.confirmed !== undefined) {
+    const confirmed = entry.facts.length > 0 && entry.facts.every((fact) => fact.confirmed);
+    if (confirmed !== filter.confirmed) return false;
+  }
+  return true;
+}
+
+export function recordNarrativeMemory(entry: NarrativeMemoryEntry): NarrativeMemoryEntry {
+  const recorded = structuredClone(entry);
+  const existing = memory.find((candidate) => candidate.id === recorded.id);
+  if (existing) {
+    Object.assign(existing, recorded);
+  } else {
+    memory.push(recorded);
+  }
+  memory.sort((left, right) => left.minute - right.minute || left.id.localeCompare(right.id));
+  compactNarrativeMemory();
+  rebuildMemoryIndexes();
+  return structuredClone(recorded);
+}
+
+export function listNarrativeMemory(filter: NarrativeMemoryFilter = {}): NarrativeMemoryEntry[] {
+  let candidates = memory;
+  if (filter.subject !== undefined) candidates = [...(memoryBySubject.get(filter.subject) ?? [])];
+  else if (filter.type !== undefined) candidates = [...(memoryByType.get(filter.type) ?? [])];
+  else if (filter.instanceId !== undefined) candidates = [...(memoryByInstance.get(filter.instanceId) ?? [])];
+  return candidates.filter((entry) => memoryMatches(entry, filter)).map((entry) => structuredClone(entry));
+}
+
+export function getNarrativeMemory(id: string): NarrativeMemoryEntry | undefined {
+  const entry = memory.find((candidate) => candidate.id === id);
+  return entry ? structuredClone(entry) : undefined;
+}
+
+export function compactNarrativeMemory(limit = NARRATIVE_LIMITS.maxMemoryEntries): NarrativeMemoryEntry[] {
+  if (!Number.isSafeInteger(limit) || limit < 1) {
+    throw new TypeError('La limite de mémoire narrative doit être un entier positif.');
+  }
+  const removed = memory.splice(0, Math.max(0, memory.length - limit));
+  rebuildMemoryIndexes();
+  return removed.map((entry) => structuredClone(entry));
+}
+
+export function nextMemorySequence(): number {
+  memorySequence += 1;
+  return memorySequence;
+}
+
+export function getAutonomousReceipt(templateId: string): NarrativeAutonomousReceipt | undefined {
+  const receipt = autonomousReceipts.find((candidate) => candidate.templateId === templateId);
+  return receipt ? structuredClone(receipt) : undefined;
+}
+
+export function recordAutonomousReceipt(receipt: NarrativeAutonomousReceipt): void {
+  const index = autonomousReceipts.findIndex((candidate) => candidate.templateId === receipt.templateId);
+  const clone = structuredClone(receipt);
+  if (index >= 0) autonomousReceipts[index] = clone;
+  else autonomousReceipts.push(clone);
+  autonomousReceipts.sort((left, right) => left.templateId.localeCompare(right.templateId));
+}
+
 export function exportNarrativeState(): NarrativeRuntimeState {
   return structuredClone({
     version: 1 as const,
@@ -277,6 +379,9 @@ export function exportNarrativeState(): NarrativeRuntimeState {
     effectReceipts,
     eventReceipts,
     commandReceipts,
+    memory,
+    memorySequence,
+    autonomousReceipts,
     instanceCounter,
     checkpointCounter,
     eventSequence,
@@ -291,12 +396,18 @@ export function restoreNarrativeState(snapshot: NarrativeRuntimeState): void {
   effectReceipts.length = 0;
   eventReceipts.length = 0;
   commandReceipts.length = 0;
+  memory.length = 0;
+  autonomousReceipts.length = 0;
   for (const instance of snapshot.instances) instances.set(instance.id, structuredClone(instance));
   for (const checkpoint of snapshot.checkpoints) checkpoints.set(checkpoint.id, structuredClone(checkpoint));
   events.push(...structuredClone(snapshot.events));
   effectReceipts.push(...snapshot.effectReceipts);
   eventReceipts.push(...snapshot.eventReceipts);
   commandReceipts.push(...structuredClone(snapshot.commandReceipts));
+  memory.push(...structuredClone(snapshot.memory));
+  rebuildMemoryIndexes();
+  autonomousReceipts.push(...structuredClone(snapshot.autonomousReceipts));
+  memorySequence = snapshot.memorySequence;
   instanceCounter = snapshot.instanceCounter;
   checkpointCounter = snapshot.checkpointCounter;
   eventSequence = snapshot.eventSequence;
@@ -311,7 +422,11 @@ export function clearAll(): void {
   effectReceipts.length = 0;
   eventReceipts.length = 0;
   commandReceipts.length = 0;
+  memory.length = 0;
+  autonomousReceipts.length = 0;
+  rebuildMemoryIndexes();
   instanceCounter = 0;
+  memorySequence = 0;
   checkpointCounter = 0;
   eventSequence = 0;
   lastMinute = 0;

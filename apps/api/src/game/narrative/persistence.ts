@@ -1,6 +1,8 @@
 import type {
   NarrativeCheckpoint,
   NarrativeInstance,
+  NarrativeAutonomousReceipt,
+  NarrativeMemoryEntry,
   NarrativeRuntimeState,
   Ref,
   Scalar,
@@ -92,6 +94,37 @@ function validateEvent(value: unknown, path: string): void {
   }
 }
 
+function validateMemory(value: unknown, path: string): asserts value is NarrativeMemoryEntry {
+  if (!isRecord(value) || typeof value.id !== 'string' || value.id.length === 0 ||
+    typeof value.type !== 'string' || value.type.length === 0 ||
+    typeof value.subject !== 'string' || value.subject.length === 0 ||
+    !Array.isArray(value.participants) || value.participants.some((entry) => typeof entry !== 'string') ||
+    !isRecord(value.source) ||
+    (value.source.eventId !== undefined && (typeof value.source.eventId !== 'string' || value.source.eventId.length === 0)) ||
+    (value.source.instanceId !== undefined && (typeof value.source.instanceId !== 'string' || value.source.instanceId.length === 0)) ||
+    !nonNegativeInteger(value.minute) || !isInteger(value.importance) ||
+    typeof value.visibility !== 'string' || !['public', 'player', 'private'].includes(value.visibility) ||
+    !Array.isArray(value.facts)) {
+    throw new TypeError(`Invalid narrative memory at ${path}.`);
+  }
+  const factKeys = new Set<string>();
+  for (const [index, fact] of value.facts.entries()) {
+    if (!isRecord(fact) || typeof fact.key !== 'string' || fact.key.length === 0 ||
+      !isScalar(fact.value) || typeof fact.confirmed !== 'boolean' || factKeys.has(fact.key)) {
+      throw new TypeError(`Invalid narrative memory fact at ${path}.facts[${index}].`);
+    }
+    factKeys.add(fact.key);
+  }
+}
+
+function validateAutonomousReceipt(value: unknown, path: string): asserts value is NarrativeAutonomousReceipt {
+  if (!isRecord(value) || typeof value.templateId !== 'string' || value.templateId.length === 0 ||
+    typeof value.lastEventId !== 'string' || value.lastEventId.length === 0 ||
+    !nonNegativeInteger(value.lastMinute) || !nonNegativeInteger(value.count)) {
+    throw new TypeError(`Invalid narrative autonomous receipt at ${path}.`);
+  }
+}
+
 /** Valide et clone le bloc narratif ; une version future est refusée. */
 export function normalizeNarrativeRuntimeState(value: unknown): NarrativeRuntimeState {
   if (value === undefined) return createEmptyState();
@@ -107,6 +140,27 @@ export function normalizeNarrativeRuntimeState(value: unknown): NarrativeRuntime
     !value.eventReceipts.every((entry) => typeof entry === 'string')) {
     throw new TypeError('Invalid narrative save envelope.');
   }
+
+  const memory = value.memory ?? [];
+  const memorySequence = value.memorySequence ?? 0;
+  const autonomousReceipts = value.autonomousReceipts ?? [];
+  if (!Array.isArray(memory) || !nonNegativeInteger(memorySequence) || !Array.isArray(autonomousReceipts)) {
+    throw new TypeError('Invalid narrative memory envelope.');
+  }
+  const autonomousTemplateIds = new Set<string>();
+  autonomousReceipts.forEach((entry, index) => {
+    validateAutonomousReceipt(entry, `narrative.autonomousReceipts[${index}]`);
+    if (autonomousTemplateIds.has(entry.templateId)) {
+      throw new TypeError(`Duplicate narrative autonomous receipt ${entry.templateId}.`);
+    }
+    autonomousTemplateIds.add(entry.templateId);
+  });
+  const memoryIds = new Set<string>();
+  memory.forEach((entry, index) => {
+    validateMemory(entry, `narrative.memory[${index}]`);
+    if (memoryIds.has(entry.id)) throw new TypeError(`Duplicate narrative memory ${entry.id}.`);
+    memoryIds.add(entry.id);
+  });
 
   const instanceIds = new Set<string>();
   value.instances.forEach((entry, index) => {
@@ -133,7 +187,7 @@ export function normalizeNarrativeRuntimeState(value: unknown): NarrativeRuntime
     throw new TypeError('Invalid narrative command receipts.');
   }
 
-  return structuredClone(value) as unknown as NarrativeRuntimeState;
+  return structuredClone({ ...value, memory, memorySequence, autonomousReceipts }) as unknown as NarrativeRuntimeState;
 }
 
 export function createEmptyState(): NarrativeRuntimeState {
@@ -145,6 +199,9 @@ export function createEmptyState(): NarrativeRuntimeState {
     effectReceipts: [],
     eventReceipts: [],
     commandReceipts: [],
+    memory: [],
+    memorySequence: 0,
+    autonomousReceipts: [],
     instanceCounter: 0,
     checkpointCounter: 0,
     eventSequence: 0,
