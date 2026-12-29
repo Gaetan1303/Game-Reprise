@@ -19,6 +19,7 @@ import { effectiveReputation } from '../sins/engine.js';
 import { dungeonMaterials, materialsCap } from '../systems/materials.js';
 import { listBuildingDtos, listCraftRecipeDtos, listForgeDto } from './workshop.js';
 import { narrativeStepDto } from '../systems/narrative.js';
+import { narrativeInstancesDto, narrativeJournalDto } from '../narrative/dto.js';
 import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
 import { npcsDto, npcActionQuote, availableInfiltrationActions } from '../npc/chain.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
@@ -263,6 +264,8 @@ export function dungeonDto(state: GameState) {
       state.narrativeStepId === null
         ? null
         : narrativeStepDto(state, PROLOGUE_STEPS[state.narrativeStepId]!),
+    narrativeInstances: narrativeInstancesDto(state),
+    narrativeJournal: narrativeJournalDto(state),
     storyFlags: Object.fromEntries(Object.entries(state.storyFlags).filter(([key]) => !key.startsWith('V04_') && !/^SEEN_[IATQRF]\d\d$/.test(key))),
     storyClues: state.storyClues,
     world: worldDto(state),

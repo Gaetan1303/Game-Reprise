@@ -120,6 +120,10 @@ export function listInstancesByScenario(scenarioId: string): NarrativeInstance[]
   return [...instances.values()].filter((instance) => instance.scenarioId === scenarioId);
 }
 
+export function listInstances(): NarrativeInstance[] {
+  return [...instances.values()];
+}
+
 export function listActiveInstances(): NarrativeInstance[] {
   return [...instances.values()].filter((instance) => instance.status === 'active' || instance.status === 'waiting');
 }

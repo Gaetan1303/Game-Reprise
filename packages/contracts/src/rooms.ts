@@ -3,6 +3,7 @@ export type CombatStyle = 'physical' | 'lust' | 'arcane' | 'control';
 import type { DungeonAction, NarrativeStepDto } from './actions.js';
 import type { HeroProgressionDto } from './hero-progression.js';
 import type { CharacterSheetDto, SlaveDto } from './characters.js';
+import type { NarrativeInstanceDto, NarrativeJournalEntryDto } from './narrative.js';
 
 export * from './actions.js';
 export * from './characters.js';
@@ -266,6 +267,8 @@ export interface DungeonSummaryDto {
   actions?: DungeonAction[];
   navigation?: DungeonAction[];
   narrative?: NarrativeStepDto | null;
+  narrativeInstances?: NarrativeInstanceDto[];
+  narrativeJournal?: NarrativeJournalEntryDto[];
   storyFlags?: Record<string, boolean>;
   raid?: RaidViewDto | null;
   capturePending?: RaidDefeatedRaiderDto | null;
