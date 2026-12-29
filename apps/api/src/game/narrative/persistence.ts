@@ -51,6 +51,9 @@ function validateStack(value: unknown, path: string): void {
     !isRecord(frame) || typeof frame.graphId !== 'string' || typeof frame.returnNode !== 'string')) {
     throw new TypeError(`Invalid narrative stack at ${path}.`);
   }
+  value.forEach((frame, index) => {
+    if (frame.variables !== undefined) validateScalarRecord(frame.variables, `${path}[${index}].variables`);
+  });
 }
 
 function validateInstance(value: unknown, path: string): asserts value is NarrativeInstance {
@@ -60,6 +63,7 @@ function validateInstance(value: unknown, path: string): asserts value is Narrat
     !nonNegativeInteger(value.revision) || typeof value.nodeId !== 'string' || value.nodeId.length === 0 ||
     !nonNegativeInteger(value.visit) || typeof value.status !== 'string' || !STATUSES.has(value.status) ||
     !nonNegativeInteger(value.createdAt) || !nonNegativeInteger(value.updatedAt) ||
+    (value.graphId !== undefined && (typeof value.graphId !== 'string' || value.graphId.length === 0)) ||
     (value.checkpointId !== null && typeof value.checkpointId !== 'string')) {
     throw new TypeError(`Invalid narrative instance at ${path}.`);
   }
@@ -76,6 +80,7 @@ function validateCheckpoint(value: unknown, path: string): asserts value is Narr
     typeof value.nodeId !== 'string' || value.nodeId.length === 0 ||
     !nonNegativeInteger(value.visit) || !nonNegativeInteger(value.revision) ||
     !nonNegativeInteger(value.presentationCursor) || !nonNegativeInteger(value.createdAt) ||
+    (value.graphId !== undefined && (typeof value.graphId !== 'string' || value.graphId.length === 0)) ||
     typeof value.manual !== 'boolean') {
     throw new TypeError(`Invalid narrative checkpoint at ${path}.`);
   }

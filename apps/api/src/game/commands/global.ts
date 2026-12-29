@@ -36,6 +36,7 @@ import {
   narrativeObjectiveSatisfied,
   updatePrologueNarrativeFromRaid,
 } from '../systems/narrative.js';
+import { syncPrologueNarrativeFromLegacy } from '../quests/prologueNarrativeState.js';
 import { applyRoomAction } from './rooms.js';
 import { TRAP_COSTS, MONSTER_COSTS } from '../state/definitions.js';
 import { hasStarterDefenses } from '../state/rooms.js';
@@ -224,6 +225,7 @@ export function applyGlobalAction(
   }
   const operation = () => {
     const result = applyGlobalActionInternal(state, actionId, payload);
+    syncPrologueNarrativeFromLegacy(state);
     const completed = syncMissions(state);
     const entry = actionId === 'craft-domain-item' ? state.craftingHistory.at(-1) : undefined;
     // Le lot est intégralement validé ou annulé. Le journal unitaire est borné.

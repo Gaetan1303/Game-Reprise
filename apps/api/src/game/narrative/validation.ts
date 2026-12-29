@@ -168,6 +168,7 @@ function validateNode(
   nodeId: string,
   nodeIds: Set<string>,
   issues: ValidationIssue[],
+  graphIds: ReadonlySet<string>,
 ): void {
   const path = `nodes.${nodeId}`;
   if (node.id !== nodeId) {
@@ -198,9 +199,21 @@ function validateNode(
   if (node.kind === 'choice' && (!node.choices || node.choices.length === 0)) {
     issues.push({ path: `${path}.choices`, message: 'Un nœud "choice" require au moins un choix.' });
   }
+  if (node.kind === 'subgraph' && node.config === undefined) {
+    issues.push({ path: `${path}.config`, message: 'Un nœud "subgraph" require une configuration.' });
+  }
   if (node.config !== undefined) {
     if (typeof node.config !== 'object' || node.config === null || Array.isArray(node.config)) {
       issues.push({ path: `${path}.config`, message: 'config doit être un objet.' });
+    } else if (node.kind === 'subgraph') {
+      const graphId = node.config.graphId;
+      if (typeof graphId !== 'string' || graphId.length === 0 || !graphIds.has(graphId)) {
+        issues.push({ path: `${path}.config.graphId`, message: `Sous-graphe inconnu : "${String(graphId)}".` });
+      }
+      if (node.config.args !== undefined) validateScalarRecord(node.config.args, `${path}.config.args`, issues);
+      if (node.transitions.length === 0) {
+        issues.push({ path: `${path}.transitions`, message: 'Un nœud "subgraph" require une transition de retour.' });
+      }
     }
   }
 }
@@ -257,6 +270,12 @@ export function validateScenario(definition: ScenarioDefinition): ValidationResu
   }
 
   const nodeIds = new Set(Object.keys(definition.nodes ?? {}));
+  const rawGraphs = definition.graphs;
+  if (rawGraphs !== undefined && (typeof rawGraphs !== 'object' || rawGraphs === null || Array.isArray(rawGraphs))) {
+    issues.push({ path: 'graphs', message: 'graphs doit être un objet.' });
+  }
+  const graphs = rawGraphs && typeof rawGraphs === 'object' && !Array.isArray(rawGraphs) ? rawGraphs : {};
+  const graphIds = new Set(Object.keys(graphs));
 
   if (typeof definition.entry !== 'string' || !nodeIds.has(definition.entry)) {
     issues.push({ path: 'entry', message: `Nœud d'entrée inconnu : "${String(definition.entry)}".` });
@@ -281,10 +300,27 @@ export function validateScenario(definition: ScenarioDefinition): ValidationResu
   }
 
   for (const nodeId of Object.keys(definition.nodes ?? {})) {
-    validateNode(definition.nodes[nodeId], nodeId, nodeIds, issues);
+    validateNode(definition.nodes[nodeId], nodeId, nodeIds, issues, graphIds);
   }
-
   detectAutomaticCycles(definition, issues);
+
+  for (const [graphId, graph] of Object.entries(graphs)) {
+    const path = `graphs.${graphId}`;
+    if (typeof graph !== 'object' || graph === null || Array.isArray(graph) ||
+      typeof graph.nodes !== 'object' || graph.nodes === null || Array.isArray(graph.nodes)) {
+      issues.push({ path, message: 'Sous-graphe invalide.' });
+      continue;
+    }
+    const graphNodeIds = new Set(Object.keys(graph.nodes));
+    if (typeof graph.entry !== 'string' || !graphNodeIds.has(graph.entry)) {
+      issues.push({ path: `${path}.entry`, message: `Nœud d'entrée inconnu : "${String(graph.entry)}".` });
+    }
+    if (graph.variables !== undefined) validateScalarRecord(graph.variables, `${path}.variables`, issues);
+    for (const nodeId of Object.keys(graph.nodes)) {
+      validateNode(graph.nodes[nodeId], nodeId, graphNodeIds, issues, graphIds);
+    }
+    detectAutomaticCycles({ ...definition, nodes: graph.nodes }, issues);
+  }
 
   return { valid: issues.length === 0, issues };
 }

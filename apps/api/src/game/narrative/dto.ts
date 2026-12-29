@@ -1,7 +1,7 @@
 import type { NarrativeInstanceDto, NarrativeJournalEntryDto } from '../../../../../packages/contracts/src/narrative.js';
 import type { GameState } from '../state/types.js';
 import { getScenario } from './registry.js';
-import { isChoiceEnabled, visibleChoices, type EvaluationContext } from './engine.js';
+import { getCurrentGraph, isChoiceEnabled, visibleChoices, type EvaluationContext } from './engine.js';
 import * as narrativeState from './state.js';
 import { withNarrativeRuntime } from './runtime.js';
 
@@ -20,7 +20,7 @@ export function narrativeDto(
     const instance = narrativeState.getInstanceOrThrow(instanceId);
     const definition = getScenario(instance.scenarioId, instance.scenarioVersion);
     if (definition === undefined) throw new Error(`Définition narrative introuvable : ${instance.scenarioId}.`);
-    const node = definition.nodes[instance.nodeId];
+    const node = getCurrentGraph(definition, instance).nodes[instance.nodeId];
     if (node === undefined) throw new Error(`Nœud narratif introuvable : ${instance.nodeId}.`);
     const context: EvaluationContext = {
       instance,
@@ -74,7 +74,7 @@ export function narrativeJournalDto(state: GameState): NarrativeJournalEntryDto[
     narrativeState.listInstances().map((instance) => {
       const definition = getScenario(instance.scenarioId, instance.scenarioVersion);
       if (definition === undefined) throw new Error(`Définition narrative introuvable : ${instance.scenarioId}.`);
-      const node = definition.nodes[instance.nodeId];
+      const node = getCurrentGraph(definition, instance).nodes[instance.nodeId];
       const objective = node?.config?.objective;
       return {
         scenarioId: instance.scenarioId,
