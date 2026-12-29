@@ -46,10 +46,15 @@ export function npcRemovedFromCity(state: GameState, id: string): string | undef
 export function npcAccessReason(state: GameState, id: unknown, minutes = 0): string | undefined {
   const npc = typeof id === 'string' ? npcDefinitionById(id) : undefined;
   if (!npc) return 'Personnage inconnu.';
+  if (npc.id === 'marraine' && (state.tsunadeDebt?.chapter ?? 0) < 4) {
+    return 'La Marraine reste un nom dans les rumeurs jusqu’à ce que Tsunade vous mène à elle.';
+  }
   if (isCharacterOnMission(state, `npc-${npc.id}`)) return 'Ce personnage est actuellement en mission.';
   const removed = npcRemovedFromCity(state, npc.id);
   if (removed) return removed;
-  const location = state.surface.knownNpcs[npc.id] ?? (NPC_LOCATIONS[npc.id] === HOME ? HOME : undefined);
+  const location = state.surface.knownNpcs[npc.id] ??
+    (npc.id === 'marraine' && (state.tsunadeDebt?.chapter ?? 0) >= 4 ? NPC_LOCATIONS.marraine : undefined) ??
+    (NPC_LOCATIONS[npc.id] === HOME ? HOME : undefined);
   if (!location) return 'Découvrez ce personnage avant de le rencontrer.';
   // Refus ou expulsion après un incident de dialogue : le PNJ ne veut plus vous parler pour l'instant.
   const lockedUntil = getRelation(state, YOU_CHARACTER_ID, `npc-${npc.id}`)?.lockedUntilDay ?? null;

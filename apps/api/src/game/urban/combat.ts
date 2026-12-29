@@ -304,6 +304,11 @@ function finishUrbanBattle(state: GameState, urban: UrbanBattle): void {
     urban.npcId && urban.result === 'victory' ? 'awaiting-resolution' : 'resolved';
   if (urban.result === null) return;
   urban.consequencesApplied = true;
+  if (urban.cause === 'quest' && urban.npcId === 'marraine' && state.tsunadeDebt?.status === 'waiting' && urban.result !== 'victory') {
+    state.tsunadeDebt.status = 'active';
+    state.tsunadeDebt.decisions.combatOutcome = urban.result;
+    state.tsunadeDebt.checkpoint = { chapter: state.tsunadeDebt.chapter, nodeId: state.tsunadeDebt.nodeId };
+  }
   const label = urban.result === 'victory' ? 'victoire' : urban.result === 'fled' ? 'fuite' : 'défaite';
   urban.log.push(`Combat terminé : ${label}.`);
   // Mission autorisée : un contrat de capture ne compte pas comme une agression civile.

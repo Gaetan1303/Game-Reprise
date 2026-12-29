@@ -11,7 +11,8 @@ import { startUrbanBattle, urbanBattleBlockReason } from '../urban/combat.js';
 import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
 import { pickNpcLine, pickServiceLine } from './voices.js';
 import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn, suspendOpenTurnIn } from './turnIn.js';
-import { tsunadeQuestStartCommand, tsunadeQuestCollectDebtCommand, tsunadeQuestRouteCommand } from '../quests/tsunadeDebt.js';
+import { tsunadeQuestStartCommand, tsunadeQuestChoiceCommand } from '../quests/tsunadeDebt.js';
+import { TSUNADE_SCENARIO } from '../quests/tsunadeDebtScenario.js';
 import { taverniereQuestStartCommand, taverniereQuestRouteCommand } from '../quests/taverniereQuest.js';
 
 import type { GameState } from '../state/types.js';
@@ -165,23 +166,22 @@ export function executeDialogueAction(
   }
   // Actions de quête de dette de Tsunade (gérées dynamiquement, hors catalogue).
   if (actionId.startsWith('tsunade-quest-')) {
+    if (session.targetNpcId !== 'tsunade' && session.targetNpcId !== 'marraine') {
+      throw new Error('Cette histoire se joue avec Tsunade et, après sa révélation, la Marraine.');
+    }
     const blocked = npcAccessReason(state, session.targetNpcId, 0);
     if (blocked) throw new Error(blocked);
     let result: { line: string };
     if (actionId === 'tsunade-quest-start') {
+      if (session.targetNpcId !== 'tsunade') throw new Error('Tsunade doit être présente pour ouvrir cette conversation.');
       result = tsunadeQuestStartCommand(state);
-    } else if (actionId === 'tsunade-quest-collect-debt') {
-      result = tsunadeQuestCollectDebtCommand(state);
-    } else if (actionId === 'tsunade-quest-route-love') {
-      result = tsunadeQuestRouteCommand(state, { route: 'love' });
-    } else if (actionId === 'tsunade-quest-route-neutral-takeover') {
-      result = tsunadeQuestRouteCommand(state, { route: 'neutral', option: 'takeover' });
-    } else if (actionId === 'tsunade-quest-route-neutral-destroy') {
-      result = tsunadeQuestRouteCommand(state, { route: 'neutral', option: 'destroy' });
-    } else if (actionId === 'tsunade-quest-route-betrayal') {
-      result = tsunadeQuestRouteCommand(state, { route: 'betrayal' });
-    } else if (actionId === 'tsunade-quest-route-domination') {
-      result = tsunadeQuestRouteCommand(state, { route: 'domination' });
+    } else if (actionId.startsWith('tsunade-quest-choice-')) {
+      const choiceId = actionId.slice('tsunade-quest-choice-'.length);
+      const quest = state.tsunadeDebt;
+      const node = quest ? TSUNADE_SCENARIO[quest.nodeId] : undefined;
+      const expectedNpc = node?.chapter === 4 || node?.chapter === 5 ? 'marraine' : 'tsunade';
+      if (session.targetNpcId !== expectedNpc) throw new Error('Cette scène doit être reprise avec son personnage prévu.');
+      result = tsunadeQuestChoiceCommand(state, { choiceId, nodeId: quest?.nodeId });
     } else {
       throw new Error(`Action de quête inconnue : ${actionId}.`);
     }

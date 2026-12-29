@@ -133,6 +133,8 @@ export interface GameState {
   dialogue?: import('../dialogue/state.js').DialogueSession | null;
   /** File persistante des remises narratives en attente (une seule active). */
   dialogueQueue?: import('../dialogue/state.js').DialogueSession[];
+  /** État versionné des quêtes personnelles qui ne tiennent pas dans des flags. */
+  tsunadeDebt?: import('../quests/tsunadeDebtState.js').TsunadeDebtState | null;
 
   rank: number;
   difficulty: 'casual' | 'normal' | 'brutal';

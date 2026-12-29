@@ -1,19 +1,17 @@
 import type { GameState } from '../state/types.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { ensureCityState, consumeDayMinutes, pushCityLog } from '../city/state.js';
-import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
-import { grantTaint } from '../sins/engine.js';
 import { runInTransaction } from '../state/rollback.js';
 import { setStoryFlag, hasStoryFlag } from '../systems/narrative.js';
+import { newTsunadeDebtState, type TsunadeDebtState } from './tsunadeDebtState.js';
+import { TSUNADE_SCENARIO } from './tsunadeDebtScenario.js';
+import { SeededRandom } from '../../../../../packages/sim/src/index.js';
+import { applyRelationDelta, getRelation } from '../relations/engine.js';
+import { startUrbanBattle } from '../urban/combat.js';
 
 /**
- * Quête de dette de Tsunade : quatre voies narratives.
- *
- * - `love`        : tuer la Marraine, libérer le contrat d'âme de Tsunade.
- * - `neutral`     : récupérer la somme, prendre le contrôle ou détruire le cartel.
- * - `betrayal`    : s'allier avec la Marraine, asservir Tsunade, payer le prix.
- * - `domination`  : prendre le cartel, asservir Marraine et Tsunade, devenir
- *                   le Roi du casino et débloquer la quête secrète « Avarice ».
+ * Exécution métier du scénario Tsunade. Les quatre orientations sont dérivées
+ * des décisions persistées ; elles ne sont jamais proposées comme un menu.
  */
 
 export const TSUNADE_QUEST_FLAGS = {
@@ -26,15 +24,14 @@ export const TSUNADE_QUEST_FLAGS = {
 } as const;
 
 export const TSUNADE_DEBT_AMOUNT = 500n;
-export const CASINO_KING_GOLD_BONUS = 1000n;
-
 export type TsunadeQuestRoute = 'love' | 'neutral' | 'betrayal' | 'domination';
 
 export function tsunadeQuestStarted(state: GameState): boolean {
-  return hasStoryFlag(state, TSUNADE_QUEST_FLAGS.started);
+  return state.tsunadeDebt !== null && state.tsunadeDebt !== undefined || hasStoryFlag(state, TSUNADE_QUEST_FLAGS.started);
 }
 
 export function tsunadeQuestRoute(state: GameState): TsunadeQuestRoute | null {
+  if (state.tsunadeDebt?.route) return state.tsunadeDebt.route;
   if (hasStoryFlag(state, TSUNADE_QUEST_FLAGS.routeLove)) return 'love';
   if (hasStoryFlag(state, TSUNADE_QUEST_FLAGS.routeNeutral)) return 'neutral';
   if (hasStoryFlag(state, TSUNADE_QUEST_FLAGS.routeBetrayal)) return 'betrayal';
@@ -43,80 +40,13 @@ export function tsunadeQuestRoute(state: GameState): TsunadeQuestRoute | null {
 }
 
 export function tsunadeQuestCompleted(state: GameState): boolean {
-  return tsunadeQuestRoute(state) !== null;
-}
-
-function requireNpc(name: string): string {
-  const id = name === 'tsunade' ? 'tsunade' : 'marraine';
-  if (npcDefinitionById(id) === undefined) throw new Error(`PNJ ${name} introuvable.`);
-  return id;
-}
-
-function killNpc(state: GameState, npcId: string): void {
-  const character = state.dungeon.characters.get(`npc-${npcId}`);
-  if (character !== undefined) {
-    character.status = 'dead';
-    character.history.push({
-      id: `death-npc-${npcId}-tsunade-quest`,
-      day: state.day,
-      type: 'death',
-      description: 'Killed during the Tsunade debt quest.',
-    });
-  }
-}
-
-function enslaveNpc(state: GameState, npcId: string): void {
-  const definition = npcDefinitionById(npcId);
-  if (definition === undefined) throw new Error(`PNJ ${npcId} introuvable.`);
-  const slaveId = state.nextId();
-  const slave = {
-    id: slaveId,
-    dungeonId: state.dungeon.id,
-    roomId: null,
-    name: definition.name,
-    charm: 55,
-    obedience: 70,
-    corruption: 40,
-    fatigue: 0,
-    job: 'idle' as const,
-    assignedAt: null,
-    stats: {},
-    charmed: true,
-    originNpcId: npcId,
-    bond: 'geass' as const,
-    level: 1,
-    experience: 0,
-    physicalTraits: [],
-    kinks: [],
-    turnOffs: [],
-    skills: {},
-  };
-  state.dungeon.slaves.set(slaveId, slave);
-  const character = state.dungeon.characters.get(`npc-${npcId}`);
-  if (character !== undefined) {
-    character.status = 'enslaved';
-    character.history.push({
-      id: `enslave-npc-${npcId}-tsunade-quest`,
-      day: state.day,
-      type: 'capture',
-      description: 'Enslaved through the Tsunade debt quest.',
-    });
-  }
-}
-
-function freeSoulContract(state: GameState, npcId: string): void {
-  const character = state.dungeon.characters.get(`npc-${npcId}`);
-  if (character !== undefined) {
-    character.history.push({
-      id: `free-contract-npc-${npcId}-tsunade-quest`,
-      day: state.day,
-      type: 'release',
-      description: 'Soul contract freed through the Tsunade debt quest.',
-    });
-  }
+  return state.tsunadeDebt?.status === 'completed' || tsunadeQuestRoute(state) !== null;
 }
 
 function startQuestUnsafe(state: GameState): { dungeon: unknown; line: string } {
+  if (state.surface.position !== 'city' || state.dialogue?.status !== 'ACTIVE' || state.dialogue.targetNpcId !== 'tsunade' || state.dialogue.locationId !== 'tavern') {
+    throw new Error('Cette conversation doit commencer auprès de Tsunade, à la taverne de la ville.');
+  }
   if (tsunadeQuestStarted(state)) {
     throw new Error('La quête de dette de Tsunade est déjà commencée.');
   }
@@ -125,155 +55,233 @@ function startQuestUnsafe(state: GameState): { dungeon: unknown; line: string } 
   }
   setStoryFlag(state, TSUNADE_QUEST_FLAGS.started);
   ensureCityState(state);
-  consumeDayMinutes(state, 30);
-  const line = '« Bon. Tu veux savoir combien ? Assieds-toi, ça va prendre un moment… et un verre. » Tsunade t’explique l’ampleur de sa dette : 500 pieces d’or dues au cartel des bas-fonds.';
+  state.tsunadeDebt = newTsunadeDebtState();
+  const line = TSUNADE_SCENARIO['ch1.tavern']!.line;
   pushCityLog(state.city, state.day, 'quest', line, () => state.nextId());
   state.dungeon.version += 1;
   return { dungeon: dungeonDto(state), line };
 }
 
-function collectDebtUnsafe(state: GameState): { dungeon: unknown; line: string; gold: string } {
-  if (!tsunadeQuestStarted(state)) {
-    throw new Error('Commence d’abord la quête de dette de Tsunade.');
-  }
-  if (hasStoryFlag(state, TSUNADE_QUEST_FLAGS.debtCollected)) {
-    throw new Error('La dette a déjà été recoverée.');
-  }
-  if (tsunadeQuestCompleted(state)) {
-    throw new Error('La quête est déjà terminée.');
-  }
-  if (state.dungeon.gold < TSUNADE_DEBT_AMOUNT) {
-    throw new Error(`Il te faut ${TSUNADE_DEBT_AMOUNT} pieces d’or pour payer la dette de Tsunade.`);
-  }
-  state.services.ledger.apply(state.dungeon, -TSUNADE_DEBT_AMOUNT, `tsunade-debt:${state.day}:${state.clockTick()}`);
-  setStoryFlag(state, TSUNADE_QUEST_FLAGS.debtCollected);
-  ensureCityState(state);
-  consumeDayMinutes(state, 60);
-  const line = `Tu remets ${TSUNADE_DEBT_AMOUNT} pieces d’or au cartel. Tsunade peut enfin respirer.`;
-  pushCityLog(state.city, state.day, 'quest', line, () => state.nextId());
-  state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), line, gold: state.dungeon.gold.toString() };
+function cardValue(card: number): number {
+  return card === 1 ? 11 : Math.min(card, 10);
 }
 
-function routeLoveUnsafe(state: GameState): { dungeon: unknown; line: string } {
-  if (!hasStoryFlag(state, TSUNADE_QUEST_FLAGS.debtCollected)) {
-    throw new Error('Récupère d’abord la somme due avant de choisir une voie.');
-  }
-  if (tsunadeQuestCompleted(state)) {
-    throw new Error('La quête est déjà terminée.');
-  }
-  const marraineId = requireNpc('marraine');
-  killNpc(state, marraineId);
-  freeSoulContract(state, 'tsunade');
-  setStoryFlag(state, TSUNADE_QUEST_FLAGS.routeLove);
-  ensureCityState(state);
-  consumeDayMinutes(state, 120);
-  const line = 'Tu traces les kunoichis et mercenaires de la Marraine, puis tu affrontes la Marraine elle-même dans les bas-fonds. Elle tombe. Le contrat d’âme qui pesait sur Tsunade se brise, et elle est libre.';
-  pushCityLog(state.city, state.day, 'quest', line, () => state.nextId());
-  state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), line };
+function handValue(cards: readonly number[]): number {
+  let total = cards.reduce((sum, card) => sum + cardValue(card), 0);
+  let aces = cards.filter(card => card === 1).length;
+  while (total > 21 && aces > 0) { total -= 10; aces -= 1; }
+  return total;
 }
 
-function routeNeutralUnsafe(state: GameState, payload: Readonly<Record<string, unknown>>): { dungeon: unknown; line: string } {
-  if (!hasStoryFlag(state, TSUNADE_QUEST_FLAGS.debtCollected)) {
-    throw new Error('Récupère d’abord la somme due avant de choisir une voie.');
+function startCasinoRound(state: GameState, quest: TsunadeDebtState, game: 'blackjack' | 'dice'): void {
+  if (quest.tokens < 2) throw new Error('Il te faut deux jetons de la maison. Tu peux observer ou quitter la table.');
+  if (quest.casinoRound?.turn === 'player' || quest.casinoRound?.turn === 'dealer') throw new Error('Une partie est déjà en cours.');
+  const seed = (state.city.rngSeed + Math.imul(state.day, 7919) + Math.imul(state.city.rngCounter, 104_729) + 0x2a3b4c5d) >>> 0;
+  state.city.rngCounter += 1;
+  const rng = new SeededRandom(seed);
+  const deck = Array.from({ length: 52 }, (_, index) => index % 13 + 1);
+  for (let index = deck.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(rng.next() * (index + 1));
+    [deck[index], deck[swap]] = [deck[swap]!, deck[index]!];
   }
-  if (tsunadeQuestCompleted(state)) {
-    throw new Error('La quête est déjà terminée.');
-  }
-  const option = payload.option;
-  if (option !== 'takeover' && option !== 'destroy') {
-    throw new Error('Choisis : prendre le contrôle du cartel ou le détruire.');
-  }
-  setStoryFlag(state, TSUNADE_QUEST_FLAGS.routeNeutral);
-  ensureCityState(state);
-  consumeDayMinutes(state, 180);
-  const line = option === 'takeover'
-    ? 'Tu prends le contrôle du cartel des bas-fonds. La Marraine se retire, et le contrat d’âme de Tsunade reste en vigueur — mais sa dette est soldée.'
-    : 'Tu détruis le cartel des bas-fonds. Les troupes de la Marraine sont dispersées, et Tsunade conserve son contrat d’âme mais n’a plus de dette.';
-  pushCityLog(state.city, state.day, 'quest', line, () => state.nextId());
-  state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), line };
+  quest.tokens -= 2;
+  quest.casinoRound = {
+    game, seed, deck: deck.slice(game === 'blackjack' ? 4 : 0),
+    playerCards: game === 'blackjack' ? [deck[0]!, deck[2]!] : [],
+    dealerCards: game === 'blackjack' ? [deck[1]!, deck[3]!] : [],
+    turn: 'player', wager: 2, tokensBefore: quest.tokens + 2, result: null,
+  };
 }
 
-function routeBetrayalUnsafe(state: GameState): { dungeon: unknown; line: string } {
-  if (!hasStoryFlag(state, TSUNADE_QUEST_FLAGS.debtCollected)) {
-    throw new Error('Récupère d’abord la somme due avant de choisir une voie.');
-  }
-  if (tsunadeQuestCompleted(state)) {
-    throw new Error('La quête est déjà terminée.');
-  }
-  const tsunadeId = requireNpc('tsunade');
-  enslaveNpc(state, tsunadeId);
-  setStoryFlag(state, TSUNADE_QUEST_FLAGS.routeBetrayal);
-  // Le prix de la trahison : coherence perdue.
-  state.player.soul.coherence = Math.max(0, state.player.soul.coherence - 20);
-  ensureCityState(state);
-  consumeDayMinutes(state, 120);
-  const line = 'Tu t’allies avec la Marraine du cartel. Tsunade, incapable de payer, est asservie sous les dettes. Tu as gagné le cartel… mais tu as dû payer le prix de ta trahison.';
-  pushCityLog(state.city, state.day, 'quest', line, () => state.nextId());
-  state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), line };
+function finishBlackjack(quest: TsunadeDebtState, round: NonNullable<TsunadeDebtState['casinoRound']>): string {
+  while (handValue(round.dealerCards) < 17 && round.deck.length > 0) round.dealerCards.push(round.deck.shift()!);
+  const player = handValue(round.playerCards);
+  const dealer = handValue(round.dealerCards);
+  round.result = player > 21 || dealer <= 21 && dealer > player ? 'loss'
+    : dealer > 21 || player > dealer ? 'win' : 'push';
+  round.turn = 'finished';
+  if (round.result === 'win') quest.tokens += 4;
+  if (round.result === 'push') quest.tokens += 2;
+  return `Tu as ${player}, le croupier ${dealer}. ${round.result === 'win' ? 'La maison te rend quatre jetons.' : round.result === 'push' ? 'Égalité : ta mise revient.' : 'La mise est perdue.'}`;
 }
 
-function routeDominationUnsafe(state: GameState): { dungeon: unknown; line: string } {
-  if (!hasStoryFlag(state, TSUNADE_QUEST_FLAGS.debtCollected)) {
-    throw new Error('Récupère d’abord la somme due avant de choisir une voie.');
+export function tsunadeQuestChoiceCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  return runInTransaction(state, () => {
+    const quest = state.tsunadeDebt;
+    if (!quest || quest.status !== 'active') throw new Error('Aucune étape active de la quête de Tsunade.');
+    const choiceId = typeof payload.choiceId === 'string' ? payload.choiceId : '';
+    const expectedNodeId = typeof payload.nodeId === 'string' ? payload.nodeId : '';
+    if (expectedNodeId !== quest.nodeId) throw new Error('Cette décision ne correspond plus au checkpoint courant.');
+    const node = TSUNADE_SCENARIO[quest.nodeId];
+    const choice = node?.choices.find(entry => entry.id === choiceId);
+    if (!node || !choice) throw new Error('Ce choix est indisponible dans cette scène.');
+    const expectedNpc = node.chapter === 4 || node.chapter === 5 ? 'marraine' : 'tsunade';
+    if (state.surface.position !== 'city' || state.dialogue?.status !== 'ACTIVE' || state.dialogue.targetNpcId !== expectedNpc) {
+      throw new Error('Cette décision ne peut être prise que dans la conversation prévue, en ville.');
+    }
+    if (node.id === 'ch2.inquiry' && choice.next === 'ch2.reveal' && quest.clues.length < 2) {
+      throw new Error('Il te faut encore recouper au moins deux indices avant de confronter Tsunade.');
+    }
+    if (choice.id === 'tsunade.c5.retake' && state.dungeon.gold < TSUNADE_DEBT_AMOUNT) {
+      throw new Error('Il faut 500 or disponibles pour garantir la reprise des comptes.');
+    }
+    if (choice.id === 'tsunade.c5.control-casino' &&
+        (quest.decisions.spiedOnCartel !== true || quest.decisions.casinoBypassed === true || quest.decisions.casinoChoice === undefined)) {
+      throw new Error('Tu dois avoir fréquenté la salle et vérifié ses comptes avant de la reprendre.');
+    }
+    ensureCityState(state);
+    if (choice.minutes > 0) consumeDayMinutes(state, choice.minutes);
+    if (choice.clue && !quest.clues.includes(choice.clue)) quest.clues.push(choice.clue);
+    if (choice.decision) quest.decisions[choice.decision[0]] = choice.decision[1];
+    quest.history.push(choice.id);
+    let line = TSUNADE_SCENARIO[choice.next]?.line ?? 'La scène se termine. Tu peux reprendre cette histoire depuis le journal.';
+    if (choice.next === 'ch4.reveal') {
+      const casinoResult = quest.decisions.casinoResult;
+      line += casinoResult === 'win'
+        ? ' Kuroba a déjà entendu parler de ta victoire à la table ; son sourire ne bouge pas.'
+        : casinoResult === 'loss'
+          ? ' Elle sait que tu as perdu des jetons, mais les registres l’intéressent davantage que ta mise.'
+          : quest.decisions.refusedCasino === true
+            ? ' Tu es venu sans jouer ; Kuroba remarque que tu as gardé tes jetons.' : '';
+      if (quest.clues.includes('contract-copy')) line += ' La copie du contrat est posée entre vous.';
+    }
+    if (choice.next === 'ch4.negotiation') {
+      const trust = getRelation(state, 'you', 'npc-tsunade')?.trust ?? 0;
+      if (trust >= 10) line += ' Tsunade t’a confié le contrat ; Kuroba ne peut pas prétendre que tu ignores ce qui a été signé.';
+      if (quest.clues.includes('ledger-proof')) line += ' Les chiffres vérifiés par les Ombres donnent du poids à ta demande.';
+      if (quest.decisions.casinoResult === 'win') line += ' Ton gain à la table n’efface pas le compte, mais il a attiré son attention.';
+    }
+
+    if (choice.id === 'tsunade.c3.blackjack' || choice.id === 'tsunade.c3.dice') {
+      startCasinoRound(state, quest, choice.id.endsWith('blackjack') ? 'blackjack' : 'dice');
+      quest.nodeId = choice.next;
+    } else if (choice.id === 'tsunade.c3.hit') {
+      const round = quest.casinoRound;
+      if (!round || round.game !== 'blackjack' || round.turn !== 'player') throw new Error('Aucune main de vingt-et-un active.');
+      const card = round.deck.shift();
+      if (card === undefined) throw new Error('Le sabot est vide ; termine ou quitte cette manche.');
+      round.playerCards.push(card);
+      const total = handValue(round.playerCards);
+      line = `Tu tires ${card === 1 ? 'un as' : card}. Ta main vaut ${total}.`;
+      if (total > 21) { round.result = 'loss'; round.turn = 'finished'; quest.decisions.casinoResult = 'loss'; line += ' Tu dépasses vingt-et-un ; la mise est perdue.'; quest.nodeId = 'ch3.casino-result'; }
+      else quest.nodeId = 'ch3.blackjack';
+    } else if (choice.id === 'tsunade.c3.stand') {
+      const round = quest.casinoRound;
+      if (!round || round.game !== 'blackjack' || round.turn !== 'player') throw new Error('Aucune main de vingt-et-un active.');
+      line = finishBlackjack(quest, round);
+      quest.decisions.casinoResult = round.result ?? 'unknown';
+      quest.nodeId = choice.next;
+    } else if (choice.id === 'tsunade.c3.fold') {
+      if (quest.casinoRound) quest.casinoRound.turn = 'abandoned';
+      quest.decisions.casinoResult = 'abandoned';
+      line = 'Tu abandonnes la manche. Les deux jetons restent à la maison ; tu peux quitter la table.';
+    } else if (choice.id === 'tsunade.c3.dice-even' || choice.id === 'tsunade.c3.dice-odd') {
+      const round = quest.casinoRound;
+      if (!round || round.game !== 'dice' || round.result !== null) throw new Error('Aucun pari de dés à résoudre.');
+      const rng = new SeededRandom(round.seed);
+      const first = Math.floor(rng.next() * 6) + 1;
+      const second = Math.floor(rng.next() * 6) + 1;
+      const won = (first + second) % 2 === (choice.id.endsWith('even') ? 0 : 1);
+      round.playerCards = [first, second]; round.result = won ? 'win' : 'loss'; round.turn = 'finished';
+      if (won) quest.tokens += 4;
+      quest.decisions.casinoResult = round.result;
+      line = `Les dés donnent ${first} et ${second}, soit ${first + second} : ${won ? 'tu gagnes quatre jetons' : 'tu perds ta mise'}.`;
+      quest.nodeId = choice.next;
+    } else if (choice.id === 'tsunade.c3.dice-fold') {
+      if (quest.casinoRound?.game !== 'dice' || quest.casinoRound.result !== null) throw new Error('Aucun pari à retirer.');
+      quest.tokens += quest.casinoRound.wager;
+      quest.casinoRound.turn = 'abandoned';
+      quest.decisions.casinoResult = 'refused';
+      line = 'Tu retires ta mise avant le lancer. Les deux jetons reviennent dans ta bourse.';
+      quest.nodeId = choice.next;
+    } else if (choice.id === 'tsunade.c5.face-marraine') {
+      quest.status = 'waiting';
+      quest.nodeId = choice.next;
+      startUrbanBattle(state, 'marraine', 'quest');
+      line = 'La discussion s’interrompt. Kuroba répond à ton défi ; le combat se joue avec les règles ordinaires du combat urbain.';
+    } else {
+      quest.nodeId = choice.next;
+    }
+
+    const next = TSUNADE_SCENARIO[quest.nodeId];
+    if (next && next.chapter !== quest.chapter) {
+      quest.chapter = next.chapter;
+      quest.checkpoint = { chapter: next.chapter, nodeId: next.id };
+    }
+    if (choice.next === 'ch6.epilogue') {
+      quest.status = 'completed';
+      const resolution = quest.decisions.resolution;
+      quest.route = resolution === 'support' ? 'love' : resolution === 'betrayal' ? 'betrayal'
+        : resolution === 'domination' ? 'domination' : 'neutral';
+      quest.neutralOutcome = resolution === 'dismantle' ? 'dismantle' : resolution === 'takeover' ? 'takeover' : null;
+      setStoryFlag(state, quest.route === 'love' ? TSUNADE_QUEST_FLAGS.routeLove
+        : quest.route === 'betrayal' ? TSUNADE_QUEST_FLAGS.routeBetrayal
+          : quest.route === 'domination' ? TSUNADE_QUEST_FLAGS.routeDomination : TSUNADE_QUEST_FLAGS.routeNeutral);
+      applyEndingConsequences(state, quest);
+    }
+    pushCityLog(state.city, state.day, 'quest', line, () => state.nextId());
+    state.dungeon.version += 1;
+    return { dungeon: dungeonDto(state), line, quest: tsunadeQuestDto(state) };
+  });
+}
+
+function applyEndingConsequences(state: GameState, quest: TsunadeDebtState): void {
+  const resolution = quest.decisions.resolution;
+  if (resolution === 'support') {
+    setStoryFlag(state, 'TSUNADE_CONTRACT_FREED');
+    const character = state.dungeon.characters.get('npc-tsunade');
+    character?.history.push({ id: `tsunade-contract-freed-${state.day}`, day: state.day, type: 'release', description: 'Le contrat d’âme de Tsunade a été rompu.' });
+    applyRelationDelta(state, 'you', 'npc-tsunade', { dimension: 'trust', delta: 15, reason: 'soutien lors de la dette' });
+  } else if (resolution === 'takeover') {
+    if (state.dungeon.gold < TSUNADE_DEBT_AMOUNT) throw new Error('Il faut 500 or disponibles pour garantir la reprise des comptes.');
+    state.services.ledger.apply(state.dungeon, -TSUNADE_DEBT_AMOUNT, `tsunade-takeover:${state.day}`);
+    setStoryFlag(state, 'TSUNADE_CARTEL_TAKEOVER');
+    state.city.stability = Math.min(100, state.city.stability + 5);
+  } else if (resolution === 'dismantle') {
+    setStoryFlag(state, 'TSUNADE_CARTEL_DISMANTLED');
+    state.city.stability = Math.max(0, state.city.stability - 15);
+    state.city.infamy = Math.max(0, state.city.infamy - 10);
+  } else if (resolution === 'betrayal') {
+    setStoryFlag(state, 'TSUNADE_MARRAINE_ALLIANCE');
+    applyRelationDelta(state, 'you', 'npc-tsunade', { dimension: 'trust', delta: -20, reason: 'alliance conclue sans son accord' });
+    applyRelationDelta(state, 'you', 'npc-marraine', { dimension: 'trust', delta: 10, reason: 'alliance du cartel' });
+  } else if (resolution === 'domination') {
+    setStoryFlag(state, 'TSUNADE_CASINO_CONTROLLED');
+    state.city.infamy = Math.min(100, state.city.infamy + 10);
+    applyRelationDelta(state, 'you', 'npc-tsunade', { dimension: 'respect', delta: -10, reason: 'prise de contrôle du casino' });
   }
-  if (tsunadeQuestCompleted(state)) {
-    throw new Error('La quête est déjà terminée.');
-  }
-  const marraineId = requireNpc('marraine');
-  const tsunadeId = requireNpc('tsunade');
-  enslaveNpc(state, marraineId);
-  enslaveNpc(state, tsunadeId);
-  setStoryFlag(state, TSUNADE_QUEST_FLAGS.routeDomination);
-  // La quête secrète « La voie du péché : avarice » se débloque.
-  setStoryFlag(state, 'SIN_QUEST_IV_GREED');
-  // Récompense : le casino passe sous ton contrôle.
-  state.services.ledger.apply(state.dungeon, CASINO_KING_GOLD_BONUS, `casino-king:${state.day}`);
-  // Souillure d'avarice.
-  grantTaint(state, 'greed', 30, `tsunade-domination:${state.day}`);
-  ensureCityState(state);
-  consumeDayMinutes(state, 240);
-  const line = 'Tu prends le contrôle du cartel, asservis la Marraine et Tsunade, et deviens le Roi du casino. Une nouvelle quête secrète s’ouvre : « La voie du péché : avarice ».';
-  pushCityLog(state.city, state.day, 'quest', line, () => state.nextId());
-  state.dungeon.version += 1;
-  return { dungeon: dungeonDto(state), line };
 }
 
 export function tsunadeQuestStartCommand(state: GameState) {
   return runInTransaction(state, () => startQuestUnsafe(state));
 }
 
-export function tsunadeQuestCollectDebtCommand(state: GameState) {
-  return runInTransaction(state, () => collectDebtUnsafe(state));
-}
-
-export function tsunadeQuestRouteCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  return runInTransaction(state, () => {
-    const route = payload.route;
-    if (route === 'love') return routeLoveUnsafe(state);
-    if (route === 'neutral') return routeNeutralUnsafe(state, payload);
-    if (route === 'betrayal') return routeBetrayalUnsafe(state);
-    if (route === 'domination') return routeDominationUnsafe(state);
-    throw new Error(`Voie de quête inconnue : ${String(route)}.`);
-  });
-}
-
 /** DTO de statut de la quête pour l’interface. */
 export function tsunadeQuestDto(state: GameState) {
+  const quest = state.tsunadeDebt ?? null;
+  const route = tsunadeQuestRoute(state);
+  const debtRevealed = hasStoryFlag(state, TSUNADE_QUEST_FLAGS.debtCollected) || quest?.clues.includes('debt-500') === true || route !== null;
   return {
     started: tsunadeQuestStarted(state),
-    debtCollected: hasStoryFlag(state, TSUNADE_QUEST_FLAGS.debtCollected),
+    debtCollected: hasStoryFlag(state, TSUNADE_QUEST_FLAGS.debtCollected) || quest?.decisions.debtPaid === true,
     completed: tsunadeQuestCompleted(state),
-    route: tsunadeQuestRoute(state),
-    debtAmount: TSUNADE_DEBT_AMOUNT.toString(),
+    route,
+    debtAmount: debtRevealed ? TSUNADE_DEBT_AMOUNT.toString() : null,
     routes: {
-      love: hasStoryFlag(state, TSUNADE_QUEST_FLAGS.routeLove),
-      neutral: hasStoryFlag(state, TSUNADE_QUEST_FLAGS.routeNeutral),
-      betrayal: hasStoryFlag(state, TSUNADE_QUEST_FLAGS.routeBetrayal),
-      domination: hasStoryFlag(state, TSUNADE_QUEST_FLAGS.routeDomination),
+      love: route === 'love',
+      neutral: route === 'neutral',
+      betrayal: route === 'betrayal',
+      domination: route === 'domination',
     },
+    status: quest?.status ?? (hasStoryFlag(state, TSUNADE_QUEST_FLAGS.started) ? 'active' : 'undiscovered'),
+    chapter: quest?.chapter ?? 0,
+    nodeId: quest?.nodeId ?? null,
+    objective: quest ? TSUNADE_SCENARIO[quest.nodeId]?.objective ?? 'Reprendre depuis le checkpoint.' : 'Rencontrer Tsunade à la taverne.',
+    clues: quest?.clues ?? [],
+    history: quest?.history ?? [],
+    tokens: quest?.tokens ?? 0,
+    casinoRound: quest?.casinoRound ?? null,
+    checkpoint: quest?.checkpoint ?? null,
+    migratedFromPr57: quest?.migratedFromPr57 ?? false,
   };
 }

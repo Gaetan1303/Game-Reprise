@@ -23,6 +23,7 @@ import { normalizeSinState } from '../sins/engine.js';
 import { normalizeRelationsSnapshot } from '../relations/normalize.js';
 import { normalizeProgressionLedger } from '../progression/normalize.js';
 import { normalizeDialogueSession } from '../dialogue/normalize.js';
+import { normalizeTsunadeDebtState } from '../quests/tsunadeDebtState.js';
 import { normalizeNpcChainSnapshot } from '../../../../../packages/lust/src/index.js';
 import { normalizeUrbanBattle } from '../urban/combat.js';
 import { migrateLegacyRaiderProfileIndexes } from '../raid/profileRegistry.js';
@@ -110,6 +111,7 @@ export function exportSave(state: GameState): string {
     progression: state.progression ?? { granted: {}, recent: [], totalGeneral: 0, totalSpecialization: 0, budgetSpent: {} },
     dialogue: state.dialogue ?? null,
     dialogueQueue: state.dialogueQueue ?? [],
+    tsunadeDebt: state.tsunadeDebt ?? null,
     urbanCompanionId: state.urbanCompanionId ?? null,
     urbanRegistry: state.urbanRegistry,
     urbanBattle: state.urbanBattle ?? null,
@@ -221,6 +223,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
           Object.entries(snapshot.storyFlags).filter((entry) => typeof entry[1] === 'boolean'),
         )
       : {};
+  state.tsunadeDebt = normalizeTsunadeDebtState(snapshot.tsunadeDebt, state.storyFlags);
   state.storyClues =
     snapshot.storyClues !== undefined && isInteger(snapshot.storyClues) ? snapshot.storyClues : 0;
   state.narrativeStepId =

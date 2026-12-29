@@ -75,6 +75,26 @@ function render(dto, handlers, actionScene = null) {
   ], 'hero'));
 
   const main = createElement('div', 'dialogue-main');
+  if (dto.quest?.id === 'tsunade-debt') {
+    const quest = createElement('section', 'dialogue-quest');
+    quest.setAttribute('aria-label', 'Journal de la quête de Tsunade');
+    quest.append(createElement('p', 'dialogue-quest-chapter', `Chapitre ${dto.quest.chapter} · La dette des âmes`));
+    quest.append(createElement('p', 'dialogue-quest-objective', dto.quest.objective));
+    if (dto.quest.game) {
+      quest.append(createElement('p', 'dialogue-quest-tokens', `Jetons de la maison : ${dto.quest.tokens}`));
+      if (dto.quest.game === 'blackjack') {
+        const cards = values => values.map(value => value === 1 ? 'As' : value <= 10 ? String(value) : ['Valet', 'Dame', 'Roi'][value - 11]).join(' · ');
+        quest.append(createElement('p', 'dialogue-quest-cards', `Ta main : ${cards(dto.quest.playerCards)}${dto.quest.dealerCards ? ` · Croupier : ${cards(dto.quest.dealerCards)}` : ''}`));
+      }
+      if (dto.quest.result) quest.append(createElement('p', 'dialogue-quest-result', `Résultat : ${dto.quest.result === 'win' ? 'gagné' : dto.quest.result === 'loss' ? 'perdu' : 'égalité'}`));
+    }
+    if (dto.quest.clues.length) {
+      const clues = createElement('ul', 'dialogue-quest-clues');
+      for (const clue of dto.quest.clues) clues.append(createElement('li', undefined, clue.label));
+      quest.append(clues);
+    }
+    main.append(quest);
+  }
   const speaker = createElement('p', 'dialogue-speaker', speakerLabel(dto.speaker, dto.you.name));
   main.append(speaker);
   const text = createElement('p', 'dialogue-text');
