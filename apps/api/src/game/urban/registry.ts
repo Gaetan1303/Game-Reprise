@@ -97,7 +97,8 @@ function place(state: GameState, event: Resolution) {
       id: state.nextId(), dungeonId: state.dungeon.id, characterId: person.id,
       originNpcId: npc.id, name: person.identity.name, portrait: person.identity.portrait || npcPortrait(npc.id, 'calm') || null,
       roomId: null, assignedAt: null, job: 'idle', charm: npc.cha, level: npc.rank,
-      stats: { will: npc.ment, might: npc.cha }, obedience: 0, corruption: 0, fatigue: 0,
+      stats: { might: npc.cha, agility: npc.rank + 3, wits: npc.ment, will: npc.ment,
+        charm: npc.cha, presence: npc.rank + 3 }, obedience: 0, corruption: 0, fatigue: 0,
     };
     state.dungeon.slaves.set(resident.id, resident);
   }
@@ -117,6 +118,14 @@ export function settleTransfers(state: GameState) {
   for (const event of state.urbanRegistry?.resolutions ?? []) {
     if (event.transfer === 'waiting') place(state, event);
   }
+}
+
+/** Un pacte conclu donne accès aux actes LUST même avant l'attribution d'une chambre. */
+export function isPactBoundResident(state: GameState, slave: { bond?: string; characterId?: string }): boolean {
+  if (slave.bond === 'pact') return true;
+  return !!slave.characterId && !!state.urbanRegistry?.resolutions.some(event =>
+    event.personId === slave.characterId && event.choice === 'recruit' && event.transfer === 'housed' &&
+    state.urbanRegistry?.contracts.some(contract => contract.personId === event.personId));
 }
 
 export function resolveUrban(state: GameState, payload: Readonly<Record<string, unknown>>) {
@@ -300,7 +309,9 @@ export function concludePact(state: GameState, payload: Readonly<Record<string, 
       originNpcId: npc.id, name: person.identity.name,
       portrait: person.identity.portrait || npcPortrait(npc.id, 'calm') || null,
       roomId: null, assignedAt: null, job: 'idle', charm: npc.cha, level: npc.rank,
-      stats: { will: npc.ment, might: npc.cha }, obedience: 0, corruption: 0, fatigue: 0,
+      stats: { might: npc.cha, agility: npc.rank + 3, wits: npc.ment, will: npc.ment,
+        charm: npc.cha, presence: npc.rank + 3 }, obedience: 0, corruption: 0, fatigue: 0,
+      bond: 'pact',
       raidHp: enemy?.hp ?? undefined, raidMaxHp: enemy?.maxHp ?? undefined,
       raidEquipped: false,
       physicalTraits: [...(person.personality.traits ?? [])],

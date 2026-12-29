@@ -7,6 +7,7 @@ import {
   startPact, setPactContract, setPactScene, concludePact, cancelPact, PACT_SCENES, contractsDto,
 } from './registry.js';
 import { npcActImage } from '../npc/assets.js';
+import { listSlaveDtos } from '../dto/characters.js';
 
 function readyState() {
   const state = createGameState();
@@ -46,6 +47,20 @@ function driveTo(state: ReturnType<typeof wonLust>, step: 'contract' | 'scene' |
 }
 
 describe('parcours de recrutement par pacte (victoire LUST)', () => {
+  it('active les actes LUST et leur scène pour une résidente sous pacte sans chambre', () => {
+    const state = wonLust();
+    const { battleId, revision } = driveTo(state, 'confirm');
+    concludePact(state, { battleId, revision });
+    applyGlobalAction(state, 'urban-leave', {});
+    const resident = [...state.dungeon.slaves.values()].find(s => s.originNpcId === 'villageoise')!;
+    expect(resident.roomId).toBeNull();
+    const act = listSlaveDtos(state).find(s => s.id === resident.id)!.lustActs.find(a => a.id === 'spank')!;
+    expect(act.action.enabled).toBe(true);
+    expect(applyGlobalAction(state, 'train-slave-lust', act.action.payload)).toMatchObject({
+      actionScene: { image: npcActImage('villageoise', 'spank') },
+    });
+  });
+
   it('scelle un pacte : contrat + résidente liée, sans transfert d’esclave', () => {
     const state = wonLust();
     const { battleId, revision } = driveTo(state, 'confirm');

@@ -110,7 +110,7 @@ import {
   npcServiceCommand,
 } from './npc.js';
 import { startDialogueCommand, dialogueActionCommand, dialogueChoiceCommand, endDialogueCommand } from './dialogue.js';
-import { resolveUrban, manageContract, startPact, setPactContract, setPactScene, concludePact, cancelPact } from '../urban/registry.js';
+import { resolveUrban, manageContract, startPact, setPactContract, setPactScene, concludePact, cancelPact, isPactBoundResident } from '../urban/registry.js';
 import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle, confirmContractCapture } from '../urban/combat.js';
 import { runInTransaction } from '../state/rollback.js';
 import { runReceiptedCommand } from '../progression/receipts.js';
@@ -249,8 +249,10 @@ function applyGlobalActionInternal(
 ) {
   assertSurfaceCommand(state, actionId, payload);
   if (typeof payload.slaveId === 'string' && ['train-slave-lust', 'hold-scene', 'sell-slave'].includes(actionId)) {
-    const personId = state.dungeon.slaves.get(payload.slaveId)?.characterId;
-    if (state.urbanRegistry?.resolutions.some(e => e.personId === personId && e.transfer === 'housed')) {
+    const slave = state.dungeon.slaves.get(payload.slaveId);
+    const personId = slave?.characterId;
+    if (state.urbanRegistry?.resolutions.some(e => e.personId === personId && e.transfer === 'housed') &&
+        (actionId === 'sell-slave' || !slave || !isPactBoundResident(state, slave))) {
       throw new Error('Cette action est indisponible pour ce résident.');
     }
   }

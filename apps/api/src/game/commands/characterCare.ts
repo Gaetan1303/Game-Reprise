@@ -1,5 +1,6 @@
-import { urbanDutyAllowed } from '../urban/registry.js';
+import { isPactBoundResident, urbanDutyAllowed } from '../urban/registry.js';
 import { residentActImage } from '../raid/images.js';
+import { npcActScenes, npcScenesByTags } from '../npc/assets.js';
 import { slaveSceneLabel } from '../assets/actTags.js';
 import { requireString } from './validation.js';
 import type { GameState } from '../state/types.js';
@@ -94,7 +95,7 @@ export function trainSlaveLustCommand(state: GameState, payload: Readonly<Record
   if (slave === undefined) {
     throw new Error('Slave not found.');
   }
-  if (slave.roomId === null) {
+  if (slave.roomId === null && !isPactBoundResident(state, slave)) {
     throw new Error('Assign this slave to a room before training her.');
   }
   assertSlaveNotOnMission(state, slaveId);
@@ -123,7 +124,10 @@ export function trainSlaveLustCommand(state: GameState, payload: Readonly<Record
   }
   state.dungeon.version += 1;
   const act = typeof payload.act === 'string' ? payload.act : 'tease';
-  const image = residentActImage(slave.portrait, newStage.stage, act);
+  const image = (slave.originNpcId
+    ? npcScenesByTags(slave.originNpcId, [act])[0]?.url ??
+      npcActScenes(slave.originNpcId).find(scene => scene.act === act)?.url
+    : null) ?? residentActImage(slave.portrait, newStage.stage, act);
   return { dungeon: dungeonDto(state), ...(image ? { actionScene: { image, label: slave.name + ' · ' + slaveSceneLabel(act) } } : {}) };
 }
 

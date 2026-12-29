@@ -1,4 +1,5 @@
-import { urbanDutyAllowed } from '../urban/registry.js';
+import { isPactBoundResident, urbanDutyAllowed } from '../urban/registry.js';
+import { npcSceneCatalog } from '../npc/assets.js';
 import { residentPortrait, residentSceneCatalog } from '../raid/images.js';
 import type { GameState } from '../state/types.js';
 import type { SlaveDto } from '../../../../../packages/contracts/src/rooms.js';
@@ -62,8 +63,9 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       return {
       id: slave.id,
       characterId: character?.id ?? slave.characterId ?? slave.id,
-      characterType: urbanResident && character?.status === 'resident' ? 'raider' : character?.type ?? (slave.originRaiderId ? 'raider' : 'unique'),
+      characterType: character?.type ?? (slave.originRaiderId ? 'raider' : 'unique'),
       status: character?.status ?? (slave.originRaiderId ? 'enslaved' : 'resident'),
+      bond: slave.bond ?? (urbanResident && character?.status === 'resident' ? 'pact' : null),
       factionId: character?.factionId ?? null,
       affiliations: [...(character?.affiliations ?? [])],
       personality: {
@@ -143,12 +145,12 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
           'train-slave-lust',
           `Train Lust · ${SIN_ACT_COHERENCE_COST} COH`,
           !managementLocked &&
-            slave.roomId !== null &&
+            (slave.roomId !== null || isPactBoundResident(state, slave)) &&
             slaveLustStage(slave).stage !== 'broken' &&
             state.player.soul.coherence >= SIN_ACT_COHERENCE_COST,
           managementLocked
             ? 'Training is unavailable during an invasion.'
-            : slave.roomId === null
+            : slave.roomId === null && !isPactBoundResident(state, slave)
               ? 'Assign her to a room first.'
               : slaveLustStage(slave).stage === 'broken'
                 ? 'She is completely overwhelmed — let her lust cool down first.'
@@ -310,23 +312,26 @@ function characterSkillDtos(state: Pick<GameState, 'activeRaid' | 'dungeon' | 'm
 }
 
 /** Catalogue complet des scènes LUST de la résidente : actes du maître + toutes les scènes de son pack d'images. */
-function slaveLustActDtos(state: Pick<GameState, 'activeRaid' | 'missions' | 'dungeon' | 'player'>, slave: Slave) {
+function slaveLustActDtos(state: GameState, slave: Slave) {
   const missionLocked = isSlaveOnMission(state, slave.id);
   const managementLocked = state.activeRaid !== null && !state.activeRaid.complete;
   const enabled = !managementLocked && !missionLocked &&
-    slave.roomId !== null &&
+    (slave.roomId !== null || isPactBoundResident(state, slave)) &&
     slaveLustStage(slave).stage !== 'broken' &&
     state.player.soul.coherence >= SIN_ACT_COHERENCE_COST;
   const reason = missionLocked
     ? 'Ce personnage est actuellement en mission.'
     : managementLocked
       ? 'Training is unavailable during an invasion.'
-      : slave.roomId === null
+      : slave.roomId === null && !isPactBoundResident(state, slave)
         ? 'Assign her to a room first.'
         : slaveLustStage(slave).stage === 'broken'
           ? 'She is completely overwhelmed — let her lust cool down first.'
           : 'Pas assez de cohérence.';
   const images = new Map(residentSceneCatalog(slave.portrait).map((entry) => [entry.tag, entry.image]));
+  if (slave.originNpcId) {
+    for (const entry of npcSceneCatalog(slave.originNpcId)) images.set(entry.tag, entry.image);
+  }
   const tags = Object.keys(ACT_LABELS);
   for (const tag of images.keys()) {
     if (!tags.includes(tag)) tags.push(tag);

@@ -42,7 +42,8 @@ export function createResidentsView({ createDungeonAction, renderRaiderProfileSh
         const assignment = assignments.get(slave.characterId);
         const eligible = available.has(slave.characterId);
         const matches = category === 'expedition' ? !!assignment : category === 'available' ? eligible :
-          category === 'all' || category === slave.status || category === slave.characterType;
+          category === 'all' || category === slave.status || category === slave.characterType ||
+          (category === 'enslaved' && slave.bond === 'pact');
         if (!matches) continue;
         const card = createElement('article', 'slave-card');
         card.append(renderRaiderProfileSheet(slave));

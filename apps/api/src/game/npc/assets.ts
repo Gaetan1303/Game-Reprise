@@ -320,6 +320,15 @@ export function npcScenesByTags(npcId: string, tags: readonly string[]) {
   });
 }
 
+/** Scènes personnelles du PNJ, y compris les tags propres à son pack. */
+export function npcSceneCatalog(npcId: string) {
+  const found = new Map<string, string>();
+  for (const { tag, url } of scenes.get(normalized(npcId)) ?? []) {
+    if (!found.has(tag)) found.set(tag, url);
+  }
+  return [...found].map(([tag, image]) => ({ tag, image }));
+}
+
 export function readNpcAsset(folder: string, section: string, filename: string) {
   if (!['calm', 'horny', 'edging', 'broken', 'acts'].includes(section)) return null;
   const key = `${folder}/${section}/${filename}`;

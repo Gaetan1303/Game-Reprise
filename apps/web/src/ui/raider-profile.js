@@ -35,7 +35,7 @@ function renderChips(createElement, entries, className) {
     row.append(createElement('span', `chip${className === undefined ? '' : ` ${className}`}`, entry.label));
   }
   if (entries.length === 0) {
-    row.append(createElement('span', 'chip chip-empty', 'None'));
+    row.append(createElement('span', 'chip chip-empty', 'À découvrir'));
   }
   return row;
 }
