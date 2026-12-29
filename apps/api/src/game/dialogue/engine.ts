@@ -1,4 +1,4 @@
-import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
+import { canonicalNpcId, npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
 import { socialActionById } from '../../../../../packages/content/src/dialogue/actions.js';
 import { npcAccessReason, npcLustContextReason } from '../world/navigation.js';
 import { consumeDayMinutes } from '../city/state.js';
@@ -13,7 +13,8 @@ import { pickNpcLine, pickServiceLine } from './voices.js';
 import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn, suspendOpenTurnIn } from './turnIn.js';
 import { tsunadeExpectedNpc, tsunadeQuestStartCommand, tsunadeQuestChoiceCommand } from '../quests/tsunadeDebt.js';
 import { taverniereQuestStartCommand, taverniereQuestRouteCommand } from '../quests/taverniereQuest.js';
-import { reconcileTsunadeMarrainePresence } from '../quests/tsunadeDebtBattle.js';
+import { reconcileTsunadeMarrainePresence, TSUNADE_MARRAINE_ABSENCE_EPILOGUE } from '../quests/tsunadeDebtBattle.js';
+import { TSUNADE_SCENARIO } from '../quests/tsunadeDebtScenario.js';
 
 import type { GameState } from '../state/types.js';
 import {
@@ -347,20 +348,26 @@ export function openDialogueSession(state: GameState, targetNpcId: unknown): Dia
   if (typeof targetNpcId !== 'string' || targetNpcId.length === 0) {
     throw new Error('Choisissez un personnage à rencontrer.');
   }
-  const def = npcDefinitionById(targetNpcId);
+  const canonicalTargetNpcId = canonicalNpcId(targetNpcId);
+  const def = npcDefinitionById(canonicalTargetNpcId);
   if (def === undefined) throw new Error('Personnage inconnu.');
   // Disponibilité validée AVANT toute reprise : une remise en attente ne court-circuite
   // jamais les vérifications (capture, décès, mission, lieu, horaires).
-  const location = state.surface.knownNpcs[targetNpcId] ?? null;
+  const location = state.surface.knownNpcs[canonicalTargetNpcId] ?? state.surface.knownNpcs[targetNpcId] ?? null;
   const locationId = location ?? 'helliyard';
-  const reason = npcAccessReason(state, targetNpcId, 0);
+  const reason = npcAccessReason(state, canonicalTargetNpcId, 0);
   if (reason) throw new Error(reason);
-  if (targetNpcId === TURN_IN_NPC_ID) {
+  if (canonicalTargetNpcId === TURN_IN_NPC_ID) {
     const resumed = resumeTurnIn(state);
     if (resumed !== null) return resumed;
   }
-  const opening = pickNpcLine(targetNpcId, 'opening', true, ((state.day * 137 + state.clockTick() * 37) % 997) / 997);
-  const session = openDialogue(state, targetNpcId, locationId, opening);
+  const questEpilogue = canonicalTargetNpcId === 'tsunade' && state.tsunadeDebt?.status === 'completed' && state.tsunadeDebt.nodeId === 'ch6.epilogue';
+  const opening = questEpilogue
+    ? state.tsunadeDebt?.decisions.resolution === 'marraine-absent'
+      ? TSUNADE_MARRAINE_ABSENCE_EPILOGUE
+      : TSUNADE_SCENARIO['ch6.epilogue']!.line
+    : pickNpcLine(canonicalTargetNpcId, 'opening', true, ((state.day * 137 + state.clockTick() * 37) % 997) / 997);
+  const session = openDialogue(state, canonicalTargetNpcId, locationId, opening);
   session.history[0]!.speaker = def.name;
   return session;
 }

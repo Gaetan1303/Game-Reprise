@@ -5,7 +5,7 @@ import { exportSave, restoreSave } from '../persistence/save.js';
 import { openDialogueSession } from '../dialogue/engine.js';
 import { tsunadeQuestChoiceCommand } from './tsunadeDebt.js';
 import { newTsunadeDebtState } from './tsunadeDebtState.js';
-import { settleTsunadeMarraineBattle } from './tsunadeDebtBattle.js';
+import { reconcileTsunadeMarrainePresence, settleTsunadeMarraineBattle } from './tsunadeDebtBattle.js';
 import {
   leaveUrbanBattle,
   startUrbanBattle,
@@ -20,6 +20,7 @@ function readyState(chapter: 4 | 5 = 5) {
   state.setupComplete = true;
   state.player.level = 6;
   ensureCityState(state);
+  state.city.minuteOfDay = 600;
   state.surface.position = 'city';
   if (!state.surface.visited.includes('city')) state.surface.visited.push('city');
   state.surface.district = 'city-streets';
@@ -102,7 +103,7 @@ describe('combat de Kuroba dans la machine dequête', () => {
   });
 
   it('conclut la quête après la victoire et rouvre une conversation avec Tsunade', () => {
-    const state = readyState();
+    let state = readyState();
     const battle = startQuestBattle(state, true);
     const enemy = battle.battle.actors.find(actor => actor.id === 'npc-marraine')!;
     enemy.hp = 1;
@@ -111,9 +112,21 @@ describe('combat de Kuroba dans la machine dequête', () => {
     resolveUrban(state, { battleId: battle.id, revision: 1, choice: 'execute' });
     expect(state.tsunadeDebt?.status).toBe('completed');
     expect(state.tsunadeDebt?.nodeId).toBe('ch6.epilogue');
+    state = restoreSave(createGameState(), exportSave(state));
+    expect(state.dialogue?.status).toBe('SUSPENDED');
     leaveUrbanBattle(state);
     expect(state.dialogue?.status).toBe('ACTIVE');
     expect(state.dialogue?.targetNpcId).toBe('tsunade');
+    expect(state.surface.service).toBe('tavern');
+    expect(state.dialogue?.locationId).toBe('tavern');
+    expect(state.dialogue?.history.at(-1)?.text).toContain('taverne');
+    const resumed = restoreSave(createGameState(), exportSave(state));
+    expect(resumed.dialogue?.status).toBe('SUSPENDED');
+    const reopened = openDialogueSession(resumed, 'tsunade');
+    expect(reopened.status).toBe('ACTIVE');
+    expect(reopened.targetNpcId).toBe('tsunade');
+    expect(resumed.tsunadeDebt?.nodeId).toBe('ch6.epilogue');
+    expect(reopened.history.at(-1)?.text).toContain('taverne');
   });
 
   it('réconcilie un ancien combat générique avec la conclusion de la quête', () => {
@@ -161,5 +174,26 @@ describe('combat de Kuroba dans la machine dequête', () => {
     expect(restored.tsunadeDebt?.status).toBe('completed');
     expect(restored.tsunadeDebt?.chapter).toBe(6);
     expect(restored.tsunadeDebt?.nodeId).toBe('ch6.epilogue');
+    expect(restored.tsunadeDebt?.route).toBe('neutral');
+    expect(restored.tsunadeDebt?.neutralOutcome).toBe('marraine-absent');
+    expect(restored.tsunadeDebt?.decisions.resolution).toBe('marraine-absent');
+    expect(restored.storyFlags.TSUNADE_MARRAINE_ABSENT).toBe(true);
+    expect(restored.storyFlags.TSUNADE_CARTEL_DISMANTLED).toBeUndefined();
+    restored.surface.district = 'tavern';
+    restored.surface.service = 'tavern';
+    expect(openDialogueSession(restored, 'tsunade').history.at(-1)?.text).toContain('cartel reste en place');
+  });
+
+  it('handles an old transfer of Kuroba to Helliyard as an absence ending', () => {
+    const state = readyState(4);
+    state.dungeon.characters.get('npc-marraine')!.status = 'free';
+    state.dungeon.slaves.set('old-marraine-transfer', { id: 'old-marraine-transfer', originNpcId: 'kuroba_marraine' } as never);
+    reconcileTsunadeMarrainePresence(state);
+    expect(state.tsunadeDebt?.neutralOutcome).toBe('marraine-absent');
+    expect(state.storyFlags.TSUNADE_CARTEL_DISMANTLED).toBeUndefined();
+    state.surface.district = 'tavern';
+    state.surface.service = 'tavern';
+    const dialogue = openDialogueSession(state, 'tsunade');
+    expect(dialogue.history.at(-1)?.text).toContain('cartel reste en place');
   });
 });

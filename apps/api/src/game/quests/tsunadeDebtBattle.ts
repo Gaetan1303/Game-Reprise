@@ -7,6 +7,9 @@ import {
   touchDialogue,
 } from '../dialogue/state.js';
 import { TSUNADE_SCENARIO } from './tsunadeDebtScenario.js';
+import { npcPermanentlyUnavailableFromCity } from '../world/navigation.js';
+
+export const TSUNADE_MARRAINE_ABSENCE_EPILOGUE = 'Kuroba Marraine a disparu. Le cartel reste en place et les comptes demeurent irrésolus ; rien ne permet d’appeler cela un démantèlement.';
 
 export type TsunadeBattleOutcome = 'victory' | 'defeat' | 'fled' | 'stalemate';
 
@@ -22,8 +25,7 @@ export function isTsunadeMarraineQuestBattleReady(state: GameState): boolean {
 
 export function isTsunadeMarraineGone(state: GameState): boolean {
   const character = state.dungeon.characters.get('npc-marraine');
-  return state.npcs?.deadIds.includes('marraine') === true || character === undefined ||
-    character.status === 'dead' || character.status === 'disappeared';
+  return character === undefined || npcPermanentlyUnavailableFromCity(state, 'marraine');
 }
 
 export function noteTsunadeMarraineBattleOutcome(state: GameState, outcome: Exclude<TsunadeBattleOutcome, 'victory'> | 'victory-declined'): void {
@@ -73,12 +75,12 @@ export function reconcileTsunadeMarrainePresence(state: GameState): void {
   }
   const previous = quest.decisions.resolution;
   const resolution = previous === 'support' || previous === 'betrayal' || previous === 'domination' || previous === 'dismantle'
-    ? previous : 'dismantle';
+    ? previous : 'marraine-absent';
   quest.decisions.combatOutcome ??= 'npc-disappeared';
   quest.decisions.resolution = resolution;
   quest.status = 'completed';
   quest.route = resolution === 'support' ? 'love' : resolution === 'betrayal' ? 'betrayal' : resolution === 'domination' ? 'domination' : 'neutral';
-  quest.neutralOutcome = resolution === 'dismantle' ? 'dismantle' : null;
+  quest.neutralOutcome = resolution === 'dismantle' ? 'dismantle' : resolution === 'marraine-absent' ? 'marraine-absent' : null;
   quest.chapter = 6;
   quest.nodeId = 'ch6.epilogue';
   quest.checkpoint = { chapter: 6, nodeId: 'ch6.epilogue' };
@@ -86,6 +88,7 @@ export function reconcileTsunadeMarrainePresence(state: GameState): void {
     : quest.route === 'betrayal' ? 'TSUNADE_ROUTE_BETRAYAL'
       : quest.route === 'domination' ? 'TSUNADE_ROUTE_DOMINATION' : 'TSUNADE_ROUTE_NEUTRAL');
   if (resolution === 'support') setStoryFlag(state, 'TSUNADE_CONTRACT_FREED');
+  if (resolution === 'marraine-absent') setStoryFlag(state, 'TSUNADE_MARRAINE_ABSENT');
 }
 
 export function resumeTsunadeDialogueAfterBattle(state: GameState): void {
@@ -99,8 +102,18 @@ export function resumeTsunadeDialogueAfterBattle(state: GameState): void {
     state.dialogue = null;
     state.dialogueQueue = (state.dialogueQueue ?? []).filter(entry => entry !== session);
     if (tsunade && tsunade.status !== 'dead' && tsunade.status !== 'disappeared') {
-      const locationId = state.surface.service ?? state.surface.district ?? state.surface.position;
-      const replacement = createDialogueSession(state, 'tsunade', locationId, TSUNADE_SCENARIO['ch6.epilogue']!.line, false);
+      // The epilogue belongs at the tavern. A resolved street fight must not
+      // reopen a Tsunade session in a district where her actions are blocked.
+      state.surface.position = 'city';
+      state.surface.district = 'tavern';
+      state.surface.service = 'tavern';
+      state.surface.knownNpcs.tsunade = 'tavern';
+      state.activeTownLocationId = 'tavern';
+      state.activeView = 'town-location';
+      const epilogue = quest.decisions.resolution === 'marraine-absent'
+        ? TSUNADE_MARRAINE_ABSENCE_EPILOGUE
+        : TSUNADE_SCENARIO['ch6.epilogue']!.line;
+      const replacement = createDialogueSession(state, 'tsunade', 'tavern', epilogue, false);
       replacement.currentNodeId = quest.nodeId;
       activateDialogue(state, replacement);
     }

@@ -643,11 +643,18 @@ export function allNpcDefinitions(): readonly NpcDefinition[] {
   return [...NPC_DEFINITIONS, ...discoveredNpcDefinitions.values()];
 }
 
+/** Historical asset-folder alias for the quest's canonical Kuroba Marraine NPC. */
+export function canonicalNpcId(id: string): string {
+  return id.toLowerCase() === 'kuroba_marraine' ? 'marraine' : id;
+}
+
 export function npcDefinitionById(id: string): NpcDefinition | undefined {
-  return NPC_DEFINITIONS.find((entry) => entry.id === id) ?? discoveredNpcDefinitions.get(id);
+  const canonicalId = canonicalNpcId(id);
+  return NPC_DEFINITIONS.find((entry) => entry.id === canonicalId) ?? discoveredNpcDefinitions.get(canonicalId);
 }
 
 export function registerDiscoveredNpc(id: string, name: string): NpcDefinition {
+  id = canonicalNpcId(id);
   const existing = npcDefinitionById(id);
   if (existing) return existing;
   const definition: NpcDefinition = {

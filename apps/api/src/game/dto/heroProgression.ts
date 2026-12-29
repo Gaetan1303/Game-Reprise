@@ -296,8 +296,12 @@ function sinEntries(state: GameState): HeroProgressionEntry[] {
       return label && value !== undefined ? [`${label[0]} · ${value}${label[1]}`] : [];
     });
     const gaze = talent.id === 'envy.trunk.gaze';
+    // Banquier de chair has no lease/auction executor to consume this axis
+    // yet. Keep the talent visible as declared instead of claiming a live
+    // effect merely because the Avarice quest has been completed.
+    const greedBankerUnimplemented = talent.id === 'greed.crown.banker';
     const declared = talent.featureFlag !== undefined &&
-      !(talent.sinId === 'greed' && talent.branchId === 'crown' && sinQuestIvGreedUnlocked(state));
+      !(talent.sinId === 'greed' && talent.branchId === 'crown' && sinQuestIvGreedUnlocked(state)) || greedBankerUnimplemented;
     const currentEffects = effects(rank);
     if (gaze && rank > 0) currentEffects.push('Ouvre le Geass quand ses autres conditions sont réunies.');
     const reason = encounter ?? sinTalentPurchaseBlockers(state, talent.id)[0];
@@ -306,7 +310,7 @@ function sinEntries(state: GameState): HeroProgressionEntry[] {
     return {
       id: talent.id, title: talent.title, description: talent.description,
       family: 'lust', group: SIN_LABELS[talent.sinId], branch, kind: talentKinds[talent.kind], tier: `Palier ${talent.sinTier}`,
-      rank, maxRank: talent.maxRank, owned: rank > 0, active,
+      rank, maxRank: talent.maxRank, owned: rank > 0, active: active && !greedBankerUnimplemented,
       contexts: talent.contexts.map(context => contextLabels[context]),
       availability: declared ? 'declared' : gaze || talent.id === 'wrath.break.break' ? 'partial' : effects(1).length ? 'functional' : 'declared',
       requirements: [

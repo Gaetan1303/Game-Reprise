@@ -200,11 +200,22 @@ describe('Sin purchases', () => {
     expect(sinTalentPurchaseBlockers(state, 'greed.crown.banker')).toContain('La voie du péché : avarice doit être résolue.');
     state.storyFlags.SIN_QUEST_IV_GREED = true;
     expect(sinTalentPurchaseBlockers(state, 'greed.crown.banker')).toEqual([]);
+    const before = heroProgressionDto(state, []).entries.find(entry => entry.id === 'greed.crown.banker');
+    expect(before).toMatchObject({ owned: false, availability: 'declared', active: false });
+    expect(before?.currentEffects).toBeUndefined();
     learnSinTalent(state, 'greed.crown.banker');
     expect(sinTalentActiveRank(state, 'greed.crown.banker')).toBe(1);
     expect(state.player.skillPoints).toBe(48);
     expect(sinTalentPurchaseBlockers(state, 'lust.crown.flesh-crown')[0]).toMatch(/Système requis indisponible/);
-    expect(heroProgressionDto(state, []).entries.find(entry => entry.id === 'greed.crown.banker')?.availability).toBe('functional');
+    const learned = heroProgressionDto(state, []).entries.find(entry => entry.id === 'greed.crown.banker');
+    expect(learned).toMatchObject({ owned: true, availability: 'declared', active: false });
+    expect(learned?.currentEffects).toBeUndefined();
+    pardonSin(state, 'greed');
+    const pardoned = heroProgressionDto(state, []).entries.find(entry => entry.id === 'greed.crown.banker');
+    expect(sinTalentActiveRank(state, 'greed.crown.banker')).toBe(0);
+    expect(pardoned).toMatchObject({ owned: true, availability: 'declared', active: false });
+    expect(pardoned?.currentEffects).toBeUndefined();
+    expect(state.player.skillPoints).toBe(48);
   });
 
   it('locks crossovers behind their feature flag until both sins reach tier III', () => {

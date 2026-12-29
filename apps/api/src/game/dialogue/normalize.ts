@@ -1,4 +1,5 @@
 import type { DialogueSession, DialogueTurnIn, DialogueTurnInChoice, DialogueTurnInLine } from './state.js';
+import { canonicalNpcId } from '../../../../../packages/content/src/npcs.js';
 
 const STATUSES = new Set(['ACTIVE', 'SUSPENDED', 'CLOSED']);
 const SPEAKERS = new Set(['receptionist', 'you', 'narration']);
@@ -44,8 +45,11 @@ export function normalizeDialogueSession(raw: unknown): DialogueSession | null {
   if (raw === undefined || raw === null || typeof raw !== 'object') return null;
   const candidate = raw as Record<string, unknown>;
   const dialogueId = typeof candidate.dialogueId === 'string' ? candidate.dialogueId : '';
-  const targetNpcId = typeof candidate.targetNpcId === 'string' ? candidate.targetNpcId : '';
-  const targetCharacterId = typeof candidate.targetCharacterId === 'string' ? candidate.targetCharacterId : `npc-${targetNpcId}`;
+  const rawTargetNpcId = typeof candidate.targetNpcId === 'string' ? candidate.targetNpcId : '';
+  const targetNpcId = canonicalNpcId(rawTargetNpcId);
+  const rawTargetCharacterId = typeof candidate.targetCharacterId === 'string' ? candidate.targetCharacterId : `npc-${rawTargetNpcId}`;
+  const targetCharacterId = rawTargetNpcId.toLowerCase() === 'kuroba_marraine' && rawTargetCharacterId.toLowerCase() === 'npc-kuroba_marraine'
+    ? 'npc-marraine' : rawTargetCharacterId;
   if (!dialogueId || !targetNpcId) return null;
   const status = STATUSES.has(String(candidate.status)) ? String(candidate.status) : 'SUSPENDED';
   const session: DialogueSession = {

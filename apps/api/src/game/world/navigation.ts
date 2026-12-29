@@ -2,7 +2,7 @@ import { isCharacterOnMission } from '../missions/runtime.js';
 import { getRelation } from '../relations/engine.js';
 import { YOU_CHARACTER_ID } from '../relations/types.js';
 import type { GameState } from '../state/types.js';
-import { npcDefinitionById } from '../../../../../packages/content/src/index.js';
+import { canonicalNpcId, npcDefinitionById } from '../../../../../packages/content/src/index.js';
 import { CITY, HOME, NPC_LOCATIONS, WORLD_PLACES } from '../../../../../packages/content/src/worldMap.js';
 import { cityAccessReason, serviceReason, timeReason } from './rules.js';
 import { npcServiceMinutes } from '../../../../../packages/content/src/index.js';
@@ -36,11 +36,53 @@ const MARKET_SERVICES: Readonly<Record<string, string>> = {
   'purchase-trap': 'treasure-shop',
 };
 
+function canonicalNpcRecordId(id: string): string {
+  return canonicalNpcId(id.toLowerCase().replace(/^npc-/, ''));
+}
+
+function sameNpc(left: string, right: string): boolean {
+  return canonicalNpcRecordId(left) === canonicalNpcRecordId(right);
+}
+
+function npcCharacterRecords(state: GameState, id: string) {
+  return [...state.dungeon.characters.entries()].flatMap(([key, character]) => {
+    const recordId: unknown = character.originNpcId ?? character.id ?? key;
+    return typeof recordId === 'string' && sameNpc(recordId, id) ? [character] : [];
+  });
+}
+
+function npcHasLegacyTransfer(state: GameState, id: string): boolean {
+  return [...state.dungeon.slaves.values()].some(slave => typeof slave.originNpcId === 'string' && sameNpc(slave.originNpcId, id)) ||
+    state.urbanRegistry?.resolutions.some(resolution => sameNpc(resolution.personId, id) &&
+      (resolution.choice === 'capture' || resolution.choice === 'recruit' ||
+        resolution.transfer === 'waiting' || resolution.transfer === 'housed')) === true;
+}
+
 export function npcRemovedFromCity(state: GameState, id: string): string | undefined {
-  const status = state.dungeon.characters.get(`npc-${id}`)?.status;
-  if (status === 'dead' || state.npcs?.deadIds.includes(id)) return 'Ce personnage est décédé.';
-  if (status === 'resident' || status === 'recruited') return 'Ce personnage a rejoint Helliyard.';
-  if (status === 'captured' || status === 'detained' || status === 'enslaved') return 'Ce personnage est retenu dans votre donjon.';
+  const statuses = npcCharacterRecords(state, id).map(character => character.status);
+  if (statuses.includes('dead') || state.npcs?.deadIds.some(npcId => sameNpc(npcId, id))) return 'Ce personnage est décédé.';
+  if (statuses.includes('fleeing') || statuses.includes('disappeared')) return 'Ce personnage a quitté la ville.';
+
+  // PR59 and earlier transfer saves may have no current CharacterStatus on
+  // the source NPC. The resident and urban receipt are durable evidence that
+  // the person already moved to Helliyard, so they must also block city use.
+  const retained = statuses.some(status => status === 'captured' || status === 'detained' || status === 'enslaved');
+  const transferred = statuses.some(status => status === 'resident' || status === 'employed' || status === 'recruited' ||
+    status === 'captured' || status === 'detained' || status === 'enslaved') ||
+    npcHasLegacyTransfer(state, id);
+  if (transferred && retained) {
+    return 'Ce personnage est retenu dans votre donjon.';
+  }
+  if (transferred) return 'Ce personnage a rejoint Helliyard.';
+}
+
+/** Permanent removal used by quest recovery as well as ordinary city access. */
+export function npcPermanentlyUnavailableFromCity(state: GameState, id: string): boolean {
+  const statuses = npcCharacterRecords(state, id).map(character => character.status);
+  return statuses.some(status => status === 'dead' || status === 'fleeing' || status === 'disappeared' ||
+    status === 'resident' || status === 'employed' || status === 'recruited' ||
+    status === 'captured' || status === 'detained' || status === 'enslaved') ||
+    state.npcs?.deadIds.some(npcId => sameNpc(npcId, id)) === true || npcHasLegacyTransfer(state, id);
 }
 
 export function npcAccessReason(state: GameState, id: unknown, minutes = 0): string | undefined {
@@ -49,7 +91,9 @@ export function npcAccessReason(state: GameState, id: unknown, minutes = 0): str
   if (npc.id === 'marraine' && (state.tsunadeDebt?.chapter ?? 0) < 4) {
     return 'La Marraine reste un nom dans les rumeurs jusqu’à ce que Tsunade vous mène à elle.';
   }
-  if (isCharacterOnMission(state, `npc-${npc.id}`)) return 'Ce personnage est actuellement en mission.';
+  if (isCharacterOnMission(state, `npc-${npc.id}`) || npcCharacterRecords(state, npc.id).some(character => isCharacterOnMission(state, character.id))) {
+    return 'Ce personnage est actuellement en mission.';
+  }
   const removed = npcRemovedFromCity(state, npc.id);
   if (removed) return removed;
   const location = state.surface.knownNpcs[npc.id] ??

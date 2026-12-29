@@ -20,6 +20,9 @@ export function restoreDiscoveredNpcDefinitions(characters: ReadonlyMap<string, 
 export function syncDiscoveredNpcs(state: GameState, assetRoot?: string): void {
   discoverNpcAssets(assetRoot);
   restoreDiscoveredNpcDefinitions(state.dungeon.characters);
+  // PR59 could persist the visual-folder alias as a separate city resident.
+  // Kuroba Marraine is the quest NPC `marraine`; keep only the canonical card.
+  delete state.surface.knownNpcs.kuroba_marraine;
   for (const definition of allNpcDefinitions()) {
     if (definition.id === 'marraine') {
       const chapter = state.tsunadeDebt?.chapter ?? 0;

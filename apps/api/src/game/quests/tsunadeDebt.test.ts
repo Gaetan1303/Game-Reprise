@@ -9,6 +9,8 @@ import { exportSave, restoreSave } from '../persistence/save.js';
 import { npcAccessReason } from '../world/navigation.js';
 import { getRelation } from '../relations/engine.js';
 import { openDialogueSession } from '../dialogue/engine.js';
+import { budgetSpentOf, rewardHistory } from '../progression/rewards.js';
+import { startMission } from '../missions/engine.js';
 
 function readyState() {
   const state = createGameState();
@@ -100,6 +102,88 @@ describe('refonte de la dette de Tsunade', () => {
     state.tsunadeDebt.chapter = 4;
     state.surface.district = 'city-streets';
     expect(npcAccessReason(state, 'marraine')).toBeUndefined();
+  });
+
+  it('protège les deux PNJ indispensables contre les indisponibilités et les anciens transferts à Helliyard', () => {
+    for (const npcId of ['tsunade', 'marraine'] as const) {
+      for (const status of ['dead', 'fleeing', 'disappeared', 'resident', 'employed', 'recruited', 'captured', 'detained', 'enslaved'] as const) {
+        const state = readyState();
+        state.surface.district = npcId === 'tsunade' ? 'tavern' : 'city-streets';
+        state.surface.service = npcId === 'tsunade' ? 'tavern' : null;
+        state.surface.knownNpcs[npcId] = npcId === 'tsunade' ? 'tavern' : 'city-streets';
+        state.tsunadeDebt = newTsunadeDebtState();
+        if (npcId === 'marraine') state.tsunadeDebt.chapter = 4;
+        const character = state.dungeon.characters.get(`npc-${npcId}`);
+        if (character) character.status = status;
+        expect(npcAccessReason(state, npcId), `${npcId} / ${status}`).toBeTruthy();
+      }
+
+      const legacy = readyState();
+      legacy.surface.district = npcId === 'tsunade' ? 'tavern' : 'city-streets';
+      legacy.surface.service = npcId === 'tsunade' ? 'tavern' : null;
+      legacy.surface.knownNpcs[npcId] = npcId === 'tsunade' ? 'tavern' : 'city-streets';
+      legacy.tsunadeDebt = newTsunadeDebtState();
+      if (npcId === 'marraine') legacy.tsunadeDebt.chapter = 4;
+      const character = legacy.dungeon.characters.get(`npc-${npcId}`);
+      if (character) character.status = 'free';
+      // Old transfer saves can retain the legacy resident row without a
+      // matching modern status or urban-registry receipt on the NPC record.
+      legacy.dungeon.slaves.set(`legacy-transfer-${npcId}`, { originNpcId: npcId } as never);
+      expect(npcAccessReason(legacy, npcId)).toMatch(/Helliyard|donjon/);
+
+      const onMission = readyState();
+      onMission.surface.district = npcId === 'tsunade' ? 'tavern' : 'city-streets';
+      onMission.surface.service = npcId === 'tsunade' ? 'tavern' : null;
+      onMission.surface.knownNpcs[npcId] = npcId === 'tsunade' ? 'tavern' : 'city-streets';
+      onMission.tsunadeDebt = newTsunadeDebtState();
+      if (npcId === 'marraine') onMission.tsunadeDebt.chapter = 4;
+      const agentId = npcId === 'marraine' ? 'npc-kuroba_marraine' : 'npc-tsunade';
+      if (npcId === 'marraine') {
+        onMission.dungeon.characters.set(agentId, { id: agentId, originNpcId: 'kuroba_Marraine', status: 'free' } as never);
+      }
+      const missions = { missions: [] as ReturnType<typeof startMission>[] };
+      startMission(missions, { id: `mission-${npcId}`, kind: 'gather', agentId, now: 0, seed: npcId }, new Set([agentId]), 1);
+      onMission.missions = missions;
+      expect(npcAccessReason(onMission, npcId)).toMatch(/mission/);
+    }
+  });
+
+  it('résout l’alias visuel kuroba_marraine vers le PNJ canonique de la quête', () => {
+    const state = readyState();
+    state.surface.district = 'city-streets';
+    state.surface.knownNpcs.marraine = 'city-streets';
+    state.tsunadeDebt = newTsunadeDebtState();
+    state.tsunadeDebt.chapter = 4;
+    state.tsunadeDebt.nodeId = 'ch4.reveal';
+    const dialogue = openDialogueSession(state, 'kuroba_Marraine');
+    expect(dialogue.targetNpcId).toBe('marraine');
+    expect(dialogueDto(state, dialogue).actions.some(action => action.id === 'tsunade-quest-choice-tsunade.c4.contract')).toBe(true);
+  });
+
+  it('migre une session PR59 de kuroba_marraine vers la conversation canonique sans la réactiver', () => {
+    const state = readyState();
+    state.surface.district = 'city-streets';
+    state.surface.knownNpcs.marraine = 'city-streets';
+    state.tsunadeDebt = newTsunadeDebtState();
+    state.tsunadeDebt.chapter = 4;
+    state.tsunadeDebt.nodeId = 'ch4.reveal';
+    const session = openDialogueSession(state, 'marraine');
+    session.targetNpcId = 'kuroba_Marraine';
+    session.targetCharacterId = 'npc-kuroba_marraine';
+    const restored = restoreSave(createGameState(), exportSave(state));
+    expect(restored.dialogue).toMatchObject({ targetNpcId: 'marraine', targetCharacterId: 'npc-marraine', status: 'SUSPENDED' });
+  });
+
+  it('refuse une transition de quête quand Tsunade a été transférée après l’ouverture du dialogue', () => {
+    const state = readyState();
+    state.dialogue = openDialogueSession(state, 'tsunade');
+    tsunadeQuestStartCommand(state);
+    const character = state.dungeon.characters.get('npc-tsunade');
+    expect(character).toBeDefined();
+    if (character) character.status = 'resident';
+    const before = structuredClone(state.tsunadeDebt);
+    expect(() => tsunadeQuestChoiceCommand(state, { nodeId: 'ch1.tavern', choiceId: 'tsunade.c1.observe' })).toThrow(/Helliyard/);
+    expect(state.tsunadeDebt).toEqual(before);
   });
 
   it('sauvegarde une main de casino sans changer la pioche au rechargement', () => {
@@ -277,10 +361,17 @@ describe('refonte de la dette de Tsunade', () => {
     expect(quest.decisions.secretQuest).toBe('completed');
     expect(state.storyFlags.SIN_QUEST_IV_GREED).toBe(true);
     expect(state.player.skillPoints).toBe(skillPoints + 4);
+    expect(budgetSpentOf(state, 'sins.reserved')).toBe(4);
+    expect(rewardHistory(state).filter(record => record.id === 'sin-quest-iv-greed')).toHaveLength(1);
     const restored = restoreSave(createGameState(), exportSave(state));
     expect(restored.storyFlags.SIN_QUEST_IV_GREED).toBe(true);
     expect(restored.tsunadeDebt?.decisions.secretQuest).toBe('completed');
     expect(restored.player.skillPoints).toBe(state.player.skillPoints);
+    expect(() => choose(restored, 'tsunade.greed.crown')).toThrow();
+    const restoredAgain = restoreSave(createGameState(), exportSave(restored));
+    expect(restoredAgain.player.skillPoints).toBe(skillPoints + 4);
+    expect(budgetSpentOf(restoredAgain, 'sins.reserved')).toBe(4);
+    expect(rewardHistory(restoredAgain).filter(record => record.id === 'sin-quest-iv-greed')).toHaveLength(1);
   });
 
   it('permet de refermer la voie secrète sans débloquer la couronne', () => {
@@ -335,5 +426,33 @@ describe('refonte de la dette de Tsunade', () => {
     expect(active).toMatchObject({ migratedFromPr57: true, chapter: 2, nodeId: 'ch2.inquiry', history: [], clues: [], route: null });
     const completed = normalizeTsunadeDebtState(undefined, { TSUNADE_QUEST_STARTED: true, TSUNADE_ROUTE_NEUTRAL: true });
     expect(completed).toMatchObject({ migratedFromPr57: true, status: 'completed', chapter: 6, route: 'neutral', history: [], casinoRound: null });
+  });
+
+  it('migre le checkpoint PR59 abandonné sans toucher aux jetons ni à l’historique, même après deux recharges', () => {
+    const state = readyState();
+    const quest = newTsunadeDebtState();
+    quest.chapter = 3;
+    quest.nodeId = 'ch3.blackjack';
+    quest.checkpoint = { chapter: 3, nodeId: 'ch3.blackjack' };
+    quest.tokens = 6;
+    quest.history = ['tsunade.c3.blackjack', 'tsunade.c3.fold'];
+    quest.decisions.casinoChoice = 'blackjack';
+    quest.decisions.casinoResult = 'abandoned';
+    quest.casinoRound = {
+      game: 'blackjack', seed: 33, deck: [2, 7, 9], playerCards: [10, 8], dealerCards: [4, 6],
+      turn: 'abandoned', wager: 2, tokensBefore: 8, result: 'loss',
+    };
+    state.tsunadeDebt = quest;
+    const tokens = quest.tokens;
+    const history = [...quest.history];
+
+    const first = restoreSave(createGameState(), exportSave(state));
+    expect(first.tsunadeDebt).toMatchObject({ chapter: 3, nodeId: 'ch3.casino-result', checkpoint: { chapter: 3, nodeId: 'ch3.casino-result' } });
+    expect(first.tsunadeDebt?.tokens).toBe(tokens);
+    expect(first.tsunadeDebt?.history).toEqual(history);
+    const second = restoreSave(createGameState(), exportSave(first));
+    expect(second.tsunadeDebt).toMatchObject({ chapter: 3, nodeId: 'ch3.casino-result', checkpoint: { chapter: 3, nodeId: 'ch3.casino-result' } });
+    expect(second.tsunadeDebt?.tokens).toBe(tokens);
+    expect(second.tsunadeDebt?.history).toEqual(history);
   });
 });

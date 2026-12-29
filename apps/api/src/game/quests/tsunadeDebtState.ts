@@ -25,7 +25,7 @@ export interface TsunadeDebtState {
   casinoRound: TsunadeCasinoRound | null;
   checkpoint: { chapter: number; nodeId: string };
   route: TsunadeQuestRoute | null;
-  neutralOutcome: 'takeover' | 'dismantle' | null;
+  neutralOutcome: 'takeover' | 'dismantle' | 'marraine-absent' | null;
   migratedFromPr57: boolean;
 }
 
@@ -74,18 +74,28 @@ export function normalizeTsunadeDebtState(value: unknown, flags: Readonly<Record
       Array.isArray(value.clues) && isRecord(value.decisions) && isRecord(value.checkpoint) &&
       typeof value.chapter === 'number' && Number.isInteger(value.chapter) && value.chapter >= 1 && value.chapter <= 6 && typeof value.tokens === 'number') {
     const round = value.casinoRound === null ? null : normalizedRound(value.casinoRound);
+    // PR59 could persist an abandoned table while leaving the player on the
+    // blackjack/dice action node. Move only that stranded chapter-3 state to
+    // its result screen; the wager, tokens, and recorded history stay intact.
+    const strandedAfterAbandon = value.chapter === 3 &&
+      ['ch3.blackjack', 'ch3.dice', 'ch3.casino'].includes(value.nodeId) &&
+      (round?.turn === 'abandoned' || value.decisions.casinoResult === 'abandoned');
+    const nodeId = strandedAfterAbandon ? 'ch3.casino-result' : value.nodeId;
     return {
       ...value,
       status: value.status === 'completed' || value.status === 'resolution' || value.status === 'waiting' || value.status === 'discovered' ? value.status : 'active',
       chapter: value.chapter as TsunadeDebtState['chapter'],
+      nodeId,
       history: value.history.filter((item): item is string => typeof item === 'string').slice(-100),
       clues: [...new Set(value.clues.filter((item): item is string => typeof item === 'string'))],
       decisions: Object.fromEntries(Object.entries(value.decisions).filter(([, item]) => typeof item === 'string' || typeof item === 'boolean')),
       tokens: Math.max(0, Math.min(99, Math.trunc(value.tokens))),
       casinoRound: round,
-      checkpoint: { chapter: Math.max(1, Math.min(6, Number(value.checkpoint.chapter) || 1)), nodeId: typeof value.checkpoint.nodeId === 'string' ? value.checkpoint.nodeId : 'ch1.tavern' },
+      checkpoint: strandedAfterAbandon
+        ? { chapter: 3, nodeId }
+        : { chapter: Math.max(1, Math.min(6, Number(value.checkpoint.chapter) || 1)), nodeId: typeof value.checkpoint.nodeId === 'string' ? value.checkpoint.nodeId : 'ch1.tavern' },
       route: isRoute(value.route) ? value.route : null,
-      neutralOutcome: value.neutralOutcome === 'takeover' || value.neutralOutcome === 'dismantle' ? value.neutralOutcome : null,
+      neutralOutcome: value.neutralOutcome === 'takeover' || value.neutralOutcome === 'dismantle' || value.neutralOutcome === 'marraine-absent' ? value.neutralOutcome : null,
       migratedFromPr57: value.migratedFromPr57 === true,
     } as TsunadeDebtState;
   }

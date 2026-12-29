@@ -2,7 +2,7 @@ import { expect, test, startCampaign, E2E_API } from './fixtures.mjs';
 import {
   action, readFixture, startCityCampaign, playToCasino, clickDialogue, waitQuestNode,
   closeDialogue, saveBrowser, loadBrowser, openTsunade, goToStreets, openMarraine,
-  diceResult, playToChapterFive,
+  diceResult, playToChapterFive, writeFixture,
 } from './tsunade-helpers.mjs';
 
 const api = E2E_API;
@@ -208,4 +208,55 @@ test('Une fuite du duel de Kuroba rouvre le dialogue de quête', async ({ reques
   await expect(page.locator('.dialogue-overlay')).toBeVisible();
   await expect(page.locator('.dialogue-overlay')).toHaveAttribute('aria-label', 'Conversation — Kuroba Marraine');
   await expect(page.locator('.dialogue-quest-chapter')).toContainText('Chapitre 5');
+});
+
+test('Une victoire réelle rouvre l’épilogue de Tsunade après sauvegarde et reprise', async ({ request, page }) => {
+  test.setTimeout(120_000);
+  await startCityCampaign(request, page);
+  await playToCasino(request, page);
+  await clickDialogue(page, 'Chercher le registre des contrats');
+  await waitQuestNode(request, 'ch4.reveal');
+  await playToChapterFive(request, page);
+  await clickDialogue(page, 'Affronter Kuroba dans le combat urbain');
+  await expect(page.locator('.urban-combat')).toBeVisible();
+
+  // Keep the real quest battle and real attack/resolution commands, but make
+  // the victory deterministic so this focuses on the dialogue persistence path.
+  const fixture = await readFixture(request);
+  const urban = fixture.urbanBattle;
+  const enemy = urban.battle.actors.find(actor => actor.id === 'npc-marraine');
+  expect(enemy).toBeTruthy();
+  enemy.hp = 1;
+  const heroId = urban.battle.lord.id;
+  urban.battle.activeActorId = heroId;
+  urban.battle.turnIndex = urban.battle.turnOrder.indexOf(heroId);
+  urban.battle.playerActionUsed = false;
+  await writeFixture(request, fixture);
+  const hit = await action(request, 'urban-action', {
+    battleId: urban.id,
+    round: urban.battle.round,
+    turnIndex: urban.battle.turnIndex,
+    action: 'simple-attack',
+  });
+  expect(hit).toBeTruthy();
+  await page.reload();
+  await expect(page.locator('.urban-combat')).toBeVisible();
+  await expect(page.locator('.battle-outcome')).toContainText('victoire');
+  await action(request, 'urban-resolve', { battleId: urban.id, revision: 1, choice: 'execute' });
+  await page.reload();
+  await expect(page.locator('.urban-combat')).toBeVisible();
+  await expect.poll(async () => (await readFixture(request)).tsunadeDebt.nodeId).toBe('ch6.epilogue');
+
+  await saveBrowser(page);
+  await loadBrowser(page);
+  await page.getByRole('button', { name: 'Retour au lieu', exact: true }).click();
+  await expect(page.locator('.dialogue-overlay')).toBeVisible();
+  await expect(page.locator('.dialogue-overlay .dialogue-text')).toContainText('taverne a retrouvé son bruit ordinaire');
+  expect((await readFixture(request)).world.service).toBe('tavern');
+
+  await saveBrowser(page);
+  await loadBrowser(page);
+  await openTsunade(page);
+  await expect(page.locator('.dialogue-overlay .dialogue-text')).toContainText('taverne a retrouvé son bruit ordinaire');
+  expect((await readFixture(request)).dialogue.targetNpcId).toBe('tsunade');
 });

@@ -5,7 +5,7 @@ import type { Dirent, FSWatcher } from 'node:fs';
 import { classImageRoot, classImageVariants, preferredClassVariant } from '../assets/classes.js';
 import { actForImageTag } from '../assets/actTags.js';
 import { stagePortrait } from '../raid/images.js';
-import { npcDefinitionById, registerDiscoveredNpc } from '../../../../../packages/content/src/npcs.js';
+import { canonicalNpcId, npcDefinitionById, registerDiscoveredNpc } from '../../../../../packages/content/src/npcs.js';
 import type { NpcDefinition } from '../../../../../packages/content/src/npcs.js';
 
 const packagedPnjRoot = fileURLToPath(new URL('../../../../../PNJ', import.meta.url));
@@ -82,6 +82,7 @@ function tagTokens(filename: string) {
 }
 
 function registerNpc(folder: string, npcId = folder === 'Pretresse' ? 'pretresse' : normalized(folder), assetRoot = pnjRoot) {
+  npcId = canonicalNpcId(npcId);
   const root = join(assetRoot, folder);
   const sections = ['calm', 'horny', 'edging', 'broken', 'acts'];
   const stamp = () => [...sections, ...(nestedSections.get(root) ?? [])].map(section => {
