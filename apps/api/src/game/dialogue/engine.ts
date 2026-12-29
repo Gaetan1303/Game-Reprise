@@ -12,6 +12,7 @@ import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
 import { pickNpcLine, pickServiceLine } from './voices.js';
 import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn, suspendOpenTurnIn } from './turnIn.js';
 import { tsunadeQuestStartCommand, tsunadeQuestCollectDebtCommand, tsunadeQuestRouteCommand } from '../quests/tsunadeDebt.js';
+import { taverniereQuestStartCommand, taverniereQuestRouteCommand } from '../quests/taverniereQuest.js';
 
 import type { GameState } from '../state/types.js';
 import {
@@ -181,6 +182,28 @@ export function executeDialogueAction(
       result = tsunadeQuestRouteCommand(state, { route: 'betrayal' });
     } else if (actionId === 'tsunade-quest-route-domination') {
       result = tsunadeQuestRouteCommand(state, { route: 'domination' });
+    } else {
+      throw new Error(`Action de quête inconnue : ${actionId}.`);
+    }
+    appendLine(state, session, 'narration', result.line);
+    touchDialogue(state, session);
+    return { line: result.line, incidentTriggered: false };
+  }
+  if (actionId.startsWith('taverniere-quest-')) {
+    if (session.targetNpcId !== 'taverniere') throw new Error('Cette quête se déroule avec La Tavernière.');
+    const blocked = npcAccessReason(state, session.targetNpcId, 0);
+    if (blocked) throw new Error(blocked);
+    let result: { line: string };
+    if (actionId === 'taverniere-quest-start') {
+      result = taverniereQuestStartCommand(state);
+    } else if (actionId === 'taverniere-quest-route-love') {
+      result = taverniereQuestRouteCommand(state, { route: 'love' });
+    } else if (actionId === 'taverniere-quest-route-neutral') {
+      result = taverniereQuestRouteCommand(state, { route: 'neutral' });
+    } else if (actionId === 'taverniere-quest-route-yandere') {
+      result = taverniereQuestRouteCommand(state, { route: 'yandere' });
+    } else if (actionId === 'taverniere-quest-route-espionage') {
+      result = taverniereQuestRouteCommand(state, { route: 'espionage', slaveId: payload.slaveId });
     } else {
       throw new Error(`Action de quête inconnue : ${actionId}.`);
     }

@@ -111,6 +111,7 @@ import {
 } from './npc.js';
 import { startDialogueCommand, dialogueActionCommand, dialogueChoiceCommand, endDialogueCommand } from './dialogue.js';
 import { tsunadeQuestStartCommand, tsunadeQuestCollectDebtCommand, tsunadeQuestRouteCommand } from '../quests/tsunadeDebt.js';
+import { taverniereQuestStartCommand, taverniereQuestRouteCommand } from '../quests/taverniereQuest.js';
 import { resolveUrban, manageContract, startPact, setPactContract, setPactScene, concludePact, cancelPact, isPactBoundResident } from '../urban/registry.js';
 import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle, confirmContractCapture } from '../urban/combat.js';
 import { runInTransaction } from '../state/rollback.js';
@@ -171,6 +172,7 @@ const RECEIPTED_ACTIONS = new Set([
   'npc-seduce', 'npc-hypnotize', 'npc-lust-act', 'npc-infiltrate', 'npc-geass',
   'npc-purify', 'npc-break', 'npc-satisfy', 'npc-corrupt', 'npc-recruit-dette', 'npc-setting', 'npc-service',
   'tsunade-quest-start', 'tsunade-quest-collect-debt', 'tsunade-quest-route',
+  'taverniere-quest-start', 'taverniere-quest-route',
   'start-dialogue', 'dialogue-action', 'dialogue-choice', 'end-dialogue',
   'urban-pact-start', 'urban-pact-contract', 'urban-pact-scene', 'urban-pact-conclude', 'urban-pact-cancel',
 ]);
@@ -237,7 +239,7 @@ export function applyGlobalAction(
     payload,
     operation,
     feedback => ({ ...feedback, dungeon: dungeonDto(state) }),
-    actionId === 'craft-domain-item' || actionId.startsWith('npc-') || ['cast-spell', 'shadow-strike', 'simple-strike', 'lust-impulse', 'urban-action', 'sin-lust-act',
+    actionId === 'craft-domain-item' || actionId.startsWith('npc-') || actionId.startsWith('taverniere-quest-') || ['cast-spell', 'shadow-strike', 'simple-strike', 'lust-impulse', 'urban-action', 'sin-lust-act',
       'start-dialogue', 'dialogue-action', 'dialogue-choice', 'end-dialogue'].includes(actionId)
       ? result => Object.fromEntries(Object.entries(result ?? {}).filter(([key]) => key !== 'dungeon'))
       : undefined,
@@ -764,6 +766,8 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['tsunade-quest-start', tsunadeQuestStartCommand],
   ['tsunade-quest-collect-debt', tsunadeQuestCollectDebtCommand],
   ['tsunade-quest-route', tsunadeQuestRouteCommand],
+  ['taverniere-quest-start', taverniereQuestStartCommand],
+  ['taverniere-quest-route', taverniereQuestRouteCommand],
   ['city-explore', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-resolve-event', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],
   ['city-infiltrate', (state, payload, actionId) => { applyCityCommand(state, actionId, payload); }],

@@ -6,7 +6,8 @@ import {
   type NpcBondDto,
   type NpcChainSnapshot,
 } from '../../../../../packages/lust/src/index.js';
-import { allNpcDefinitions, type NpcServiceId } from '../../../../../packages/content/src/index.js';
+import { allNpcDefinitions, type NpcDefinition, type NpcServiceId } from '../../../../../packages/content/src/index.js';
+import { NPC_LOCATIONS } from '../../../../../packages/content/src/worldMap.js';
 import { effectiveSocialPresence, sinOralLustBonusPercent, sinSpendCoherence, sinTalentActiveRank } from '../sins/engine.js';
 import type { GameState } from '../state/types.js';
 import { NTR_TUNING, type InfiltrationAction } from '../../../../../packages/lust/src/bond.js';
@@ -71,6 +72,14 @@ export function ensureNpcSnapshot(state: GameState): NpcChainSnapshot {
   return state.npcs ?? normalizeNpcChainSnapshot(null, state.day);
 }
 
+function holderPresent(state: GameState, definition: NpcDefinition): boolean {
+  if (!definition.holderPresent || definition.holderId === null) return definition.holderPresent;
+  if (state.npcs?.deadIds.includes(definition.holderId)) return false;
+  const holderLocation = state.surface.knownNpcs[definition.holderId] ?? NPC_LOCATIONS[definition.holderId];
+  const npcLocation = state.surface.knownNpcs[definition.id] ?? definition.locationId ?? NPC_LOCATIONS[definition.id];
+  return holderLocation !== undefined && holderLocation === npcLocation;
+}
+
 /**
  * Reconstruit la chaîne pour un appel : entités du catalogue, instantané
  * persistant, stats de You (diplomatie = CHA, magie = MENT) et réglages
@@ -120,7 +129,7 @@ export function buildNpcChain(state: GameState, payment?: 'geass' | 'purify'): N
       oath: def.oath,
       factionId: def.factionId,
       holderId: def.holderId,
-      holderPresent: def.holderPresent,
+      holderPresent: holderPresent(state, def),
       essential: def.essential,
       questActive: def.questActive,
       outfitLayers: def.outfitLayers,

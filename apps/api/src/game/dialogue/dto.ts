@@ -13,6 +13,7 @@ import { YOU_CHARACTER_ID } from '../relations/types.js';
 import { attemptsOf, contextOf, sessionRelation, type DialogueSession } from './state.js';
 import { turnInActions } from './turnIn.js';
 import { tsunadeQuestActions } from './tsunadeQuestActions.js';
+import { taverniereQuestActions } from './taverniereQuestActions.js';
 import type { GameState } from '../state/types.js';
 import { urbanBattleBlockReason } from '../urban/combat.js';
 import type { DialogueDto, DialogueActionDto } from '../../../../../packages/contracts/src/dialogue.js';
@@ -134,7 +135,7 @@ export function dialogueDto(state: GameState, session: DialogueSession): Dialogu
     speaker: session.history.at(-1)?.speaker === 'narration' ? '' : session.history.at(-1)?.speaker ?? '',
     text: session.history.at(-1)?.text ?? '',
     history: session.history.map((entry) => ({ ...entry })),
-    actions: [...turnInActions(session), ...tsunadeQuestActions(state, session), ...actions, ...(urbanBattleBlockReason(state, session.targetNpcId) === null
+    actions: [...turnInActions(session), ...tsunadeQuestActions(state, session), ...taverniereQuestActions(state, session), ...actions, ...(urbanBattleBlockReason(state, session.targetNpcId) === null
       ? [{ id: 'attack', label: 'Attaquer', category: 'social' as const, cost: '', minutes: 0, chance: null, enabled: true, disabledReason: '', requiresConfirmation: false }] : [])],
     line: session.pendingIncident?.line ?? '',
   };

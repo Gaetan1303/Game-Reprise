@@ -91,6 +91,11 @@ export function assertSurfaceCommand(state: GameState, id: string, payload: Read
     if (reason) throw new Error(reason);
     return;
   }
+  if (id.startsWith('taverniere-quest-')) {
+    const reason = npcAccessReason(state, 'taverniere', 0);
+    if (reason) throw new Error(reason);
+    return;
+  }
   if (id.startsWith('npc-') && id !== 'npc-setting') {
     const minutes = id === 'npc-service' && typeof payload.service === 'string'
       ? npcServiceMinutes(payload.service as Parameters<typeof npcServiceMinutes>[0])
