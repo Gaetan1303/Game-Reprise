@@ -107,7 +107,7 @@ function validateEvent(value: unknown, path: string): void {
     !nonNegativeInteger(value.minute) || !nonNegativeInteger(value.sequence) || value.sequence < 1 ||
     typeof value.correlationId !== 'string' || value.correlationId.length === 0 ||
     !Object.hasOwn(value, 'payload') ||
-    (value.causationId !== undefined && typeof value.causationId !== 'string')) {
+    (value.causationId !== undefined && (typeof value.causationId !== 'string' || value.causationId.length === 0))) {
     throw new TypeError(`Invalid narrative event at ${path}.`);
   }
 }
@@ -116,7 +116,7 @@ function validateMemory(value: unknown, path: string): asserts value is Narrativ
   if (!isRecord(value) || typeof value.id !== 'string' || value.id.length === 0 ||
     typeof value.type !== 'string' || value.type.length === 0 ||
     typeof value.subject !== 'string' || value.subject.length === 0 ||
-    !Array.isArray(value.participants) || value.participants.some((entry) => typeof entry !== 'string') ||
+    !Array.isArray(value.participants) || value.participants.some((entry) => typeof entry !== 'string' || entry.length === 0) ||
     !isRecord(value.source) ||
     (value.source.eventId !== undefined && (typeof value.source.eventId !== 'string' || value.source.eventId.length === 0)) ||
     (value.source.instanceId !== undefined && (typeof value.source.instanceId !== 'string' || value.source.instanceId.length === 0)) ||
