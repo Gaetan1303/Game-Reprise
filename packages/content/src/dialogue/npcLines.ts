@@ -148,6 +148,7 @@ export const NPC_VOICES: Readonly<Record<string, NpcVoice>> = Object.freeze({
     discuss: {
       success: [
         '« La taverne, c’est comme le feu : il faut le nourrir, le surveiller, et ne jamais laisser un idiot s’en approcher. »',
+        '« Joran m’aide à tenir les comptes et les portes. Sans lui, je finirais noyée sous la bière et les dettes. »',
         '« Je tiens ce comptoir depuis dix ans. J’ai entendu toutes les menteries de la ville. Les tiennes me plaisent. »',
         '« Tu sais ce que boivent les nobles quand ils croient que personne ne les voit ? De la piquette. Je les ai tous vus. »',
       ],
@@ -163,7 +164,7 @@ export const NPC_VOICES: Readonly<Record<string, NpcVoice>> = Object.freeze({
         '« Une table près du feu, un verre plein, et on ne te dérange pas. Mon petit luxe pour les bons clients. »',
       ],
       manage: [
-        '« Les charges ? Le bois, la bière, les réparations… et les dégâts des bagarreurs. Ça ne laisse pas grand-chose. »',
+        '« Les charges ? Le bois, la bière, les réparations… Joran s’occupe des livraisons pendant que je gère le comptoir. »',
         '« Quand un client ne paie pas, je compte jusqu’à dix. Au-delà, je compte mes poings. »',
         '« Gérer une taverne, c’est savoir qui ment, qui paie, et qui revient. Les trois ne sont presque jamais la même personne. »',
       ],
@@ -182,7 +183,7 @@ export const NPC_VOICES: Readonly<Record<string, NpcVoice>> = Object.freeze({
     seduce: {
       success: [
         'Elle te sert un verre en prenant son temps. « Tu as de l’audace. J’aime l’audace… quand elle paie bien. »',
-        '« Reste jusqu’à la fermeture. On verra si tu tiens aussi bien que ce que tu racontes. »',
+        '« Reste jusqu’à la fermeture. On verra si tu tiens aussi bien que ce que tu racontes. Et si Joran se moque, je te le ferai savoir. »',
       ],
       fail: [
         '« Mon grand, j’ai éconduit des chevaliers. Toi, tu vas devoir faire mieux. »',
@@ -277,22 +278,22 @@ export const NPC_VOICES: Readonly<Record<string, NpcVoice>> = Object.freeze({
       'Elle ajuste son tablier. « Vous cherchez une chambre, ou des nouvelles de la route ? »',
     ],
     greet: {
-      success: ['« Ah, vous revoilà ! Joran m’a dit que vous aviez bonne mine. Il a raison. »'],
-      fail: ['« Bonjour. Mon mari n’est pas là, si c’est lui que vous cherchiez. »'],
+      success: ['« Ah, vous revoilà ! La taverne a bonne mine quand vous passez. »'],
+      fail: ['« Bonjour. Je suis occupée par les chambres et la soupe. »'],
     },
     discuss: {
       success: [
-        '« Joran est en mer. Une semaine ou un mois, la mer ne donne pas de date de retour. »',
-        '« J’ai l’habitude d’attendre. Ça fait de moi une bonne aubergiste, et une mauvaise épouse peut-être. »',
+        '« Les voyageurs partent et reviennent. Moi, je garde les lits propres et les histoires au chaud. »',
+        '« J’ai l’habitude d’attendre. Ça fait de moi une bonne aubergiste, et une bonne conteuse peut-être. »',
       ],
       fail: ['« Désolée, j’ai les chambres à changer avant la nuit. »'],
     },
     gift: {
       success: ['« Vous n’auriez pas dû… mais je ne vais pas faire la fine bouche. Merci. »'],
-      fail: ['« Je suis mariée. Gardez vos cadeaux pour quelqu’un qui peut les accepter. »'],
+      fail: ['« Gardez vos cadeaux pour quelqu’un qui peut les accepter. »'],
     },
     seduce: {
-      success: ['Elle hésite, la main sur la rampe. « Joran n’est pas là… mais moi, si. Ne le répétez pas. »'],
+      success: ['Elle hésite, la main sur la rampe. « Vous êtes charmant… mais je dois d’abord fermer les chambres. »'],
       fail: ['« Vous êtes poli. C’est pour ça que je ne vous gifle pas. Allez-vous-en. »'],
     },
     farewell: ['« Bonne route. La porte est toujours ouverte. »'],
@@ -308,15 +309,15 @@ export const NPC_VOICES: Readonly<Record<string, NpcVoice>> = Object.freeze({
     },
     discuss: {
       success: [
-        '« Ma femme dit que je pars trop. Elle a raison. Mais la mer m’appelle comme un bon vin. »',
-        '« Les marins ne mentent jamais. Ils embellissent, nuance. »',
+        '« Ma femme tient la taverne et moi, je lui porte les livraisons. Elle dit que je pars trop. Elle a raison. »',
+        '« Les marins ne mentent jamais. Ils embellissent, nuance. Et la chevalerie a toujours besoin de bras. »',
       ],
       fail: ['« Pas le temps, ça tire sur les amarres. »'],
     },
     gift: { success: ['« Un verre de rhum ! Voilà un ami. »'], fail: ['« Garde ça, compagnon. Je ne bois qu’avec ceux que je connais. »'] },
     seduce: {
       success: ['Il éclate de rire. « Moi ? Tu es fou. Mais ça fait plaisir. »'],
-      fail: ['« Ma femme m’attend. Et elle sait manier la poêle. »'],
+      fail: ['« Ma femme m’attend à la taverne. Et elle sait manier la poêle. »'],
     },
     farewell: ['« Bon vent, l’ami ! »'],
   },
