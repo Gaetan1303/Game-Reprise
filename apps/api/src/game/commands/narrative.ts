@@ -6,6 +6,7 @@ import * as narrativeState from '../narrative/state.js';
 import { processDeadlines } from '../narrative/scheduler.js';
 import { currentNarrativeMinute, withNarrativeRuntime } from '../narrative/runtime.js';
 import { narrativeDto } from '../narrative/dto.js';
+import { TSUNADE_NARRATIVE_SCENARIO_ID } from '../quests/tsunadeNarrativeState.js';
 
 function requiredString(payload: Readonly<Record<string, unknown>>, key: string): string {
   const value = payload[key];
@@ -95,7 +96,7 @@ function execute(
 
     const minute = currentNarrativeMinute(state);
     const instanceId = operation(minute);
-    processDeadlines(minute);
+    processDeadlines(currentNarrativeMinute(state));
     const dto = narrativeDto(state, instanceId);
     if (requestId !== undefined) {
       narrativeState.recordCommandReceipt({ requestId, fingerprint, instanceId });
@@ -107,6 +108,9 @@ function execute(
 
 export function narrativeStartCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const scenarioId = requiredString(payload, 'scenarioId');
+  if (scenarioId === TSUNADE_NARRATIVE_SCENARIO_ID) {
+    throw new Error('La dette de Tsunade doit être ouverte via tsunade-quest-start.');
+  }
   const variables = scalarRecord(payload.variables, 'variables');
   const bindings = refRecord(payload.bindings);
   return execute(state, payload, (minute) =>

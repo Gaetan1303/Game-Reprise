@@ -8,6 +8,7 @@ import {
 } from '../dialogue/state.js';
 import { TSUNADE_SCENARIO } from './tsunadeDebtScenario.js';
 import { npcPermanentlyUnavailableFromCity } from '../world/navigation.js';
+import { syncTsunadeNarrativeFromQuest } from './tsunadeNarrativeState.js';
 
 export const TSUNADE_MARRAINE_ABSENCE_EPILOGUE = 'Kuroba Marraine a disparu. Le cartel reste en place et les comptes demeurent irrésolus ; rien ne permet d’appeler cela un démantèlement.';
 
@@ -34,6 +35,7 @@ export function noteTsunadeMarraineBattleOutcome(state: GameState, outcome: Excl
   quest.status = 'active';
   quest.decisions.combatOutcome = outcome;
   quest.checkpoint = { chapter: quest.chapter, nodeId: quest.nodeId };
+  syncTsunadeNarrativeFromQuest(state);
 }
 
 export function settleTsunadeMarraineBattle(state: GameState, choice: 'execute' | 'decline'): void {
@@ -46,6 +48,7 @@ export function settleTsunadeMarraineBattle(state: GameState, choice: 'execute' 
     quest.decisions.combatOutcome = 'victory-declined';
     quest.status = 'active';
     quest.checkpoint = { chapter: quest.chapter, nodeId: quest.nodeId };
+    syncTsunadeNarrativeFromQuest(state);
     return;
   }
   quest.decisions.combatOutcome = 'victory';
@@ -60,6 +63,7 @@ export function settleTsunadeMarraineBattle(state: GameState, choice: 'execute' 
   setStoryFlag(state, 'TSUNADE_CONTRACT_FREED');
   const tsunade = state.dungeon.characters.get('npc-tsunade');
   tsunade?.history.push({ id: `tsunade-contract-freed-${state.day}`, day: state.day, type: 'release', description: 'Le contrat d’âme de Tsunade a été rompu après la chute de Kuroba Marraine.' });
+  syncTsunadeNarrativeFromQuest(state);
 }
 
 export function reconcileTsunadeMarrainePresence(state: GameState): void {
@@ -89,6 +93,7 @@ export function reconcileTsunadeMarrainePresence(state: GameState): void {
       : quest.route === 'domination' ? 'TSUNADE_ROUTE_DOMINATION' : 'TSUNADE_ROUTE_NEUTRAL');
   if (resolution === 'support') setStoryFlag(state, 'TSUNADE_CONTRACT_FREED');
   if (resolution === 'marraine-absent') setStoryFlag(state, 'TSUNADE_MARRAINE_ABSENT');
+  syncTsunadeNarrativeFromQuest(state);
 }
 
 export function resumeTsunadeDialogueAfterBattle(state: GameState): void {

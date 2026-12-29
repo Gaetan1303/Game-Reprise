@@ -25,6 +25,8 @@ const GENERAL_ACTIONS = new Set([
   'set-portrait', 'allocate-stat', 'unlock-skill', 'upgrade-skill', 'equip-skill', 'unequip-skill',
   'equip-equipment', 'unequip-equipment', 'use-consumable', 'upgrade-spell', 'toggle-prepared-spell', 'sin-learn', 'npc-setting',
   'start-dialogue', 'dialogue-action', 'dialogue-choice', 'end-dialogue',
+  'narrative-continue', 'narrative-choice', 'narrative-start', 'narrative-advance',
+  'narrative-interrupt', 'narrative-resume', 'narrative-checkpoint', 'narrative-abandon',
   'urban-select-companion', 'urban-start', 'urban-action', 'urban-capture', 'urban-resolve', 'urban-leave',
   'urban-pact-start', 'urban-pact-contract', 'urban-pact-scene', 'urban-pact-conclude', 'urban-pact-cancel',
 ]);
