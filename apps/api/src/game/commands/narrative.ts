@@ -7,6 +7,7 @@ import { processDeadlines } from '../narrative/scheduler.js';
 import { currentNarrativeMinute, withNarrativeRuntime } from '../narrative/runtime.js';
 import { narrativeDto } from '../narrative/dto.js';
 import { TSUNADE_NARRATIVE_SCENARIO_ID } from '../quests/tsunadeNarrativeState.js';
+import { TAVERNIERE_NARRATIVE_SCENARIO_ID } from '../quests/taverniereNarrativeState.js';
 
 function requiredString(payload: Readonly<Record<string, unknown>>, key: string): string {
   const value = payload[key];
@@ -111,6 +112,9 @@ export function narrativeStartCommand(state: GameState, payload: Readonly<Record
   if (scenarioId === TSUNADE_NARRATIVE_SCENARIO_ID) {
     throw new Error('La dette de Tsunade doit être ouverte via tsunade-quest-start.');
   }
+  if (scenarioId === TAVERNIERE_NARRATIVE_SCENARIO_ID) {
+    throw new Error('La quête de la Tavernière doit être ouverte via taverniere-quest-start.');
+  }
   const variables = scalarRecord(payload.variables, 'variables');
   const bindings = refRecord(payload.bindings);
   return execute(state, payload, (minute) =>
@@ -132,6 +136,10 @@ export function narrativeChoiceCommand(state: GameState, payload: Readonly<Recor
   const choiceId = requiredString(payload, 'choiceId');
   return execute(state, payload, (minute) => {
     assertCursor(payload, instanceId);
+    if (narrativeState.getInstanceOrThrow(instanceId).scenarioId === TAVERNIERE_NARRATIVE_SCENARIO_ID &&
+      typeof payload.slaveId === 'string') {
+      narrativeState.setVariable(instanceId, 'requestedSlaveId', payload.slaveId);
+    }
     return engine.choose({ instanceId, revision, choiceId, minute }).instance.id;
   });
 }
