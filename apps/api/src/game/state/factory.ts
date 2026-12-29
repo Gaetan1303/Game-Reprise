@@ -33,6 +33,7 @@ import { createEquipmentState } from '../../../../../packages/domain/src/equipme
 import { equipment } from '../../../../../packages/content/src/equipment.js';
 import { createDomainInventory } from '../../../../../packages/domain/src/crafting.js';
 import { addMaterials } from '../systems/materials.js';
+import { createEmptyNarrativeRuntimeState } from '../narrative/state.js';
 
 export function createRoom(id: string, title: string, dungeonId: string, kind: Room['kind'], mediaId: string): Room {
   return {
@@ -277,6 +278,7 @@ export function createGameState(prologueV04 = false): GameState {
     storyFlags: prologueV04 ? { PROLOGUE_V04: true, V04_EXTENDED_DEFENSES: true } : {},
     storyClues: 0,
     narrativeStepId: null,
+    narrative: createEmptyNarrativeRuntimeState(),
     activeRaid: null,
     urbanCompanionId: null,
     urbanRegistry: { version: 1, resolutions: [], contracts: [], credits: [] },

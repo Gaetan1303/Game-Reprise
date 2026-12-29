@@ -82,10 +82,14 @@ export interface ScenarioDefinition {
   participants: Record<string, Ref>;
 }
 
+export type DeadlinePolicy = 'continue' | 'fail' | 'abandon';
+
 export interface WaitState {
   eventType: string;
   correlationId: string;
   deadline?: number;
+  priority?: number;
+  onDeadline?: DeadlinePolicy;
 }
 
 export interface StackFrame {
@@ -135,6 +139,27 @@ export interface DomainEvent<T = unknown> {
   payload: T;
 }
 
+export interface NarrativeCommandReceipt {
+  requestId: string;
+  fingerprint: string;
+  instanceId: string;
+}
+
+/** Bloc narratif autonome, versionné dans la sauvegarde du jeu. */
+export interface NarrativeRuntimeState {
+  version: 1;
+  instances: NarrativeInstance[];
+  checkpoints: NarrativeCheckpoint[];
+  events: DomainEvent[];
+  effectReceipts: string[];
+  eventReceipts: string[];
+  commandReceipts: NarrativeCommandReceipt[];
+  instanceCounter: number;
+  checkpointCounter: number;
+  eventSequence: number;
+  lastMinute: number;
+}
+
 /** Types d'événements du catalogue initial (section 8). */
 export const DOMAIN_EVENT_TYPES = [
   'COMBAT_STARTED',
@@ -161,4 +186,8 @@ export type DomainEventType = (typeof DOMAIN_EVENT_TYPES)[number];
 export const NARRATIVE_LIMITS = {
   maxAutomaticTransitions: 128,
   maxSubgraphDepth: 16,
+  maxEventCascade: 64,
+  maxEventHistory: 512,
+  maxEffectReceipts: 2048,
+  maxCommandReceipts: 256,
 } as const;

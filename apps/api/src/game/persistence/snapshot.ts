@@ -24,6 +24,7 @@ import { validateWorldProgress } from '../world/save.js';
 import type { WorldProgress } from '../../../../../packages/domain/src/worldProgress.js';
 import { PROLOGUE_STEPS } from '../../../../../packages/content/src/index.js';
 import { isOnboardingStage, type OnboardingStage } from '../onboarding/state.js';
+import { normalizeNarrativeRuntimeState } from '../narrative/persistence.js';
 
 export type ActiveRaidSnapshot = Omit<ActiveRaid, 'world' | 'sim' | 'rng' | 'domination'> & {
   world: WorldSnapshot;
@@ -67,6 +68,8 @@ export interface SaveSnapshot {
   storyFlags?: Record<string, boolean>;
   storyClues?: number;
   narrativeStepId?: string | null;
+  /** Bloc narratif v1 ; absent des sauvegardes legacy. */
+  narrative?: unknown;
   marketStock: MarketSlaveOffer[];
   raidEvents: Map<string, DomainEvent[]>;
   raidReports: Map<string, RaidReportDto>;
@@ -220,6 +223,13 @@ export function readSnapshot(serialized: unknown): SaveSnapshot {
     throw new TypeError('Save data has an unsupported format or invalid game state.');
   }
 
+  if (value.narrative !== undefined) {
+    try {
+      value.narrative = normalizeNarrativeRuntimeState(value.narrative);
+    } catch (error) {
+      throw new TypeError('Save data contains an invalid narrative state.', { cause: error });
+    }
+  }
   if (value.version === 3 && (!isOnboardingStage(value.onboardingStage) || (value.narrativeStepId != null && (typeof value.narrativeStepId !== 'string' || !Object.hasOwn(PROLOGUE_STEPS, value.narrativeStepId))))) throw new TypeError('Invalid prologue state.');
   if (value.activeRaid !== undefined) {
     const raid = value.activeRaid;

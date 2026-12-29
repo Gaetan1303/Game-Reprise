@@ -22,7 +22,7 @@ export function registerScenario(definition: ScenarioDefinition): void {
   }
   entries.set(definition.id, {
     definition,
-    registeredAt: Date.now(),
+    registeredAt: 0,
   });
 }
 

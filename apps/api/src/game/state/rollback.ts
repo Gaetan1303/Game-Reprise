@@ -56,6 +56,7 @@ export interface StateRollback {
   readonly reconstructionDifficulty: GameState['reconstructionDifficulty'];
   readonly onboardingStage: GameState['onboardingStage'];
   readonly narrativeStepId: string | null;
+  readonly narrative: GameState['narrative'];
   readonly activeRaid: ActiveRaidRollback | null;
   readonly urbanCompanionId: GameState['urbanCompanionId'];
   readonly urbanRegistry: GameState['urbanRegistry'];
@@ -141,6 +142,7 @@ export function captureRollback(state: GameState): StateRollback {
     reconstructionDifficulty: state.reconstructionDifficulty,
     onboardingStage: state.onboardingStage,
     narrativeStepId: state.narrativeStepId,
+    narrative: state.narrative === undefined ? undefined : structuredClone(state.narrative),
     activeRaid: captureActiveRaid(state),
     urbanCompanionId: state.urbanCompanionId,
     urbanRegistry: structuredClone(state.urbanRegistry),
@@ -197,6 +199,7 @@ export function restoreRollback(state: GameState, snapshot: StateRollback): void
   state.reconstructionDifficulty = snapshot.reconstructionDifficulty;
   state.onboardingStage = snapshot.onboardingStage;
   state.narrativeStepId = snapshot.narrativeStepId;
+  state.narrative = snapshot.narrative;
   state.activeRaid = snapshot.activeRaid === null ? null : restoreActiveRaid(state, snapshot.activeRaid);
   state.urbanCompanionId = snapshot.urbanCompanionId;
   state.urbanRegistry = snapshot.urbanRegistry;

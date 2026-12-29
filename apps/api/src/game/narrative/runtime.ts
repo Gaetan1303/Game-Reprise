@@ -1,0 +1,89 @@
+import type { GameState } from '../state/types.js';
+import type { DomainEvent, NarrativeRuntimeState } from './types.js';
+import * as narrativeState from './state.js';
+import { publishEvent, type NarrativeEventInput } from './events.js';
+import { processDeadlines } from './scheduler.js';
+
+let runtimeDepth = 0;
+
+/** Horloge métier absolute : jamais Date.now pour une échéance narrative. */
+export function currentNarrativeMinute(state: GameState): number {
+  return state.day * 1_440 + (state.city?.minuteOfDay ?? 0);
+}
+
+export function ensureNarrativeRuntime(state: GameState): NarrativeRuntimeState {
+  if (state.narrative === undefined) {
+    state.narrative = narrativeState.createEmptyNarrativeRuntimeState();
+  }
+  return state.narrative;
+}
+
+/**
+ * Charge le bloc narratif de la partie dans le store du moteur, exécute
+ * l’opération puis répercute le résultat dans le GameState. En cas d’erreur, le store redevient
+ * immédiatement celui de la sauvegarde courante ; `runInTransaction` restaure
+ * ensuite le GameState complet.
+ */
+export function withNarrativeRuntime<T>(state: GameState, operation: () => T): T {
+  ensureNarrativeRuntime(state);
+  if (runtimeDepth > 0) return operation();
+
+  narrativeState.restoreNarrativeState(state.narrative!);
+  const currentMinute = currentNarrativeMinute(state);
+  narrativeState.setNarrativeMinute(currentMinute);
+  if (narrativeState.getLastMinute() < currentMinute) {
+    narrativeState.setLastMinute(currentMinute);
+  }
+  runtimeDepth += 1;
+  try {
+    const result = operation();
+    state.narrative = narrativeState.exportNarrativeState();
+    return result;
+  } catch (error) {
+    narrativeState.restoreNarrativeState(state.narrative!);
+    throw error;
+  } finally {
+    runtimeDepth -= 1;
+  }
+}
+
+export function publishNarrativeEvent(
+  state: GameState,
+  input: Omit<NarrativeEventInput, 'minute'> & { minute?: number },
+): DomainEvent {
+  return withNarrativeRuntime(state, () => {
+    const minute = input.minute ?? currentNarrativeMinute(state);
+    const event = publishEvent({ ...input, minute });
+    processDeadlines(minute);
+    return event;
+  });
+}
+
+export interface TimeAdvanceResult {
+  event: DomainEvent;
+  deadlines: string[];
+}
+
+/** Fait avancer l’horloge narrative en traitant toutes les échéances franchies. */
+export function advanceNarrativeTime(state: GameState, targetMinute: number): TimeAdvanceResult {
+  if (!Number.isSafeInteger(targetMinute) || targetMinute < 0) {
+    throw new TypeError('La minute cible est invalide.');
+  }
+  return withNarrativeRuntime(state, () => {
+    const previousMinute = narrativeState.getLastMinute();
+    if (targetMinute < previousMinute || targetMinute < currentNarrativeMinute(state)) {
+      throw new Error('La minute narrative ne peut pas reculer.');
+    }
+    const deadlines = processDeadlines(targetMinute);
+    narrativeState.setLastMinute(targetMinute);
+    const event = publishEvent({
+      type: 'TIME_ADVANCED',
+      correlationId: `time:${targetMinute}`,
+      minute: targetMinute,
+      payload: { from: previousMinute, to: targetMinute },
+    });
+    deadlines.push(...processDeadlines(targetMinute));
+    narrativeState.setLastMinute(targetMinute);
+    return { event, deadlines };
+  });
+}

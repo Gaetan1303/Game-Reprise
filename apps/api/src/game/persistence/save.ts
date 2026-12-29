@@ -32,6 +32,7 @@ import {
   syncEncyclopediaKnowledge,
   normalizeEncyclopediaKnowledge,
 } from '../encyclopedia/knowledge.js';
+import { createEmptyState, normalizeNarrativeRuntimeState } from '../narrative/persistence.js';
 
 /**
  * Les sauvegardes produites avant le rework n'avaient pas de trapPhase :
@@ -99,6 +100,7 @@ export function exportSave(state: GameState): string {
     storyFlags: state.storyFlags,
     storyClues: state.storyClues,
     narrativeStepId: state.narrativeStepId,
+    narrative: state.narrative ?? createEmptyState(),
     marketStock: state.marketStock,
     raidEvents: state.raidEvents,
     raidReports: state.raidReports,
@@ -231,6 +233,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
     snapshot.narrativeStepId !== undefined && typeof snapshot.narrativeStepId === 'string'
       ? snapshot.narrativeStepId
       : null;
+  state.narrative = normalizeNarrativeRuntimeState(snapshot.narrative);
   state.marketStock = snapshot.marketStock;
   state.raidEvents = snapshot.raidEvents;
   state.raidReports = snapshot.raidReports;
