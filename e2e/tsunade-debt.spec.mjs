@@ -1,4 +1,9 @@
 import { expect, test, startCampaign, E2E_API } from './fixtures.mjs';
+import {
+  action, readFixture, startCityCampaign, playToCasino, clickDialogue, waitQuestNode,
+  closeDialogue, saveBrowser, loadBrowser, openTsunade, goToStreets, openMarraine,
+  diceResult, playToChapterFive,
+} from './tsunade-helpers.mjs';
 
 const api = E2E_API;
 const dungeon = `${api}/dungeons/demo`;
@@ -54,4 +59,153 @@ test('Tsunade est découverte en ville, le chapitre 1 se suspend et reprend dans
   await serviceNpc.getByRole('button', { name: 'Parler', exact: true }).click();
   await expect(page.locator('.dialogue-overlay')).toBeVisible();
   await expect(page.locator('.dialogue-overlay').getByRole('button', { name: /Lui dire ce que tu as remarqué/ })).toBeVisible();
+});
+
+test('Parcours échec : abandon, sauvegarde, rechargement puis épilogue', async ({ request, page }) => {
+  test.setTimeout(120_000);
+  await startCityCampaign(request, page);
+  const startedAt = Date.now();
+  await playToCasino(request, page);
+  await clickDialogue(page, 'S’asseoir à la table de vingt-et-un');
+  await waitQuestNode(request, 'ch3.blackjack');
+  const before = await readFixture(request);
+  await clickDialogue(page, 'Abandonner la manche');
+  await waitQuestNode(request, 'ch3.casino-result');
+  const abandoned = await readFixture(request);
+  expect(abandoned.tsunadeDebt.casinoRound.turn).toBe('abandoned');
+  expect(abandoned.tsunadeDebt.casinoRound.result).toBe('loss');
+  expect(abandoned.tsunadeDebt.decisions.casinoResult).toBe('abandoned');
+  expect(abandoned.tsunadeDebt.tokens).toBe(before.tsunadeDebt.tokens);
+
+  await closeDialogue(page);
+  await saveBrowser(page);
+  await loadBrowser(page);
+  await openTsunade(page);
+  await expect(page.locator('.dialogue-quest-chapter')).toContainText('Chapitre 3');
+  await expect(page.locator('.dialogue-overlay').getByRole('button', { name: 'Abandonner la manche' })).toHaveCount(0);
+  await clickDialogue(page, 'Copier les numéros du registre puis partir');
+  await waitQuestNode(request, 'ch4.reveal');
+  const resumed = await readFixture(request);
+  expect(resumed.tsunadeDebt.decisions.casinoResult).toBe('abandoned');
+  expect(resumed.tsunadeDebt.tokens).toBe(before.tsunadeDebt.tokens);
+
+  await goToStreets(page, request);
+  await openMarraine(page);
+  await clickDialogue(page, 'Demander à lire le contrat d’âme');
+  await waitQuestNode(request, 'ch4.negotiation');
+  await clickDialogue(page, 'Faire vérifier les comptes par les Ombres');
+  await waitQuestNode(request, 'ch5.confrontation');
+  await expect(page.locator('.dialogue-overlay').getByRole('button', { name: /Prendre le contrôle économique/ })).toHaveCount(0);
+  await clickDialogue(page, 'Soutenir Tsunade et négocier sa libération');
+  await waitQuestNode(request, 'ch6.epilogue');
+  const final = await readFixture(request);
+  expect(final.tsunadeDebt.status).toBe('completed');
+  expect(final.tsunadeDebt.route).toBe('love');
+  console.log(JSON.stringify({ path: 'echec-abandon', wallClockMs: Date.now() - startedAt, gameMinutes: final.city.minuteOfDay - 600 }));
+});
+
+test('Parcours réussite : victoire aux dés, conditions du chapitre 5 et épilogue', async ({ request, page }) => {
+  test.setTimeout(120_000);
+  await startCityCampaign(request, page);
+  const startedAt = Date.now();
+  await playToCasino(request, page);
+  await clickDialogue(page, 'Tenter le jeu des deux dés');
+  await waitQuestNode(request, 'ch3.dice');
+  const round = (await readFixture(request)).tsunadeDebt.casinoRound;
+  const total = diceResult(round.seed);
+  await clickDialogue(page, total % 2 === 0 ? 'Parier pair' : 'Parier impair');
+  await waitQuestNode(request, 'ch3.casino-result');
+  const won = await readFixture(request);
+  expect(won.tsunadeDebt.decisions.casinoResult).toBe('win');
+  expect(won.tsunadeDebt.tokens).toBe(12);
+
+  await closeDialogue(page);
+  await saveBrowser(page);
+  await loadBrowser(page);
+  await openTsunade(page);
+  await clickDialogue(page, 'Demander une audience à Kuroba Marraine');
+  await waitQuestNode(request, 'ch4.reveal');
+  await goToStreets(page, request);
+  await openMarraine(page);
+  await clickDialogue(page, 'Demander à lire le contrat d’âme');
+  await waitQuestNode(request, 'ch4.negotiation');
+  await clickDialogue(page, 'Faire vérifier les comptes par les Ombres');
+  await waitQuestNode(request, 'ch5.confrontation');
+  await expect(page.locator('.dialogue-overlay').getByRole('button', { name: /Prendre le contrôle économique/ })).toBeVisible();
+  await clickDialogue(page, 'Prendre le contrôle économique de la salle');
+  await waitQuestNode(request, 'ch6.greed');
+  await expect(page.locator('.dialogue-quest-secret')).toContainText('La voie du péché : avarice');
+  await clickDialogue(page, 'Encaisser les contrats du casino');
+  await waitQuestNode(request, 'ch6.greed-ledger');
+  await clickDialogue(page, 'Lier les dettes du cartel au casino');
+  await waitQuestNode(request, 'ch6.greed-crown');
+  await clickDialogue(page, 'Couronner la voie de l’avarice');
+  await waitQuestNode(request, 'ch6.epilogue');
+  const final = await readFixture(request);
+  expect(final.tsunadeDebt.status).toBe('completed');
+  expect(final.tsunadeDebt.route).toBe('domination');
+  expect(final.tsunadeDebt.decisions.secretQuest).toBe('completed');
+  expect(final.storyFlags.SIN_QUEST_IV_GREED).toBe(true);
+  console.log(JSON.stringify({ path: 'reussite-domination', wallClockMs: Date.now() - startedAt, gameMinutes: final.city.minuteOfDay - 600 }));
+});
+
+test('Parcours enquête : personnel, preuves et aucune mise', async ({ request, page }) => {
+  test.setTimeout(120_000);
+  await startCityCampaign(request, page);
+  const startedAt = Date.now();
+  await playToCasino(request, page);
+  await clickDialogue(page, 'Parler au personnel de la salle');
+  await waitQuestNode(request, 'ch3.staff');
+  await clickDialogue(page, 'Échanger avec la serveuse et proposer une alliance');
+  await waitQuestNode(request, 'ch3.casino-result');
+  const staff = await readFixture(request);
+  expect(staff.tsunadeDebt.tokens).toBe(10);
+  expect(staff.tsunadeDebt.decisions.staffAlliance).toBe(true);
+
+  await closeDialogue(page);
+  await saveBrowser(page);
+  await loadBrowser(page);
+  await openTsunade(page);
+  await clickDialogue(page, 'Interroger le personnel avant de décider');
+  await waitQuestNode(request, 'ch3.staff');
+  await clickDialogue(page, 'Suivre la serveuse jusqu’aux archives');
+  await waitQuestNode(request, 'ch4.reveal');
+  const investigated = await readFixture(request);
+  expect(investigated.tsunadeDebt.tokens).toBe(10);
+  expect(investigated.tsunadeDebt.decisions.casinoBypassed).toBe(true);
+
+  await goToStreets(page, request);
+  await openMarraine(page);
+  await clickDialogue(page, 'Exiger le détail des cinq cents pièces');
+  await waitQuestNode(request, 'ch4.negotiation');
+  await expect.poll(async () => (await readFixture(request)).tsunadeDebt.clues).toContain('debt-ledger');
+  await clickDialogue(page, 'Faire vérifier les comptes par les Ombres');
+  await waitQuestNode(request, 'ch5.confrontation');
+  await expect(page.locator('.dialogue-overlay').getByRole('button', { name: /Prendre le contrôle économique/ })).toHaveCount(0);
+  await clickDialogue(page, 'Démanteler le cartel par les preuves réunies');
+  await waitQuestNode(request, 'ch6.epilogue');
+  const final = await readFixture(request);
+  expect(final.tsunadeDebt.status).toBe('completed');
+  expect(final.tsunadeDebt.route).toBe('neutral');
+  expect(final.tsunadeDebt.neutralOutcome).toBe('dismantle');
+  expect(final.tsunadeDebt.tokens).toBe(10);
+  console.log(JSON.stringify({ path: 'enquete-sans-mise', wallClockMs: Date.now() - startedAt, gameMinutes: final.city.minuteOfDay - 600 }));
+});
+
+test('Une fuite du duel de Kuroba rouvre le dialogue de quête', async ({ request, page }) => {
+  test.setTimeout(120_000);
+  await startCityCampaign(request, page);
+  await playToCasino(request, page);
+  await clickDialogue(page, 'Chercher le registre des contrats');
+  await waitQuestNode(request, 'ch4.reveal');
+  await playToChapterFive(request, page);
+  await clickDialogue(page, 'Affronter Kuroba dans le combat urbain');
+  await expect(page.locator('.urban-combat')).toBeVisible();
+  const fleeResponse = page.waitForResponse(item => item.url().includes('/actions/urban-action') && item.request().method() === 'POST');
+  await page.getByRole('button', { name: 'Fuir', exact: true }).click();
+  expect((await fleeResponse).ok()).toBe(true);
+  await page.getByRole('button', { name: 'Retour au lieu', exact: true }).click();
+  await expect(page.locator('.dialogue-overlay')).toBeVisible();
+  await expect(page.locator('.dialogue-overlay')).toHaveAttribute('aria-label', 'Conversation — Kuroba Marraine');
+  await expect(page.locator('.dialogue-quest-chapter')).toContainText('Chapitre 5');
 });

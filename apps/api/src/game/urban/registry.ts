@@ -13,7 +13,13 @@ import { pushCityLog } from '../city/state.js';
 import type { UrbanBattle } from './combat.js';
 import { ACT_LABELS, type ActTag } from '../../../../../packages/lust/src/domination.js';
 import { npcActImage, npcActScenes } from '../npc/assets.js';
-import { settleTsunadeMarraineBattle } from '../quests/tsunadeDebtBattle.js';
+import {
+  isTsunadeMarraineArcActive,
+  isTsunadeMarraineQuestBattleReady,
+  noteTsunadeMarraineBattleOutcome,
+  reconcileTsunadeMarrainePresence,
+  settleTsunadeMarraineBattle,
+} from '../quests/tsunadeDebtBattle.js';
 
 const activities: Record<SinId, string> = {
   pride: 'Représentation', greed: 'Logistique', lust: 'Rencontres sociales', envy: 'Renseignement',
@@ -75,16 +81,20 @@ export function outcomeOf(battle: UrbanBattle) {
     battle.battle.outcome?.type === 'raider-captured' ? 'lust-victory' : null;
 }
 
-function allowed(battle: UrbanBattle): Choice[] {
+function allowed(state: GameState, battle: UrbanBattle): Choice[] {
   if (!battle.npcId || battle.phase !== 'awaiting-resolution') return [];
-  if (battle.cause === 'quest' && battle.npcId === 'marraine') {
+  if (battle.npcId === 'marraine' && battle.cause === 'quest') {
+    if (!isTsunadeMarraineQuestBattleReady(state)) return [];
+    return battle.detail === 'hp-victory' ? ['execute', 'decline'] : ['decline'];
+  }
+  if (battle.npcId === 'marraine' && isTsunadeMarraineArcActive(state)) {
     return battle.detail === 'hp-victory' ? ['execute', 'decline'] : ['decline'];
   }
   return battle.detail === 'hp-victory' ? ['execute', 'capture'] : ['recruit', 'decline'];
 }
 
-export function resolutionActions(battle: UrbanBattle) {
-  return allowed(battle).map(choice => ({
+export function resolutionActions(state: GameState, battle: UrbanBattle) {
+  return allowed(state, battle).map(choice => ({
     id: 'urban-resolve', enabled: true, label: choices[choice],
     payload: { battleId: battle.id, revision: 1, choice },
   }));
@@ -139,7 +149,7 @@ export function resolveUrban(state: GameState, payload: Readonly<Record<string, 
     if (['targetId', 'characterId', 'victoryKind', 'xp', 'power', 'status'].some(key => Object.hasOwn(payload, key)))
       throw new Error('Données de résolution invalides.');
     if (!battle?.npcId || battle.id !== payload.battleId || payload.revision !== 1 ||
-        !allowed(battle).includes(choice) || payload.personId !== undefined || payload.npcId !== undefined ||
+        !allowed(state, battle).includes(choice) || payload.personId !== undefined || payload.npcId !== undefined ||
         outcomeOf(battle) !== battle.detail) throw new Error('Résolution obsolète ou invalide.');
     const person = state.dungeon.characters.get('npc-' + battle.npcId);
     const data = registry(state);
@@ -164,7 +174,11 @@ export function resolveUrban(state: GameState, payload: Readonly<Record<string, 
     battle.phase = 'resolved';
     battle.receiptId = event.receiptId;
     battle.log.push(description);
-    if (battle.cause === 'quest' && battle.npcId === 'marraine') settleTsunadeMarraineBattle(state, choice === 'execute' ? 'execute' : 'decline');
+    if (battle.npcId === 'marraine' && isTsunadeMarraineArcActive(state)) {
+      if (battle.cause === 'quest') settleTsunadeMarraineBattle(state, choice === 'execute' ? 'execute' : 'decline');
+      else if (choice === 'execute') reconcileTsunadeMarrainePresence(state);
+      else noteTsunadeMarraineBattleOutcome(state, 'victory-declined');
+    }
     pushCityLog(state.city, state.day, 'urban-combat', description, () => state.nextId());
     state.dungeon.version++;
   });
@@ -350,16 +364,16 @@ export function concludePact(state: GameState, payload: Readonly<Record<string, 
 /** Actions de la phase de résolution, parcours de pacte inclus (victoire LUST).
  * En victoire LUST, le recrutement passe par le pacte : le chemin hérité
  * « recruit » n'est plus présenté ; on conserve « Refuser » (decline). */
-export function resolutionPhaseActions(battle: UrbanBattle) {
-  if (battle.cause === 'quest' && battle.npcId === 'marraine') return resolutionActions(battle);
+export function resolutionPhaseActions(state: GameState, battle: UrbanBattle) {
+  if (battle.npcId === 'marraine' && (battle.cause === 'quest' || isTsunadeMarraineArcActive(state))) return resolutionActions(state, battle);
   if (battle.detail === 'lust-victory' && battle.npcId) {
     if (battle.pact) return pactStepActions(battle);
     return [
       { id: 'urban-pact-start', enabled: true, label: 'Sceller un pacte d’âme', payload: { battleId: battle.id } },
-      ...resolutionActions(battle).filter(action => action.payload?.choice !== 'recruit'),
+      ...resolutionActions(state, battle).filter(action => action.payload?.choice !== 'recruit'),
     ];
   }
-  return resolutionActions(battle);
+  return resolutionActions(state, battle);
 }
 
 function pactStepActions(battle: UrbanBattle) {

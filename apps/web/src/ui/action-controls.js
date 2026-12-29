@@ -105,6 +105,7 @@ export function createActionControls({
   getSelectedDungeonRoomId,
   dungeonActionHandlers,
   roomActionHandlers,
+  afterAction = async () => {},
 }) {
   let actionPending = false;
 
@@ -226,6 +227,7 @@ export function createActionControls({
         }
         try {
           await refresh();
+          await afterAction(action, result);
           restoreProgressionFocus();
         } catch (error) {
           // La commande a déjà été validée côté serveur : ne pas la signaler

@@ -211,6 +211,10 @@ export function effectiveReputation(state: Pick<GameState, 'player' | 'dungeon'>
   return Math.min(500, state.dungeon.reputation + sinPresenceBonus(state));
 }
 
+export function sinQuestIvGreedUnlocked(state: Pick<GameState, 'storyFlags'>): boolean {
+  return state.storyFlags.SIN_QUEST_IV_GREED === true;
+}
+
 export function sinTalentRequirements(state: GameState, talent: SinTalentDef) {
   const sin = ensureSinState(state.player);
   const requires = (node: SinTalentDef, rank: number, label: string) => ({
@@ -252,7 +256,12 @@ export function sinTalentPurchaseBlockers(
   if (nextRank > talent.maxRank) return ['Rang maximum atteint.'];
   if (nextRank > learned + 1) return ['Le rang précédent doit être appris.'];
   if (talent.featureFlag !== undefined) {
-    return [`Système requis indisponible : ${SIN_FEATURE_LABELS[talent.featureFlag] ?? talent.featureFlag}.`];
+    const greedCrown = talent.sinId === 'greed' && talent.branchId === 'crown';
+    if (!greedCrown || !sinQuestIvGreedUnlocked(state)) {
+      return [greedCrown
+        ? 'La voie du péché : avarice doit être résolue.'
+        : `Système requis indisponible : ${SIN_FEATURE_LABELS[talent.featureFlag] ?? talent.featureFlag}.`];
+    }
   }
   if (sin.taint[talent.sinId] < talent.taintRequired) {
     return [`Souillure de ${SIN_LABELS[talent.sinId]} insuffisante (${sin.taint[talent.sinId]}/${talent.taintRequired}).`];

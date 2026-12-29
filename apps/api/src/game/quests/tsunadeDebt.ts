@@ -4,10 +4,15 @@ import { ensureCityState, consumeDayMinutes, pushCityLog } from '../city/state.j
 import { runInTransaction } from '../state/rollback.js';
 import { setStoryFlag, hasStoryFlag } from '../systems/narrative.js';
 import { newTsunadeDebtState, type TsunadeDebtState } from './tsunadeDebtState.js';
-import { TSUNADE_SCENARIO } from './tsunadeDebtScenario.js';
+import { TSUNADE_SCENARIO, type TsunadeChoiceDefinition } from './tsunadeDebtScenario.js';
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
+import { SIN_QUEST_IV_PG_REWARD } from '../../../../../packages/content/src/sins.js';
+import { grantProgressionReward } from '../progression/rewards.js';
 import { applyRelationDelta, getRelation } from '../relations/engine.js';
 import { startUrbanBattle } from '../urban/combat.js';
+import { npcAccessReason } from '../world/navigation.js';
+import { minutesRemainingBeforeNight } from '../world/rules.js';
+import { reconcileTsunadeMarrainePresence } from './tsunadeDebtBattle.js';
 
 /**
  * Exécution métier du scénario Tsunade. Les quatre orientations sont dérivées
@@ -40,7 +45,13 @@ export function tsunadeQuestRoute(state: GameState): TsunadeQuestRoute | null {
 }
 
 export function tsunadeQuestCompleted(state: GameState): boolean {
+  if (state.tsunadeDebt?.decisions.secretQuest === 'active') return false;
   return state.tsunadeDebt?.status === 'completed' || tsunadeQuestRoute(state) !== null;
+}
+
+export function tsunadeExpectedNpc(nodeId: string): 'tsunade' | 'marraine' {
+  const node = TSUNADE_SCENARIO[nodeId];
+  return node && (node.chapter === 4 || node.chapter === 5 || nodeId.startsWith('ch6.greed')) ? 'marraine' : 'tsunade';
 }
 
 function startQuestUnsafe(state: GameState): { dungeon: unknown; line: string } {
@@ -105,8 +116,56 @@ function finishBlackjack(quest: TsunadeDebtState, round: NonNullable<TsunadeDebt
   return `Tu as ${player}, le croupier ${dealer}. ${round.result === 'win' ? 'La maison te rend quatre jetons.' : round.result === 'push' ? 'Égalité : ta mise revient.' : 'La mise est perdue.'}`;
 }
 
+function hasFinancialProof(quest: TsunadeDebtState): boolean {
+  return quest.clues.includes('ledger-proof') || quest.clues.includes('debt-ledger') ||
+    quest.clues.includes('contract-copy') || quest.decisions.spiedOnCartel === true;
+}
+
+function hasDismantleProof(quest: TsunadeDebtState): boolean {
+  return quest.clues.includes('ledger-proof') ||
+    (quest.clues.includes('contract-copy') && ['debt-ledger', 'dealer-method', 'staff-testimony'].some(clue => quest.clues.includes(clue)));
+}
+
+function hasMarraineAlliance(quest: TsunadeDebtState): boolean {
+  return quest.decisions.casinoMetContact === true || quest.decisions.usedUnderworldContact === true ||
+    quest.decisions.soughtPoliticalSupport === true || quest.decisions.staffAlliance === true;
+}
+
+export function tsunadeChoiceBlockReason(state: GameState, quest: TsunadeDebtState, choice: TsunadeChoiceDefinition): string | null {
+  if (choice.next === 'ch2.reveal' && quest.clues.length < 2) return 'Il te faut encore recouper au moins deux indices avant de confronter Tsunade.';
+  if ((choice.id === 'tsunade.c3.blackjack' || choice.id === 'tsunade.c3.dice') && quest.tokens < 2) return 'Il te faut deux jetons de la maison. Tu peux observer ou quitter la table.';
+  if (choice.id === 'tsunade.c5.support') {
+    const trust = getRelation(state, 'you', 'npc-tsunade')?.trust ?? 0;
+    const guaranteed = quest.decisions.askedForContract === true || quest.decisions.offeredNegotiation === true ||
+      quest.decisions.keptPromise === true || quest.decisions.negotiationOffered === true ||
+      quest.clues.includes('soul-contract') || trust >= 10;
+    if (!guaranteed) return 'Obtiens d’abord une garantie : contrat, promesse ou confiance de Tsunade.';
+  }
+  if (choice.id === 'tsunade.c5.retake') {
+    if (state.dungeon.gold < TSUNADE_DEBT_AMOUNT) return 'Il faut 500 or disponibles pour garantir la reprise des comptes.';
+    if (!hasFinancialProof(quest)) return 'Les comptes doivent être prouvés avant une reprise politique.';
+  }
+  if (choice.id === 'tsunade.c5.dismantle' && !hasDismantleProof(quest)) {
+    return 'Réunis le registre et un indice corroborant avant de démanteler le cartel.';
+  }
+  if (choice.id === 'tsunade.c5.ally') {
+    if (quest.decisions.rejectedOffer === true) return 'Tu as refusé l’offre de Kuroba ; cette alliance est close.';
+    if (!hasMarraineAlliance(quest)) return 'Un contact ou une alliance avec Kuroba est nécessaire.';
+  }
+  if (choice.id === 'tsunade.c5.control-casino') {
+    const verified = quest.decisions.spiedOnCartel === true || quest.decisions.staffAlliance === true;
+    if (!verified || quest.decisions.casinoBypassed === true || quest.decisions.casinoChoice === undefined) {
+      return 'Tu dois avoir fréquenté la salle et vérifié ses comptes avant de la reprendre.';
+    }
+    if (quest.decisions.casinoResult !== 'win') return 'Une victoire au casino est nécessaire pour prendre le contrôle de la salle.';
+  }
+  const expectedNpc = tsunadeExpectedNpc(quest.nodeId);
+  return npcAccessReason(state, expectedNpc, choice.minutes) ?? null;
+}
+
 export function tsunadeQuestChoiceCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   return runInTransaction(state, () => {
+    reconcileTsunadeMarrainePresence(state);
     const quest = state.tsunadeDebt;
     if (!quest || quest.status !== 'active') throw new Error('Aucune étape active de la quête de Tsunade.');
     const choiceId = typeof payload.choiceId === 'string' ? payload.choiceId : '';
@@ -115,20 +174,12 @@ export function tsunadeQuestChoiceCommand(state: GameState, payload: Readonly<Re
     const node = TSUNADE_SCENARIO[quest.nodeId];
     const choice = node?.choices.find(entry => entry.id === choiceId);
     if (!node || !choice) throw new Error('Ce choix est indisponible dans cette scène.');
-    const expectedNpc = node.chapter === 4 || node.chapter === 5 ? 'marraine' : 'tsunade';
+    const expectedNpc = tsunadeExpectedNpc(quest.nodeId);
     if (state.surface.position !== 'city' || state.dialogue?.status !== 'ACTIVE' || state.dialogue.targetNpcId !== expectedNpc) {
       throw new Error('Cette décision ne peut être prise que dans la conversation prévue, en ville.');
     }
-    if (node.id === 'ch2.inquiry' && choice.next === 'ch2.reveal' && quest.clues.length < 2) {
-      throw new Error('Il te faut encore recouper au moins deux indices avant de confronter Tsunade.');
-    }
-    if (choice.id === 'tsunade.c5.retake' && state.dungeon.gold < TSUNADE_DEBT_AMOUNT) {
-      throw new Error('Il faut 500 or disponibles pour garantir la reprise des comptes.');
-    }
-    if (choice.id === 'tsunade.c5.control-casino' &&
-        (quest.decisions.spiedOnCartel !== true || quest.decisions.casinoBypassed === true || quest.decisions.casinoChoice === undefined)) {
-      throw new Error('Tu dois avoir fréquenté la salle et vérifié ses comptes avant de la reprendre.');
-    }
+    const blocked = tsunadeChoiceBlockReason(state, quest, choice);
+    if (blocked) throw new Error(blocked);
     ensureCityState(state);
     if (choice.minutes > 0) consumeDayMinutes(state, choice.minutes);
     if (choice.clue && !quest.clues.includes(choice.clue)) quest.clues.push(choice.clue);
@@ -151,6 +202,18 @@ export function tsunadeQuestChoiceCommand(state: GameState, payload: Readonly<Re
       if (quest.clues.includes('ledger-proof')) line += ' Les chiffres vérifiés par les Ombres donnent du poids à ta demande.';
       if (quest.decisions.casinoResult === 'win') line += ' Ton gain à la table n’efface pas le compte, mais il a attiré son attention.';
     }
+    if (choice.next === 'ch5.confrontation') {
+      const guarantees: string[] = [];
+      if (quest.clues.includes('ledger-proof')) guarantees.push('Les Ombres ont authentifié les comptes.');
+      if (quest.clues.includes('contract-copy')) guarantees.push('La copie du contrat sert de garantie.');
+      if (quest.decisions.staffAlliance === true) guarantees.push('La serveuse t’a offert son appui.');
+      if (quest.decisions.soughtPoliticalSupport === true) guarantees.push('Les factions de la ville ont accepté d’arbitrer.');
+      if (guarantees.length > 0) line += ` ${guarantees.join(' ')}`;
+      const casinoResult = quest.decisions.casinoResult;
+      if (casinoResult === 'win') line += ' Ta victoire à la table a ouvert la voie du contrôle économique.';
+      if (casinoResult === 'loss' || casinoResult === 'abandoned') line += ' Ta perte à la table ferme cette voie, mais les preuves restent exploitables.';
+      if (quest.decisions.refusedCasino === true) line += ' Ton refus de miser a préservé tes jetons et tes options d’enquête.';
+    }
 
     if (choice.id === 'tsunade.c3.blackjack' || choice.id === 'tsunade.c3.dice') {
       startCasinoRound(state, quest, choice.id.endsWith('blackjack') ? 'blackjack' : 'dice');
@@ -172,8 +235,12 @@ export function tsunadeQuestChoiceCommand(state: GameState, payload: Readonly<Re
       quest.decisions.casinoResult = round.result ?? 'unknown';
       quest.nodeId = choice.next;
     } else if (choice.id === 'tsunade.c3.fold') {
-      if (quest.casinoRound) quest.casinoRound.turn = 'abandoned';
+      const round = quest.casinoRound;
+      if (!round || round.game !== 'blackjack' || round.turn !== 'player') throw new Error('Aucune main de vingt-et-un active.');
+      round.turn = 'abandoned';
+      round.result = 'loss';
       quest.decisions.casinoResult = 'abandoned';
+      quest.nodeId = choice.next;
       line = 'Tu abandonnes la manche. Les deux jetons restent à la maison ; tu peux quitter la table.';
     } else if (choice.id === 'tsunade.c3.dice-even' || choice.id === 'tsunade.c3.dice-odd') {
       const round = quest.casinoRound;
@@ -197,18 +264,43 @@ export function tsunadeQuestChoiceCommand(state: GameState, payload: Readonly<Re
     } else if (choice.id === 'tsunade.c5.face-marraine') {
       quest.status = 'waiting';
       quest.nodeId = choice.next;
-      startUrbanBattle(state, 'marraine', 'quest');
+      startUrbanBattle(state, 'marraine', 'quest', { preserveDialogue: true });
       line = 'La discussion s’interrompt. Kuroba répond à ton défi ; le combat se joue avec les règles ordinaires du combat urbain.';
     } else {
       quest.nodeId = choice.next;
     }
 
     const next = TSUNADE_SCENARIO[quest.nodeId];
-    if (next && next.chapter !== quest.chapter) {
+    if (next) {
       quest.chapter = next.chapter;
       quest.checkpoint = { chapter: next.chapter, nodeId: next.id };
     }
-    if (choice.next === 'ch6.epilogue') {
+    if (choice.id === 'tsunade.c5.control-casino') {
+      quest.status = 'active';
+      quest.route = 'domination';
+      quest.neutralOutcome = null;
+      quest.decisions.secretQuest = 'active';
+      setStoryFlag(state, TSUNADE_QUEST_FLAGS.routeDomination);
+      setStoryFlag(state, 'SIN_QUEST_IV_GREED_STARTED');
+      applyEndingConsequences(state, quest);
+      line += ' La quête secrète La voie du péché : avarice commence.';
+    } else if (choice.next === 'ch6.epilogue') {
+      const secretQuest = quest.decisions.secretQuest === 'active';
+      if (secretQuest) {
+        quest.decisions.secretQuest = 'completed';
+        if (quest.decisions.greedCrown === true) {
+          setStoryFlag(state, 'SIN_QUEST_IV_GREED');
+          const reward = grantProgressionReward(state, {
+            id: 'sin-quest-iv-greed', sourceId: 'tsunade-greed-crown', sourceType: 'quête',
+            budgetId: 'sins.reserved', generalPoints: SIN_QUEST_IV_PG_REWARD, specializationPoints: 0,
+          });
+          if (!reward.granted) line += ' La récompense de progression reste en attente.';
+          line += ' La voie du péché : avarice est couronnée.';
+        } else {
+          setStoryFlag(state, 'SIN_QUEST_IV_GREED_REFUSED');
+          line += ' La voie du péché : avarice est refermée.';
+        }
+      }
       quest.status = 'completed';
       const resolution = quest.decisions.resolution;
       quest.route = resolution === 'support' ? 'love' : resolution === 'betrayal' ? 'betrayal'
@@ -217,7 +309,7 @@ export function tsunadeQuestChoiceCommand(state: GameState, payload: Readonly<Re
       setStoryFlag(state, quest.route === 'love' ? TSUNADE_QUEST_FLAGS.routeLove
         : quest.route === 'betrayal' ? TSUNADE_QUEST_FLAGS.routeBetrayal
           : quest.route === 'domination' ? TSUNADE_QUEST_FLAGS.routeDomination : TSUNADE_QUEST_FLAGS.routeNeutral);
-      applyEndingConsequences(state, quest);
+      if (!secretQuest) applyEndingConsequences(state, quest);
     }
     pushCityLog(state.city, state.day, 'quest', line, () => state.nextId());
     state.dungeon.version += 1;
@@ -256,6 +348,14 @@ export function tsunadeQuestStartCommand(state: GameState) {
   return runInTransaction(state, () => startQuestUnsafe(state));
 }
 
+export function tsunadeSecretQuestDto(state: GameState): { id: 'la-voie-du-peche-avarice'; status: 'active' | 'completed'; nodeId: string } | null {
+  const quest = state.tsunadeDebt;
+  if (!quest) return null;
+  const status = quest.decisions.secretQuest;
+  if (status !== 'active' && status !== 'completed') return null;
+  return { id: 'la-voie-du-peche-avarice', status, nodeId: quest.nodeId };
+}
+
 /** DTO de statut de la quête pour l’interface. */
 export function tsunadeQuestDto(state: GameState) {
   const quest = state.tsunadeDebt ?? null;
@@ -266,6 +366,7 @@ export function tsunadeQuestDto(state: GameState) {
     debtCollected: hasStoryFlag(state, TSUNADE_QUEST_FLAGS.debtCollected) || quest?.decisions.debtPaid === true,
     completed: tsunadeQuestCompleted(state),
     route,
+    secretQuest: tsunadeSecretQuestDto(state),
     debtAmount: debtRevealed ? TSUNADE_DEBT_AMOUNT.toString() : null,
     routes: {
       love: route === 'love',
@@ -276,6 +377,7 @@ export function tsunadeQuestDto(state: GameState) {
     status: quest?.status ?? (hasStoryFlag(state, TSUNADE_QUEST_FLAGS.started) ? 'active' : 'undiscovered'),
     chapter: quest?.chapter ?? 0,
     nodeId: quest?.nodeId ?? null,
+    minutesRemaining: minutesRemainingBeforeNight(state),
     objective: quest ? TSUNADE_SCENARIO[quest.nodeId]?.objective ?? 'Reprendre depuis le checkpoint.' : 'Rencontrer Tsunade à la taverne.',
     clues: quest?.clues ?? [],
     history: quest?.history ?? [],

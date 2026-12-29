@@ -7,6 +7,7 @@ import { expect, it } from 'vitest';
 import { createGameState, dungeonDto, exportSave, restoreSave } from '../../gameState.js';
 import { syncDiscoveredNpcs } from './discovery.js';
 import { readNpcAsset } from './assets.js';
+import { newTsunadeDebtState } from '../quests/tsunadeDebtState.js';
 
 it('détecte un nouveau dossier en cours de partie et conserve son identité à la reprise', () => {
   const root = mkdtempSync(join(tmpdir(), 'reprise-npc-discovery-'));
@@ -38,6 +39,22 @@ it('détecte un nouveau dossier en cours de partie et conserve son identité à 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+it('révèle Kuroba Marraine dans les rues basses à partir du chapitre 4', () => {
+  const state = createGameState();
+  state.surface.position = 'city';
+  state.surface.district = 'city-streets';
+  state.tsunadeDebt = newTsunadeDebtState();
+  state.tsunadeDebt.chapter = 4;
+  state.tsunadeDebt.nodeId = 'ch4.reveal';
+  delete state.surface.knownNpcs.marraine;
+  syncDiscoveredNpcs(state);
+  expect(state.surface.knownNpcs.marraine).toBe('city-streets');
+  expect(dungeonDto(state).npcs.npcs.some(npc => npc.npcId === 'marraine')).toBe(true);
+  state.tsunadeDebt.chapter = 3;
+  syncDiscoveredNpcs(state);
+  expect(state.surface.knownNpcs.marraine).toBeUndefined();
 });
 
 it('permet d’attaquer un habitant découvert depuis sa fiche ou son dialogue dans le bon quartier', () => {

@@ -164,7 +164,7 @@ export const SIN_QUEST_IV_PG_REWARD = 4;
 export const SIN_CROWN_PG_REWARD = 3;
 export const SIN_CROSSOVER_PG_REWARD = 1;
 
-/** Les quêtes de Péché de palier IV ne sont pas écrites : les couronnements restent verrouillés. */
+/** Les autres quêtes de Péché de palier IV restent verrouillées ; celle d’avarice est portée par Tsunade. */
 export const SIN_QUEST_IV_FLAG = 'sin-quest-iv';
 
 export const SIN_FEATURE_LABELS: Record<string, string> = {

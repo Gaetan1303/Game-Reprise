@@ -11,7 +11,7 @@ import { spellRankBonusPercent, spellRankFor, talentFeatureReason, talentRequire
 import { availablePowers, hybrids, pathOf } from '../soul/architecture.js';
 import { rankCosts } from '../soul/progression.js';
 import { classicSpellPreparation, soulLearning, soulPreparation, soulTalentReset } from '../soul/powerRules.js';
-import { ensureSinState, sinCrossoverBlockers, sinTalentActiveRank, sinTalentPurchaseBlockers, sinTalentRequirements } from '../sins/engine.js';
+import { ensureSinState, sinCrossoverBlockers, sinQuestIvGreedUnlocked, sinTalentActiveRank, sinTalentPurchaseBlockers, sinTalentRequirements } from '../sins/engine.js';
 import { makeDungeonAction } from './actions.js';
 import { serviceReason } from '../world/rules.js';
 
@@ -279,6 +279,7 @@ const sinEffects: Record<string, [string, string]> = {
   correctionDamage: ['Dégâts de Correction', ' PV'],
   markPenalty: ['Marque · résistance CTRL et dégâts subis', ' %'],
   resistanceBreak: ['Réduction de la résistance choisie', ' pp'],
+  concurrentContracts: ['Contrats simultanés', ''],
   lustRagePercent: ['Bonus de dégâts par seuil de 25 de jauge', ' %'],
 };
 
@@ -295,6 +296,8 @@ function sinEntries(state: GameState): HeroProgressionEntry[] {
       return label && value !== undefined ? [`${label[0]} · ${value}${label[1]}`] : [];
     });
     const gaze = talent.id === 'envy.trunk.gaze';
+    const declared = talent.featureFlag !== undefined &&
+      !(talent.sinId === 'greed' && talent.branchId === 'crown' && sinQuestIvGreedUnlocked(state));
     const currentEffects = effects(rank);
     if (gaze && rank > 0) currentEffects.push('Ouvre le Geass quand ses autres conditions sont réunies.');
     const reason = encounter ?? sinTalentPurchaseBlockers(state, talent.id)[0];
@@ -305,15 +308,15 @@ function sinEntries(state: GameState): HeroProgressionEntry[] {
       family: 'lust', group: SIN_LABELS[talent.sinId], branch, kind: talentKinds[talent.kind], tier: `Palier ${talent.sinTier}`,
       rank, maxRank: talent.maxRank, owned: rank > 0, active,
       contexts: talent.contexts.map(context => contextLabels[context]),
-      availability: talent.featureFlag ? 'declared' : gaze || talent.id === 'wrath.break.break' ? 'partial' : effects(1).length ? 'functional' : 'declared',
+      availability: declared ? 'declared' : gaze || talent.id === 'wrath.break.break' ? 'partial' : effects(1).length ? 'functional' : 'declared',
       requirements: [
         { label: `Souillure · ${sin.taint[talent.sinId]}/${talent.taintRequired}`, met: sin.taint[talent.sinId] >= talent.taintRequired },
         { label: `Niveau ${SIN_TIER_LEVEL[talent.sinTier]}`, met: state.player.level >= SIN_TIER_LEVEL[talent.sinTier] },
         ...sinTalentRequirements(state, talent),
       ],
       restrictions: rank > 0 && !active ? ['Rang appris, actuellement inactif.'] : undefined,
-      currentEffects: talent.featureFlag ? undefined : currentEffects,
-      nextEffects: cost !== undefined && !talent.featureFlag ? effects(rank + 1) : undefined,
+      currentEffects: declared ? undefined : currentEffects,
+      nextEffects: cost !== undefined && !declared ? effects(rank + 1) : undefined,
       cost: cost === undefined ? undefined : `${cost} PG`,
       actions: cost === undefined ? [] : [
         progressionAction(state, 'sin-learn', `${rank ? 'Améliorer' : 'Apprendre'} · rang ${rank + 1} · ${cost} PG`, reason, { id: talent.id, rank: rank + 1 }),

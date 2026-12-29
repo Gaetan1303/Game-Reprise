@@ -11,9 +11,9 @@ import { startUrbanBattle, urbanBattleBlockReason } from '../urban/combat.js';
 import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
 import { pickNpcLine, pickServiceLine } from './voices.js';
 import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn, suspendOpenTurnIn } from './turnIn.js';
-import { tsunadeQuestStartCommand, tsunadeQuestChoiceCommand } from '../quests/tsunadeDebt.js';
-import { TSUNADE_SCENARIO } from '../quests/tsunadeDebtScenario.js';
+import { tsunadeExpectedNpc, tsunadeQuestStartCommand, tsunadeQuestChoiceCommand } from '../quests/tsunadeDebt.js';
 import { taverniereQuestStartCommand, taverniereQuestRouteCommand } from '../quests/taverniereQuest.js';
+import { reconcileTsunadeMarrainePresence } from '../quests/tsunadeDebtBattle.js';
 
 import type { GameState } from '../state/types.js';
 import {
@@ -178,8 +178,7 @@ export function executeDialogueAction(
     } else if (actionId.startsWith('tsunade-quest-choice-')) {
       const choiceId = actionId.slice('tsunade-quest-choice-'.length);
       const quest = state.tsunadeDebt;
-      const node = quest ? TSUNADE_SCENARIO[quest.nodeId] : undefined;
-      const expectedNpc = node?.chapter === 4 || node?.chapter === 5 ? 'marraine' : 'tsunade';
+      const expectedNpc = quest ? tsunadeExpectedNpc(quest.nodeId) : 'tsunade';
       if (session.targetNpcId !== expectedNpc) throw new Error('Cette scène doit être reprise avec son personnage prévu.');
       result = tsunadeQuestChoiceCommand(state, { choiceId, nodeId: quest?.nodeId });
     } else {
@@ -344,6 +343,7 @@ export function executeDialogueAction(
 }
 
 export function openDialogueSession(state: GameState, targetNpcId: unknown): DialogueSession {
+  reconcileTsunadeMarrainePresence(state);
   if (typeof targetNpcId !== 'string' || targetNpcId.length === 0) {
     throw new Error('Choisissez un personnage à rencontrer.');
   }
