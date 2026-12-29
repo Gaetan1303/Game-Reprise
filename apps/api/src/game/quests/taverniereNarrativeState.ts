@@ -18,6 +18,7 @@ export function taverniereNarrativeDefinition(): ScenarioDefinition {
   return {
     id: TAVERNIERE_NARRATIVE_SCENARIO_ID,
     version: 1,
+    title: 'La Tavernière et Joran',
     entry: 'resolution',
     repeat: 'once',
     variables: { started: false, route: null },

@@ -16,6 +16,8 @@ export interface NarrativeWaitViewDto {
 
 export interface NarrativeInstanceDto {
   instanceId: string;
+  scenarioId: string;
+  title: string;
   revision: number;
   status: NarrativeInstanceStatusDto;
   mode: string;
@@ -27,4 +29,14 @@ export interface NarrativeInstanceDto {
   canInterrupt: boolean;
   canResume: boolean;
   checkpointId: string | null;
+}
+
+export interface NarrativeJournalEntryDto {
+  scenarioId: string;
+  title: string;
+  status: NarrativeInstanceStatusDto;
+  nodeId: string;
+  objective: string | null;
+  lastKnownLine: string | null;
+  updatedAt: number;
 }

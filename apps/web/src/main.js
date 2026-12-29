@@ -102,7 +102,7 @@ const { renderBattle } = createCombatRenderer({
   createElement,
   createDungeonAction,
 });
-const { renderNarrativeOverlay } = createNarrativeOverlay({ createElement });
+const { renderNarrativeOverlay, renderNarrativeInstanceOverlay } = createNarrativeOverlay({ createElement });
 const { renderRaiderProfileSheet } = createRaiderProfileRenderer({
   createElement,
   createDungeonAction,
@@ -145,7 +145,7 @@ const { renderCityPanel, renderCityEventOverlay } = createCityView({
   DUNGEON_ACTION_HANDLERS,
 });
 const { cityButton } = createCityActions({ createActionButton, DUNGEON_ACTION_HANDLERS });
-const jrpg = createJrpgPages({ createDungeonAction, cityButton, runNpcAction, openDialogue: dialogueController.openDialogue });
+const jrpg = createJrpgPages({ createDungeonAction, cityButton, runNpcAction, openDialogue: dialogueController.openDialogue, openNarrative: openNarrativeInstance });
 const { renderTownLocation } = createTownView({ createActionButton, DUNGEON_ACTION_HANDLERS });
 const { renderBuildings, disposeBuildings } = createBuildingsView({ createActionButton, DUNGEON_ACTION_HANDLERS, events });
 const { renderAmenities, renderAmenityDetail } = createAmenitiesView({ createActionButton, createDungeonAction, DUNGEON_ACTION_HANDLERS });
@@ -428,6 +428,30 @@ async function refresh() {
     else screen.append(overlay);
     overlay.querySelector('button:not(:disabled)')?.focus();
   }
+}
+
+function openNarrativeInstance(instance) {
+  const show = (dto) => {
+    globalThis.document.querySelector('.narrative-instance-overlay')?.remove();
+    const overlay = renderNarrativeInstanceOverlay(dto, {
+      onAdvance: () => void run('narrative-advance', dto, {}),
+      onChoice: (choiceId) => void run('narrative-choice', dto, { choiceId }),
+      onInterrupt: () => void run('narrative-interrupt', dto, {}),
+      onResume: () => void run('narrative-resume', dto, {}),
+      onCheckpoint: () => void run('narrative-checkpoint', dto, {}),
+      onClose: () => overlay.remove(),
+    });
+    screen.append(overlay);
+    overlay.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+  };
+  const run = async (actionId, dto, extra) => {
+    const result = await runDungeonAction({
+      id: actionId,
+      payload: { instanceId: dto.instanceId, revision: dto.revision, ...extra },
+    });
+    if (result?.narrative) show(result.narrative);
+  };
+  show(instance);
 }
 
 async function runDungeonAction(action) {

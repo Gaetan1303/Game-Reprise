@@ -30,11 +30,22 @@ export function ensureNarrativeRuntime(state: GameState): NarrativeRuntimeState 
  * immédiatement celui de la sauvegarde courante ; `runInTransaction` restaure
  * ensuite le GameState complet.
  */
-export function withNarrativeRuntime<T>(state: GameState, operation: () => T): T {
-  ensureNarrativeRuntime(state);
-  if (runtimeDepth > 0) return operation();
+export interface NarrativeRuntimeOptions {
+  /** false pour les projections DTO purement lecture. */
+  persist?: boolean;
+}
 
-  narrativeState.restoreNarrativeState(state.narrative!);
+export function withNarrativeRuntime<T>(
+  state: GameState,
+  operation: () => T,
+  options: NarrativeRuntimeOptions = {},
+): T {
+  if (runtimeDepth > 0) return operation();
+  const persist = options.persist ?? true;
+  if (persist) ensureNarrativeRuntime(state);
+  const snapshot = state.narrative ?? narrativeState.createEmptyNarrativeRuntimeState();
+
+  narrativeState.restoreNarrativeState(snapshot);
   const currentMinute = currentNarrativeMinute(state);
   narrativeState.setNarrativeMinute(currentMinute);
   if (narrativeState.getLastMinute() < currentMinute) {
@@ -45,14 +56,16 @@ export function withNarrativeRuntime<T>(state: GameState, operation: () => T): T
   runtimeDepth += 1;
   try {
     const result = operation();
-    const currentMinuteAfterOperation = currentNarrativeMinute(state);
-    if (narrativeState.getLastMinute() < currentMinuteAfterOperation) {
-      narrativeState.setLastMinute(currentMinuteAfterOperation);
+    if (persist) {
+      const currentMinuteAfterOperation = currentNarrativeMinute(state);
+      if (narrativeState.getLastMinute() < currentMinuteAfterOperation) {
+        narrativeState.setLastMinute(currentMinuteAfterOperation);
+      }
+      state.narrative = narrativeState.exportNarrativeState();
     }
-    state.narrative = narrativeState.exportNarrativeState();
     return result;
   } catch (error) {
-    narrativeState.restoreNarrativeState(state.narrative!);
+    narrativeState.restoreNarrativeState(snapshot);
     throw error;
   } finally {
     activeGameState = previousGameState;

@@ -249,6 +249,9 @@ export function validateScenario(definition: ScenarioDefinition): ValidationResu
   if (typeof definition.version !== 'number' || definition.version < 1) {
     issues.push({ path: 'version', message: 'version doit être un entier ≥ 1.' });
   }
+  if (definition.title !== undefined && (typeof definition.title !== 'string' || definition.title.length === 0)) {
+    issues.push({ path: 'title', message: 'title doit être une chaîne non vide.' });
+  }
   if (!['once', 'repeatable', 'cooldown'].includes(definition.repeat)) {
     issues.push({ path: 'repeat', message: `Politique de répétition invalide : ${String(definition.repeat)}` });
   }

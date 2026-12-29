@@ -57,7 +57,7 @@ function drawRoutes(world) {
   return svg;
 }
 
-export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction, openDialogue }) {
+export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction, openDialogue, openNarrative }) {
   function surfaceControl(world, action) {
     return action.id === 'world-open-place' ? createDungeonAction(action) : cityButton(world, action);
   }
@@ -215,6 +215,32 @@ export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction,
       ]));
     }
     section.append(entries);
+    const instances = dungeon.narrativeInstances ?? [];
+    if (instances.length > 0) {
+      const panels = instances.map((instance) => {
+        const panel = group(instance.title, [
+          createElement('p', 'eyebrow', `${instance.mode} · ${instance.status}`),
+          ...(instance.presentation ? [createElement('p', 'muted', instance.presentation)] : []),
+        ]);
+        if (openNarrative) {
+          const open = createElement('button', 'action-button', 'Ouvrir la scène');
+          open.type = 'button';
+          open.addEventListener('click', () => openNarrative(instance));
+          panel.append(open);
+        }
+        return panel;
+      });
+      section.append(group('Aventures narratives', panels));
+    }
+    const known = dungeon.narrativeJournal ?? [];
+    if (known.length > 0) {
+      const entriesKnown = known.map((entry) => group(entry.title, [
+        createElement('p', 'eyebrow', `${entry.status} · ${entry.nodeId}`),
+        ...(entry.objective ? [createElement('p', undefined, entry.objective)] : []),
+        ...(entry.lastKnownLine ? [createElement('p', 'muted', entry.lastKnownLine)] : []),
+      ]));
+      section.append(group('Connaissances narratives', entriesKnown));
+    }
     const log = recent(dungeon.world);
     if (log) section.append(log);
     return section;

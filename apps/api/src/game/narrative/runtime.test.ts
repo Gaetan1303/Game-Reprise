@@ -10,7 +10,7 @@ import { clearAdapters, registerEffect, registerNodeHandler } from './engine.js'
 import * as narrativeState from './state.js';
 import { clearNarrativeEventSubscribers } from './events.js';
 import { advanceNarrativeTime, currentNarrativeMinute, publishNarrativeEvent } from './runtime.js';
-import { narrativeDto } from './dto.js';
+import { narrativeDto, narrativeInstancesDto, narrativeJournalDto } from './dto.js';
 
 function readyState(): GameState {
   const state = createGameState();
@@ -109,6 +109,22 @@ describe('runtime narratif intégré au GameState', () => {
       choiceId: 'leave',
     }) as { narrative: NarrativeInstanceDto };
     expect(chosen.narrative.status).toBe('completed');
+  });
+
+  it('expose les instances et le journal sans variables ni références secrètes', () => {
+    const state = readyState();
+    registerScenario(simpleScenario());
+    start(state, 'runtime-simple');
+    const before = exportSave(state);
+    const instances = narrativeInstancesDto(state);
+    const journal = narrativeJournalDto(state);
+    expect(exportSave(state)).toBe(before);
+    expect(instances).toHaveLength(1);
+    expect(instances[0]).toMatchObject({ scenarioId: 'runtime-simple', title: 'runtime-simple' });
+    expect(journal[0]).toMatchObject({ nodeId: 'intro', lastKnownLine: 'Introduction connue.' });
+    const serialized = JSON.stringify({ instances, journal });
+    expect(serialized).not.toContain('hidden');
+    expect(serialized).not.toContain('test-person');
   });
 
   it('resume uniquement sur la corrélation exacte et déduplique les événements', () => {

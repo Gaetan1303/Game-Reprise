@@ -75,6 +75,8 @@ export type RepeatPolicy = 'once' | 'repeatable' | 'cooldown';
 export interface ScenarioDefinition {
   id: string;
   version: number;
+  /** Titre public utilisé par le journal ; l’ID reste le repli. */
+  title?: string;
   entry: string;
   nodes: Record<string, Node>;
   repeat: RepeatPolicy;

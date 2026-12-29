@@ -45,6 +45,7 @@ export function tsunadeNarrativeDefinition(): ScenarioDefinition {
   return {
     id: TSUNADE_NARRATIVE_SCENARIO_ID,
     version: 1,
+    title: 'La dette de Tsunade',
     entry: 'ch1.tavern',
     nodes,
     repeat: 'once',
