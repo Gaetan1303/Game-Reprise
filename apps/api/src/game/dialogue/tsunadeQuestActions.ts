@@ -3,8 +3,10 @@ import type { GameState } from '../state/types.js';
 import type { DialogueSession } from './state.js';
 import { tsunadeChoiceBlockReason, tsunadeExpectedNpc, tsunadeQuestCompleted } from '../quests/tsunadeDebt.js';
 import { TSUNADE_SCENARIO } from '../quests/tsunadeDebtScenario.js';
+import { getTsunadeNarrativeInstance } from '../quests/tsunadeNarrativeState.js';
+import { narrativeDto } from '../narrative/dto.js';
 
-/** Choices from the current persisted scene are the only quest actions exposed. */
+/** Choix génériques de la scène persistée, avec les reasons métier de l’UI existante. */
 export function tsunadeQuestActions(state: GameState, session: DialogueSession): DialogueActionDto[] {
   const quest = state.tsunadeDebt;
   if (!quest) {
@@ -15,22 +17,27 @@ export function tsunadeQuestActions(state: GameState, session: DialogueSession):
     }];
   }
   if (quest.status !== 'active') return [];
-  const node = TSUNADE_SCENARIO[quest.nodeId];
-  if (!node) return [];
   const expectedNpc = tsunadeExpectedNpc(quest.nodeId);
   if (session.targetNpcId !== expectedNpc) return [];
-  return node.choices.map(choice => {
-    const reason = tsunadeChoiceBlockReason(state, quest, choice) ?? '';
-    return {
+  const instance = getTsunadeNarrativeInstance(state);
+  if (instance === null) return [];
+  const dto = narrativeDto(state, instance.id);
+  if (dto.mode !== 'choice') return [];
+  const node = TSUNADE_SCENARIO[quest.nodeId];
+  return dto.choices.flatMap(choice => {
+    const source = node?.choices.find(entry => entry.id === choice.id);
+    if (!source) return [];
+    const reason = tsunadeChoiceBlockReason(state, quest, source) ?? '';
+    return [{
       id: `tsunade-quest-choice-${choice.id}`,
       label: choice.label,
-      category: choice.kind === 'structural' ? 'context' : choice.kind === 'relationship' ? 'social' : 'information',
+      category: source.kind === 'structural' ? 'context' as const : source.kind === 'relationship' ? 'social' as const : 'information' as const,
       cost: choice.minutes === 0 ? 'Sans coût' : `${choice.minutes} min`,
       minutes: choice.minutes,
       chance: null,
-      enabled: reason === '',
+      enabled: choice.enabled && reason === '',
       disabledReason: reason,
       requiresConfirmation: false,
-    };
+    }];
   });
 }

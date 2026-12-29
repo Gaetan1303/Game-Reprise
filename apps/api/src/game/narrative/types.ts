@@ -110,6 +110,8 @@ export interface NarrativeInstance {
   stack: StackFrame[];
   wait: WaitState | null;
   checkpointId: string | null;
+  /** Activité métier corrélée (casino, combat...) ; jamais exposée dans le DTO joueur. */
+  activity?: unknown;
   createdAt: number;
   updatedAt: number;
 }

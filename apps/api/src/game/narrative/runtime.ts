@@ -5,6 +5,12 @@ import { publishEvent, type NarrativeEventInput } from './events.js';
 import { processDeadlines } from './scheduler.js';
 
 let runtimeDepth = 0;
+let activeGameState: GameState | undefined;
+
+/** Partie courante pendant un adaptateur métier synchrone. */
+export function currentGameState(): GameState | undefined {
+  return activeGameState;
+}
 
 /** Horloge métier absolute : jamais Date.now pour une échéance narrative. */
 export function currentNarrativeMinute(state: GameState): number {
@@ -34,15 +40,22 @@ export function withNarrativeRuntime<T>(state: GameState, operation: () => T): T
   if (narrativeState.getLastMinute() < currentMinute) {
     narrativeState.setLastMinute(currentMinute);
   }
+  const previousGameState = activeGameState;
+  activeGameState = state;
   runtimeDepth += 1;
   try {
     const result = operation();
+    const currentMinuteAfterOperation = currentNarrativeMinute(state);
+    if (narrativeState.getLastMinute() < currentMinuteAfterOperation) {
+      narrativeState.setLastMinute(currentMinuteAfterOperation);
+    }
     state.narrative = narrativeState.exportNarrativeState();
     return result;
   } catch (error) {
     narrativeState.restoreNarrativeState(state.narrative!);
     throw error;
   } finally {
+    activeGameState = previousGameState;
     runtimeDepth -= 1;
   }
 }

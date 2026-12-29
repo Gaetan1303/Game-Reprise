@@ -13,6 +13,14 @@ import { startUrbanBattle } from '../urban/combat.js';
 import { npcAccessReason } from '../world/navigation.js';
 import { minutesRemainingBeforeNight } from '../world/rules.js';
 import { reconcileTsunadeMarrainePresence } from './tsunadeDebtBattle.js';
+import { choose } from '../narrative/engine.js';
+import { currentNarrativeMinute, withNarrativeRuntime } from '../narrative/runtime.js';
+import {
+  getTsunadeNarrativeInstance,
+  syncTsunadeNarrativeFromQuest,
+} from './tsunadeNarrativeState.js';
+import { registerTsunadeNarrativeAdapter } from './tsunadeNarrativeAdapter.js';
+import { processDeadlines } from '../narrative/scheduler.js';
 
 /**
  * Exécution métier du scénario Tsunade. Les quatre orientations sont dérivées
@@ -163,8 +171,7 @@ export function tsunadeChoiceBlockReason(state: GameState, quest: TsunadeDebtSta
   return npcAccessReason(state, expectedNpc, choice.minutes) ?? null;
 }
 
-export function tsunadeQuestChoiceCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
-  return runInTransaction(state, () => {
+export function applyTsunadeChoiceUnsafe(state: GameState, payload: Readonly<Record<string, unknown>>) {
     reconcileTsunadeMarrainePresence(state);
     const quest = state.tsunadeDebt;
     if (!quest || quest.status !== 'active') throw new Error('Aucune étape active de la quête de Tsunade.');
@@ -312,9 +319,48 @@ export function tsunadeQuestChoiceCommand(state: GameState, payload: Readonly<Re
       if (!secretQuest) applyEndingConsequences(state, quest);
     }
     pushCityLog(state.city, state.day, 'quest', line, () => state.nextId());
-    state.dungeon.version += 1;
     return { dungeon: dungeonDto(state), line, quest: tsunadeQuestDto(state) };
+}
+
+function registerTsunadeBusiness(): void {
+  registerTsunadeNarrativeAdapter({
+    blockReason: tsunadeChoiceBlockReason,
+    applyChoice: applyTsunadeChoiceUnsafe,
   });
+}
+
+export function tsunadeQuestChoiceCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  return runInTransaction(state, () => withNarrativeRuntime(state, () => {
+    registerTsunadeBusiness();
+    const quest = state.tsunadeDebt;
+    if (!quest || quest.status !== 'active') throw new Error('Aucune étape active de la quête de Tsunade.');
+    const expectedNodeId = typeof payload.nodeId === 'string' ? payload.nodeId : '';
+    if (expectedNodeId !== quest.nodeId) throw new Error('Cette décision ne correspond plus au checkpoint courant.');
+    const choiceId = typeof payload.choiceId === 'string' ? payload.choiceId : '';
+    const node = TSUNADE_SCENARIO[quest.nodeId];
+    const choice = node?.choices.find(entry => entry.id === choiceId);
+    if (!node || !choice) throw new Error('Ce choix est indisponible dans cette scène.');
+    const blocked = tsunadeChoiceBlockReason(state, quest, choice);
+    if (blocked) throw new Error(blocked);
+    const expectedNpc = tsunadeExpectedNpc(quest.nodeId);
+    if (state.surface.position !== 'city' || state.dialogue?.status !== 'ACTIVE' || state.dialogue.targetNpcId !== expectedNpc) {
+      throw new Error('Cette décision ne peut être prise que dans la conversation prévue, en ville.');
+    }
+    const instance = getTsunadeNarrativeInstance(state);
+    if (instance === null) throw new Error('Aucune instance narrative de Tsunade.');
+    const result = choose({
+      instanceId: instance.id,
+      revision: instance.revision,
+      choiceId,
+      minute: currentNarrativeMinute(state),
+    });
+    processDeadlines(currentNarrativeMinute(state));
+    state.dungeon.version += 1;
+    const line = typeof result.instance.variables.lastLine === 'string'
+      ? result.instance.variables.lastLine
+      : 'La scène se termine.';
+    return { dungeon: dungeonDto(state), line, quest: tsunadeQuestDto(state) };
+  }));
 }
 
 function applyEndingConsequences(state: GameState, quest: TsunadeDebtState): void {
@@ -345,7 +391,12 @@ function applyEndingConsequences(state: GameState, quest: TsunadeDebtState): voi
 }
 
 export function tsunadeQuestStartCommand(state: GameState) {
-  return runInTransaction(state, () => startQuestUnsafe(state));
+  return runInTransaction(state, () => withNarrativeRuntime(state, () => {
+    registerTsunadeBusiness();
+    const result = startQuestUnsafe(state);
+    syncTsunadeNarrativeFromQuest(state);
+    return result;
+  }));
 }
 
 export function tsunadeSecretQuestDto(state: GameState): { id: 'la-voie-du-peche-avarice'; status: 'active' | 'completed'; nodeId: string } | null {
@@ -387,3 +438,5 @@ export function tsunadeQuestDto(state: GameState) {
     migratedFromPr57: quest?.migratedFromPr57 ?? false,
   };
 }
+
+registerTsunadeBusiness();

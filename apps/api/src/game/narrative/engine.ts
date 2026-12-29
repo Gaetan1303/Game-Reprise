@@ -38,9 +38,15 @@ export interface PredicateAdapter {
   (ctx: EvaluationContext, id: string, args: Record<string, Scalar>): boolean;
 }
 
-/** Adaptateur pour exécuter un effet. Retourne false si l'effet a échoué. */
+/** Adaptateur pour exécuter un effet. Un objet peut rediriger la transition métier. */
+export interface EffectOutcome {
+  nodeId?: string;
+  status?: NarrativeInstance['status'];
+  wait?: WaitState | null;
+}
+
 export interface EffectAdapter {
-  (ctx: EvaluationContext, effect: Effect): boolean;
+  (ctx: EvaluationContext, effect: Effect): boolean | EffectOutcome;
 }
 
 /** Adaptateur pour les nœuds à effet de bord (combat, minigame, travel, etc.). */
@@ -151,7 +157,8 @@ function buildContext(instance: NarrativeInstance, definition: ScenarioDefinitio
   return { instance, definition, minute };
 }
 
-function applyEffects(effects: Effect[], ctx: EvaluationContext): void {
+function applyEffects(effects: Effect[], ctx: EvaluationContext): EffectOutcome {
+  const outcome: EffectOutcome = {};
   for (const effect of effects) {
     const receiptKey = effect.key.startsWith('unique:')
       ? effect.key
@@ -165,16 +172,18 @@ function applyEffects(effects: Effect[], ctx: EvaluationContext): void {
         ctx.instance.id,
       );
     }
-    const ok = adapter(ctx, effect);
-    if (!ok) {
+    const result = adapter(ctx, effect);
+    if (result === false || result === null || result === undefined) {
       throw new NarrativeEngineError(
         `Effet "${effect.id}" a échoué (nœud ${ctx.instance.nodeId}).`,
         'EFFECT_FAILED',
         ctx.instance.id,
       );
     }
+    if (typeof result === 'object') Object.assign(outcome, result);
     state.recordEffectReceipt(receiptKey);
   }
+  return outcome;
 }
 
 function handleSpecialNode(node: Node, ctx: EvaluationContext): NodeAdapterResult | null {
@@ -247,21 +256,24 @@ function drainAutomaticTransitions(
       return { node: currentNode, wait: null };
     }
 
-    if (transition.effects && transition.effects.length > 0) {
-      applyEffects(transition.effects, ctx);
-    }
-
-    const nextNode = definition.nodes[transition.to];
+    const outcome = transition.effects && transition.effects.length > 0
+      ? applyEffects(transition.effects, ctx)
+      : {};
+    const nextNodeId = outcome.nodeId ?? transition.to;
+    const nextNode = definition.nodes[nextNodeId];
     if (!nextNode) {
       throw new NarrativeEngineError(
-        `Transition vers nœud inconnu : "${transition.to}".`,
+        `Transition vers nœud inconnu : "${nextNodeId}".`,
         'NODE_NOT_FOUND',
         instance.id,
       );
     }
 
-    instance.nodeId = transition.to;
+    instance.nodeId = nextNodeId;
     instance.visit += 1;
+    if (outcome.status !== undefined) instance.status = outcome.status;
+    if (outcome.wait !== undefined) instance.wait = outcome.wait;
+    if (instance.wait !== null) return { node: nextNode, wait: instance.wait };
     currentNode = nextNode;
   }
 }
@@ -374,10 +386,17 @@ export function advance(params: {
   }
 
   const ctx = buildContext(instance, definition, params.minute);
-  if (transition.effects) applyEffects(transition.effects, ctx);
+  const outcome = transition.effects ? applyEffects(transition.effects, ctx) : {};
 
-  instance.nodeId = transition.to;
+  instance.nodeId = outcome.nodeId ?? transition.to;
   instance.visit += 1;
+  if (outcome.status !== undefined) instance.status = outcome.status;
+  if (outcome.wait !== undefined) instance.wait = outcome.wait;
+  if (instance.wait !== null) {
+    state.incrementRevision(instance.id);
+    state.saveInstance(instance);
+    return { instance, node: definition.nodes[instance.nodeId]!, wait: instance.wait };
+  }
 
   const drained = drainAutomaticTransitions(instance, definition, params.minute);
   if (drained.wait) state.setInstanceWait(instance.id, drained.wait);
@@ -459,10 +478,17 @@ export function choose(params: {
   }
 
   // Applique les effets de la transition du choix (une seule fois)
-  if (choice.transition.effects) applyEffects(choice.transition.effects, ctx);
+  const outcome = choice.transition.effects ? applyEffects(choice.transition.effects, ctx) : {};
 
-  instance.nodeId = choice.transition.to;
+  instance.nodeId = outcome.nodeId ?? choice.transition.to;
   instance.visit += 1;
+  if (outcome.status !== undefined) instance.status = outcome.status;
+  if (outcome.wait !== undefined) instance.wait = outcome.wait;
+  if (instance.wait !== null) {
+    state.incrementRevision(instance.id);
+    state.saveInstance(instance);
+    return { instance, node: definition.nodes[instance.nodeId]!, wait: instance.wait };
+  }
 
   const drained = drainAutomaticTransitions(instance, definition, params.minute);
   if (drained.wait) state.setInstanceWait(instance.id, drained.wait);
