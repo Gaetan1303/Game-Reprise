@@ -22,6 +22,19 @@ function nonNegativeInteger(value: unknown): value is number {
   return isInteger(value) && value >= 0;
 }
 
+function trailingCounter(value: string, marker: string): number {
+  const index = value.lastIndexOf(marker);
+  if (index < 0) return 0;
+  const suffix = value.slice(index + marker.length);
+  if (!/^\d+$/.test(suffix)) return 0;
+  const counter = Number(suffix);
+  return Number.isSafeInteger(counter) ? counter : 0;
+}
+
+function repairedCounter(values: string[], marker: string, fallback: number): number {
+  return values.reduce((maximum, value) => Math.max(maximum, trailingCounter(value, marker)), fallback);
+}
+
 function validateScalarRecord(value: unknown, path: string): void {
   if (!isRecord(value) || Object.values(value).some((entry) => !isScalar(entry))) {
     throw new TypeError(`Invalid narrative scalar record at ${path}.`);
@@ -186,13 +199,45 @@ export function normalizeNarrativeRuntimeState(value: unknown): NarrativeRuntime
     if (eventIds.has(entry.id)) throw new TypeError(`Duplicate narrative event ${entry.id}.`);
     eventIds.add(entry.id);
   });
-  if (!Array.isArray(value.commandReceipts) || value.commandReceipts.some((entry) =>
-    !isRecord(entry) || typeof entry.requestId !== 'string' || typeof entry.fingerprint !== 'string' ||
-    typeof entry.instanceId !== 'string')) {
-    throw new TypeError('Invalid narrative command receipts.');
-  }
+  const commandRequestIds = new Set<string>();
+  value.commandReceipts.forEach((entry, index) => {
+    if (!isRecord(entry) || typeof entry.requestId !== 'string' || entry.requestId.length === 0 ||
+      typeof entry.fingerprint !== 'string' || typeof entry.instanceId !== 'string' ||
+      entry.instanceId.length === 0 || commandRequestIds.has(entry.requestId)) {
+      throw new TypeError(`Invalid or duplicate narrative command receipt at index ${index}.`);
+    }
+    commandRequestIds.add(entry.requestId);
+  });
 
-  return structuredClone({ ...value, memory, memorySequence, autonomousReceipts }) as unknown as NarrativeRuntimeState;
+  const instances = value.instances.map((entry) => ({
+    ...entry,
+    graphId: entry.graphId ?? entry.scenarioId,
+  }));
+  const scenariosByInstance = new Map(instances.map((entry) => [entry.id, entry.scenarioId]));
+  const checkpoints = value.checkpoints.map((entry) => ({
+    ...entry,
+    graphId: entry.graphId ?? scenariosByInstance.get(entry.instanceId) ?? entry.instanceId,
+  }));
+  const eventSequence = repairedCounter(
+    value.events.map((entry) => entry.id),
+    'narrative-event-',
+    value.events.reduce((maximum, entry) => Math.max(maximum, entry.sequence), value.eventSequence),
+  );
+  const memorySequenceRepaired = repairedCounter(memory.map((entry) => entry.id), 'memory:', memorySequence);
+  const instanceCounter = repairedCounter(instances.map((entry) => entry.id), ':instance:', value.instanceCounter);
+  const checkpointCounter = repairedCounter(checkpoints.map((entry) => entry.id), ':checkpoint:', value.checkpointCounter);
+
+  return structuredClone({
+    ...value,
+    instances,
+    checkpoints,
+    memory,
+    memorySequence: memorySequenceRepaired,
+    autonomousReceipts,
+    eventSequence,
+    instanceCounter,
+    checkpointCounter,
+  }) as unknown as NarrativeRuntimeState;
 }
 
 export function createEmptyState(): NarrativeRuntimeState {
