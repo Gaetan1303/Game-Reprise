@@ -72,7 +72,7 @@ export function renderUrbanCombat(urban, createDungeonAction) {
   if (urban.phase === 'awaiting-resolution') {
     section.append(createElement('p', 'jrpg-panel', urban.detail === 'hp-victory'
       ? 'Adversaire neutralisé. La capture prévoit un transfert à Helliyard et des soins avant le combat.'
-      : 'Victoire LUST. Le recrutement passe par un pacte d’âme : scelle un pacte ou refuse.'));
+      : 'Victoire LUST. Le recrutement volontaire passe par un pacte d’âme : scelle un pacte ou refuse.'));
   }
   if (urban.resolution) section.append(createElement('p', 'jrpg-panel', urban.log.at(-1)));
   const actions = createElement('div', 'jrpg-actions urban-actions');
