@@ -1,5 +1,6 @@
 import { targetPicker } from './battle-feedback.js';
 import { createElement, createArtwork } from './dom.js';
+import { renderCommandDock } from './command-dock.js';
 
 export function spellEffectText(payload = {}) {
   const bonus = payload.powerBonusPercent;
@@ -119,12 +120,7 @@ export function renderBattleActions(actions, createDungeonAction, actors) {
       actions: actions.filter((action) => action.id === 'use-item' || action.id === 'battle-item'),
     },
   ];
-  const actionGrid = createElement('div', 'battle-action-grid');
-  for (const category of categories) {
-    actionGrid.append(createActionPopup(category.title, category.actions, createDungeonAction,
-      { actors, spellCards: category.id === 'spells' || category.id === 'lust' }));
-  }
-  panel.append(actionGrid);
+  panel.append(renderCommandDock(categories, createDungeonAction, actors));
   const endTurn = actions.find((action) => action.id === 'end-battle-turn');
   if (endTurn !== undefined) {
     const control = createDungeonAction(endTurn);

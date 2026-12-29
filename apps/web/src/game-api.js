@@ -148,15 +148,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'urban-resolve': (action) => postDungeonAction(action),
     'urban-pact-start': (action) => postDungeonAction(action),
     'urban-pact-contract': (action) => postDungeonAction(action),
-    // Une scène intime exige un accord distinct et explicite avant l'envoi.
-    'urban-pact-scene': (action) => {
-      if (action.payload?.requiresConsent && action.payload?.consent !== true) {
-        const agreed = globalThis.confirm?.('Scène intime : confirmez l’accord distinct du personnage pour sceller le pacte.') ?? false;
-        if (!agreed) return Promise.resolve(null);
-        return postDungeonAction({ ...action, payload: { ...action.payload, consent: true } });
-      }
-      return postDungeonAction(action);
-    },
+    'urban-pact-scene': (action) => postDungeonAction(action),
     'urban-pact-conclude': (action) => postDungeonAction(action),
     'urban-pact-cancel': (action) => postDungeonAction(action),
     'urban-contract': (action) => postDungeonAction(action),

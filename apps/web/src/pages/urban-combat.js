@@ -1,6 +1,6 @@
 import { createElement, createHeading } from '../ui/dom.js';
 import { createPortrait } from '../ui/portrait.js';
-import { spellEffectText } from '../ui/battle-actions.js';
+import { renderCommandDock } from '../ui/command-dock.js';
 
 function fighter(actor, label, tick, activeId) {
   const card = createElement('article', 'urban-fighter');
@@ -76,29 +76,32 @@ export function renderUrbanCombat(urban, createDungeonAction) {
   }
   if (urban.resolution) section.append(createElement('p', 'jrpg-panel', urban.log.at(-1)));
   const actions = createElement('div', 'jrpg-actions urban-actions');
-  const menus = new Map();
-  const categories = { attack: 'Attaque', 'simple-attack': 'Attaque', correction: 'Attaque', break: 'Attaque',
-    'lust-impulse': 'LUST', command: 'Commande', item: 'Objet' };
+  const categories = [
+    { id: 'skills', title: 'Attaques', actions: [] },
+    { id: 'spells', title: 'Magie', actions: [] },
+    { id: 'command', title: 'Commandes', actions: [] },
+    { id: 'lust', title: 'LUST', actions: [] },
+    { id: 'items', title: 'Objets', actions: [] },
+  ];
+  const kinds = { attack: 'skills', 'simple-attack': 'skills', correction: 'skills', break: 'skills',
+    'lust-impulse': 'lust', command: 'command', item: 'items' };
+  const other = [];
   for (const action of urban.actions) {
-    const control = createDungeonAction(action);
-    if (action.payload?.action === 'spell') {
-      control.append(createElement('small', 'muted', `${spellEffectText(action.payload)} Cible · ${action.payload.target}. Recharge · ${action.payload.cooldownTicks} ticks.`));
-    }
     const kind = action.payload?.action;
-    const category = kind === 'spell' ? (action.payload.effect === 'lust' ? 'LUST' : 'Magie') : categories[kind];
+    const id = kind === 'spell' ? (action.payload.effect === 'lust' ? 'lust' : 'spells') : kinds[kind];
+    const category = action.id === 'urban-action' && categories.find(entry => entry.id === id);
+    if (category) category.actions.push(action);
+    else other.push(action);
+  }
+  if (categories.some(category => category.actions.length)) {
+    actions.append(renderCommandDock(categories, createDungeonAction, urban.battle.actors));
+  }
+  for (const action of other) {
+    const control = createDungeonAction(action);
     if (action.id === 'urban-resolve' && urban.detail === 'hp-victory') {
       const confirm = createElement('details', 'jrpg-panel');
       confirm.append(createElement('summary', undefined, action.label), createElement('p', undefined, 'Confirmer ce choix définitif ?'), control);
       actions.append(confirm);
-    } else if (category) {
-      if (!menus.has(category)) {
-        const menu = createElement('details', 'jrpg-panel');
-        menu.open = category === 'Attaque';
-        menu.append(createElement('summary', undefined, category));
-        menus.set(category, menu);
-        actions.append(menu);
-      }
-      menus.get(category).append(control);
     } else actions.append(control);
   }
   for (const power of urban.unavailablePowers ?? []) actions.append(createElement('small', 'muted', power.title + ' · ' + power.reason));

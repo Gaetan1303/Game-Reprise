@@ -11,6 +11,8 @@ import { slaveMaxHp } from '../systems/allies.js';
 import { missionMinute } from '../missions/engine.js';
 import { pushCityLog } from '../city/state.js';
 import type { UrbanBattle } from './combat.js';
+import { ACT_LABELS, type ActTag } from '../../../../../packages/lust/src/domination.js';
+import { npcActImage, npcActScenes } from '../npc/assets.js';
 
 const activities: Record<SinId, string> = {
   pride: 'Représentation', greed: 'Logistique', lust: 'Rencontres sociales', envy: 'Renseignement',
@@ -172,11 +174,24 @@ export interface PactFlow {
 }
 
 /** Scènes de scellement : une scène symbolique toujours disponible, des scènes
- * intimes du catalogue LUST soumises à un consentement distinct du personnage. */
+ * intimes du catalogue LUST du PNJ vaincu. */
 export const PACT_SCENES: readonly { id: string; kind: 'symbolic' | 'intimate'; title: string }[] = [
   { id: 'pact-serment', kind: 'symbolic', title: 'Serment symbolique · lien scellé sans engagement intime' },
-  { id: 'pact-velours', kind: 'intimate', title: 'Voile de velours · scène intime (consentement requis)' },
+  { id: 'pact-velours', kind: 'intimate', title: 'Voile de velours · scène intime' },
 ];
+
+type PactScene = (typeof PACT_SCENES)[number] | { id: string; kind: 'intimate'; title: string; act: ActTag; image: string };
+
+function pactScenesFor(npcId: string): readonly PactScene[] {
+  return [...PACT_SCENES.map(scene => scene.id === 'pact-velours'
+    ? { ...scene, image: npcActImage(npcId, 'kiss') } : scene), ...npcActScenes(npcId).map(({ act, url }) => ({
+    id: `lust:${act}`,
+    kind: 'intimate' as const,
+    title: `LUST · ${ACT_LABELS[act as ActTag] ?? act}`,
+    act: act as ActTag,
+    image: url,
+  }))];
+}
 
 function pactBattle(state: GameState): UrbanBattle {
   const battle = state.urbanBattle;
@@ -224,22 +239,20 @@ export function setPactContract(state: GameState, payload: Readonly<Record<strin
   });
 }
 
-export function setPactScene(state: GameState, payload: Readonly<Record<string, unknown>>): void {
+export function setPactScene(state: GameState, payload: Readonly<Record<string, unknown>>) {
   return runInTransaction(state, () => {
     const battle = pactBattle(state);
     const flow = requirePactTransition(battle, payload, 'scene');
-    const scene = PACT_SCENES.find(entry => entry.id === payload.sceneId);
+    const npcId = battle.npcId;
+    if (!npcId) throw new Error('PNJ du pacte introuvable.');
+    const scene = pactScenesFor(npcId).find(entry => entry.id === payload.sceneId);
     if (!scene) throw new Error('Scène de scellement inconnue.');
-    // Aucune scène intime sans consentement distinct et explicite du personnage,
-    // enregistré côté serveur dans le parcours.
-    if (scene.kind === 'intimate' && payload.consent !== true) {
-      throw new Error('Consentement distinct requis pour une scène intime.');
-    }
     flow.sceneId = scene.id;
     flow.sceneKind = scene.kind;
-    flow.consent = scene.kind === 'intimate' ? payload.consent === true : false;
+    flow.consent = scene.kind === 'intimate';
     flow.step = 'confirm';
     flow.revision += 1;
+    return 'image' in scene ? { image: scene.image, label: scene.title, animation: 'lust' as const } : null;
   });
 }
 
@@ -306,7 +319,7 @@ export function concludePact(state: GameState, payload: Readonly<Record<string, 
     };
     data.contracts.push(contract);
 
-    const scene = PACT_SCENES.find(entry => entry.id === flow.sceneId)!;
+    const scene = pactScenesFor(battle.npcId).find(entry => entry.id === flow.sceneId)!;
     const description = `Pacte scellé · ${person.identity.name} · ${roles[flow.primary]} · ${flow.specialty} · ${scene.title}`;
     person.history.push({ id: receiptId, day: state.day, description, type: 'recruit' });
     battle.phase = 'resolved';
@@ -350,10 +363,10 @@ function pactStepActions(battle: UrbanBattle) {
   }
   if (flow.step === 'scene') {
     return [
-      ...PACT_SCENES.map(scene => ({
+      ...pactScenesFor(battle.npcId!).map(scene => ({
         id: 'urban-pact-scene', enabled: true,
-        label: scene.kind === 'intimate' ? `${scene.title} · consentement distinct requis` : scene.title,
-        payload: { battleId, sceneId: scene.id, revision, requiresConsent: scene.kind === 'intimate' || undefined },
+        label: scene.title,
+        payload: { battleId, sceneId: scene.id, revision, ...('image' in scene ? { image: scene.image } : {}) },
       })),
       cancel,
     ];
@@ -376,7 +389,7 @@ export function normalizePactFlow(raw: unknown, battle: UrbanBattle, state: Game
   const primaryValid = pact.primary == null || Object.hasOwn(roles, pact.primary);
   const specialtyValid = pact.specialty == null ||
     (pact.primary != null && specialties[pact.primary as Role]?.includes(pact.specialty));
-  const sceneValid = pact.sceneId == null || PACT_SCENES.some(s => s.id === pact.sceneId);
+  const sceneValid = pact.sceneId == null || (battle.npcId != null && pactScenesFor(battle.npcId).some(s => s.id === pact.sceneId));
   const kindValid = pact.sceneKind == null || pact.sceneKind === 'symbolic' || pact.sceneKind === 'intimate';
   const stepConsistent =
     (pact.step === 'contract' && pact.primary == null && pact.specialty == null && pact.sceneId == null) ||

@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, rmSync, utimesSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { discoverNpcAssets, npcActImage, npcActScenes, readNpcAsset } from './assets.js';
+import { discoverNpcAssets, npcActImage, npcActScenes, npcScenesByTags, readNpcAsset } from './assets.js';
 
 it('relie les préliminaires tagués aux actes d’un PNJ découvert et montre un portrait de repli', () => {
   const root = mkdtempSync(join(tmpdir(), 'reprise-npc-acts-'));
@@ -48,6 +48,24 @@ it('actualise le sous-dossier d’un acte sans dépendre de la date de son paren
     expect(npcActImage(id, 'kiss')).toContain('scene_b.webp');
     expect(readNpcAsset(folder, 'acts', 'kiss/scene_a.webp')).toBeNull();
     expect(readNpcAsset(folder, 'acts', 'kiss/scene_b.webp')).toBe(join(nested, 'scene_b.webp'));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('retrouve la scène du PNJ dans acts avec le tag fesse pour le sort Spank', () => {
+  const root = mkdtempSync(join(tmpdir(), 'fesse-npc-'));
+  const folder = 'Fesse Fixture';
+  try {
+    mkdirSync(join(root, folder, 'acts', 'fesse'), { recursive: true });
+    writeFileSync(join(root, folder, 'acts', 'fesse', 'thumb_00001_.webp'), 'thumb');
+    writeFileSync(join(root, folder, 'acts', 'fesse', 'scene_00001_.webp'), 'scene');
+    discoverNpcAssets(root);
+    const id = 'asset-fesse-fixture';
+    const image = `/pnj-assets/${encodeURIComponent(folder)}/acts/fesse%2Fscene_00001_.webp`;
+    expect(npcActImage(id, 'spank')).toBe(image);
+    expect(npcScenesByTags(id, ['spank', 'fesse'])[0]?.url).toBe(image);
+    expect(readNpcAsset(folder, 'acts', 'fesse/scene_00001_.webp')).toBe(join(root, folder, 'acts', 'fesse', 'scene_00001_.webp'));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

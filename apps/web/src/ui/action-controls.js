@@ -1,3 +1,5 @@
+import { resolveApiAssetUrl } from '../game-api.js';
+
 const ROOM_ACTION_TOASTS = {
   'build-room': () => 'Chambre construite — un nouvel étage rejoint le donjon.',
   'place-monster': (action) =>
@@ -74,7 +76,7 @@ export function showActionScene(scene, createElement, spellResult) {
   dialog.setAttribute('aria-label', scene.label);
   if (scene.animation) dialog.classList.add(`action-scene--${scene.animation}`);
   const image = createElement('img');
-  image.src = scene.image;
+  image.src = resolveApiAssetUrl(scene.image);
   image.alt = scene.label;
   image.addEventListener('error', () => { image.hidden = true; }, { once: true });
   const close = createElement('button', 'action-button', 'Continuer');
@@ -154,7 +156,7 @@ export function createActionControls({
       }
 
       try {
-        if (result?.actionScene && !['shadow-strike', 'sin-lust-act', 'urban-action'].includes(action.id)) {
+        if (result?.actionScene && !['shadow-strike', 'sin-lust-act'].includes(action.id)) {
           showActionScene(result.actionScene, createElement, result.spellResult);
         }
         const roomToast = ROOM_ACTION_TOASTS[action.id];

@@ -40,6 +40,8 @@
 .forge-panel .forge-recipe-list {max-height:34rem;overflow:auto;scrollbar-gutter:stable;align-content:start}
 .forge-recipe-list .forge-recipe-card.selected {order:-1;border-color:var(--realm-gold);background:var(--realm-raised)}
 .forge-item-list .forge-item-row {flex-wrap:wrap}
+.forge-item-art,.forge-recipe-art {width:52px;height:52px;object-fit:contain;flex:0 0 52px}
+.forge-recipe-heading {align-items:center}
 .forge-item-list .forge-item-copy {flex:1 1 98px}
 .forge-recipe-card[hidden],.forge-item-row[hidden] {display:none}
 .forge-history {max-height:45rem;overflow:auto}

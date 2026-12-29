@@ -4,7 +4,7 @@ import { ACT_LABELS, type ActTag } from '../../../../../packages/lust/src/domina
 const IMAGE_TAGS: Readonly<Partial<Record<ActTag, readonly string[]>>> = {
   tease: ['tease', 'foreplay', 'flirt', 'inspect', 'pet'],
   kiss: ['kiss', 'kissing'],
-  spank: ['spank', 'spanking'],
+  spank: ['spank', 'spanking', 'fesse', 'fesses', 'fessee'],
   undress: ['undress', 'strip', 'stripping'],
   'armor-break': ['armor-break', 'armorbreak', 'armour-break', 'armourbreak'],
   'magic-touch': ['magic-touch', 'magictouch', 'touch', 'caress'],

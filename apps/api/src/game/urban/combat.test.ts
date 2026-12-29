@@ -94,6 +94,32 @@ describe('combat urbain', () => {
     expect(contractsDto(state)).toEqual([]);
   });
 
+  it('cible le PNJ avec Spank en combat urbain', () => {
+    const state = readyState();
+    state.knownSpellIds.add('spank');
+    state.preparedSpellIds.add('spank');
+    const urban = startUrbanBattle(state, 'villageoise');
+    const spell = urbanBattleDto(state)!.actions.find(action => action.payload?.spellId === 'spank')!;
+    expect(spell.payload).toMatchObject({ action: 'spell', targetId: 'npc-villageoise' });
+    const result = applyGlobalAction(state, 'urban-action', spell.payload);
+    expect(result).toMatchObject({
+      combatResult: { target: expect.any(String), lustGained: expect.any(Number) },
+      actionScene: { animation: 'lust', image: expect.stringMatching(/\/acts\/spank\//) },
+    });
+    expect(urban.battle.actors.find(actor => actor.id === 'npc-villageoise')!.lust).toBeGreaterThan(0);
+  });
+
+  it('déclenche la scène LUST du catalogue à la victoire', () => {
+    const state = readyState();
+    const urban = startUrbanBattle(state, 'villageoise');
+    const npc = urban.battle.actors.find(a => a.side === 'invader')!;
+    npc.lust = npc.maxLust - 1;
+    const result = applyGlobalAction(state, 'urban-action', {
+      battleId: urban.id, round: urban.battle.round, turnIndex: urban.battle.turnIndex, action: 'lust-impulse',
+    });
+    expect(result).toMatchObject({ actionScene: { animation: 'lust', image: expect.stringContaining('/acts/') } });
+  });
+
   it('crédite une mission réussie une seule fois après reprise et suspend la journée automatique', () => {
     const state = won(true);
     const id = 'npc-villageoise';

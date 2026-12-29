@@ -114,6 +114,7 @@ import { resolveUrban, manageContract, startPact, setPactContract, setPactScene,
 import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle, confirmContractCapture } from '../urban/combat.js';
 import { runInTransaction } from '../state/rollback.js';
 import { runReceiptedCommand } from '../progression/receipts.js';
+import { npcActImage, npcScenesByTags } from '../npc/assets.js';
 
 type RaidCommand = (
   state: GameState,
@@ -717,14 +718,29 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
     const combatResult = urbanBattleAction(state, payload);
     if (combatResult) {
       state.dungeon.version += 1;
-      return { dungeon: dungeonDto(state), combatResult };
+      const urban = state.urbanBattle;
+      const spank = payload.action === 'spell' && payload.spellId === 'spank';
+      const lustVictory = urban?.detail === 'lust-victory' && urban.npcId &&
+        (payload.action === 'lust-impulse' || payload.action === 'spell' && combatResult.lustGained > 0);
+      const scene = urban?.npcId && (spank || lustVictory)
+        ? spank
+          ? npcScenesByTags(urban.npcId, ['spank', 'spanking', 'fesse', 'fesses', 'fessee'])[0]?.url ?? npcActImage(urban.npcId, 'spank')
+          : npcActImage(urban.npcId, payload.action === 'lust-impulse' ? 'tease' : 'magic-touch')
+        : null;
+      return {
+        dungeon: dungeonDto(state), combatResult,
+        ...(scene ? { actionScene: { image: scene, label: spank ? 'LUST · Spank' : 'LUST · victoire', animation: 'lust' as const } } : {}),
+      };
     }
   }],
   ['urban-leave', (state) => { leaveUrbanBattle(state); }],
   ['urban-resolve', (state, payload) => { resolveUrban(state, payload); }],
   ['urban-pact-start', (state) => { startPact(state); }],
   ['urban-pact-contract', (state, payload) => { setPactContract(state, payload); }],
-  ['urban-pact-scene', (state, payload) => { setPactScene(state, payload); }],
+  ['urban-pact-scene', (state, payload) => {
+    const actionScene = setPactScene(state, payload);
+    return actionScene ? { dungeon: dungeonDto(state), actionScene } : undefined;
+  }],
   ['urban-pact-conclude', (state, payload) => { concludePact(state, payload); }],
   ['urban-pact-cancel', (state, payload) => { cancelPact(state, payload); }],
   ['urban-contract', (state, payload) => { manageContract(state, payload); }],

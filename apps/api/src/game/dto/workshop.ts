@@ -10,6 +10,10 @@ import { heritageMultiplier } from '../soul/heritages.js';
 import { craftComments } from '../dialogue/heroTalk.js';
 import { DOMAIN_POTION_MANA, PLAYER_MANA_CAP } from '../state/definitions.js';
 
+function craftImage(itemId: string) {
+  return itemId.startsWith('trap:') ? undefined : `/images/craft/${itemId}_00001_.webp`;
+}
+
 function buildingAction(
   state: GameState,
   building: (typeof BUILDING_DEFINITIONS)[number],
@@ -100,6 +104,7 @@ export function listForgeDto(state: GameState) {
       name: item.name,
       kind: item.kind,
       description: item.description,
+      ...(craftImage(item.id) ? { image: craftImage(item.id) } : {}),
       quantity,
       usableBy: item.usableBy ?? [],
       ...(recovery !== undefined ? {
@@ -125,7 +130,8 @@ export function listForgeDto(state: GameState) {
       station: recipe.station,
       requiredStationLevel: recipe.requiredStationLevel,
       inputs: scaledInputs.map((part) => ({ ...part, itemName: CRAFTING_ITEM_DEFINITIONS.find((item) => item.id === part.itemId)?.name ?? part.itemId })),
-      output: { ...recipe.output, itemName: CRAFTING_ITEM_DEFINITIONS.find((item) => item.id === recipe.output.itemId)?.name ?? recipe.output.itemId },
+      output: { ...recipe.output, itemName: CRAFTING_ITEM_DEFINITIONS.find((item) => item.id === recipe.output.itemId)?.name ?? recipe.output.itemId,
+        ...(craftImage(recipe.output.itemId) ? { image: craftImage(recipe.output.itemId) } : {}) },
       goldCost: quote.goldCost.toString(),
       enabled: recipe.enabled,
       available: quote.available,

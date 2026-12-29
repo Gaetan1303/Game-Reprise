@@ -72,6 +72,7 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS, selec
   const itemRows = [];
   for (const item of forge.items) {
     const row = createElement('article', 'forge-item-row');
+    if (item.image) row.append(createArtwork(item.image, item.name, 'forge-item-art', '/images/icons/craft_icon.webp'));
     row.dataset.kind = item.kind;
     row.append(createElement('span', 'forge-item-kind', item.kind === 'trap' ? 'Piège' : item.kind === 'material' ? 'Matériau' : item.kind === 'component' ? 'Composant' : 'Consommable'));
     const copy = createElement('div', 'forge-item-copy');
@@ -120,6 +121,7 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS, selec
     card.classList.toggle('selected', recipe.id === selection.recipe);
     card.dataset.discipline = forgeDisciplineOf(recipe);
     const header = createElement('div', 'forge-recipe-heading');
+    if (recipe.output.image) header.append(createArtwork(recipe.output.image, recipe.output.itemName, 'forge-recipe-art', '/images/icons/craft_icon.webp'));
     header.append(createElement('h4', undefined, recipe.name));
     header.append(createElement('span', recipe.available ? 'forge-status' : 'forge-status is-locked', recipe.available ? 'Disponible' : 'Indisponible'));
     card.append(header, createElement('p', undefined, recipe.description));

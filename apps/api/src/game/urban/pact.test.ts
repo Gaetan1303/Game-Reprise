@@ -6,6 +6,7 @@ import { applyGlobalAction } from '../commands/global.js';
 import {
   startPact, setPactContract, setPactScene, concludePact, cancelPact, PACT_SCENES, contractsDto,
 } from './registry.js';
+import { npcActImage } from '../npc/assets.js';
 
 function readyState() {
   const state = createGameState();
@@ -93,14 +94,22 @@ describe('parcours de recrutement par pacte (victoire LUST)', () => {
     expect(contractsDto(state)).toEqual([]);
   });
 
-  it('exige un consentement distinct pour une scène intime', () => {
+  it('branche les scènes intimes du catalogue LUST sans alerte', () => {
     const state = wonLust();
     const battleId = state.urbanBattle!.id;
     startPact(state);
     setPactContract(state, { battleId, revision: 1, primary: 'company', specialty: 'Soutien' });
-    expect(() => setPactScene(state, { battleId, revision: 2, sceneId: 'pact-velours' })).toThrow(/consentement/i);
-    setPactScene(state, { battleId, revision: 2, sceneId: 'pact-velours', consent: true });
+    const result = applyGlobalAction(state, 'urban-pact-scene', { battleId, revision: 2, sceneId: 'lust:oral' });
+    expect(result).toMatchObject({ actionScene: { animation: 'lust', image: npcActImage('villageoise', 'oral') } });
     expect(state.urbanBattle!.pact?.consent).toBe(true);
+  });
+
+  it('affiche aussi une image pour le Voile de velours', () => {
+    const state = wonLust();
+    startPact(state);
+    setPactContract(state, { battleId: state.urbanBattle!.id, revision: 1, primary: 'company', specialty: 'Soutien' });
+    const result = applyGlobalAction(state, 'urban-pact-scene', { battleId: state.urbanBattle!.id, revision: 2, sceneId: 'pact-velours' });
+    expect(result).toMatchObject({ actionScene: { animation: 'lust', image: npcActImage('villageoise', 'kiss') } });
   });
 
   it('refuse un contrat ou une spécialité invalide', () => {
