@@ -56,14 +56,15 @@ interface Credit {
   amount: number;
 }
 export interface UrbanRegistry {
-  version: 1;
+  /** v1 : ancienne version ; v2 : les recrues en attente passent par la finalisation. */
+  version: 1 | 2;
   resolutions: Resolution[];
   contracts: Contract[];
   credits: Credit[];
 }
 
 function registry(state: GameState) {
-  return state.urbanRegistry ??= { version: 1, resolutions: [], contracts: [], credits: [] } as UrbanRegistry;
+  return state.urbanRegistry ??= { version: 2, resolutions: [], contracts: [], credits: [] } as UrbanRegistry;
 }
 
 export function outcomeOf(battle: UrbanBattle) {
@@ -113,7 +114,9 @@ function place(state: GameState, event: Resolution) {
 
 export function settleTransfers(state: GameState) {
   for (const event of state.urbanRegistry?.resolutions ?? []) {
-    if (event.transfer === 'waiting') place(state, event);
+    // Les captures sont auto-hébergées ; les recrues en attente passent par le
+    // parcours de finalisation (finalizeRecruit), sans signature automatique.
+    if (event.transfer === 'waiting' && event.choice === 'capture') place(state, event);
   }
 }
 
@@ -590,10 +593,11 @@ export function contractDay(state: GameState) {
 }
 
 export function restoreUrbanRegistry(raw: unknown, state: GameState): UrbanRegistry {
-  if (raw === undefined) return { version: 1, contracts: [], resolutions: [], credits: [] };
+  if (raw === undefined) return { version: 2, contracts: [], resolutions: [], credits: [] };
   const data = raw as UrbanRegistry;
   const invalid = () => { throw new TypeError('Registre urbain invalide.'); };
-  if (!data || data.version !== 1 || !Array.isArray(data.contracts) || !Array.isArray(data.resolutions) ||
+  // v1 et v2 sont acceptées ; la structure est identique, on normalise en v2.
+  if (!data || (data.version !== 1 && data.version !== 2) || !Array.isArray(data.contracts) || !Array.isArray(data.resolutions) ||
       !Array.isArray(data.credits)) invalid();
   const receipts = new Set<string>();
   const battles = new Set<string>();
@@ -648,5 +652,5 @@ export function restoreUrbanRegistry(raw: unknown, state: GameState): UrbanRegis
     if (total > 10) invalid();
     totals.set(key, total);
   }
-  return data;
+  return { ...data, version: 2 };
 }

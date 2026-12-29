@@ -11,7 +11,7 @@ import { ensureSinState, sinCombatDamagePercent } from '../sins/engine.js';
 import { effectiveControlResistance, effectiveResistance } from '../../../../../packages/domain/src/models.js';
 import { eligibleMissionAgents, syncMissions, missionRegistry } from '../missions/runtime.js';
 import { startMission, missionMinute } from '../missions/engine.js';
-import { contractDay, contractsDto, creditMission, manageContract, resolveUrban, settleTransfers, sinExperience } from './registry.js';
+import { contractDay, contractsDto, creditMission, finalizeRecruit, manageContract, resolveUrban, settleTransfers, sinExperience } from './registry.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
 
 function readyState() {
@@ -100,6 +100,7 @@ describe('combat urbain', () => {
     applyGlobalAction(state, 'urban-resolve', { battleId: state.urbanBattle!.id, revision: 1, choice: 'recruit' });
     leaveUrbanBattle(state);
     state.surface.position = 'helliyard';
+    finalizeRecruit(state, { receiptId: state.urbanRegistry!.resolutions[0]!.receiptId });
     for (const key of ['sign/sin/Missions', 'sin/envy']) {
       const offer = contractsDto(state)[0]!.actions.find(a => a.payload.key === key)!;
       applyGlobalAction(state, 'urban-contract', offer.payload);
@@ -125,6 +126,7 @@ describe('combat urbain', () => {
     resolveUrban(state, { battleId: state.urbanBattle!.id, revision: 1, choice: 'recruit' });
     leaveUrbanBattle(state);
     state.surface.position = 'helliyard';
+    finalizeRecruit(state, { receiptId: state.urbanRegistry!.resolutions[0]!.receiptId });
     const action = (key: string) => contractsDto(state)[0]!.actions.find(a => a.payload.key === key)!.payload;
     const sign = action('sign/sin/Activités');
     manageContract(state, sign);
