@@ -11,6 +11,7 @@ import { startUrbanBattle, urbanBattleBlockReason } from '../urban/combat.js';
 import { relationImpactFor, socialOdds } from '../relations/modifiers.js';
 import { pickNpcLine, pickServiceLine } from './voices.js';
 import { TURN_IN_NPC_ID, TURN_IN_PREFIX, applyTurnInChoice, resumeTurnIn, suspendOpenTurnIn } from './turnIn.js';
+import { tsunadeQuestStartCommand, tsunadeQuestCollectDebtCommand, tsunadeQuestRouteCommand } from '../quests/tsunadeDebt.js';
 
 import type { GameState } from '../state/types.js';
 import {
@@ -160,6 +161,32 @@ export function executeDialogueAction(
     const blocked = npcAccessReason(state, session.targetNpcId, 0);
     if (blocked) throw new Error(blocked);
     return applyTurnInChoice(state, session, actionId);
+  }
+  // Actions de quête de dette de Tsunade (gérées dynamiquement, hors catalogue).
+  if (actionId.startsWith('tsunade-quest-')) {
+    const blocked = npcAccessReason(state, session.targetNpcId, 0);
+    if (blocked) throw new Error(blocked);
+    let result: { line: string };
+    if (actionId === 'tsunade-quest-start') {
+      result = tsunadeQuestStartCommand(state);
+    } else if (actionId === 'tsunade-quest-collect-debt') {
+      result = tsunadeQuestCollectDebtCommand(state);
+    } else if (actionId === 'tsunade-quest-route-love') {
+      result = tsunadeQuestRouteCommand(state, { route: 'love' });
+    } else if (actionId === 'tsunade-quest-route-neutral-takeover') {
+      result = tsunadeQuestRouteCommand(state, { route: 'neutral', option: 'takeover' });
+    } else if (actionId === 'tsunade-quest-route-neutral-destroy') {
+      result = tsunadeQuestRouteCommand(state, { route: 'neutral', option: 'destroy' });
+    } else if (actionId === 'tsunade-quest-route-betrayal') {
+      result = tsunadeQuestRouteCommand(state, { route: 'betrayal' });
+    } else if (actionId === 'tsunade-quest-route-domination') {
+      result = tsunadeQuestRouteCommand(state, { route: 'domination' });
+    } else {
+      throw new Error(`Action de quête inconnue : ${actionId}.`);
+    }
+    appendLine(state, session, 'narration', result.line);
+    touchDialogue(state, session);
+    return { line: result.line, incidentTriggered: false };
   }
   const action = socialActionById(actionId);
   if (action === undefined) {
