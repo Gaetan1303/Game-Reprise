@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createGameState } from '../state/factory.js';
 import type { GameState } from '../state/types.js';
 import { ensureCityState } from '../city/state.js';
+import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city.js';
+import { returnMinutes } from '../world/rules.js';
 import { buildNpcChain, commitNpcChain } from '../npc/chain.js';
 import { applyGlobalAction } from '../commands/global.js';
 import { exportSave, restoreSave } from '../persistence/save.js';
@@ -13,6 +15,7 @@ import {
 import {
   TAVERNIERE_SEDUCTION_REQUIRED,
   taverniereQuestRoute,
+  taverniereQuestRouteCommand,
   taverniereQuestStartCommand,
 } from './taverniereQuest.js';
 
@@ -76,5 +79,37 @@ describe('Tavernière sur le moteur narratif générique', () => {
     expect(result.slaveId).toBe('slave-2');
     expect(updated.variables.requestedSlaveId).toBeUndefined();
     expect(state.storyFlags.KNIGHT_CONTACT_OLIVIER).toBe(true);
+  });
+
+  it('conserve un seul débit temps entre la route legacy et narrative-choice, y compris après retry', () => {
+    const legacy = readyState();
+    const native = readyState();
+    const prepare = (state: typeof legacy) => {
+      taverniereQuestStartCommand(state);
+      seduce(state);
+      const instance = getTaverniereNarrativeInstance(state)!;
+      state.city.minuteOfDay = CITY_CLOCK_CLOSE_MINUTE - returnMinutes(state.surface) - 120;
+      return instance;
+    };
+    prepare(legacy);
+    const nativeInstance = prepare(native);
+
+    taverniereQuestRouteCommand(legacy, { route: 'love' });
+    const payload = {
+      instanceId: nativeInstance.id,
+      revision: nativeInstance.revision,
+      choiceId: 'love',
+      requestId: 'taverniere-time-retry',
+    };
+    applyGlobalAction(native, 'narrative-choice', payload);
+
+    expect(native.city.minuteOfDay).toBe(legacy.city.minuteOfDay);
+    expect(native.storyFlags.TAVERNIERE_ROUTE_LOVE).toBe(legacy.storyFlags.TAVERNIERE_ROUTE_LOVE);
+    expect(getTaverniereNarrativeInstance(native)?.status).toBe(getTaverniereNarrativeInstance(legacy)?.status);
+
+    const restored = restoreSave(createGameState(), exportSave(native));
+    applyGlobalAction(restored, 'narrative-choice', payload);
+    expect(restored.city.minuteOfDay).toBe(native.city.minuteOfDay);
+    expect(restored.storyFlags.TAVERNIERE_ROUTE_LOVE).toBe(true);
   });
 });

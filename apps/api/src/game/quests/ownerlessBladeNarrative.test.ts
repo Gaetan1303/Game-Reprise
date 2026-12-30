@@ -1,4 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { createHttpServer } from '../../http-server.mjs';
 import { createGameState } from '../state/factory.js';
 import type { GameState } from '../state/types.js';
 import { applyGlobalAction } from '../commands/global.js';
@@ -21,7 +25,7 @@ import { SeededRandom } from '../../../../../packages/sim/src/index.js';
 import { clearAutonomousTemplates } from '../narrative/autonomousRegistry.js';
 import { ownerlessBladeScenario } from './ownerlessBladeScenario.js';
 import { OWNERLESS_BLADE_SCENARIO_ID } from './ownerlessBladeAccess.js';
-import type { NarrativeInstanceDto } from '../../../../../packages/contracts/src/narrative.js';
+import type { NarrativeInstanceDto, NarrativeJournalEntryDto } from '../../../../../packages/contracts/src/narrative.js';
 
 function readyState(): GameState {
   const state = createGameState();
@@ -454,20 +458,201 @@ describe('La lame sans propriétaire', () => {
     expect(JSON.parse(exportSave(first)).narrative).toEqual(JSON.parse(exportSave(second)).narrative);
   });
 
-  it('arrête les templates et refuse la reprise après abandon', () => {
+  it('conserve les templates immuables et refuse la reprise après abandon', () => {
     const state = readyState();
     const dto = start(state);
     applyGlobalAction(state, 'narrative-abandon', { instanceId: dto.instanceId, revision: dto.revision });
     expect(state.storyFlags.OWNERLESS_ABANDONED).toBe(true);
-    expect(listAutonomousTemplates().filter(template => template.id.startsWith('ownerless-') && template.enabled !== false)).toHaveLength(0);
+    const templates = listAutonomousTemplates().filter(template => template.id.startsWith('ownerless-'));
+    expect(templates).toHaveLength(4);
+    expect(templates.every(template => template.enabled !== false)).toBe(true);
     expect(() => start(state)).toThrow(/abandonnée/);
   });
 
-  it('désactive les templates autonomes après la résolution', () => {
+  it('conserve les templates immuables après la résolution', () => {
     const state = readyState();
     highStats(state);
     const dto = reachAct4(state, 'peace');
     completeOperation(state, dto, 'peace', 'protect');
-    expect(listAutonomousTemplates().filter(template => template.id.startsWith('ownerless-') && template.enabled !== false)).toHaveLength(0);
+    const templates = listAutonomousTemplates().filter(template => template.id.startsWith('ownerless-'));
+    expect(templates).toHaveLength(4);
+    expect(templates.every(template => template.enabled !== false)).toBe(true);
+  });
+
+  it('isole l’activation autonome d’une partie abandonnée quand une autre partie est active', () => {
+    const abandoned = readyState();
+    highStats(abandoned);
+    const abandonedWait = reachRumorWait(abandoned);
+    applyGlobalAction(abandoned, 'narrative-abandon', {
+      instanceId: abandonedWait.instanceId,
+      revision: abandonedWait.revision,
+    });
+    expect(abandoned.storyFlags.OWNERLESS_ABANDONED).toBe(true);
+
+    const active = readyState();
+    highStats(active);
+    const activeWait = reachRumorWait(active);
+
+    const restoredAbandoned = restoreSave(createGameState(), exportSave(abandoned));
+    const restoredActive = restoreSave(createGameState(), exportSave(active));
+
+    const minute = currentNarrativeMinute(restoredActive);
+    advanceNarrativeTime(restoredActive, minute + 121);
+    advanceNarrativeTime(restoredActive, minute + 122);
+    expect(current(restoredActive, activeWait.instanceId).waiting).toBeNull();
+    expect(restoredActive.storyFlags.OWNERLESS_RUMOR_SPREAD).toBe(true);
+
+    advanceNarrativeTime(restoredAbandoned, currentNarrativeMinute(restoredAbandoned) + 122);
+    expect(restoredAbandoned.storyFlags.OWNERLESS_RUMOR_SPREAD).toBeFalsy();
+    expect(current(restoredAbandoned, abandonedWait.instanceId).status).toBe('abandoned');
+    expect(listAutonomousTemplates().filter(template => template.id.startsWith('ownerless-'))).toHaveLength(4);
+  });
+
+  it('isole l’activation autonome d’une partie terminée quand une autre partie est active', () => {
+    const completed = readyState();
+    highStats(completed);
+    const completedDto = reachAct4(completed, 'peace');
+    completeOperation(completed, completedDto, 'peace', 'protect');
+    expect(completed.storyFlags.OWNERLESS_COMPLETED).toBe(true);
+
+    const active = readyState();
+    highStats(active);
+    const activeWait = reachRumorWait(active);
+
+    const restoredCompleted = restoreSave(createGameState(), exportSave(completed));
+    const restoredActive = restoreSave(createGameState(), exportSave(active));
+
+    const minute = currentNarrativeMinute(restoredActive);
+    advanceNarrativeTime(restoredActive, minute + 121);
+    advanceNarrativeTime(restoredActive, minute + 122);
+    expect(current(restoredActive, activeWait.instanceId).waiting).toBeNull();
+    expect(restoredActive.storyFlags.OWNERLESS_RUMOR_SPREAD).toBe(true);
+
+    advanceNarrativeTime(restoredCompleted, currentNarrativeMinute(restoredCompleted) + 122);
+    expect(restoredCompleted.storyFlags.OWNERLESS_RUMOR_SPREAD).toBeFalsy();
+    expect(current(restoredCompleted, completedDto.instanceId).status).toBe('completed');
+  });
+});
+
+interface HttpRestartResult {
+  dungeon: {
+    narrativeInstances: NarrativeInstanceDto[];
+    narrativeJournal: NarrativeJournalEntryDto[];
+  };
+  save: { narrative?: unknown; storyFlags?: Record<string, unknown> };
+  restoredSave: { narrative?: unknown; storyFlags?: Record<string, unknown> };
+}
+
+async function listen(server: { listen: (port: number, host: string, callback: () => void) => void; address: () => { port: number } }): Promise<number> {
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve(server.address().port));
+  });
+}
+
+async function close(server: { close: (callback: () => void) => void }): Promise<void> {
+  return new Promise((resolve) => server.close(resolve));
+}
+
+async function restartViaHttp(state: GameState): Promise<HttpRestartResult> {
+  const directory = await mkdtemp(join(tmpdir(), 'ownerless-blade-http-'));
+  try {
+    const first = createHttpServer({ initialState: state, portraitDir: directory });
+    const firstBase = `http://127.0.0.1:${await listen(first)}`;
+    const saveResponse = await fetch(`${firstBase}/dungeons/demo/save`);
+    expect(saveResponse.status).toBe(200);
+    const { save } = await saveResponse.json();
+    await close(first);
+
+    clearRegistry();
+    clearAdapters();
+    clearNarrativeEventSubscribers();
+    clearAutonomousTemplates();
+    narrativeState.clearAll();
+
+    const second = createHttpServer({ initialState: createGameState(), portraitDir: directory });
+    const secondBase = `http://127.0.0.1:${await listen(second)}`;
+    const restoredResponse = await fetch(`${secondBase}/dungeons/demo/save`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ save }),
+    });
+    expect(restoredResponse.status).toBe(200);
+    const dungeonResponse = await fetch(`${secondBase}/dungeons/demo`);
+    expect(dungeonResponse.status).toBe(200);
+    const dungeon = await dungeonResponse.json();
+    const exportResponse = await fetch(`${secondBase}/dungeons/demo/save`);
+    const { save: restoredSave } = await exportResponse.json();
+    await close(second);
+    return {
+      dungeon,
+      save: JSON.parse(save),
+      restoredSave: JSON.parse(restoredSave),
+    };
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+}
+
+describe('La lame sans propriétaire après redémarrage du serveur', () => {
+  function expectNoReplay(result: HttpRestartResult): void {
+    expect(result.restoredSave.narrative).toEqual(result.save.narrative);
+    const flags = result.save.storyFlags ?? {};
+    const restoredFlags = result.restoredSave.storyFlags ?? {};
+    for (const key of Object.keys(flags).filter(key => key.startsWith('OWNERLESS_'))) {
+      expect(restoredFlags[key]).toEqual(flags[key]);
+    }
+  }
+
+  it('projette une partie active restaurée sans rejouer les effets', async () => {
+    const state = readyState();
+    const dto = start(state);
+    const active = advance(state, dto);
+    expect(active.status).toBe('active');
+    const result = await restartViaHttp(state);
+    const instance = result.dungeon.narrativeInstances.find(candidate => candidate.scenarioId === OWNERLESS_BLADE_SCENARIO_ID);
+    expect(instance?.status).toBe('active');
+    expect(instance?.waiting).toBeNull();
+    expect(result.dungeon.narrativeJournal).toBeDefined();
+    expectNoReplay(result);
+  });
+
+  it('projette une partie en attente restaurée sans rejouer les effets', async () => {
+    const state = readyState();
+    highStats(state);
+    const waiting = reachRumorWait(state);
+    const before = current(state, waiting.instanceId);
+    expect(before.waiting).not.toBeNull();
+    const result = await restartViaHttp(state);
+    const instance = result.dungeon.narrativeInstances.find(candidate => candidate.scenarioId === OWNERLESS_BLADE_SCENARIO_ID);
+    expect(instance?.status).toBe(before.status);
+    expect(instance?.waiting?.eventType).toBe(before.waiting?.eventType);
+    expect(instance?.waiting?.deadline).toBe(before.waiting?.deadline);
+    expectNoReplay(result);
+  });
+
+  it('projette une partie terminée restaurée sans rejouer les récompenses', async () => {
+    const state = readyState();
+    highStats(state);
+    const dto = reachAct4(state, 'peace');
+    completeOperation(state, dto, 'peace', 'protect');
+    expect(state.storyFlags.OWNERLESS_COMPLETED).toBe(true);
+    const result = await restartViaHttp(state);
+    const entry = result.dungeon.narrativeJournal.find(candidate => candidate.scenarioId === OWNERLESS_BLADE_SCENARIO_ID);
+    expect(entry?.status).toBe('completed');
+    expect(result.restoredSave.storyFlags?.OWNERLESS_COMPLETED).toBe(true);
+    expect(result.restoredSave.storyFlags?.OWNERLESS_UNLOCK_PEACE_CHAIN).toBe(true);
+    expectNoReplay(result);
+  });
+
+  it('projette une partie abandonnée restaurée sans réactiver les templates', async () => {
+    const state = readyState();
+    const dto = start(state);
+    applyGlobalAction(state, 'narrative-abandon', { instanceId: dto.instanceId, revision: dto.revision });
+    expect(state.storyFlags.OWNERLESS_ABANDONED).toBe(true);
+    const result = await restartViaHttp(state);
+    const entry = result.dungeon.narrativeJournal.find(candidate => candidate.scenarioId === OWNERLESS_BLADE_SCENARIO_ID);
+    expect(entry?.status).toBe('abandoned');
+    expect(result.restoredSave.storyFlags?.OWNERLESS_ABANDONED).toBe(true);
+    expectNoReplay(result);
   });
 });

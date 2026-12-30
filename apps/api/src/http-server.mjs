@@ -31,6 +31,7 @@ import { npcAssetContentType, readNpcAsset, watchNpcAssets, npcAssetsChanged } f
 import { CityError } from './game/city/state.ts';
 import { syncDiscoveredNpcs } from './game/npc/discovery.ts';
 import { dialogueDto } from './game/dialogue/dto.ts';
+import { registerOwnerlessBladeNarrative } from './game/quests/ownerlessBladeNarrative.ts';
 
 const DEFAULT_PORT = 3001;
 const DEFAULT_HOST = '127.0.0.1';
@@ -110,6 +111,7 @@ export function createHttpServer({
   portraitDir = fileURLToPath(new globalThis.URL('../data/portraits/', import.meta.url)),
   playMode = false,
 } = {}) {
+  registerOwnerlessBladeNarrative();
   let state = initialState;
   const portraitStorage = createPortraitStorage(portraitDir);
   const withMutationLock = createMutationLock();
@@ -195,6 +197,7 @@ export function createHttpServer({
           throw error;
         }
         state = restoredState;
+        registerOwnerlessBladeNarrative();
         syncDiscoveredNpcs(state);
         if (
           previousPortraitUrl !== null &&

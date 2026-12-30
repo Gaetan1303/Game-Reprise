@@ -1,6 +1,9 @@
 import type { AutonomousEventTemplate } from './types.js';
 
+export type AutonomousActivationAdapter = (template: AutonomousEventTemplate) => boolean;
+
 const templates = new Map<string, AutonomousEventTemplate>();
+const activations = new Map<string, AutonomousActivationAdapter>();
 
 export function registerAutonomousTemplate(template: AutonomousEventTemplate): void {
   if (!Number.isSafeInteger(template.version) || template.version < 1) {
@@ -24,6 +27,18 @@ export function registerAutonomousTemplate(template: AutonomousEventTemplate): v
   templates.set(template.id, structuredClone(template));
 }
 
+export function registerAutonomousActivation(id: string, adapter: AutonomousActivationAdapter): void {
+  activations.set(id, adapter);
+}
+
+export function isAutonomousTemplateActive(template: AutonomousEventTemplate): boolean {
+  return activations.get(template.id)?.(template) ?? true;
+}
+
+export function clearAutonomousActivations(): void {
+  activations.clear();
+}
+
 export function listAutonomousTemplates(): AutonomousEventTemplate[] {
   return [...templates.values()]
     .sort((left, right) => (right.priority ?? 0) - (left.priority ?? 0) || left.id.localeCompare(right.id))
@@ -32,4 +47,5 @@ export function listAutonomousTemplates(): AutonomousEventTemplate[] {
 
 export function clearAutonomousTemplates(): void {
   templates.clear();
+  activations.clear();
 }

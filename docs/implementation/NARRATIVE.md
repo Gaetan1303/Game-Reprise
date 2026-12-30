@@ -66,6 +66,8 @@ La publication d’un ID déjà connu est idempotente uniquement si le type, la 
 
 Les templates autonomes sont versionnés et ordonnés par priorité descendante puis ID. Ils supportent des conditions, des bindings scalaires, un cooldown et un nombre maximal de répétitions. Les reçus sont persistants et une même minute ne produit pas deux fois le même template.
 
+Leurs définitions restent immuables dans le registre global. Un adaptateur d’activation optionnel (`registerAutonomousActivation`) peut conditionner l’émission à la partie courante ; sans adaptateur, le template reste actif. Cela permet d’isoler l’autonomie de plusieurs sauvegardes dans un même processus sans muter le registre.
+
 ## Mémoire et journal
 
 Une mémoire contient ID, type, sujet, participants, source, minute, importance, visibilité et faits typés. Les faits peuvent être confirmés ou non ; une rumeur non confirmée ne devient pas un fait du monde sans confirmation.

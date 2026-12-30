@@ -18,8 +18,14 @@ import {
   OWNERLESS_ABANDONED_FLAG,
   ownerlessBladeStartBlockReason,
 } from '../quests/ownerlessBladeAccess.js';
-import { disableOwnerlessBladeAutonomousTemplates, registerOwnerlessBladeNarrative } from '../quests/ownerlessBladeNarrative.js';
+import { registerOwnerlessBladeNarrative } from '../quests/ownerlessBladeNarrative.js';
 import { setStoryFlag } from '../systems/narrative.js';
+
+const LEGACY_BUSINESS_TIME_AUTHORITY_SCENARIOS = new Set([
+  TSUNADE_NARRATIVE_SCENARIO_ID,
+  TAVERNIERE_NARRATIVE_SCENARIO_ID,
+  PROLOGUE_NARRATIVE_SCENARIO_ID,
+]);
 
 function requiredString(payload: Readonly<Record<string, unknown>>, key: string): string {
   const value = payload[key];
@@ -182,7 +188,9 @@ export function narrativeChoiceCommand(state: GameState, payload: Readonly<Recor
     const currentNode = definition ? engine.getCurrentGraph(definition, instance).nodes[instance.nodeId] : undefined;
     const minutes = currentNode?.choices?.find(candidate => candidate.id === choiceId)?.minutes ?? 0;
     const result = engine.choose({ instanceId, revision, choiceId, minute });
-    if (minutes > 0) consumeDayMinutes(state, minutes);
+    if (minutes > 0 && !LEGACY_BUSINESS_TIME_AUTHORITY_SCENARIOS.has(instance.scenarioId)) {
+      consumeDayMinutes(state, minutes);
+    }
     return result.instance.id;
   });
 }
@@ -226,7 +234,6 @@ export function narrativeAbandonCommand(state: GameState, payload: Readonly<Reco
     const result = engine.abandon({ instanceId, revision });
     if (instance.scenarioId === OWNERLESS_BLADE_SCENARIO_ID) {
       setStoryFlag(state, OWNERLESS_ABANDONED_FLAG);
-      disableOwnerlessBladeAutonomousTemplates();
     }
     return result.id;
   });
