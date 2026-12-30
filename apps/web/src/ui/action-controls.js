@@ -161,7 +161,9 @@ export function createActionControls({
           showActionScene(result.actionScene, createElement, result.spellResult);
         }
         const roomToast = ROOM_ACTION_TOASTS[action.id];
-        if (['construct-building','upgrade-building','craft-item','use-domain-consumable'].includes(action.id) ||
+        if (result?.dungeon?.workforce?.enabled && ['build-room', 'upgrade-room', 'build-amenity'].includes(action.id)) {
+          events.report('Chantier réservé');
+        } else if (['construct-building','upgrade-building','craft-item','use-domain-consumable'].includes(action.id) ||
             /^(accept|claim|complete|start|collect)-.*mission/.test(action.id)) {
           events.report([actionLabel(action), action.payload?.buildingId ?? action.payload?.itemId ?? action.payload?.missionId].filter(Boolean).join(' · '));
         } else if (roomToast !== undefined) {

@@ -212,6 +212,7 @@ export interface AmenityDetailDto {
 }
 
 export interface DungeonSummaryDto {
+  workforce?: import('./workforce.js').WorkforceDto;
   id: string;
   name: string;
   gold: string;

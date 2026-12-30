@@ -1,3 +1,4 @@
+import { syncWorkforce } from '../workforce/clock.js';
 import { syncMissions } from '../missions/runtime.js';
 import { pendingAtInvasion, resolveSoulOperation } from '../soul/sanctuary.js';
 import { CITY_CLOCK_CLOSE_MINUTE, CITY_CLOCK_OPEN_MINUTE } from '../../../../../packages/domain/src/city.js';
@@ -36,6 +37,7 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
   try {
     const op=pendingAtInvasion(state);
     city.minuteOfDay=CITY_CLOCK_CLOSE_MINUTE;
+    syncWorkforce(state);
     resolveSoulOperation(state);
     if (op && ritual !== 'interrupt' && ritual !== 'continue') throw new Error('Choisissez de suspendre ou de poursuivre le rituel.');
     if (op && ritual === 'interrupt') {

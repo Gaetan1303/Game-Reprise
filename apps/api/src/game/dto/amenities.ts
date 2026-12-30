@@ -1,3 +1,4 @@
+import { pending } from '../workforce/orders.js';
 import type { GameState } from '../state/types.js';
 import type { AmenityDto, AmenityDetailDto } from '../../../../../packages/contracts/src/rooms.js';
 import { AMENITY_DEFINITIONS, MAX_SPELL_RANK, SPELL_UPGRADE_COST } from '../state/definitions.js';
@@ -12,9 +13,9 @@ export function amenitiesDto(state: Pick<GameState, 'builtAmenities' | 'dungeon'
     const built = state.builtAmenities.has(amenity.id);
     const locked = 'locked' in amenity && amenity.locked === true;
     const cost = 'cost' in amenity ? amenity.cost : undefined;
-    const enabled = built || (!locked && cost !== undefined && state.dungeon.gold >= cost);
+    const enabled = built || (!pending(state, amenity.id) && !locked && cost !== undefined && state.dungeon.gold >= cost);
     const actionId = built ? 'enter-amenity' : 'build-amenity';
-    const reason = locked
+    const reason = pending(state, amenity.id) ? 'Chantier en attente.' : locked
       ? 'Complete the related mission to unlock this room.'
       : cost !== undefined && state.dungeon.gold < cost
         ? 'Not enough Gold.'

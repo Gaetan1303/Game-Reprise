@@ -40,6 +40,14 @@ function distributeRawMaterials(stacks: ItemStack[], amount: number, start: numb
   }
 }
 
+export function reservedRaw(state: Pick<GameState, 'dungeon'>) {
+  return state.dungeon.workforce?.orders.reduce((sum, order) => {
+    if (order.status === 'cancelled' || order.status === 'done') return sum;
+    const raw = order.inputs.filter(p => RAW_MATERIAL_IDS.includes(p.itemId)).reduce((n, p) => n + p.quantity, 0);
+    return sum + raw * (order.quantity - order.produced);
+  }, 0) ?? 0;
+}
+
 /** Total des matériaux bruts nommés de la réserve du domaine. */
 export function rawMaterialsTotal(state: Pick<GameState, 'domainInventory'>): number {
   return RAW_MATERIAL_IDS.reduce((total, id) => total + stackQuantity(state.domainInventory, id), 0);
@@ -57,7 +65,7 @@ export function addMaterials(
   state: Pick<GameState, 'dungeon' | 'buildings' | 'player' | 'domainInventory' | 'materialCursor'>,
   amount: number,
 ): number {
-  const credited = Math.max(0, Math.min(amount, materialsCap(state) - rawMaterialsTotal(state)));
+  const credited = Math.max(0, Math.min(amount, materialsCap(state) - rawMaterialsTotal(state) - reservedRaw(state)));
   if (credited > 0) {
     distributeRawMaterials(state.domainInventory.stacks, credited, state.materialCursor);
     state.materialCursor = (state.materialCursor + credited) % RAW_MATERIAL_IDS.length;

@@ -46,7 +46,9 @@ function buildingDto(state: GameState, building: (typeof BUILDING_DEFINITIONS)[n
     maxLevel: building.maxLevel,
     built: level > 0,
     upkeep: BigInt(building.upkeepPerLevel * level).toString(),
-    effects: building.effects,
+    effects: state.dungeon.workforce && ['workshop', 'quarry'].includes(building.id)
+      ? [...building.effects.slice(0, -1), 'Un poste de collecte par niveau']
+      : building.effects,
     action: buildingAction(state, building),
   };
 }
@@ -120,6 +122,7 @@ export function listForgeDto(state: GameState) {
     };
   });
   const recipes = CRAFTING_RECIPE_DEFINITIONS.map((recipe) => {
+    const residentQuote = state.dungeon.workforce ? domainCraftingQuote(state, recipe, true) : null;
     const quote = domainCraftingQuote(state, recipe);
     // Coût affiché = coût réellement débité (héritage Technomancien déjà appliqué).
     const scaledInputs = scaledRecipeInputs(recipe, heritageMultiplier(state, 'crafting-material-cost'));
@@ -138,6 +141,15 @@ export function listForgeDto(state: GameState) {
       reason: quote.reason,
       missing: quote.missing,
       /** Autorité serveur pour le bouton MAX : 0 si la recette est indisponible. */
+      residentAction: residentQuote && {
+        id: 'workforce-craft',
+        label: 'Commander à l\'atelier',
+        enabled: residentQuote.available,
+        disabledReason: residentQuote.reason,
+        payload: { recipeId: recipe.id, version: state.dungeon.version },
+        maxQuantity: maxCraftableQuantity(state, recipe.inputs, residentQuote),
+        inputs: recipe.inputs.map(part => ({ ...part, name: CRAFTING_ITEM_DEFINITIONS.find(item => item.id === part.itemId)?.name })),
+      },
       maxQuantity: maxCraftableQuantity(state, scaledInputs, quote),
       action: {
         id: 'craft-domain-item' as const,

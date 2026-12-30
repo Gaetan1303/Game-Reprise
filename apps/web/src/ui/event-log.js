@@ -97,6 +97,11 @@ export function createEventLog(screen) {
       anchor = scrollAnchor(previous);
       battleOpen = previous.closest('details').open;
     }
+    for (const event of [...(dungeon.workforce?.log ?? [])].reverse()) {
+      if (!history.entries.some(entry => entry.id === event.id)) {
+        report(event.message, { id: event.id, battle: false });
+      }
+    }
     const missions = dungeon.missions?.missions ?? [];
     if (current) {
       for (const mission of missions) {

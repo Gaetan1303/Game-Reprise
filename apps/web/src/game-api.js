@@ -2,7 +2,10 @@ const API_BASE = globalThis.location?.port === '3001' ? '' : 'http://127.0.0.1:3
 
 // Actions dont le serveur conserve un reçu d'idempotence.
 const forgeActions = new Set(['craft-domain-item', 'use-domain-consumable']);
+const workforceActions = ['workforce-enable', 'workforce-wait', 'workforce-policy', 'workforce-order',
+  'workforce-craft', 'workforce-schedule', 'workforce-point'];
 const RECEIPTED_ACTION_IDS = new Set([
+  ...workforceActions, 'construct-building', 'upgrade-building', 'build-amenity',
   ...forgeActions,
   'unlock-skill',
   'upgrade-skill',
@@ -107,7 +110,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'unassign-slave': (roomId) => post(`/rooms/${roomId}/actions/unassign-slave`),
     'build-room': async (roomId) => {
       const result = await post(`/rooms/${roomId}/actions/build-room`);
-      if (roomId.startsWith('floor-')) {
+      if (roomId.startsWith('floor-') && !result.dungeon?.workforce?.enabled) {
         setSelectedDungeonRoomId(roomId);
       }
       return result;
@@ -143,6 +146,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
   });
 
   const dungeonActionHandlers = Object.freeze({
+    ...Object.fromEntries(workforceActions.map(id => [id, postDungeonAction])),
     'urban-select-companion': (action) => postDungeonAction(action),
     'urban-start': (action) => postDungeonAction(action),
     'urban-action': (action) => postDungeonAction(action),

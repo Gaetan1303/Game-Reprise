@@ -61,6 +61,25 @@ function expectCaptureRollback(
   expect(JSON.parse(exportSave(state))).toEqual(JSON.parse(before));
 }
 
+it('conserve la variante et le niveau de rencontre au transfert et à la reprise', async () => {
+  const { restoreSave } = await import('../persistence/save.js');
+  const state = readyState();
+  pendingCapture(state);
+  const raid = state.activeRaid!;
+  const actor = raid.raid.raider;
+  const id = 'raider-' + actor.id;
+  const expected = {
+    characterId: id, originRaiderId: actor.id, name: actor.name, portrait: actor.image,
+    originVariantId: raid.raiderVariantId, originProfileId: raid.raiderProfileId, originLevel: raid.raiderLevel,
+  };
+  applyGlobalAction(state, 'resolve-capture', { choice: 'enslave' });
+  const restored = restoreSave(state, exportSave(state));
+  const links = [...restored.dungeon.slaves.values()].filter(s => s.characterId === id);
+  expect(links).toHaveLength(1);
+  expect(links[0]).toMatchObject(expected);
+  expect(restored.dungeon.characters.get(id)?.identity.portrait).toBe(actor.image);
+});
+
 describe('atomicité de resolveCapture', () => {
   it('restaure le registre Character après une insertion suivie d’une exception', () => {
     expectCaptureRollback((state) => {

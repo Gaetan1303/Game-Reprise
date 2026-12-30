@@ -1,3 +1,4 @@
+import { syncWorkforce } from '../workforce/clock.js';
 import { settlePacts } from '../soul/pacts.js';
 import { resolveNpcPerksDay } from '../npc/perks.js';
 import type { GameState } from '../state/types.js';
@@ -91,7 +92,7 @@ function runAssignedTasks(state: GameState) {
         }
         addSlaveExperience(slave, 12);
         slave.fatigue = Math.min(100, slave.fatigue + 5);
-      } else if (task === 'repair-traps' && slave.job === 'maintenance') {
+      } else if (task === 'repair-traps' && slave.job === 'maintenance' && !state.dungeon.workforce) {
         for (const other of state.dungeon.rooms.values()) {
           for (const occupant of other.occupants) {
             if (occupant.kind === 'trap' && !occupant.armed) {
@@ -141,7 +142,7 @@ function resolveBuildings(state: GameState) {
   // Boucles de gestion des bâtiments : production de matériaux puis entretien.
   const quarryLevel = buildingLevel(state, 'quarry');
   const workshopLevel = buildingLevel(state, 'workshop');
-  const produced = quarryLevel * 4 + workshopLevel * 2;
+  const produced = state.dungeon.workforce ? 0 : quarryLevel * 4 + workshopLevel * 2;
   if (produced > 0) {
     addMaterials(state, produced);
   }
@@ -166,6 +167,7 @@ export function resolveDaily(state: GameState) {
   if (city.lastResolvedDay === state.day) {
     throw new Error('La journée a déjà été résolue ; terminez d’abord le raid de la nuit.');
   }
+  syncWorkforce(state);
   const eventRng = new SeededRandom(state.day * 104_729 + state.dungeon.version);
   state.dayEvent = dayEvents[Math.floor(eventRng.next() * dayEvents.length)]!;
   const economy = state.services.economy.resolve(

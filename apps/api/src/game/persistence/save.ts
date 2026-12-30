@@ -10,6 +10,7 @@ import { heritageBattleModifiers } from '../soul/heritages.js';
 import type { GameState } from '../state/types.js';
 import { BUILDING_DEFINITIONS, MAX_BUILDING_LEVEL, buildingFor, itemFor } from '../../../../../packages/content/src/index.js';
 import { readSnapshot, type SaveSnapshot } from './snapshot.js';
+import { validateWorkforce } from '../workforce/validate.js';
 import { isRecord, isInteger } from '../state/validation.js';
 import { encodeSaveValue } from './codec.js';
 import { TUTORIAL_START_GOLD, MAX_RESEARCH_LEVEL, MANA_PHIAL_ID } from '../state/definitions.js';
@@ -287,6 +288,7 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
     state.activeView = raid.complete ? 'raid-result' : raid.pendingCapture ? 'capture-resolution' : 'raid';
   }
   if (state.urbanBattle !== null) state.activeView = 'urban-combat';
+  validateWorkforce(state);
   state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
   if (state.storyFlags.PROLOGUE_V04 && !state.storyFlags.V04_EXTENDED_DEFENSES && ['main-menu', 'intro', 'awakening', 'learning'].includes(state.onboardingStage)) {
     state.services.ledger.apply(state.dungeon, TUTORIAL_START_GOLD - 1_000n, 'tutorial-expanded-defense-budget');

@@ -47,3 +47,19 @@ pnpm test:e2e
 Playwright démarre l’API compilée et l’interface en un seul processus par test sur le port 3001. Pour tester avec Chrome installé localement, définir `GAME_REPRISE_BROWSER=chrome`. Les captures de la recette sont écrites dans `test-results/`.
 
 Le [workflow CI](../.github/workflows/ci.yml) installe le lockfile, vérifie les types et les frontières, lance Vitest, construit et teste la distribution, puis téléverse le dossier jouable avec le lanceur. Le premier lancement installe `sharp` pour la plateforme cible.
+
+## Production et économie de Helliyard
+
+Le moteur crédite les matières nommées via addMaterials, dans l'ordre de rotation existant. Le total générique reste une projection. Le dépôt et les talents modifient la capacité. Le poste de base, la carrière et l'atelier déterminent le nombre de collecteurs. L'activité locale remplace les crédits passifs de carrière et d'atelier après activation. La collecte historique d'un personnel de maintenance affecté à cette tâche reste quotidienne et exclusive.
+
+### Forge
+
+Les recettes du catalogue de forge alimentent la file. Les artisans traitent les composants et les pièges, les alchimistes les transformations et potions. Les prérequis d'atelier restent identiques. Chaque unité consomme une part de la réservation et crédite la sortie via applyCraftingOutput. Le journal standard reçoit une entrée par unité. La file conserve la progression au changement de personnel. Les lots sont ordonnés par priorité, puis par arrivée.
+
+Les devis distinguent la fabrication manuelle de You, avec réduction personnelle du Technomancien, et la fabrication confiée aux résidents au tarif de base. Le craft historique d'équipement reste manuel dans itemStock, avec ses remises existantes. Les potions et pièges fabriqués sont utilisables via les commandes habituelles.
+
+### Flux
+
+Les revenus historiques d'affectation, les bonus de formation, les événements, les missions, les coûts des bâtiments et les impayés restent gérés par leurs services. Aucun salaire individuel. L'entretien est limité au solde. Les revenus et les effets spécifiques des anciennes tâches sont inchangés hors migration de la maintenance. La récupération de nuit et les effets des bains sont appliqués par les services quotidiens. La récupération horaire dépend du temps de repos effectif.
+
+Les missions et opérations spirituelles restent propriétaires de leurs récompenses. Le système professionnel n'ajoute pas de bonus d'héritage. Le matériel personnel de défense ou de récupération continue à agir dans les calculs historiques. Aucun outil de production dédié n'existe dans le catalogue actuel.

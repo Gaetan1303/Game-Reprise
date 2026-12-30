@@ -180,6 +180,21 @@ function renderForge(dungeon, createActionButton, DUNGEON_ACTION_HANDLERS, selec
       return response;
     }, 'primary-button');
     card.append(preview, action);
+    const resident = recipe.residentAction;
+    if (resident) {
+      const field = createElement('input', 'forge-quantity-input');
+      field.type = 'number';
+      field.min = '1';
+      field.max = String(resident.maxQuantity);
+      field.value = '1';
+      field.disabled = !resident.enabled;
+      field.setAttribute('aria-label', 'Quantité à commander · ' + recipe.name);
+      const ingredients = resident.inputs.map(part => part.name + ' × ' + part.quantity).join(' · ');
+      card.append(createElement('p', 'forge-muted', 'Par résident · ' + ingredients));
+      card.append(field, createActionButton(resident, selected => DUNGEON_ACTION_HANDLERS[selected.id]({
+        ...selected, payload: { ...selected.payload, quantity: field.valueAsNumber },
+      })));
+    }
     recipeCards.push(card);
     recipeList.append(card);
   }

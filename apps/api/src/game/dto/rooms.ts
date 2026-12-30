@@ -14,6 +14,7 @@ import {
 } from '../state/definitions.js';
 import { resolveMedia } from '../../../../../packages/content/src/imageResolver.js';
 import type { RoomAction, RoomDto } from '../../../../../packages/contracts/src/rooms.js';
+import { pending } from '../workforce/orders.js';
 import { makeAction } from './actions.js';
 import { getRoom, getAvailableSlave, starterDefenses, getPostableSlave } from '../state/rooms.js';
 import { slaveLustStage } from '../systems/characters.js';
@@ -83,7 +84,7 @@ function floorSlotActions(state: Pick<GameState, 'floorSlots' | 'rank' | 'dungeo
   const previousBuilt = index === 0 || state.floorSlots[index - 1]!.built;
   const rankUnlocked = state.rank >= slot.requiredRank;
   const canAfford = state.dungeon.gold >= slot.cost;
-  const reason = !rankUnlocked
+  const reason = pending(state, slot.roomId) ? 'Chantier en attente.' : !rankUnlocked
     ? `Available at Rank ${slot.requiredRank}.`
     : !previousBuilt
       ? 'Build the previous floor first.'
@@ -94,7 +95,7 @@ function floorSlotActions(state: Pick<GameState, 'floorSlots' | 'rank' | 'dungeo
     makeAction(
       'build-room',
       `${slot.cost} Gold`,
-      rankUnlocked && previousBuilt && canAfford,
+      rankUnlocked && previousBuilt && canAfford && !pending(state, slot.roomId),
       reason,
     ),
   ];
@@ -104,12 +105,12 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
   if (!slot.built) {
     const previousBuilt = index === 0 || state.slaveRooms[index - 1]!.built;
     const canAfford = state.dungeon.gold >= slot.cost;
-    const reason = !previousBuilt
+    const reason = pending(state, slot.roomId) ? 'Chantier en attente.' : !previousBuilt
       ? 'Build the previous room first.'
       : !canAfford
         ? 'Not enough Gold.'
         : '';
-    return [makeAction('build-room', `${slot.cost} Gold`, previousBuilt && canAfford, reason)];
+    return [makeAction('build-room', `${slot.cost} Gold`, previousBuilt && canAfford && !pending(state, slot.roomId), reason)];
   }
 
   const room = getRoom(state, slot.roomId);
@@ -328,8 +329,8 @@ function floorRoomActions(state: GameState, room: Room): RoomAction[] {
       room.tier >= 3
         ? 'Upgrade Room (3/3)'
         : `Upgrade Room (${room.tier}/3) · ${(room.tier + 1) ** 2 * 1_000} Gold`,
-      room.tier < 3 && state.dungeon.gold >= BigInt((room.tier + 1) ** 2 * 1_000),
-      room.tier >= 3 ? 'Maximum tier reached.' : 'Not enough Gold.',
+      room.tier < 3 && !pending(state, room.id) && state.dungeon.gold >= BigInt((room.tier + 1) ** 2 * 1_000),
+      pending(state, room.id) ? 'Chantier en attente.' : room.tier >= 3 ? 'Maximum tier reached.' : 'Not enough Gold.',
     ),
   ];
   for (const definition of traps) {

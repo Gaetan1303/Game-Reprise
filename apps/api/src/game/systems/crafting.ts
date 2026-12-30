@@ -21,12 +21,12 @@ export function maxCraftableQuantity(
   return Math.max(0, Math.min(max, Number.MAX_SAFE_INTEGER));
 }
 
-export function domainCraftingQuote(state: GameState, recipe: CraftingRecipeDefinition) {
+export function domainCraftingQuote(state: GameState, recipe: CraftingRecipeDefinition, resident = false) {
   const quote = quoteCrafting(state.domainInventory, recipe, {
     stationLevel: buildingLevel(state, recipe.station),
     goldAvailable: state.dungeon.gold,
     // Héritage Technomancien : −15 % au coût en matériaux de fabrication.
-    materialCostMultiplier: heritageMultiplier(state, 'crafting-material-cost'),
+    materialCostMultiplier: resident ? 1 : heritageMultiplier(state, 'crafting-material-cost'),
   });
   const reason = state.activeRaid !== null && !state.activeRaid.complete
     ? 'Terminez le raid en cours avant d’utiliser la forge.'

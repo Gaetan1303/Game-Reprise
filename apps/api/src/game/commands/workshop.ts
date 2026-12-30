@@ -1,3 +1,4 @@
+import { construct } from '../workforce/orders.js';
 import { buildingQuote, craftQuote } from '../systems/workshop.js';
 import type { GameState } from '../state/types.js';
 import { buildingFor, craftRecipeFor } from '../../../../../packages/content/src/index.js';
@@ -15,6 +16,7 @@ export function constructBuildingCommand(state: GameState, payload: Readonly<Rec
   if (actionId !== 'construct-building' && actionId !== 'upgrade-building') throw new Error('Unknown building action.');
   assertBuildingTransition(actionId, level, building.maxLevel);
   if (reason) throw new Error(reason);
+  if (state.dungeon.workforce) return construct(state, 'building', buildingId, level, goldCost, materialCost);
   state.services.ledger.apply(state.dungeon, -goldCost, `${actionId}:${buildingId}:level-${level + 1}`);
   spendMaterials(state, materialCost);
   state.buildings.set(buildingId, level + 1);

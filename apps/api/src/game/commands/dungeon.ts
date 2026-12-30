@@ -1,3 +1,4 @@
+import { construct } from '../workforce/orders.js';
 import type { GameState } from '../state/types.js';
 import { MAX_RESEARCH_LEVEL, RESEARCH_LEVEL_COSTS, AMENITY_DEFINITIONS } from '../state/definitions.js';
 import { dungeonDto } from '../dto/dungeon.js';
@@ -29,6 +30,7 @@ export function buildAmenityCommand(state: GameState, payload: Readonly<Record<s
     if (definition === undefined || !('cost' in definition)) {
       throw new Error('Amenity cannot be built.');
     }
+    if (state.dungeon.workforce) return construct(state, 'amenity', amenityId, 0, definition.cost);
     state.services.ledger.apply(state.dungeon, -definition.cost, `build-amenity:${amenityId}`);
     state.builtAmenities.add(amenityId);
   } else {

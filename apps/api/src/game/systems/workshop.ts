@@ -1,3 +1,4 @@
+import { pending } from '../workforce/orders.js';
 import type { BUILDING_DEFINITIONS, CRAFT_RECIPES } from '../../../../../packages/content/src/index.js';
 import type { GameState } from '../state/types.js';
 import { buildingLevel, craftGoldCost, dungeonMaterials } from './materials.js';
@@ -21,7 +22,7 @@ export function buildingQuote(state: WorkshopState, building: (typeof BUILDING_D
   const level = buildingLevel(state, building.id);
   const goldCost = BigInt(building.goldCost[level] ?? 0);
   const materialCost = building.materialCost[level] ?? 0;
-  const reason = managementError(state) || (level >= building.maxLevel
+  const reason = managementError(state) || (pending(state, building.id) ? 'Chantier déjà réservé.' : level >= building.maxLevel
     ? 'This building is already at its maximum level.'
     : building.id !== 'workshop' && buildingLevel(state, 'workshop') < 1
       ? 'Build the Workshop first — it anchors the rest of the dungeon.'
