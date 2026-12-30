@@ -36,7 +36,6 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     if (battle.lord !== null) {
       player = createElement('div', 'battle-player-summary');
       player.append(renderBattleLord(battle.lord, dungeon, battle.activeActorId), renderPlayerResources(dungeon));
-      player.append(createElement('strong', undefined, battle.lord.name));
     }
     header.append(identity, turnState);
     panel.append(header);
@@ -78,7 +77,7 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     defenders.append(createElement(
       'h4',
       'battle-side-title',
-      hero?.name ?? battle.lord?.name ?? 'Defenders',
+      'Défenseurs',
     ));
     const partyMembers = createElement('div', 'battle-party-members');
     const slaveIds = new Set(slaves.map((slave) => slave.id));
@@ -114,8 +113,7 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
     const round = createElement('div', 'arena-round');
     round.append(createElement('small', undefined, 'MANCHE'), createElement('strong', undefined, String(battle.round)),
       createElement('span', undefined, activeActor));
-    const clash = createElement('span', 'battle-arena-divider', 'VS');
-    formation.append(defenders, clash, round, raiders);
+    formation.append(defenders, round, raiders);
     panel.append(formation);
     if (battle.violation !== null && battle.violation.text !== '') {
       const beat = createElement('figure', 'battle-violation');
@@ -138,9 +136,9 @@ export function createCombatRenderer({ createElement, createDungeonAction }) {
       info.replaceChildren(createElement('h4', 'sheet-title', actor?.name ?? hero?.name ?? battle.lord?.name ?? 'Unit'));
       if (actor) {
         info.append(createElement('p', undefined, actor.combatStyle), renderStatGrid([
-          { label: 'HP', value: actor.hp, max: actor.maxHp }, { label: 'Attack', value: actor.attack },
+          { label: 'PV', value: actor.hp, max: actor.maxHp }, { label: 'Attaque', value: actor.attack },
           ...(actor.kind === 'raider' ? [{ label: 'Mana', value: actor.mana, max: actor.maxMana },
-            { label: 'Lust', value: actor.lust, max: actor.maxLust }] : []),
+            { label: 'Luxure', value: actor.lust, max: actor.maxLust }] : []),
         ]));
       } else if (hero) {
         info.append(createElement('p', undefined, hero.classTitle),

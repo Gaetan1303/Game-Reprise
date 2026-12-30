@@ -271,7 +271,9 @@ export function createJrpgPages({ createDungeonAction, cityButton, runNpcAction,
     ]), group('Objets spéciaux', [createElement('p', undefined, `${dungeon.inventory.special.fragments} fragment(s) de signature`)]),
       group('Objets de quête', dungeon.inventory.questItems.length ? dungeon.inventory.questItems.map((item) => createElement('p', undefined, item)) :
         [createElement('p', 'muted', 'Aucun objet de quête à remettre.')]));
-    section.append(grid, group(`Équipement de ${dungeon.hero.name}`, equipment));
+    const equipmentPanel = group(`Équipement de ${dungeon.hero.name}`, equipment);
+    equipmentPanel.classList.add('inventory-equipment');
+    section.append(grid, equipmentPanel);
     return section;
   }
 

@@ -33,7 +33,8 @@ export function renderRaidStatuses(statuses) {
       icon.alt = '';
       badge.append(icon);
     }
-    badge.append(createElement('span', undefined, `${status.id} · ${remaining}`));
+    const magnitude = status.magnitude == null ? '' : ` · ${status.magnitude}`;
+    badge.append(createElement('span', undefined, `${status.id}${magnitude} · ${remaining}`));
     row.append(badge);
   }
   return row;

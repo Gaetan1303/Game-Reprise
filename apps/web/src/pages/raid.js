@@ -4,6 +4,7 @@ import { renderStatGrid } from '../ui/stat-grid.js';
 import { createElement, createArtwork, createHeading, createOccupantIcon, renderChips } from '../ui/dom.js';
 import { renderRaidMeter, renderRaidStatuses } from '../ui/meters.js';
 import { createActionPopup } from '../ui/battle-actions.js';
+import { renderCommandDock } from '../ui/command-dock.js';
 
 export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) {
   function renderTrapEncounter(dungeon) {
@@ -88,19 +89,10 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
       show('all');
       center.append(filters, cards);
     } else if (phase === 'hero') {
-      center.append(createArtwork(selected?.image ?? '/images/icons/trap_icon.webp', 'Piège déclenché', 'trap-context-art', '/images/icons/trap_icon.webp'));
-      const categories = [['Attaques', action => action.id === 'simple-strike' || action.id === 'shadow-strike'],
-        ['Magie', action => action.payload?.category === 'magic'],
-        ['Héritages', action => action.payload?.category === 'heritage'],
-        ['LUST', action => action.payload?.category === 'lust' || action.id === 'lust-impulse' || action.id === 'sin-lust-act']];
-      for (const [label, matches] of categories) {
-        const available = dungeon.actions.filter(matches);
-        if (available.length === 0) continue;
-        center.append(createActionPopup(label, available, createDungeonAction,
-          { spellCards: label !== 'Attaques' }));
-      }
+      const powers = renderRaidPowers(dungeon.actions);
+      if (powers) center.append(powers);
     } else if (phase === 'trap') {
-      center.append(createArtwork(selected?.image ?? '/images/icons/trap_icon.webp', 'Piège déclenché', 'trap-context-art', '/images/icons/trap_icon.webp'));
+      center.append(createElement('p', 'trap-kicker', selected?.title));
     } else {
       center.append(createArtwork(raid.currentRaider.image, raid.currentRaider.name, 'trap-result-art', '/images/descendant/mission/raider.webp'));
       const recent = raid.events.filter(item => ['TRAP_TRIGGERED', 'SPELL_CAST', 'SHADOW_STRIKE', 'SIN_CORRECTION'].includes(item.type)).slice(-4);
@@ -170,7 +162,7 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
     section.append(createElement(
       'summary',
       undefined,
-      `Character Sheet · ${sheet.archetype ?? 'Unknown Archetype'} · Level ${sheet.level}`,
+      `Fiche · ${sheet.archetype ?? 'Archétype inconnu'} · Niveau ${sheet.level}`,
     ));
     const body = createElement('div', 'raider-sheet-body');
     body.append(renderStatGrid(Object.entries(sheet.stats).map(([label, value]) => ({ label, value }))));
@@ -203,11 +195,48 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
     return section;
   }
 
+  function isRaidPower(action) {
+    return ['simple-strike', 'shadow-strike', 'lust-impulse', 'sin-lust-act', 'cast-spell'].includes(action.id);
+  }
+
+  function renderRaidPowers(actions) {
+    const spells = actions.filter(action => action.id === 'cast-spell');
+    const groups = [
+      { title: 'Attaques', actions: actions.filter(action => ['simple-strike', 'shadow-strike'].includes(action.id)) },
+      { title: 'Magie', actions: spells.filter(action => !['heritage', 'lust'].includes(action.payload?.category)) },
+      { title: 'Héritages', actions: spells.filter(action => action.payload?.category === 'heritage') },
+      { title: 'LUST', actions: actions.filter(action => action.id === 'lust-impulse' || action.id === 'sin-lust-act' ||
+        (action.id === 'cast-spell' && action.payload?.category === 'lust')) },
+    ];
+    if (!groups.some(group => group.actions.length)) return null;
+    return renderCommandDock(groups, createDungeonAction, [], group =>
+      createActionPopup(group.title, group.actions, createDungeonAction, { spellCards: group.title !== 'Attaques' }));
+  }
+
+  function renderEntranceCommands(actions) {
+    const commands = createElement('section', 'raid-entrance-commands');
+    commands.setAttribute('aria-label', 'Préparation du raid');
+    const powers = renderRaidPowers(actions);
+    for (const action of actions) {
+      if (isRaidPower(action)) continue;
+      const control = createDungeonAction(action);
+      if (action.id === 'advance-raid' || action.id === 'continue-raid') {
+        control.classList.add('raid-entry-primary');
+        if (action.id === 'advance-raid') {
+          control.querySelector('button').textContent = action.label === 'Start Raid' ? 'Lancer le raid' : 'Faire avancer le raider';
+        }
+      }
+      commands.append(control);
+    }
+    if (powers) commands.append(powers);
+    return commands;
+  }
+
   function renderRaid(dungeon, slaves) {
     const { raid, event } = dungeon;
     if (raid.trapEncounter !== null && raid.blockedReason === null) return renderTrapEncounter(dungeon);
     const section = createElement('section', 'game-section raid-screen');
-    const atEntrance = raid.currentRoom === null && raid.steps === 0;
+    const atEntrance = raid.currentRoom === null && raid.steps === 0 && !raid.complete;
     const scene = currentRaidScene(raid);
     if (raid.battle && raid.blockedReason === null) {
       const field = createElement('article', 'raid-battle-card raid-tactical-card');
@@ -219,14 +248,14 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
       section.classList.add('raid-at-entrance');
     }
     section.append(createHeading(
-      atEntrance && raid.raiderNumber === 1 ? 'Entrée du donjon' : `Raid nocturne · Jour ${raid.day}`,
-      `Raider ${raid.raiderNumber} of ${raid.raiderCount}`,
+      atEntrance ? 'Entrée du donjon' : 'Raid nocturne',
+      `Jour ${raid.day} · Raider ${raid.raiderNumber} sur ${raid.raiderCount}`,
     ));
     const progress = createElement('div', 'raid-progress');
     progress.append(createElement(
       'p',
       'raid-progress-label',
-      raid.complete ? 'Raid complete' : `Invasion progress · Raider ${raid.raiderNumber} / ${raid.raiderCount}`,
+      raid.complete ? 'Raid terminé' : `Invasion · Raider ${raid.raiderNumber} / ${raid.raiderCount}`,
     ));
     const progressBar = createElement('progress');
     progressBar.max = raid.raiderCount;
@@ -241,7 +270,7 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
     section.append(progress);
     if (event !== undefined && event.id !== 'none') {
       const eventCard = createElement('article', 'raid-event-card');
-      eventCard.append(createElement('h3', undefined, 'Night Modifier'));
+      eventCard.append(createElement('h3', undefined, event.title));
       eventCard.append(createElement('p', undefined, event.description));
       section.append(eventCard);
     }
@@ -260,28 +289,28 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
         'raider-portrait',
         '/images/descendant/mission/raider.webp',
       );
-      const raiderTitle = raid.currentRaider.name.replace(/\s+\d+$/, '');
+      const raider = raid.currentRaider;
       const identity = createElement('div', 'raid-identity');
       const traits = createElement(
         'p',
         'raider-traits',
-        `Level ${raid.currentRaider.level} · ${raid.currentRaider.lustStage} · Attack: ${raid.currentRaider.damage} · Traits: ${raid.currentRaider.traits.join(', ')} · Resistances: damage ${raid.currentRaider.resistances.damage}%, lust ${raid.currentRaider.resistances.lust}%, control ${raid.currentRaider.resistances.control}%`,
+        `Niveau ${raider.level} · ${raider.lustStage} · Attaque ${raider.damage} · ${raider.traits.join(' · ')}`,
       );
       if (atEntrance) {
         identity.classList.add('raid-arrival-identity');
         const copy = createElement('div', 'raid-arrival-copy');
         copy.append(createElement('h3', undefined, raid.currentRaider.name));
-        copy.append(createElement(
-          'p',
-          undefined,
-          `The ${raiderTitle} can't wait to find some gold and treasure.`,
-        ));
+        raiderPortrait.loading = 'eager';
         copy.append(traits);
         identity.append(raiderPortrait, copy);
       } else {
         identity.append(raiderPortrait, createElement('h3', undefined, raid.currentRaider.name), traits);
       }
-      battle.append(identity, renderRaiderSheet(raid.currentRaider));
+      const stats = atEntrance ? identity.querySelector('.raid-arrival-copy') : battle;
+      stats.append(createElement('p', 'raider-traits',
+        `Résistances · PV ${raider.resistances.damage} % · LUST ${raider.resistances.lust} % · CTRL ${raider.resistances.control} %`));
+      battle.append(identity);
+      if (!atEntrance) battle.append(renderRaiderSheet(raider));
       if (!atEntrance && !raid.complete) {
         battle.append(createElement(
           'p',
@@ -294,10 +323,10 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
         ['Luxure', raid.raiderLust, raid.maxRaiderLust, 'lust'],
         ['Mana', raid.raiderMana, raid.maxRaiderMana, 'mana'],
       ]) {
-        battle.append(renderRaidMeter({ label, value, max, kind }));
+        stats.append(renderRaidMeter({ label, value, max, kind }));
       }
       if (raid.raiderStatuses.length > 0) {
-        battle.append(renderRaidStatuses(raid.raiderStatuses));
+        stats.append(renderRaidStatuses(raid.raiderStatuses));
       }
       if (raid.trapEncounter !== null) {
         battle.append(createElement(
@@ -379,12 +408,15 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
         `Raid complete: ${raid.report.defeated} defeated, ${raid.report.captured} captured, ${raid.report.goldStolen} Gold stolen.`,
       ));
     }
+    if (atEntrance) {
+      battle.append(renderEntranceCommands(dungeon.actions), renderRaiderSheet(raid.currentRaider));
+    }
     section.append(battle);
 
-    const defeatDiary = createElement('article', 'raid-defeat-diary info-card');
-    defeatDiary.append(createElement('h3', undefined, 'Raid Event · Defeated Raiders'));
-    defeatDiary.append(createDefeatedRaiderList(raid.defeatedRaiders));
-    section.append(defeatDiary);
+    const defeatDiary = createElement(atEntrance ? 'details' : 'article', 'raid-defeat-diary info-card');
+    defeatDiary.append(createElement(atEntrance ? 'summary' : 'h3', undefined, 'Raiders vaincus'));
+    defeatDiary.append(createDefeatedRaiderList(raid.defeatedRaiders, 'Aucun raider vaincu pour le moment.'));
+    if (!atEntrance || raid.defeatedRaiders.length) section.append(defeatDiary);
 
     if (raid.battle === null) section.append(renderRaidJournal(raid.events, false));
     return section;

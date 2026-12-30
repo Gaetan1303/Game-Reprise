@@ -21,9 +21,10 @@ export function targetPicker(actions, actors, host) {
   const controls = [...host.children];
   for (const [index, control] of controls.entries()) {
     const id = actions[index]?.payload?.targetId;
-    if (!id || !targets.has(id)) continue;
+    if (!id) continue;
     control.dataset.target = id;
-    if (!actions[index].payload.target) control.append(createElement('small', 'target-name', 'Cible · ' + targets.get(id)));
+    const name = targets.get(id) ?? actors.find(actor => actor.id === id)?.name;
+    if (name && !actions[index].payload.target) control.append(createElement('small', 'target-name', 'Cible · ' + name));
   }
   if (targets.size > 1) {
     select.addEventListener('change', () => {

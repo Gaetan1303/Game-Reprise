@@ -2,26 +2,7 @@ import { targetPicker } from './battle-feedback.js';
 import { createElement, createArtwork } from './dom.js';
 import { renderCommandDock } from './command-dock.js';
 
-export function spellEffectText(payload = {}) {
-  const bonus = payload.powerBonusPercent;
-  const effect = baseSpellEffectText(payload);
-  return bonus ? effect + ' Puissance ' + (bonus > 0 ? '+' : '') + bonus + ' %.' : effect;
-}
-
-function baseSpellEffectText(payload) {
-  const magnitude = typeof payload.magnitude === 'number' ? payload.magnitude : 0;
-  const duration = typeof payload.durationTicks === 'number' ? payload.durationTicks : 0;
-  const turns = duration > 1 ? 'tours' : 'tour';
-  switch (payload.effect) {
-    case 'damage': return `Inflige ${magnitude} PV de base à la cible, avant résistances.`;
-    case 'heal': return `Restaure jusqu’à ${magnitude} PV à un allié.`;
-    case 'lust': return `Inflige ${magnitude} points de Luxure à la cible${payload.manaSteal ? ` et vole jusqu’à ${payload.manaSteal} PM` : ''}.`;
-    case 'control': return `${payload.soulEffect === 'slow' ? 'Ralentit' : 'Entrave'} la cible pendant ${duration} ${turns}.`;
-    case 'buff': return `Renforce un allié pendant ${duration} ${turns}.`;
-    case 'debuff': return `Affaiblit la cible pendant ${duration} ${turns}.`;
-    default: return 'Effet indiqué par les règles du sort.';
-  }
-}
+import { spellEffectText } from './spell-preview.js';
 
 export function createActionPopup(title, actions, createDungeonAction, { spellCards = false, actors = [] } = {}) {
   const trigger = createElement('button', `battle-action-category battle-action-popup-trigger${spellCards ? ' battle-action-spells' : ''}`, title);
@@ -72,7 +53,7 @@ export function createActionPopup(title, actions, createDungeonAction, { spellCa
   }
   targetPicker(actions, actors, choices);
   dialog.append(choices);
-  dialog.addEventListener('close', () => dialog.remove(), { once: true });
+  dialog.addEventListener('close', () => dialog.remove());
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
   });
@@ -89,8 +70,6 @@ export function createActionPopup(title, actions, createDungeonAction, { spellCa
 }
 
 export function renderBattleActions(actions, createDungeonAction, actors) {
-  const panel = createElement('section', 'battle-action-dock');
-  panel.setAttribute('aria-label', 'Actions de combat');
   const categories = [
     {
       id: 'skills',
@@ -120,7 +99,7 @@ export function renderBattleActions(actions, createDungeonAction, actors) {
       actions: actions.filter((action) => action.id === 'use-item' || action.id === 'battle-item'),
     },
   ];
-  panel.append(renderCommandDock(categories, createDungeonAction, actors));
+  const panel = renderCommandDock(categories, createDungeonAction, actors);
   const endTurn = actions.find((action) => action.id === 'end-battle-turn');
   if (endTurn !== undefined) {
     const control = createDungeonAction(endTurn);

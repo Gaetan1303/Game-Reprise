@@ -1,0 +1,540 @@
+/* La barre et le journal ont chacun leur défilement. Le tour reste accessible. */
+#screen .battle-action-dock {
+  display: grid;
+  position: static;
+  min-width: 0;
+  max-height: none;
+  padding: .5rem;
+  gap: .45rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  background: var(--realm-panel);
+  border: 1px solid var(--realm-bronze);
+  border-radius: var(--realm-radius);
+}
+#screen .battle-action-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+  overflow: visible;
+}
+#screen .battle-action-grid .battle-action-category {
+  flex: 1 1 auto;
+  width: auto;
+  padding: .5rem;
+  min-height: 36px;
+  color: var(--realm-ivory);
+  background: var(--realm-raised);
+  border: 1px solid var(--realm-border);
+  border-radius: var(--realm-radius);
+  text-align: center;
+  font-size: .88rem;
+}
+#screen .battle-action-grid .battle-action-category:is(:hover,[aria-pressed=true]),
+#screen .battle-end-turn button, #screen .trap-primary button {
+  background: var(--realm-action);
+  border-color: var(--realm-gold);
+  color: var(--realm-light);
+}
+#screen .battle-action-dialog-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 15rem),1fr));
+  align-content: start;
+  gap: .45rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: .25rem;
+}
+#screen .battle-action-dialog-choices select { grid-column: 1/-1; }
+#screen .battle-action-with-icon { align-items: flex-start; min-width: 0; }
+#screen .battle-action-icon { margin-top: .5rem; }
+#screen .battle-action-dialog-choices .action-button {
+  text-align: left;
+  padding: .5rem .65rem;
+  line-height: 1.35;
+  font-size: .91rem;
+}
+#screen .battle-action-dialog-choices small { display: block; margin-top: .25rem; }
+#screen .battle-end-turn { grid-row: 1; grid-column: 2; margin: 0; }
+#screen .battle-action-dock:has(.battle-end-turn) { grid-template-columns: minmax(0, 1fr) auto; }
+#screen .battle-action-dock:has(.battle-end-turn) .battle-action-dialog-choices { grid-column: 1/-1; }
+#screen .monster-combat-panel .encounter-controls {
+  flex-basis: clamp(210px, 33dvh, 360px);
+  grid-template-columns: minmax(0, .68fr) minmax(0, 2.5fr) minmax(0, 1fr);
+}
+#screen .battle-hub-header, #screen .trap-tactical-heading { padding-right: 3.5rem; }
+#screen .battle-turn-order { flex-wrap: wrap; gap: .35rem; }
+#screen .battle-order-chip { white-space: normal; max-width: 100%; }
+#screen .battle-arena, #screen .trap-tactical-arena {
+  background: linear-gradient(90deg, #17131ed9, #17131e55, #17131ed9), url('/images/rooms/empty_room.webp') center / cover;
+  border-radius: var(--realm-radius);
+}
+#screen .monster-combat-panel .battle-arena { grid-template-columns: minmax(0,1fr) 5rem minmax(0,1fr); }
+#screen .battle-arena > .arena-round { grid-column: 2; }
+#screen .battle-arena > .battle-side-invader { grid-column: 3; }
+#screen .battle-arena .battle-party-members { grid-auto-rows: auto; align-content: start; scroll-snap-type: none; }
+#screen .battle-arena .battle-actor { min-height: min(185px, 28vh); }
+#screen .battle-arena .battle-actor-art { height: clamp(130px, 25vh, 290px); align-self: center; }
+#screen .battle-actor-details { gap: .3rem; padding: .5rem; }
+#screen .battle-actor-details .raid-meter-label { font-size: .8rem; }
+#screen .battle-inspector, #screen .battle-journal-compact, #screen .trap-journal {
+  min-width: 0;
+  background: var(--realm-panel);
+  overflow-wrap: anywhere;
+  border-radius: var(--realm-radius);
+  border: 1px solid var(--realm-border);
+  padding: .55rem;
+}
+#screen .encounter-controls .battle-journal-compact { max-height: none; }
+#screen .battle-journal-compact .raid-events, #screen .trap-journal .raid-events { max-height: 19vh; }
+#screen .raid-events .raid-event { display: block; padding: .4rem; }
+#screen .raid-events .raid-event-image { display: none; }
+#screen .raid-event-copy p { margin: .2rem 0; font-size: .82rem; }
+#screen .trap-tactical-screen { min-height: 0; background: var(--realm-aura); }
+#screen .trap-tactical-panel { background: #16131de8; border-color: var(--realm-bronze); }
+#screen .trap-tactical-center .battle-action-dock { margin-top: auto; }
+#screen .trap-main-art, #screen .trap-raider-portrait { height: clamp(115px, 23vh, 260px); }
+#screen .trap-primary { padding-top: .5rem; }
+#screen .trap-arsenal { max-height: 24vh; }
+#screen .trap-steps, #screen .trap-route { margin-top: .35rem; }
+#screen .trap-steps span, #screen .trap-route span { padding: .25rem .4rem; }
+#screen .trap-tactical-panel h3, #screen .trap-tactical-panel p { margin: .4rem 0; }
+@media (max-width: 850px) {
+  #screen .monster-combat-panel .encounter-controls { grid-template-columns: minmax(0,1fr) minmax(0,1fr); flex-basis: 44dvh; }
+  #screen .encounter-controls .battle-action-dock { grid-row: 1; grid-column: 1/-1; }
+  #screen .encounter-controls .battle-journal-compact { grid-column: auto; }
+  #screen .encounter-controls { grid-template-rows: minmax(0, 1fr) minmax(0, 27%); }
+  #screen .battle-action-dock:has(.battle-end-turn) { grid-template-columns: minmax(0,1fr); }
+  #screen .battle-end-turn { grid-column: 1; grid-row: 2; }
+  #screen .battle-action-dock:has(.battle-end-turn) { grid-template-rows: auto auto minmax(0,1fr); }
+}
+@media (max-width: 650px) {
+  #screen .monster-combat-panel .battle-arena { grid-template-columns: minmax(0,1fr); }
+  #screen .battle-arena > .battle-side-invader { grid-column: 1; }
+  #screen .battle-arena .battle-actor { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #screen .battle-arena .battle-actor-art { min-height: 0; }
+  #screen .battle-action-grid .battle-action-category { font-size: .79rem; padding: .35rem; }
+  #screen .battle-hub-header { flex-wrap: wrap; }
+}
+
+/* Ville, adversaires de guilde et duels de quête. */
+#screen > .urban-combat {
+  width: min(100% - 1rem, 86rem);
+  margin: .5rem auto;
+  gap: .55rem;
+  overflow-wrap: anywhere;
+}
+#screen .urban-combat .screen-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: .5rem 3.5rem .5rem .75rem;
+  background: var(--realm-aura);
+  border-radius: var(--realm-radius);
+}
+#screen .urban-combat .screen-heading h2 { font-size: 1.35rem; }
+#screen .urban-combat .screen-heading p { margin: 0; }
+#screen .urban-arena {
+  margin: 0;
+  padding: .65rem;
+  background: linear-gradient(90deg, #17131ed9, #17131e55, #17131ed9), url('/images/town/town.webp') center / cover;
+  border: 1px solid var(--realm-bronze);
+  border-radius: var(--realm-radius);
+  align-items: stretch;
+}
+#screen .urban-side { display: grid; align-content: start; gap: .5rem; grid-template-columns: minmax(0,1fr); }
+#screen .urban-fighter {
+  display: grid;
+  grid-template-columns: minmax(0, 35%) minmax(0, 1fr);
+  align-content: center;
+  padding: .65rem;
+  gap: .25rem .75rem;
+  background: #16131ded;
+  border-top: 2px solid var(--state-ally);
+  box-shadow: none;
+}
+#screen .urban-side:last-child .urban-fighter {
+  border-top-color: var(--state-enemy);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 35%);
+}
+#screen .urban-fighter > :not(.urban-portrait) { grid-column: 2; }
+#screen .urban-side:last-child .urban-fighter > :not(.urban-portrait) { grid-column: 1; }
+#screen .urban-fighter .urban-portrait {
+  grid-column: 1;
+  grid-row: 1 / span 12;
+  width: 100%;
+  height: clamp(100px, 23vh, 280px);
+  object-fit: contain;
+  align-self: center;
+}
+#screen .urban-side:last-child .urban-portrait { grid-column: 2; }
+#screen .urban-portrait.portrait-missing { height: auto; }
+#screen .urban-versus { align-self: center; color: var(--realm-gold); }
+#screen .urban-fighter .raid-meter { margin: 0; }
+#screen .urban-fighter .raid-meter-label, #screen .urban-statuses { font-size: .83rem; }
+#screen .urban-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr);
+  gap: .55rem;
+  align-items: start;
+}
+#screen .urban-actions { display: flex; gap: .5rem; align-items: start; }
+#screen .urban-actions .battle-action-dock { flex: 1 1 100%; }
+#screen .urban-actions .battle-action-dialog-choices { max-height: 23vh; }
+#screen .urban-actions > .action-wrap { margin: 0; }
+#screen .urban-actions > .battle-end-turn { margin-left: auto; }
+#screen .urban-actions > small { flex: 1 1 100%; }
+#screen .battle-flee button { color: var(--realm-danger); }
+#screen .urban-combat .battle-outcome, #screen .urban-combat > .jrpg-panel {
+  padding: .65rem 1rem;
+  margin: 0;
+  background: var(--realm-raised);
+  border: 1px solid var(--realm-bronze);
+  border-radius: var(--realm-radius);
+}
+#screen .urban-combat .battle-outcome { color: var(--realm-light); }
+#screen .urban-combat .pact-sealing p, #screen .urban-combat .pact-sealing h3 { margin: 0; }
+@media (max-width: 760px) {
+  #screen .urban-controls, #screen .urban-arena { grid-template-columns: minmax(0,1fr); }
+  #screen .urban-versus { display: none; }
+  #screen .urban-fighter .urban-portrait { height: 110px; }
+  #screen .urban-actions .battle-action-dialog-choices { max-height: 30vh; }
+}
+
+/* Domaine, fiches, services et fenêtres. */
+:root {
+  --realm-space: clamp(.65rem, 1.2vw, 1.1rem);
+  --realm-line: 1px solid var(--realm-border);
+  --realm-control-height: 2.55rem;
+}
+#screen > :is(.helliyard-dashboard, .dungeon-manager, .hero-page, .game-section:not(.raid-screen,.starter-setup)) {
+  width: min(100% - 2 * var(--realm-space), 92rem);
+  margin: var(--realm-space) auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#screen :is(.game-section,.jrpg-page,.helliyard-dashboard,.hero-page) > * { min-width: 0; }
+#screen :is(.page-heading,.screen-heading) { gap: .6rem; }
+#screen :is(.page-heading,.screen-heading) h2 { font: 400 clamp(1.3rem, 2vw, 1.8rem) var(--realm-font); color: var(--realm-gold); }
+#screen :is(.dungeon-room-tile,.room-card,.dungeon-room-choice-panel,.slave-card,.world-page-card,.jrpg-service,.info-card,.market-offer,.amenity-card,.progression-card,.forge-recipe-card,.forge-item-row,.raider-slot-card,.pact-sealing) {
+  min-width: 0;
+  background: var(--realm-panel);
+  border: var(--realm-line);
+  border-radius: var(--realm-radius);
+  overflow-wrap: anywhere;
+}
+#screen :is(.dungeon-room-tile,.room-card,.world-page-card,.jrpg-service,.info-card,.progression-card,.forge-recipe-card,.raider-slot-card):focus-within {
+  border-color: var(--realm-bronze);
+}
+#screen :is(.dungeon-room-tile,.room-card,.info-card,.world-page-card,.jrpg-panel,.forge-panel) h3 {
+  color: var(--realm-gold);
+  font-family: var(--realm-font);
+  font-weight: 400;
+}
+#screen :is(.action-button,.primary-button,.turn-end-button,.trap-filter,.forge-filter,.raider-tab,.progression-family),
+:is(#settings-dialog,.dialogue-card,.narrative-overlay,.confirm-dialog,.action-scene) button {
+  max-width: 100%;
+  border-radius: var(--realm-radius);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+#screen :is(.action-button,.primary-button,.turn-end-button):enabled:hover { border-color: var(--realm-gold); }
+#screen :is(.action-button,.primary-button,.turn-end-button):disabled,
+:is(#settings-dialog,.dialogue-overlay) button:disabled {
+  color: #b6aab7;
+  background: #251e2b;
+  opacity: 1;
+  cursor: not-allowed;
+  border-color: var(--realm-border);
+}
+#screen .disabled-reason, .dialogue-overlay .disabled-reason {
+  color: var(--realm-danger);
+  font-size: .82rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#screen :is(.progression-card,.progression-family,.forge-tabs button,.forge-filter,.raider-tab,.profile-tab,.trap-filter,.trap-card)[aria-pressed=true],
+#screen :is(.forge-recipe-card.selected,.raider-slot-card.is-equipped,.trap-card.is-selected),
+#screen [role=tab][aria-selected=true] {
+  border-color: var(--realm-gold);
+  background: var(--realm-raised);
+  color: var(--realm-light);
+  box-shadow: inset 0 -2px var(--realm-gold);
+}
+#screen :is(.progression-cost,.forge-recipe-cost,.jrpg-action-time,.tag-chip,.phase-badge) {
+  color: var(--realm-light);
+  font-variant-numeric: tabular-nums;
+}
+#screen :is(.progression-notice,.forge-empty,.setup-choice-empty,.save-load-status:not(:empty)) {
+  padding: .65rem;
+  color: var(--realm-ivory);
+  background: var(--realm-raised);
+  border-left: 3px solid var(--realm-bronze);
+}
+#screen :is(.room-actions,.slave-actions,.jrpg-actions,.save-load-controls,.progression-actions,.forge-tabs) {
+  gap: .5rem;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+#screen :is(.room-actions,.slave-actions,.jrpg-actions,.progression-actions) .action-wrap { min-width: 0; max-width: 100%; }
+#screen :is(.forge-layout,.progression-layout,.hero-sheet,.raider-profile,.dungeon-room-list,.jrpg-map-layout) > * { min-width: 0; }
+#screen :is(.forge-recipe-card,.forge-item-row,.progression-card,.jrpg-item,.raider-slot-card) { padding: .65rem; }
+#screen :is(.forge-recipe-card,.forge-item-row,.progression-card,.jrpg-item) :is(h4,p) { margin-block: .2rem; }
+#screen .dungeon-room-list { grid-template-columns: repeat(auto-fit,minmax(min(100%, 20rem),1fr)); gap: var(--realm-space); }
+#screen .dungeon-room-tile .media-box { aspect-ratio: auto; height: clamp(100px, 17vh, 190px); }
+#screen .dungeon-room-tile .media-box:has(.media-empty) { height: auto; }
+#screen .dungeon-room-tile .media-empty { padding: .6rem; min-height: 0; }
+#screen .dungeon-room-summary { margin: .35rem .75rem; }
+#screen .dungeon-room-tile h3 { margin: .5rem .75rem; padding: 0; }
+#screen .helliyard-dashboard { gap: .6rem; }
+#screen .helliyard-panel { padding: var(--realm-space); }
+#screen .helliyard-dashboard .arc-wrap { margin: .25rem 0; }
+#screen .arc-wrap svg { height: clamp(100px, 19vh, 190px); }
+#screen .cycle-head, #screen .endday-row { flex-wrap: wrap; }
+#screen .verdict-box { margin: .5rem 0; padding: .5rem .75rem; }
+#screen .destination button { min-height: 0; padding: .8rem; gap: .45rem; }
+#screen .dest-top { flex-wrap: wrap; }
+#screen .destinations { gap: .65rem; }
+#screen .destination .dest-go { padding-top: .35rem; }
+#screen .side-col { gap: .65rem; }
+#screen .news-panel ul { max-height: 22vh; overflow-y: auto; }
+#screen .jrpg-page:not(.urban-combat) { gap: .75rem; }
+#screen .jrpg-panel { padding: var(--realm-space); }
+#screen .jrpg-item { border-color: var(--realm-border); }
+#screen .ntr-actions { grid-column: 1 / -1; }
+#screen .ntr-card .ntr-profile-image { height: clamp(9rem, 23vh, 15rem); }
+#screen .ntr-card .ntr-action { font-size: .91rem; }
+#screen .ntr-actions button:first-child { color: var(--realm-danger); }
+#screen .ntr-actions .dialogue-open:enabled { color: var(--realm-light); background: var(--realm-action); }
+#screen .progression-detail { padding: var(--realm-space); }
+#screen .progression-card .progression-state { font-size: .8rem; }
+#screen .progression-card[data-state=available] .progression-state { color: var(--realm-success); }
+#screen .progression-card[data-state=locked] .progression-state { color: var(--realm-danger); }
+#screen .save-load-controls { display: flex; padding: .75rem; background: var(--realm-panel); border: var(--realm-line); border-radius: var(--realm-radius); }
+:is(#settings-dialog,.action-scene,.confirm-dialog,.battle-action-dialog,.dialogue-overlay .dialogue-card,.narrative-overlay .narrative-card) {
+  border-color: var(--realm-bronze);
+  border-radius: var(--realm-radius);
+  box-shadow: var(--realm-shadow);
+  color: var(--realm-ivory);
+}
+:is(#settings-dialog,.action-scene,.confirm-dialog,.battle-action-dialog)::backdrop { background: #09070dc9; }
+:is(#settings-dialog,.action-scene,.confirm-dialog,.battle-action-dialog) :is(h2,h3,h4,summary),
+.dialogue-overlay .dialogue-action-group summary { color: var(--realm-gold); font-family: var(--realm-font); }
+.dialogue-overlay .dialogue-action-group { border: var(--realm-line); border-radius: var(--realm-radius); }
+.dialogue-overlay .dialogue-action-group summary { font-size: .95rem; }
+.dialogue-overlay .dialogue-action-group[open] summary { border-bottom: 1px solid var(--realm-bronze); }
+.dialogue-overlay .dialogue-action-control { padding: .18rem; }
+.dialogue-overlay .dialogue-action-control button { text-align: left; }
+.dialogue-overlay .dialogue-action-control button:enabled:hover { background: var(--realm-action); }
+.dialogue-overlay .dialogue-card-vn[data-mode=narrative] .dialogue-actions {
+  grid-template-columns: minmax(0,1fr) minmax(0, 15rem);
+  gap: .5rem;
+}
+.dialogue-overlay .dialogue-card-vn[data-mode=narrative] .dialogue-action-group:first-child[open] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 16rem),1fr));
+  align-items: start;
+}
+.dialogue-overlay .dialogue-card-vn[data-mode=narrative] .dialogue-action-group summary { grid-column: 1/-1; }
+@media (max-width: 760px) {
+  #screen .helliyard-dashboard .page-heading > .muted { display: none; }
+  #screen .ntr-card { grid-template-columns: minmax(0, 30%) minmax(0, 1fr); }
+  #screen .ntr-actions { grid-template-columns: repeat(auto-fit,minmax(min(100%, 6.5rem),1fr)); }
+  #screen .ntr-card .ntr-profile-image { height: 9rem; }
+  .dialogue-overlay .dialogue-card-vn[data-mode=narrative] .dialogue-actions { grid-template-columns: minmax(0,1fr); }
+  .dialogue-overlay .dialogue-card-vn .dialogue-actions { overflow-y: auto; }
+  #screen .save-load-controls button { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#screen,dialog,.dialogue-overlay,.narrative-overlay) * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+
+#screen .helliyard-dashboard .page-heading { padding-inline: .25rem; }
+#screen .arc-wrap svg { height: auto; max-height: 19vh; }
+#screen .building-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+#screen .building-card { min-width: 0; grid-template-columns: minmax(0, 27%) minmax(0, 1fr); }
+#screen .building-card :is(h3,p,ul) { margin-block: .35rem; }
+#screen .building-card img { object-fit: cover; }
+#screen .building-effects { padding-left: 1.15rem; }
+#screen .capture-card, #screen .domination-scene, #screen .raid-result .info-card {
+  background: var(--realm-aura);
+  border: 1px solid var(--realm-bronze);
+  border-radius: var(--realm-radius);
+  padding: var(--realm-space);
+}
+#screen .raid-result .info-card { width: min(100%, 52rem); margin-inline: auto; }
+#screen .raid-result .screen-heading h2 { font-size: 2rem; }
+#screen .raid-result.is-defeat .screen-heading h2 { color: var(--realm-danger); }
+#screen .raid-result.is-victory .screen-heading h2 { color: var(--realm-success); }
+#screen .capture-portrait, #screen .domination-act-art { max-width: 100%; max-height: 54vh; object-fit: contain; }
+#screen .jrpg-page .inventory-equipment { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: .65rem; }
+#screen .inventory-equipment > h3 { grid-column: 1/-1; }
+#screen .inventory-equipment .jrpg-item { display: flex; flex-direction: column; border: var(--realm-line); border-radius: var(--realm-radius); background: var(--realm-raised); }
+#screen .inventory-equipment .action-wrap { margin-top: auto; }
+#screen .inventory-equipment .action-button { width: 100%; }
+#screen .battle-action-grid .battle-action-category:focus-visible { outline-offset: 1px; }
+#screen .battle-action-dialog-choices .battle-spell-effect { color: var(--realm-ivory); }
+#screen .urban-actions .battle-end-turn button { min-height: var(--realm-control-height); padding: .6rem 1rem; }
+#screen .urban-fighter .urban-portrait { grid-row: 1 / span 12; }
+#screen .urban-combat .battle-turn-order { margin: 0; }
+#screen .battle-turn-order { font-variant-numeric: tabular-nums; }
+#screen .trap-tactical-heading h2 { color: var(--realm-gold); font: 1.35rem var(--realm-font); }
+#screen .trap-tactical-center .battle-action-dock { margin-top: auto; }
+#screen .trap-tactical-panel .raider-sheet { margin-top: .5rem; }
+#screen .trap-tactical-screen .trap-journal { max-height: 18vh; }
+#screen .trap-tactical-screen .trap-journal .raid-events { max-height: 12vh; }
+#screen .battle-action-dock .battle-action-dialog-choices { scrollbar-gutter: stable; }
+@media (max-width: 650px) {
+  #screen .building-card { grid-template-columns: minmax(0,1fr); }
+  #screen .building-card img { max-height: 8rem; }
+  #screen .capture-card { grid-template-columns: minmax(0,1fr); }
+  #screen .battle-arena .battle-actor-details { overflow: visible; }
+  #screen .battle-arena .battle-side { min-height: 265px; }
+  #screen .battle-hub-header .battle-title { font-size: 1.25rem; }
+  #screen .battle-action-dock .battle-action-dialog-choices { scrollbar-gutter: auto; }
+}
+
+/* Entrée du raid */
+#screen > .raid-at-entrance {
+  width: min(100% - 2 * var(--realm-space), 78rem);
+  margin: .6rem auto;
+  gap: .55rem;
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+#screen .raid-at-entrance > .screen-heading {
+  margin: 0;
+  padding: .6rem 1rem;
+  align-items: center;
+  flex-wrap: wrap;
+  background: var(--realm-aura);
+  border-color: var(--realm-bronze);
+}
+#screen .raid-at-entrance .screen-heading .eyebrow { color: var(--realm-light); margin: 0; }
+#screen .raid-at-entrance .screen-heading h2 { margin: 0; }
+#screen .raid-at-entrance .raid-progress {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: .45rem .8rem;
+  margin: 0;
+  background: var(--realm-panel);
+  border-color: var(--realm-border);
+}
+#screen .raid-at-entrance .raid-progress-label { margin: 0; color: var(--realm-gold); }
+#screen .raid-at-entrance .raid-progress progress { flex: 1; min-width: 0; }
+#screen .raid-at-entrance .raid-battle-card {
+  background: var(--realm-panel);
+  border: 1px solid var(--realm-bronze);
+  border-radius: var(--realm-radius);
+  padding: .6rem;
+  margin: 0;
+}
+#screen .raid-at-entrance .raid-arrival-identity {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: .75rem;
+  margin: 0;
+  padding: .6rem;
+  background: linear-gradient(90deg, #17131e55, #17131ed9), url('/images/rooms/empty_room.webp') center / cover;
+  border-color: var(--realm-border);
+}
+#screen .raid-at-entrance .raider-portrait {
+  aspect-ratio: auto;
+  height: clamp(180px, 30vh, 360px);
+  object-fit: contain;
+  border: 0;
+  background: transparent;
+}
+#screen .raid-arrival-copy {
+  min-width: 0;
+  background: #16131de8;
+  border-radius: var(--realm-radius);
+  padding: .75rem 1rem;
+}
+#screen .raid-arrival-copy h3 { font: 1.45rem var(--realm-font); color: var(--realm-gold); }
+#screen .raid-arrival-copy p { margin: .35rem 0; font-size: .9rem; }
+#screen .raid-arrival-copy .raid-meter { margin: .4rem 0; max-width: none; }
+#screen .raid-entrance-commands {
+  display: flex;
+  gap: .65rem;
+  align-items: stretch;
+  margin-top: .6rem;
+  flex-wrap: wrap;
+}
+#screen .raid-entrance-commands .battle-action-dock { flex: 1 1 24rem; grid-template-rows: auto; }
+#screen .raid-entry-primary { flex: 1 1 13rem; margin: 0; }
+#screen .raid-entry-primary button {
+  background: var(--realm-action);
+  border-color: var(--realm-gold);
+  color: var(--realm-light);
+  font: 1.1rem var(--realm-font);
+  min-height: 48px;
+}
+#screen .raid-entrance-commands .battle-action-category { min-height: 42px; }
+#screen .raid-at-entrance :is(.raid-journal,.raider-sheet,.raid-defeat-diary,.raid-event-card,.raid-scene-card) {
+  margin: .4rem 0 0;
+  padding: .55rem .8rem;
+  background: var(--realm-raised);
+  border: var(--realm-line);
+  border-radius: var(--realm-radius);
+}
+#screen .raid-at-entrance summary { color: var(--realm-gold); cursor: pointer; }
+#screen .raid-at-entrance .raid-events { max-height: 22vh; }
+#screen .raid-at-entrance .raid-event-card :is(h3,p) { margin: .2rem 0; }
+#screen .raid-at-entrance .raid-scene-image { max-height: 16vh; object-fit: contain; }
+#screen .raid-at-entrance .raid-scene-copy :is(h3,p) { margin: .2rem 0; }
+#screen .raid-at-entrance .raid-scene-card { grid-template-columns: minmax(0, 7rem) minmax(0, 1fr); }
+.battle-action-dialog .disabled-reason, #screen .battle-action-dialog-choices .disabled-reason {
+  max-width: none;
+  color: var(--realm-danger);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+  #screen .raid-at-entrance .raid-arrival-identity { grid-template-columns: minmax(0, 27%) minmax(0, 1fr); }
+  #screen .raid-at-entrance .raider-portrait { height: 19vh; }
+  #screen .raid-arrival-copy { padding: .5rem; }
+  #screen .raid-at-entrance .raid-progress { gap: .4rem; }
+  #screen .raid-at-entrance .raid-progress-label { font-size: .7rem; }
+  #screen .raid-entrance-commands { gap: .4rem; }
+  #screen .raid-entrance-commands .battle-action-dock { flex-basis: 100%; }
+  #screen .raid-entrance-commands .battle-action-category { min-height: 36px; }
+  #screen .raid-at-entrance .raid-scene-card { grid-template-columns: minmax(0,1fr); }
+}
+
+#screen .raid-at-entrance .raid-journal-drawer {
+  position: static;
+  width: 100%;
+  max-height: none;
+  box-shadow: none;
+}
+#screen .raid-at-entrance .raid-journal-drawer summary { position: static; padding: 0; }
+#screen .raid-at-entrance .raid-journal-drawer .raid-events { padding: .5rem 0 0; }
+#screen .raid-at-entrance .raid-event-card {
+  display: flex;
+  gap: .75rem;
+  align-items: baseline;
+  padding: .5rem .75rem;
+  margin: 0;
+  flex-wrap: wrap;
+}
+#screen .raid-at-entrance .raid-event-card h3 { font-size: 1.05rem; }
+#screen .raid-at-entrance .raid-event-card p { font-size: .9rem; }
+#screen .raid-at-entrance .raid-entrance-commands .battle-action-category { text-align: center; }
+#screen .raid-at-entrance .raid-arrival-copy .raid-meter-label { margin-bottom: .2rem; }
+#screen .raid-at-entrance .raid-progress-label { white-space: normal; }
+@media (max-width: 650px) {
+  #screen .raid-at-entrance .raid-event-card { gap: .1rem; }
+  #screen .raid-at-entrance .raid-event-card p { line-height: 1.35; }
+  #screen .raid-at-entrance .raid-arrival-copy p { font-size: .82rem; line-height: 1.3; }
+  #screen .raid-at-entrance .raid-arrival-copy .raid-meter { margin: .25rem 0; }
+  #screen .raid-at-entrance .raid-arrival-copy .raid-meter-label { font-size: .8rem; }
+  #screen .raid-at-entrance .raid-arrival-copy h3 { margin-bottom: .3rem; font-size: 1.2rem; }
+  #screen .raid-at-entrance .raid-arrival-identity { gap: .3rem; padding: .4rem; }
+  #screen .raid-at-entrance .raid-progress { padding-block: .3rem; }
+  #screen .raid-at-entrance .raid-entrance-commands .battle-action-category { flex: 1 1 42%; }
+  #screen .raid-at-entrance .raid-entry-primary { flex-basis: 100%; }
+  #screen .raid-at-entrance > .screen-heading { padding-block: .4rem; }
+  #screen .raid-at-entrance .raid-entrance-commands .battle-action-dock { padding: .3rem; }
+}

@@ -24,6 +24,10 @@ export function togglePreparedSpellCommand(state: GameState, payload: Readonly<R
   if (reason) throw new Error(reason);
   if (prepared) state.preparedSpellIds.delete(spellId);
   else state.preparedSpellIds.add(spellId);
+  if (spellId === 'spank') {
+    if (prepared) state.storyFlags.SPANK_UNPREPARED = true;
+    else delete state.storyFlags.SPANK_UNPREPARED;
+  }
 }
 
 export function allocateStatCommand(state: Pick<GameState, 'player' | 'day' | 'progression'>, payload: Readonly<Record<string, unknown>>) {
