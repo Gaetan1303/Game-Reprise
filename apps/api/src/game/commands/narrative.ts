@@ -4,12 +4,22 @@ import { runInTransaction } from '../state/rollback.js';
 import * as engine from '../narrative/engine.js';
 import * as narrativeState from '../narrative/state.js';
 import { processDeadlines } from '../narrative/scheduler.js';
-import { currentNarrativeMinute, withNarrativeRuntime } from '../narrative/runtime.js';
+import { advanceNarrativeTime, currentNarrativeMinute, withNarrativeRuntime } from '../narrative/runtime.js';
+import { getScenario } from '../narrative/registry.js';
+import { consumeDayMinutes } from '../city/state.js';
 import { narrativeDto } from '../narrative/dto.js';
 import { TSUNADE_NARRATIVE_SCENARIO_ID } from '../quests/tsunadeNarrativeState.js';
 import { TAVERNIERE_NARRATIVE_SCENARIO_ID } from '../quests/taverniereNarrativeState.js';
 import { registerWorldNarrativeAdapters } from '../narrative/worldAdapters.js';
 import { PROLOGUE_NARRATIVE_SCENARIO_ID } from '../quests/prologueNarrativeState.js';
+import {
+  OWNERLESS_BLADE_SCENARIO_ID,
+  OWNERLESS_STARTED_FLAG,
+  OWNERLESS_ABANDONED_FLAG,
+  ownerlessBladeStartBlockReason,
+} from '../quests/ownerlessBladeAccess.js';
+import { disableOwnerlessBladeAutonomousTemplates, registerOwnerlessBladeNarrative } from '../quests/ownerlessBladeNarrative.js';
+import { setStoryFlag } from '../systems/narrative.js';
 
 function requiredString(payload: Readonly<Record<string, unknown>>, key: string): string {
   const value = payload[key];
@@ -83,14 +93,17 @@ function execute(
   operation: (minute: number) => string,
 ) {
   registerWorldNarrativeAdapters();
+  registerOwnerlessBladeNarrative();
   return runInTransaction(state, () => withNarrativeRuntime(state, () => {
     if (typeof payload.instanceId === 'string' &&
       narrativeState.getInstance(payload.instanceId)?.scenarioId === PROLOGUE_NARRATIVE_SCENARIO_ID) {
       throw new Error('La projection du prologue est en lecture seule.');
     }
-    const requestId = payload.requestId === undefined ? undefined : requiredString(payload, 'requestId');
+    const requestId = payload.requestId === undefined
+      ? typeof payload.commandId === 'string' ? payload.commandId : undefined
+      : requiredString(payload, 'requestId');
     const fingerprint = stableStringify(Object.fromEntries(
-      Object.entries(payload).filter(([key]) => key !== 'requestId'),
+      Object.entries(payload).filter(([key]) => key !== 'requestId' && key !== 'commandId'),
     ));
     if (requestId !== undefined) {
       const previous = narrativeState.findCommandReceipt(requestId);
@@ -104,6 +117,8 @@ function execute(
 
     const minute = currentNarrativeMinute(state);
     const instanceId = operation(minute);
+    const minuteAfterOperation = currentNarrativeMinute(state);
+    if (minuteAfterOperation > minute) advanceNarrativeTime(state, minuteAfterOperation);
     processDeadlines(currentNarrativeMinute(state));
     const dto = narrativeDto(state, instanceId);
     if (requestId !== undefined) {
@@ -125,10 +140,22 @@ export function narrativeStartCommand(state: GameState, payload: Readonly<Record
   if (scenarioId === PROLOGUE_NARRATIVE_SCENARIO_ID) {
     throw new Error('La projection du prologue reste pilotée par les commandes legacy.');
   }
+  if (scenarioId === OWNERLESS_BLADE_SCENARIO_ID) {
+    throw new Error('La lame sans propriétaire doit être ouverte via ownerless-blade-start.');
+  }
   const variables = scalarRecord(payload.variables, 'variables');
   const bindings = refRecord(payload.bindings);
   return execute(state, payload, (minute) =>
     engine.startScenario({ scenarioId, minute, variables, bindings }).instance.id);
+}
+
+export function ownerlessBladeStartCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
+  return execute(state, payload, (minute) => {
+    const reason = ownerlessBladeStartBlockReason(state);
+    if (reason) throw new Error(reason);
+    setStoryFlag(state, OWNERLESS_STARTED_FLAG);
+    return engine.startScenario({ scenarioId: OWNERLESS_BLADE_SCENARIO_ID, minute }).instance.id;
+  });
 }
 
 export function narrativeAdvanceCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
@@ -146,11 +173,17 @@ export function narrativeChoiceCommand(state: GameState, payload: Readonly<Recor
   const choiceId = requiredString(payload, 'choiceId');
   return execute(state, payload, (minute) => {
     assertCursor(payload, instanceId);
-    if (narrativeState.getInstanceOrThrow(instanceId).scenarioId === TAVERNIERE_NARRATIVE_SCENARIO_ID &&
+    const instance = narrativeState.getInstanceOrThrow(instanceId);
+    if (instance.scenarioId === TAVERNIERE_NARRATIVE_SCENARIO_ID &&
       typeof payload.slaveId === 'string') {
       narrativeState.setVariable(instanceId, 'requestedSlaveId', payload.slaveId);
     }
-    return engine.choose({ instanceId, revision, choiceId, minute }).instance.id;
+    const definition = getScenario(instance.scenarioId, instance.scenarioVersion);
+    const currentNode = definition ? engine.getCurrentGraph(definition, instance).nodes[instance.nodeId] : undefined;
+    const minutes = currentNode?.choices?.find(candidate => candidate.id === choiceId)?.minutes ?? 0;
+    const result = engine.choose({ instanceId, revision, choiceId, minute });
+    if (minutes > 0) consumeDayMinutes(state, minutes);
+    return result.instance.id;
   });
 }
 
@@ -189,6 +222,12 @@ export function narrativeAbandonCommand(state: GameState, payload: Readonly<Reco
   const revision = requiredRevision(payload);
   return execute(state, payload, () => {
     assertCursor(payload, instanceId);
-    return engine.abandon({ instanceId, revision }).id;
+    const instance = narrativeState.getInstanceOrThrow(instanceId);
+    const result = engine.abandon({ instanceId, revision });
+    if (instance.scenarioId === OWNERLESS_BLADE_SCENARIO_ID) {
+      setStoryFlag(state, OWNERLESS_ABANDONED_FLAG);
+      disableOwnerlessBladeAutonomousTemplates();
+    }
+    return result.id;
   });
 }

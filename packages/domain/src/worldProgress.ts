@@ -10,7 +10,7 @@ export interface WorldProgress {
     /** Contrats de capture résolus : contractId → monsterId capturé vivant. */
     captures?: Record<string, string> };
   legacyReturn?: true;
-  travel: { id: string; to: string } | null;
+  travel: { id: string; to: string; narrativeCorrelationId?: string } | null;
   /**
    * Capture en transit : monstre capturé vivant pas encore déposé au donjon
    * (conservé jusqu’au retour à Helliyard, puis versé dans monsterReserve).

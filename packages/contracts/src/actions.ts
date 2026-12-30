@@ -30,6 +30,7 @@ export type DungeonActionId =
   | 'narrative-continue'
   | 'narrative-choice'
   | 'narrative-start'
+  | 'ownerless-blade-start'
   | 'narrative-advance'
   | 'narrative-interrupt'
   | 'narrative-resume'

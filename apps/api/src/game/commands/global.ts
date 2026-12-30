@@ -113,6 +113,7 @@ import {
 import { startDialogueCommand, dialogueActionCommand, dialogueChoiceCommand, endDialogueCommand } from './dialogue.js';
 import {
   narrativeStartCommand,
+  ownerlessBladeStartCommand,
   narrativeAdvanceCommand,
   narrativeChoiceCommand,
   narrativeInterruptCommand,
@@ -127,6 +128,9 @@ import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBa
 import { runInTransaction } from '../state/rollback.js';
 import { runReceiptedCommand } from '../progression/receipts.js';
 import { npcActImage, npcScenesByTags } from '../npc/assets.js';
+import { advanceNarrativeTime, currentNarrativeMinute } from '../narrative/runtime.js';
+import { registerWorldNarrativeAdapters } from '../narrative/worldAdapters.js';
+import { registerOwnerlessBladeNarrative } from '../quests/ownerlessBladeNarrative.js';
 
 type RaidCommand = (
   state: GameState,
@@ -223,7 +227,7 @@ export function applyGlobalAction(
     state.dungeon.version = draftState.dungeon.version;
     return { dungeon: dungeonDto(state) };
   }
-  const operation = () => {
+  const operationBody = () => {
     const result = applyGlobalActionInternal(state, actionId, payload);
     syncPrologueNarrativeFromLegacy(state);
     const completed = syncMissions(state);
@@ -240,6 +244,25 @@ export function applyGlobalAction(
     if (completed.length) return { ...result, ...(batch ? { batch } : {}), dungeon: dungeonDto(state) };
     if (batch) return { ...result, batch };
     return result;
+  };
+  const operation = () => {
+    const previousMinute = currentNarrativeMinute(state);
+    let failure: unknown;
+    try {
+      return operationBody();
+    } catch (error) {
+      failure = error;
+      throw error;
+    } finally {
+      if (failure === undefined && state.storyFlags.OWNERLESS_STARTED && !actionId.startsWith('narrative-')) {
+        const minute = currentNarrativeMinute(state);
+        if (minute > previousMinute) {
+          registerWorldNarrativeAdapters();
+          registerOwnerlessBladeNarrative();
+          advanceNarrativeTime(state, minute);
+        }
+      }
+    }
   };
   if (!RECEIPTED_ACTIONS.has(actionId) && actionId !== 'soul-action') return operation();
   if (actionId === 'soul-action') return runInTransaction(state, operation);
@@ -731,6 +754,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['dialogue-choice', dialogueChoiceCommand],
   ['end-dialogue', endDialogueCommand],
   ['narrative-start', narrativeStartCommand],
+  ['ownerless-blade-start', ownerlessBladeStartCommand],
   ['narrative-advance', narrativeAdvanceCommand],
   ['narrative-interrupt', narrativeInterruptCommand],
   ['narrative-resume', narrativeResumeCommand],

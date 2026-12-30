@@ -21,6 +21,7 @@ const RECEIPTED_ACTION_IDS = new Set([
   'sin-lust-act', 'sin-craft-mold', 'sin-craft-onahole', 'sin-use-onahole',
   'npc-seduce', 'npc-hypnotize', 'npc-lust-act', 'npc-infiltrate', 'npc-geass',
   'npc-purify', 'npc-break', 'npc-satisfy', 'npc-corrupt', 'npc-recruit-dette', 'npc-setting', 'npc-service',
+  'ownerless-blade-start',
 ]);
 
 export const DUNGEON_ID = 'demo';
@@ -191,6 +192,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
     'narrative-continue': (action) => postDungeonAction(action),
     'narrative-choice': (action) => postDungeonAction(action),
     'narrative-start': (action) => postDungeonAction(action),
+    'ownerless-blade-start': (action) => postDungeonAction(action),
     'narrative-advance': (action) => postDungeonAction(action),
     'narrative-interrupt': (action) => postDungeonAction(action),
     'narrative-resume': (action) => postDungeonAction(action),

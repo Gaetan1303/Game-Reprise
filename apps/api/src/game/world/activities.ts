@@ -19,6 +19,7 @@ import { cityAccessReason, placeUnlocked, returnMinutes, routeBetween, serviceRe
 import { syncDiscoveredNpcs } from '../npc/discovery.js';
 import { contractBattleBlockReason, startContractBattle } from '../urban/combat.js';
 import { monsters } from '../../../../../packages/content/src/monsters.js';
+import { publishNarrativeEvent } from '../narrative/runtime.js';
 
 type Activity = { action: WorldActionDto; apply: () => void };
 const guildId = 'adventurers-guild';
@@ -71,7 +72,7 @@ export function exploreDistrict(state: GameState, district: unknown): void {
   }
 }
 
-function arrive(state: GameState, to: string) {
+function arrive(state: GameState, to: string, narrativeCorrelationId?: string) {
   const world = state.surface;
   world.travel = null;
   world.position = to;
@@ -115,9 +116,17 @@ function arrive(state: GameState, to: string) {
     }
   }
   pushCityLog(state.city, state.day, 'travel', `Arrivée à ${WORLD_PLACES.find((place) => place.id === to)!.name}.`, state.nextId);
+  if (narrativeCorrelationId) {
+    publishNarrativeEvent(state, {
+      id: `location-entered:${narrativeCorrelationId}:${state.nextId()}`,
+      type: 'LOCATION_ENTERED',
+      correlationId: narrativeCorrelationId,
+      payload: { location: to },
+    });
+  }
 }
 
-export function startTravel(state: GameState, to: unknown) {
+export function startTravel(state: GameState, to: unknown, options: { narrativeCorrelationId?: string } = {}) {
   if (typeof to !== 'string') throw new Error('Choisissez une destination.');
   const reason = travelReason(state, to);
   if (reason) throw new Error(reason);
@@ -127,12 +136,12 @@ export function startTravel(state: GameState, to: unknown) {
     const rng = cityChannelRandom(state.city, 'world-travel', state.day);
     state.city.rngCounter += 1;
     if (rng() * 100 < route.danger) {
-      state.surface.travel = { id: state.nextId(), to };
+      state.surface.travel = { id: state.nextId(), to, ...(options.narrativeCorrelationId ? { narrativeCorrelationId: options.narrativeCorrelationId } : {}) };
       state.activeView = 'world-map';
       return;
     }
   }
-  arrive(state, to);
+  arrive(state, to, options.narrativeCorrelationId);
 }
 
 export function resolveTravel(state: GameState, id: unknown, choice: unknown) {
@@ -144,8 +153,9 @@ export function resolveTravel(state: GameState, id: unknown, choice: unknown) {
   pushCityLog(state.city, state.day, 'travel', choice === 'speak'
     ? 'Un voyageur vous renseigne sur les passages des Marches.'
     : 'Vous poursuivez votre route sans vous arrêter.', state.nextId);
+  const narrativeCorrelationId = travel.narrativeCorrelationId;
   state.surface.travel = null;
-  arrive(state, travel.to);
+  arrive(state, travel.to, narrativeCorrelationId);
 }
 
 export function investigationActions(state: GameState): Activity[] {

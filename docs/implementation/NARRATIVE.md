@@ -82,11 +82,23 @@ Une même origine et les mêmes commandes doivent produire le même export de sa
 
 ## Commandes et DTO
 
-Commandes existantes : `narrative-start`, `narrative-advance`, `narrative-choice`, `narrative-interrupt`, `narrative-resume`, `narrative-checkpoint`, `narrative-abandon`.
+Commandes existantes : `narrative-start`, `narrative-advance`, `narrative-choice`, `narrative-interrupt`, `narrative-resume`, `narrative-checkpoint`, `narrative-abandon`. Les `minutes` d’un choix sont consommées par l’horloge city existante puis synchronisées avec le runtime narratif ; elles ne constituent pas un minuteur frontend.
 
 Les DTO n’exposent ni variables internes, ni bindings, ni pile, ni deck, ni corrélations secrètes. Les projections de liste sont en lecture seule (`persist: false`).
 
 La projection du prologue est actuellement **en lecture seule** : ses commandes legacy conservent l’autorité des effets. Les adaptateurs factions/Péchés lisent les états existants ; l’effet de Souillure délègue à `grantTaint`.
+
+## Adaptateurs de nœuds et checkpoints automatiques
+
+Un handler de nœud peut répondre `continue` avec un `nodeId` optionnel pour rediriger une résolution, par exemple un `skill-check` vers son nœud de succès ou d’échec. La redirection suit les mêmes limites de transitions automatiques que les transitions déclaratives.
+
+Sans handler enregistré, un nœud `wait` utilise nativement `eventType`, `correlationId`, `offset` ou `deadline`, `priority` et `onDeadline`. Il produit un `WaitState` persisté ; aucune transition automatique ne contourne l’attente.
+
+Les nœuds `checkpoint` créent un `NarrativeCheckpoint` automatique une seule fois par visite, avec un receipt borné. Ils conservent la position narrative sans restaurer les mutations métier du monde.
+
+Un adaptateur `travel` peut transmettre `narrativeCorrelationId` à `startTravel`. La rencontre de voyage conserve ce champ optionnel dans les saves ; `resolveTravel` publie alors `LOCATION_ENTERED` avec la corrélation exacte pour reprendre le nœud narratif.
+
+Le catalogue accepte également `NARRATIVE_RUMOR_SPREAD`, `NARRATIVE_APPOINTMENT` et `NARRATIVE_REVELATION` pour les événements narratifs spécifiques. Les événements de domaine existants conservent leur signification.
 
 ## Vérifications
 
