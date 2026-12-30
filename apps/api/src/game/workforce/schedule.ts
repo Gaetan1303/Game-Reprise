@@ -1,4 +1,5 @@
-import { orderCommand } from './orders.js';
+import { queueCraft } from './craft.js';
+import { reserve, orderCommand } from './orders.js';
 import type { GameState } from '../state/types.js';
 import { CITY_CLOCK_OPEN_MINUTE, CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city.js';
 import { newCareer, professions, validateShift, type Shift, type Profession } from '../../../../../packages/domain/src/workforce.js';
@@ -20,6 +21,7 @@ export function scheduleCommand(state: GameState, payload: Readonly<Record<strin
   if (payload.version !== state.dungeon.version) throw new Error('Actualisez l’intendance.');
   if (action === 'workforce-enable') return enableWorkforce(state);
   if (!state.dungeon.workforce) throw new Error('Activez l’intendance.');
+  if (action === 'workforce-craft') return queueCraft(state, payload, reserve);
   if (action === 'workforce-order') return orderCommand(state, payload);
   if (action === 'workforce-policy') {
     const { job, priority, budget } = payload;

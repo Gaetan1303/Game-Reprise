@@ -179,7 +179,7 @@ import { syncWorkforce } from '../workforce/clock.js';
 import { scheduleCommand } from '../workforce/schedule.js';
 
 const RECEIPTED_ACTIONS = new Set([
-  'construct-building', 'upgrade-building', 'build-amenity', 'workforce-order',
+  'construct-building', 'upgrade-building', 'build-amenity', 'workforce-order', 'workforce-craft',
   'workforce-enable', 'workforce-policy', 'workforce-schedule', 'workforce-point',
   'craft-domain-item', 'use-domain-consumable',
   'unlock-skill', 'upgrade-skill', 'purchase-spell', 'purchase-trap', 'upgrade-spell', 'sin-learn', 'allocate-stat',
@@ -681,6 +681,7 @@ const managementCommands = new Map<string, (state: GameState, payload: Readonly<
   ['workforce-enable', scheduleCommand],
   ['workforce-policy', scheduleCommand],
   ['workforce-order', scheduleCommand],
+  ['workforce-craft', scheduleCommand],
   ['workforce-schedule', scheduleCommand],
   ['workforce-point', scheduleCommand],
   ['edit-layout', editLayoutCommand],

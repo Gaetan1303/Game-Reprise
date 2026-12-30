@@ -1,3 +1,4 @@
+import { completeUnit } from './craft.js';
 import type { GameState } from '../state/types.js';
 import type { Order, Profession } from '../../../../../packages/domain/src/workforce.js';
 import { tuning } from '../../../../../packages/content/src/workforce.js';
@@ -23,7 +24,7 @@ function transition(state: GameState, order: Order, status: Order['status']) {
 
 export function reserve(state: GameState, order: Omit<Order, 'id' | 'history' | 'status' | 'progress' | 'produced'>) {
   const workforce = state.dungeon.workforce!;
-  if (pending(state, order.target)) throw new Error('Un ordre existe déjà pour cette cible.');
+  if (order.kind !== 'craft' && pending(state, order.target)) throw new Error('Un ordre existe déjà pour cette cible.');
   if (state.dungeon.gold < order.gold) throw new Error('Or insuffisant.');
   const entry: Order = { ...order, id: 'order-' + state.nextId(), history: [], status: 'ready', progress: 0, produced: 0 };
   state.services.ledger.apply(state.dungeon, -order.gold, 'reserve:' + entry.id);
@@ -98,18 +99,23 @@ export function availableOrders(state: GameState) {
   return active.sort((a, b) => b.priority - a.priority);
 }
 
+export function startOrder(state: GameState, order: Order) {
+  if (order.status === 'ready') transition(state, order, 'running');
+}
+
 export function orderWork(state: GameState, slave: Slave, order: Order): Work {
   const job: Profession = order.job;
-  if (order.status === 'ready') transition(state, order, 'running');
   return {
     job, target: order.id, priority: order.priority, rate: aptitude(slave, job).rate,
     remaining: order.work - order.progress,
     advance(units) {
       order.progress = Math.min(order.work, order.progress + units);
       if (order.progress < order.work) return false;
-      finishConstruction(state, order);
+      if (order.kind === 'craft') completeUnit(state, order);
+      else finishConstruction(state, order);
       order.produced++;
-      transition(state, order, 'done');
+      if (order.produced === order.quantity) transition(state, order, 'done');
+      else order.progress = 0;
       return true;
     },
   };

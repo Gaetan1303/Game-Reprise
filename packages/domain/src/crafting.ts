@@ -181,15 +181,21 @@ export function applyCraftingInventoryTransaction(
     if (remaining === 0) quantities.delete(input.itemId);
     else quantities.set(input.itemId, remaining);
   }
-  const outputQuantity = (quantities.get(recipe.output.itemId) ?? 0) + recipe.output.quantity;
-  if (!Number.isSafeInteger(outputQuantity)) throw new Error('Crafting output quantity overflow.');
-  quantities.set(recipe.output.itemId, outputQuantity);
   return {
-    inventory: { ...current, stacks: [...quantities].map(([definitionId, quantity]) => ({ definitionId, quantity })) },
-    // Ingrédients réellement débités (héritage déjà appliqué), pour le journal et l'affichage.
+    inventory: applyCraftingOutput({ ...current, stacks: [...quantities].map(([definitionId, quantity]) => ({ definitionId, quantity })) }, recipe.output),
     consumed: inputs.map((input) => ({ ...input })),
     produced: { ...recipe.output },
   };
+}
+
+/** Crédite une sortie après consommation immédiate ou réservation préalable. */
+export function applyCraftingOutput(inventory: InventoryState, output: CraftingIngredient): InventoryState {
+  assertPositiveInteger(output.quantity, 'Crafting output');
+  const quantities = new Map(normalizeStacks(inventory.stacks).map(stack => [stack.definitionId, stack.quantity]));
+  const outputQuantity = (quantities.get(output.itemId) ?? 0) + output.quantity;
+  if (!Number.isSafeInteger(outputQuantity)) throw new Error('Crafting output quantity overflow.');
+  quantities.set(output.itemId, outputQuantity);
+  return { ...inventory, stacks: [...quantities].map(([definitionId, quantity]) => ({ definitionId, quantity })) };
 }
 
 /** Dedicated domain reserve; it never aliases the hero inventory or legacy resident itemStock. */

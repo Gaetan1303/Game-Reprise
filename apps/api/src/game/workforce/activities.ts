@@ -2,7 +2,7 @@ import type { Slave } from '../../../../../packages/domain/src/models.js';
 import { grantMastery, shiftAt, type Profession, type Shift } from '../../../../../packages/domain/src/workforce.js';
 import { occupations, ranks, tuning } from '../../../../../packages/content/src/workforce.js';
 import type { GameState } from '../state/types.js';
-import { availableOrders, constructionCapacity, orderWork } from './orders.js';
+import { availableOrders, constructionCapacity, orderWork, startOrder } from './orders.js';
 import { addMaterials, reservedRaw, spendMaterials, buildingLevel, dungeonMaterials, materialsCap } from '../systems/materials.js';
 import { pushCityLog } from '../city/state.js';
 import { slaveMaxHp } from '../systems/allies.js';
@@ -88,6 +88,7 @@ export function assignWork(state: GameState, workers: Slave[]) {
   const orders = availableOrders(state);
   let maintenance = Math.min(Number(state.dungeon.gold / BigInt(tuning.maintenanceGold)), Math.floor(dungeonMaterials(state) / tuning.maintenanceMaterials));
   let construction = constructionCapacity(state);
+  let workshop = buildingLevel(state, 'workshop');
   const traps = [...state.dungeon.rooms.values()].flatMap(r => r.occupants)
     .filter(o => o.kind === 'trap' && o.armed && o.lastTriggeredRaiderId !== null);
   const free = workers.filter(s => s.career && s.career.current?.activity !== 'rest' && s.career?.current?.activity !== 'personal' &&
@@ -102,7 +103,8 @@ export function assignWork(state: GameState, workers: Slave[]) {
     const activity = requested?.activity ?? 'auto';
     if (activity === 'explorer' && requested && expedition(state, slave, requested)) continue;
     const options: Work[] = [];
-    const order = orders.find(o => o.job === 'builder' && construction > 0);
+    const order = orders.find(o => o.job === activity && (o.kind === 'craft' ? workshop > 0 : construction > 0)) ??
+      orders.find(o => o.kind === 'craft' ? workshop > 0 : construction > 0);
     if (order && slave.raidHp !== 0 && (activity === 'builder' || !patientNeeded(injured, activity))) options.push(orderWork(state, slave, order));
     const trap = traps[0];
     if (trap?.kind === 'trap' && slave.raidHp !== 0 &&
@@ -128,9 +130,11 @@ export function assignWork(state: GameState, workers: Slave[]) {
       slave.career!.current = { activity: 'rest', reason: 'Aucun poste compatible' };
       continue;
     }
-    if (selected.job === 'builder') {
-      construction--;
-      orders.splice(orders.indexOf(order!), 1);
+    if (order && selected.target === order.id) {
+      startOrder(state, order);
+      if (order.kind === 'craft') workshop--;
+      else construction--;
+      orders.splice(orders.indexOf(order), 1);
     }
     if (selected.job === 'technician') {
       traps.shift();
