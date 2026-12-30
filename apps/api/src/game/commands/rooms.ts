@@ -1,3 +1,4 @@
+import { construct } from '../workforce/orders.js';
 import { monsterCreationCost } from '../npc/perks.js';
 import type { RoomAction, RoomDto } from '../../../../../packages/contracts/src/rooms.js';
 import type { GameState } from '../state/types.js';
@@ -76,7 +77,10 @@ function applyRoomActionUnsafe(
     if (actionId === 'open-room') {
       return { room: currentDto, dungeon: dungeonDto(state) };
     }
-    if (actionId === 'build-room') {
+    if (actionId === 'build-room' && state.dungeon.workforce) {
+      construct(state, 'cell', slot.roomId, 0, slot.cost);
+      state.dungeon.version++;
+    } else if (actionId === 'build-room') {
       const room = createRoom(
         slot.roomId,
         slot.title,
@@ -151,6 +155,11 @@ function applyRoomActionUnsafe(
     ensureActionEnabled(currentDto.actions, actionId);
     if (actionId !== 'build-room') {
       throw new Error(`Action ${actionId} is not valid for an unbuilt floor.`);
+    }
+    if (state.dungeon.workforce) {
+      construct(state, 'floor', floorSlot.roomId, 0, floorSlot.cost);
+      state.dungeon.version++;
+      return { room: listDungeonRoomDtos(state).find(item => item.id === roomId), dungeon: dungeonDto(state) };
     }
     state.services.ledger.apply(state.dungeon, -floorSlot.cost, `build:${floorSlot.id}`);
     const room = createRoom(
@@ -306,6 +315,7 @@ function applyRoomActionUnsafe(
     }
     if (state.storyFlags.PROLOGUE_V04 && state.onboardingStage === 'learning' && actionId === 'arm-trap') state.services.ledger.apply(state.dungeon, -TRAP_COSTS[trap.trapId]!, 'tutorial-trap-repair');
     trap.armed = actionId === 'arm-trap';
+    if (state.dungeon.workforce) trap.lastTriggeredRaiderId = null;
     state.dungeon.version += 1;
   } else if (actionId === 'train-monster') {
     const monster = room.occupants.find((occupant) => occupant.kind === 'monster');
@@ -342,7 +352,8 @@ function applyRoomActionUnsafe(
     monster.attack += evolution.attackBonus;
     state.dungeon.version += 1;
   } else if (actionId === 'upgrade-room') {
-    room.tier = state.services.upgrade.upgrade(state.dungeon, `room:${room.id}`);
+    if (state.dungeon.workforce) construct(state, 'tier', room.id, room.tier, BigInt((room.tier + 1) ** 2 * 1_000));
+    else room.tier = state.services.upgrade.upgrade(state.dungeon, `room:${room.id}`);
   } else if (actionId === 'post-slave') {
     const slaveId = payload.slaveId ?? action.payload?.slaveId;
     if (typeof slaveId !== 'string') {

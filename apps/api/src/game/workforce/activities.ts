@@ -2,7 +2,8 @@ import type { Slave } from '../../../../../packages/domain/src/models.js';
 import { grantMastery, shiftAt, type Profession, type Shift } from '../../../../../packages/domain/src/workforce.js';
 import { occupations, ranks, tuning } from '../../../../../packages/content/src/workforce.js';
 import type { GameState } from '../state/types.js';
-import { addMaterials, buildingLevel, dungeonMaterials, materialsCap } from '../systems/materials.js';
+import { availableOrders, constructionCapacity, orderWork } from './orders.js';
+import { addMaterials, reservedRaw, spendMaterials, buildingLevel, dungeonMaterials, materialsCap } from '../systems/materials.js';
 import { pushCityLog } from '../city/state.js';
 import { slaveMaxHp } from '../systems/allies.js';
 import { missionCommand } from '../missions/commands.js';
@@ -76,15 +77,24 @@ function care(state: GameState, worker: Slave, patient: Slave) {
   });
 }
 
+function patientNeeded(injured: Slave[], activity: string) {
+  return injured.length > 0 && (activity === 'healer' || activity === 'auto');
+}
+
 export function assignWork(state: GameState, workers: Slave[]) {
   const assignments = new Map<Slave, Work>();
   const priority = state.dungeon.workforce!.priorities;
   const shift = (s: Slave) => shiftAt(s.career!.shifts, state.day, state.city.minuteOfDay);
+  const orders = availableOrders(state);
+  let maintenance = Math.min(Number(state.dungeon.gold / BigInt(tuning.maintenanceGold)), Math.floor(dungeonMaterials(state) / tuning.maintenanceMaterials));
+  let construction = constructionCapacity(state);
+  const traps = [...state.dungeon.rooms.values()].flatMap(r => r.occupants)
+    .filter(o => o.kind === 'trap' && o.armed && o.lastTriggeredRaiderId !== null);
   const free = workers.filter(s => s.career && s.career.current?.activity !== 'rest' && s.career?.current?.activity !== 'personal' &&
     s.career?.current?.activity !== 'travel');
   const injured = free.filter(s => s.raidHp !== undefined && s.raidHp < (s.raidMaxHp ?? slaveMaxHp(s)));
   const quality = buildingLevel(state, 'quarry') * tuning.infrastructurePercent;
-  let posts = Math.min(collectionPosts(state), materialsCap(state) - dungeonMaterials(state));
+  let posts = Math.min(collectionPosts(state), materialsCap(state) - dungeonMaterials(state) - reservedRaw(state));
   const score = (s: Slave) => (shift(s)?.priority ?? 0) * 1000 + aptitude(s, 'collector').rate;
   free.sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id));
   for (const slave of free) {
@@ -92,6 +102,19 @@ export function assignWork(state: GameState, workers: Slave[]) {
     const activity = requested?.activity ?? 'auto';
     if (activity === 'explorer' && requested && expedition(state, slave, requested)) continue;
     const options: Work[] = [];
+    const order = orders.find(o => o.job === 'builder' && construction > 0);
+    if (order && slave.raidHp !== 0 && (activity === 'builder' || !patientNeeded(injured, activity))) options.push(orderWork(state, slave, order));
+    const trap = traps[0];
+    if (trap?.kind === 'trap' && slave.raidHp !== 0 &&
+        maintenance > 0) {
+      options.push(localWork(state, slave, 'technician', trap.id, priority.technician ?? tuning.orderPriority, () => {
+        spendMaterials(state, tuning.maintenanceMaterials);
+        state.services.ledger.apply(state.dungeon, -BigInt(tuning.maintenanceGold), 'maintenance:' + trap.id);
+        trap.lastTriggeredRaiderId = null;
+        trap.cooldownUntilTick = 0;
+        pushCityLog(state.city, state.day, 'workforce', 'Entretien · ' + trap.trapId, state.nextId);
+      }));
+    }
     const patient = injured[0];
     if (patient) options.push(care(state, slave, patient));
     if (activity === 'trainer') options.push(training(state, slave, requested?.subject ?? 'collector', workers));
@@ -104,6 +127,14 @@ export function assignWork(state: GameState, workers: Slave[]) {
     if (!selected) {
       slave.career!.current = { activity: 'rest', reason: 'Aucun poste compatible' };
       continue;
+    }
+    if (selected.job === 'builder') {
+      construction--;
+      orders.splice(orders.indexOf(order!), 1);
+    }
+    if (selected.job === 'technician') {
+      traps.shift();
+      maintenance--;
     }
     if (selected.job === 'collector') posts--;
     if (selected.job === 'healer') injured.shift();

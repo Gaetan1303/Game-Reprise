@@ -5,6 +5,32 @@ export const professions = [
 export type Profession = typeof professions[number];
 export type Activity = Profession | 'auto' | 'rest' | 'personal' | 'travel';
 
+export interface Order {
+  id: string;
+  kind: 'building' | 'cell' | 'floor' | 'amenity' | 'tier' | 'craft';
+  target: string;
+  level: number;
+  job: Profession;
+  gold: bigint;
+  inputs: import('./crafting.js').CraftingIngredient[];
+  quantity: number;
+  produced: number;
+  priority: number;
+  work: number;
+  progress: number;
+  status: 'ready' | 'running' | 'paused' | 'done' | 'cancelled';
+  history: { status: Order['status']; at: number }[];
+}
+
+export interface Workforce {
+  version: 1;
+  resolved: number;
+  budget: number;
+  produced: number;
+  priorities: Partial<Record<Profession, number>>;
+  orders: Order[];
+}
+
 export interface Shift {
   start: number;
   end: number;
