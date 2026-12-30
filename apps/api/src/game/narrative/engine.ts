@@ -75,7 +75,7 @@ export interface NodeAdapter {
 }
 
 export type NodeAdapterResult =
-  | { type: 'continue' }
+  | { type: 'continue'; nodeId?: string }
   | { type: 'wait'; wait: WaitState }
   | { type: 'error'; message: string };
 
@@ -206,10 +206,32 @@ function applyEffects(effects: Effect[], ctx: EvaluationContext): EffectOutcome 
   return outcome;
 }
 
+function builtInWait(node: Node, ctx: EvaluationContext): NodeAdapterResult | null {
+  if (node.kind !== 'wait') return null;
+  const eventType = typeof node.config?.eventType === 'string' ? node.config.eventType : '';
+  const correlationId = typeof node.config?.correlationId === 'string' ? node.config.correlationId : '';
+  if (!eventType || !correlationId) return { type: 'error', message: `Attente narrative incomplète : ${node.id}.` };
+  const offset = typeof node.config?.offset === 'number' ? node.config.offset : undefined;
+  const configuredDeadline = typeof node.config?.deadline === 'number' ? node.config.deadline : undefined;
+  const priority = typeof node.config?.priority === 'number' ? node.config.priority : undefined;
+  const requestedPolicy = node.config?.onDeadline;
+  const onDeadline = requestedPolicy === 'fail' || requestedPolicy === 'abandon' ? requestedPolicy : 'continue';
+  const wait: WaitState = {
+    eventType,
+    correlationId,
+    ...(offset !== undefined || configuredDeadline !== undefined
+      ? { deadline: configuredDeadline ?? ctx.minute + (offset ?? 0) }
+      : {}),
+    ...(priority !== undefined ? { priority } : {}),
+    onDeadline,
+  };
+  return { type: 'wait', wait };
+}
+
 function handleSpecialNode(node: Node, ctx: EvaluationContext): NodeAdapterResult | null {
   const handler = adapters.nodeHandlers.get(node.kind);
-  if (!handler) return null;
-  return handler(ctx, node);
+  if (handler) return handler(ctx, node);
+  return builtInWait(node, ctx);
 }
 
 function enterSubgraph(instance: NarrativeInstance, definition: ScenarioDefinition, node: Node): void {
@@ -310,6 +332,27 @@ function drainAutomaticTransitions(
       continue;
     }
 
+    if (currentNode.kind === 'checkpoint') {
+      const receiptKey = `checkpoint:${instance.id}:${currentNode.id}:${instance.visit}`;
+      if (!state.hasEffectReceipt(receiptKey)) {
+        const checkpointId = state.generateCheckpointId(instance.id);
+        state.saveCheckpoint({
+          id: checkpointId,
+          instanceId: instance.id,
+          nodeId: instance.nodeId,
+          graphId: instance.graphId ?? definition.id,
+          visit: instance.visit,
+          revision: instance.revision,
+          stack: structuredClone(instance.stack),
+          wait: instance.wait ? { ...instance.wait } : null,
+          presentationCursor: 0,
+          createdAt: ctx.minute,
+          manual: false,
+        });
+        state.recordEffectReceipt(receiptKey);
+      }
+    }
+
     // Nœuds avec handlers spéciaux (combat, minigame, travel, wait, event...)
     const special = handleSpecialNode(currentNode, ctx);
     if (special) {
@@ -318,6 +361,20 @@ function drainAutomaticTransitions(
       }
       if (special.type === 'wait') {
         return { node: currentNode, wait: special.wait };
+      }
+      if (special.type === 'continue' && special.nodeId) {
+        const nextNode = getCurrentGraph(definition, instance).nodes[special.nodeId];
+        if (!nextNode) {
+          throw new NarrativeEngineError(
+            `Nœud inconnu : "${special.nodeId}" dans le scénario "${definition.id}".`,
+            'NODE_NOT_FOUND',
+            instance.id,
+          );
+        }
+        instance.nodeId = special.nodeId;
+        instance.visit += 1;
+        currentNode = nextNode;
+        continue;
       }
       // type 'continue' : on suit les transitions
     }

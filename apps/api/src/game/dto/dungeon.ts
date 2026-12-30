@@ -29,6 +29,7 @@ import { npcActScenes, npcPortrait, npcScenesByTags } from '../npc/assets.js';
 import { NPC_INFORMATION_COST } from '../state/definitions.js';
 import { stagePortrait } from '../raid/images.js';
 import { isPerkService, npcMoodOf, npcPortraitMood, perkServiceStatus, seeksMarriage } from '../npc/perks.js';
+import { ownerlessBladeStartBlockReason } from '../quests/ownerlessBladeAccess.js';
 
 
 function visibleNpcs(state: GameState) {
@@ -222,6 +223,9 @@ export function dungeonDto(state: GameState) {
         makeDungeonAction('open-hero', state.player.name, true, ''),
         makeDungeonAction('open-inventory', 'Inventaire', true, ''),
         makeDungeonAction('open-journal', 'Journal', true, ''),
+        ...(!state.storyFlags.OWNERLESS_STARTED && ownerlessBladeStartBlockReason(state) === undefined
+          ? [makeDungeonAction('ownerless-blade-start', 'La lame sans propriétaire', true, '')]
+          : []),
       ];
   return {
     missions: missionsDto(state),
@@ -266,7 +270,7 @@ export function dungeonDto(state: GameState) {
         : narrativeStepDto(state, PROLOGUE_STEPS[state.narrativeStepId]!),
     narrativeInstances: narrativeInstancesDto(state),
     narrativeJournal: narrativeJournalDto(state),
-    storyFlags: Object.fromEntries(Object.entries(state.storyFlags).filter(([key]) => !key.startsWith('V04_') && !/^SEEN_[IATQRF]\d\d$/.test(key))),
+    storyFlags: Object.fromEntries(Object.entries(state.storyFlags).filter(([key]) => !key.startsWith('V04_') && !key.startsWith('OWNERLESS_') && !/^SEEN_[IATQRF]\d\d$/.test(key))),
     storyClues: state.storyClues,
     world: worldDto(state),
     inventory: state.activeView === 'inventory' ? inventoryDto(state) : null,
