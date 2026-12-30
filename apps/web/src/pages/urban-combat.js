@@ -1,5 +1,6 @@
 import { createElement, createHeading } from '../ui/dom.js';
 import { createPortrait } from '../ui/portrait.js';
+import { renderRaidMeter } from '../ui/meters.js';
 import { renderCommandDock } from '../ui/command-dock.js';
 
 function fighter(actor, label, tick, activeId) {
@@ -12,13 +13,18 @@ function fighter(actor, label, tick, activeId) {
     const hp = createElement('progress'); hp.max = actor.maxHp; hp.value = actor.hp;
     hp.setAttribute('aria-label', `PV de ${actor.name}`);
     card.append(createElement('span', undefined, `PV ${actor.hp}/${actor.maxHp}`), hp);
-    if (typeof actor.lust === 'number') card.append(createElement('span', undefined, `Luxure ${actor.lust}/${actor.maxLust}`));
+    if (typeof actor.lust === 'number') {
+      card.append(renderRaidMeter({ label: 'Luxure', value: actor.lust, max: actor.maxLust, kind: 'lust' }));
+    }
+    if (actor.maxMana > 0) {
+      card.append(renderRaidMeter({ label: 'Mana', value: actor.mana, max: actor.maxMana, kind: 'mana' }));
+    }
   }
   if (typeof actor.energy === 'number') card.append(createElement('span', undefined, `Énergie ${actor.energy} · Mana ${actor.mana}`));
   if (actor.equipment?.length) card.append(createElement('small', 'urban-statuses', actor.equipment.map(item => item.title).join(' · ')));
   if (actor.statuses?.length) card.append(createElement('small', 'urban-statuses', actor.statuses.map(status => {
     const remaining = status.remainingLordTurns === undefined ? `${Math.max(0, status.endsAt - tick)} ticks` : `${status.remainingLordTurns} tours`;
-    return `${status.id} · ${remaining}`;
+    return [status.id, status.magnitude, remaining].filter(value => value != null).join(' · ');
   }).join(' · ')));
   if (actor.resistances) card.append(createElement('small', 'urban-statuses',
     `Résistances · PV ${actor.resistances.damage} % · Luxure ${actor.resistances.lust} % · CTRL ${actor.resistances.control} %`));
@@ -45,7 +51,9 @@ export function renderUrbanCombat(urban, createDungeonAction) {
   section.append(order);
   const arena = createElement('div', 'urban-arena');
   const allies = createElement('div', 'urban-side');
-  allies.append(fighter(urban.hero, 'Héros', urban.tick, urban.battle.activeActorId));
+  const heroActor = urban.battle.actors.find(actor => actor.id === urban.battle.lord?.id);
+  const hero = heroActor ? { ...urban.hero, statuses: heroActor.statuses, resistances: heroActor.resistances } : urban.hero;
+  allies.append(fighter(hero, 'Héros', urban.tick, urban.battle.activeActorId));
   if (slave) allies.append(fighter(slave, 'Esclave accompagnateur', urban.tick, urban.battle.activeActorId));
   const enemies = createElement('div', 'urban-side');
   if (npc) enemies.append(fighter(npc, urban.monsterId ? 'Monstre' : 'PNJ', urban.tick, urban.battle.activeActorId));
@@ -55,12 +63,6 @@ export function renderUrbanCombat(urban, createDungeonAction) {
     const stepLabel = { contract: 'Choix du contrat', scene: 'Choix de la scène de scellement', confirm: 'Confirmation du scellement' }[urban.pact.step] ?? '';
     const sealing = createElement('section', 'jrpg-panel pact-sealing');
     sealing.append(createElement('h3', undefined, 'Scellement du pacte'), createElement('p', 'muted', stepLabel));
-    if (npc?.image) {
-      const portrait = createElement('img', 'pact-sealing-portrait');
-      portrait.src = npc.image;
-      portrait.alt = `${npc.name} · scellement du pacte`;
-      sealing.append(portrait);
-    }
     if (urban.pact.sceneKind === 'intimate') {
       sealing.append(createElement('p', 'muted', 'Scène intime : l’accord distinct du personnage est requis et enregistré côté serveur.'));
     } else if (urban.pact.sceneId) {
@@ -74,7 +76,7 @@ export function renderUrbanCombat(urban, createDungeonAction) {
       ? 'Adversaire neutralisé. La capture prévoit un transfert à Helliyard et des soins avant le combat.'
       : 'Victoire LUST. Le recrutement volontaire passe par un pacte d’âme : scelle un pacte ou refuse.'));
   }
-  if (urban.resolution) section.append(createElement('p', 'jrpg-panel', urban.log.at(-1)));
+
   const actions = createElement('div', 'jrpg-actions urban-actions');
   const categories = [
     { id: 'skills', title: 'Attaques', actions: [] },
@@ -98,6 +100,8 @@ export function renderUrbanCombat(urban, createDungeonAction) {
   }
   for (const action of other) {
     const control = createDungeonAction(action);
+    if (action.payload?.action === 'end-turn') control.classList.add('battle-end-turn');
+    if (action.payload?.action === 'flee') control.classList.add('battle-flee');
     if (action.id === 'urban-resolve' && urban.detail === 'hp-victory') {
       const confirm = createElement('details', 'jrpg-panel');
       confirm.append(createElement('summary', undefined, action.label), createElement('p', undefined, 'Confirmer ce choix définitif ?'), control);
@@ -105,14 +109,16 @@ export function renderUrbanCombat(urban, createDungeonAction) {
     } else actions.append(control);
   }
   for (const power of urban.unavailablePowers ?? []) actions.append(createElement('small', 'muted', power.title + ' · ' + power.reason));
-  section.append(actions);
+  const controls = createElement('div', 'urban-controls');
+  controls.append(actions);
   const log = createElement('details', 'battle-journal-compact');
   log.open = true;
   log.append(createElement('summary', undefined, 'Journal du combat'));
   const list = createElement('ol', 'jrpg-log');
   list.append(...urban.log.slice(-100).map(line => createElement('li', undefined, line)));
   log.append(list);
-  section.append(log);
+  controls.append(log);
+  section.append(controls);
   return section;
 }
 

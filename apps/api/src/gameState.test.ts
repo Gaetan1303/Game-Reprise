@@ -1191,6 +1191,7 @@ describe('character management', () => {
     const state = createGameState();
     startReadyGame(state);
     state.player.level = 4;
+    state.preparedSpellIds = new Set(['ember-bolt', 'mending-light']);
     state.knownSpellIds = new Set([
       'ember-bolt',
       'mending-light',

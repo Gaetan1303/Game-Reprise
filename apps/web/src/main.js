@@ -197,7 +197,9 @@ function renderNavigation(actions, view) {
 }
 
 function renderScreen(dungeon, data) {
-  screen.toggleAttribute('data-enter', screen.dataset.view !== dungeon.view);
+  const changedView = screen.dataset.view !== dungeon.view;
+  screen.toggleAttribute('data-enter', changedView);
+  if (changedView) globalThis.window.scrollTo({ top: 0, behavior: 'instant' });
   screen.dataset.view = dungeon.view;
   disposeBuildings(dungeon.view !== 'buildings');
   disposeHeroPage();
@@ -397,7 +399,7 @@ async function refresh() {
   renderScreenActions(
     dungeon.actions,
     dungeon.view,
-    tacticalEncounter,
+    tacticalEncounter || screen.querySelector('.raid-entrance-commands') !== null,
   );
   const previousOverlay = globalThis.document.querySelector('.narrative-overlay');
   if (previousOverlay !== null) {

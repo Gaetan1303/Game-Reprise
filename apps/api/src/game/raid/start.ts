@@ -22,7 +22,7 @@ export function startNightRaid(state: GameState): ActiveRaid {
   const id = `day-${state.day}-raid`;
   // Core starter spell, including old saves kept in a running session.
   state.knownSpellIds.add('spank');
-  state.preparedSpellIds.add('spank');
+  if (!state.storyFlags.SPANK_UNPREPARED) state.preparedSpellIds.add('spank');
   for (const slave of state.dungeon.slaves.values()) {
     // Met à jour le maximum si l'équipement a changé sans effacer les blessures.
     refreshSlaveRaidVitals(slave);

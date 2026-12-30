@@ -1,5 +1,6 @@
 import { createElement, createArtwork } from './dom.js';
 import { targetPicker } from './battle-feedback.js';
+import { spellEffectText } from './spell-preview.js';
 
 const ACTION_ICONS = Object.freeze({
   'simple-strike': '/images/icons/combat/command-attack_00001_.webp',
@@ -24,7 +25,7 @@ function actionIcon(action) {
 }
 
 // Keep server actions intact; this component only changes their presentation.
-export function renderCommandDock(categories, renderAction, actors = []) {
+export function renderCommandDock(categories, renderAction, actors = [], popup = null) {
   const dock = createElement('section', 'battle-action-dock');
   dock.setAttribute('aria-label', 'Commandes de combat');
   const grid = createElement('div', 'battle-action-grid');
@@ -35,15 +36,13 @@ export function renderCommandDock(categories, renderAction, actors = []) {
       button.setAttribute('aria-pressed', String(entry === category));
     }
     choices.replaceChildren();
-    if (!category.actions.length) {
-      choices.append(createElement('p', 'battle-action-empty', 'Aucune action disponible.'));
-    }
     for (const action of category.actions) {
       const control = renderAction(action);
       const payload = action.payload ?? {};
       if (action.id === 'cast-spell' || payload.action === 'spell') {
-        const details = [payload.costLabel ?? (typeof payload.manaCost === 'number' ? `${payload.manaCost} PM` : ''),
-          payload.target, typeof payload.cooldownTicks === 'number' ? `Recharge : ${payload.cooldownTicks} ticks` : ''].filter(Boolean);
+        const details = [payload.target, typeof payload.cooldownTicks === 'number' ? `Recharge · ${payload.cooldownTicks} ticks` : '',
+          payload.durationTicks > 0 ? `Durée · ${payload.durationTicks} ticks` : ''].filter(Boolean);
+        if (payload.effect) control.append(createElement('small', 'battle-spell-effect', spellEffectText(payload)));
         if (details.length) control.append(createElement('small', 'muted', details.join(' · ')));
       }
       const icon = actionIcon(action);
@@ -55,17 +54,24 @@ export function renderCommandDock(categories, renderAction, actors = []) {
       }
     }
     targetPicker(category.actions, actors, choices);
-    choices.prepend(createElement('h4', undefined, category.title));
+    choices.scrollTop = 0;
   }
   for (const category of categories) {
+    if (!category.actions.length) continue;
+    if (popup) {
+      grid.append(popup(category));
+      continue;
+    }
     const button = createElement('button', 'battle-action-category', `${category.title} (${category.actions.length})`);
     button.type = 'button';
     button.addEventListener('click', () => select(category));
     buttons.push([category, button]);
     grid.append(button);
   }
-  dock.append(grid, choices);
-  const initial = categories.find(category => category.actions.some(action => action.enabled)) ?? categories[0];
+  dock.append(grid);
+  if (popup) return dock;
+  dock.append(choices);
+  const initial = buttons.find(([category]) => category.actions.some(action => action.enabled))?.[0] ?? buttons[0]?.[0];
   if (initial) select(initial);
   return dock;
 }

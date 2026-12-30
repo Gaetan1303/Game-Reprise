@@ -12,6 +12,7 @@ import { effectiveControlResistance, effectiveResistance } from '../../../../../
 import { eligibleMissionAgents, syncMissions, missionRegistry } from '../missions/runtime.js';
 import { startMission, missionMinute } from '../missions/engine.js';
 import { contractDay, contractsDto, creditMission, manageContract, resolveUrban, settleTransfers, sinExperience } from './registry.js';
+import { awaken } from '../soul/architecture.js';
 import { shadowStrikeDamage } from '../systems/hero.js';
 
 function readyState() {
@@ -94,10 +95,27 @@ describe('combat urbain', () => {
     expect(contractsDto(state)).toEqual([]);
   });
 
+  it('prépare Spank sur une ancienne partie et respecte son retrait après deux recharges', () => {
+    const state = readyState();
+    state.surface.position = 'helliyard';
+    state.storyFlags.PROLOGUE_DONE = true;
+    awaken(state.player.soul, 'blood.vital-trace');
+    state.preparedSpellIds.delete('spank');
+    const reload = (source: typeof state) => restoreSave(createGameState(), exportSave(source));
+    const restored = reload(reload(state));
+    expect(restored.preparedSpellIds.has('spank')).toBe(true);
+    applyGlobalAction(restored, 'open-sanctuary');
+    applyGlobalAction(restored, 'toggle-prepared-spell', { spellId: 'spank' });
+    const after = reload(reload(restored));
+    expect(after.preparedSpellIds.has('spank')).toBe(false);
+    after.surface.position = 'city';
+    after.surface.district = 'city-streets';
+    startUrbanBattle(after, 'villageoise');
+    expect(urbanBattleDto(after)!.actions.some(a => a.payload?.spellId === 'spank')).toBe(false);
+  });
+
   it('cible le PNJ avec Spank en combat urbain', () => {
     const state = readyState();
-    state.knownSpellIds.add('spank');
-    state.preparedSpellIds.add('spank');
     const urban = startUrbanBattle(state, 'villageoise');
     const spell = urbanBattleDto(state)!.actions.find(action => action.payload?.spellId === 'spank')!;
     expect(spell.payload).toMatchObject({ action: 'spell', targetId: 'npc-villageoise' });

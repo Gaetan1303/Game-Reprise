@@ -254,7 +254,7 @@ export function createGameState(prologueV04 = false): GameState {
     difficulty: 'normal',
     dayEvent: null,
     knownSpellIds: new Set(['ember-bolt', 'mending-light', 'spank']),
-    preparedSpellIds: new Set(['ember-bolt', 'mending-light']),
+    preparedSpellIds: new Set(['ember-bolt', 'mending-light', 'spank']),
     slaveRooms,
     floorSlots,
     floorRoomIds,

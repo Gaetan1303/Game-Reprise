@@ -40,17 +40,17 @@ function renderBattleActorCard(actor, activeActorId, imagePosition, roleLabel) {
     `${actor.combatStyle} · ATK ${actor.attack}`,
   ));
   for (const [label, value, max, kind] of [
-    ['HP', actor.hp, actor.maxHp, 'health'],
-    ...(actor.kind === 'raider' ? [['Mana', actor.mana, actor.maxMana, 'mana']] : []),
+    ['PV', actor.hp, actor.maxHp, 'health'],
+    ...(actor.maxMana > 0 ? [['Mana', actor.mana, actor.maxMana, 'mana']] : []),
     ...(actor.kind === 'raider' ? [['Luxure', actor.lust, actor.maxLust, 'lust']] : []),
   ]) {
     details.append(renderRaidMeter({ label, value, max, kind }));
   }
-  if (actor.kind === 'raider') {
+  if (actor.resistances) {
     details.append(createElement(
       'span',
       'battle-actor-resistances',
-      `RES · DMG ${actor.resistances.damage}% · LUST ${actor.resistances.lust}% · CTRL ${actor.resistances.control}%`,
+      `Résistances · PV ${actor.resistances.damage}% · LUST ${actor.resistances.lust}% · CTRL ${actor.resistances.control}%`,
     ));
   }
   if (actor.statuses.length > 0) {

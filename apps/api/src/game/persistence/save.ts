@@ -240,6 +240,12 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
   state.marketStock = snapshot.marketStock;
   state.raidEvents = snapshot.raidEvents;
   state.raidReports = snapshot.raidReports;
+  // Ancien grimoire de départ, avant le premier raid. Respecter les choix explicites.
+  if (!state.storyFlags.SPANK_UNPREPARED && state.day === 1 && state.raidReports.size === 0 &&
+      state.preparedSpellIds.size === 2 && state.preparedSpellIds.has('ember-bolt') &&
+      state.preparedSpellIds.has('mending-light')) {
+    state.preparedSpellIds.add('spank');
+  }
   state.pendingDemon = snapshot.pendingDemon ? { ...snapshot.pendingDemon, lustAttack: snapshot.pendingDemon.lustAttack ?? 0 } : null;
   // Old saves migrate into a fresh independent city without touching other fields.
   const city = ensureCityState(state, snapshot.day);

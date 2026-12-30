@@ -1,0 +1,110 @@
+[
+  {
+    "id": "advance-raid",
+    "label": "Advance Raiders",
+    "enabled": false,
+    "disabledReason": "Resolve the current encounter before advancing."
+  },
+  {
+    "id": "simple-strike",
+    "label": "Attaque simple · 10 PV de base · physique (Force) · Brawler 1 · 0 ressource",
+    "enabled": true
+  },
+  {
+    "id": "lust-impulse",
+    "label": "Impulsion LUST · 8 Luxure · Commandement · Brawler 1 · 0 ressource",
+    "enabled": true
+  },
+  {
+    "id": "shadow-strike",
+    "label": "Frappe de l’ombre · 20 PV de base · Brawler 1 · 1 énergie",
+    "enabled": true
+  },
+  {
+    "id": "cast-spell",
+    "label": "Ember Bolt · 1 PM",
+    "enabled": true,
+    "payload": {
+      "spellId": "ember-bolt",
+      "category": "magic",
+      "spellTitle": "Ember Bolt",
+      "image": "/images/spells/ember-bolt.webp",
+      "manaCost": 1,
+      "costLabel": "1 PM",
+      "effect": "damage",
+      "powerBonusPercent": 0,
+      "magnitude": 14,
+      "durationTicks": 0,
+      "cooldownTicks": 2,
+      "target": "Brawler 1",
+      "targetId": "day-1-raid-raider-1"
+    }
+  },
+  {
+    "id": "cast-spell",
+    "label": "Mending Light · 1 PM",
+    "enabled": false,
+    "disabledReason": "This spell needs an injured monster in the current room.",
+    "payload": {
+      "spellId": "mending-light",
+      "category": "magic",
+      "spellTitle": "Mending Light",
+      "image": "/images/spells/mending-light.webp",
+      "manaCost": 1,
+      "costLabel": "1 PM",
+      "effect": "heal",
+      "powerBonusPercent": 14.999999999999991,
+      "magnitude": 11.499999999999998,
+      "durationTicks": 0,
+      "cooldownTicks": 4,
+      "target": "Allié"
+    }
+  },
+  {
+    "id": "cast-spell",
+    "label": "Spank · 1 PM",
+    "enabled": true,
+    "payload": {
+      "spellId": "spank",
+      "category": "lust",
+      "spellTitle": "Spank",
+      "image": "/images/icons/lust_icon.webp",
+      "manaCost": 1,
+      "costLabel": "1 PM",
+      "effect": "lust",
+      "powerBonusPercent": 0,
+      "magnitude": 18,
+      "durationTicks": 0,
+      "cooldownTicks": 4,
+      "target": "Brawler 1",
+      "targetId": "day-1-raid-raider-1",
+      "manaSteal": 3
+    }
+  },
+  {
+    "id": "cast-spell",
+    "label": "Marque écarlate · 1 PM",
+    "enabled": true,
+    "payload": {
+      "spellId": "blood.crimson-mark",
+      "category": "heritage",
+      "spellTitle": "Marque écarlate",
+      "image": "/images/spells/crimson-mark.webp",
+      "manaCost": 1,
+      "costLabel": "1 PM",
+      "effect": "debuff",
+      "powerBonusPercent": 0,
+      "magnitude": 0.15,
+      "durationTicks": 2,
+      "cooldownTicks": 3,
+      "target": "Brawler 1",
+      "targetId": "day-1-raid-raider-1",
+      "soulEffect": "marked"
+    }
+  },
+  {
+    "id": "end-battle-turn",
+    "label": "Voir le résultat",
+    "enabled": true
+  }
+]

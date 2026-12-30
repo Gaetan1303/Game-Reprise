@@ -1,0 +1,192 @@
+[
+  {
+    "id": "simple-strike",
+    "label": "Attaque simple · 10 PV de base · physique (Force) · Brawler 1 · 0 ressource",
+    "enabled": true
+  },
+  {
+    "id": "lust-impulse",
+    "label": "Impulsion LUST · 8 Luxure · Commandement · Brawler 1 · 0 ressource",
+    "enabled": true
+  },
+  {
+    "id": "shadow-strike",
+    "label": "Frappe de l’ombre · 20 PV de base · Brawler 1 · 1 énergie",
+    "enabled": true
+  },
+  {
+    "id": "sin-lust-act",
+    "label": "Doigts experts · 2 Cohérence",
+    "enabled": false,
+    "disabledReason": "Talent de Luxure « lust.hands.fingers » requis.",
+    "payload": {
+      "act": "fingers"
+    }
+  },
+  {
+    "id": "sin-lust-act",
+    "label": "Bord · 2 Cohérence",
+    "enabled": false,
+    "disabledReason": "Talent de Luxure « lust.hands.edge » requis.",
+    "payload": {
+      "act": "edge"
+    }
+  },
+  {
+    "id": "cast-spell",
+    "label": "Ember Bolt · 1 PM",
+    "enabled": true,
+    "payload": {
+      "spellId": "ember-bolt",
+      "spellTitle": "Ember Bolt",
+      "image": "/images/spells/ember-bolt.webp",
+      "manaCost": 1,
+      "costLabel": "1 PM",
+      "effect": "damage",
+      "powerBonusPercent": 0,
+      "magnitude": 14,
+      "durationTicks": 0,
+      "cooldownTicks": 2,
+      "target": "Brawler 1",
+      "targetId": "day-1-raid-raider-1"
+    }
+  },
+  {
+    "id": "cast-spell",
+    "label": "Mending Light · 1 PM",
+    "enabled": false,
+    "disabledReason": "Ce sort nécessite un défenseur vivant dans le combat.",
+    "payload": {
+      "spellId": "mending-light",
+      "spellTitle": "Mending Light",
+      "image": "/images/spells/mending-light.webp",
+      "manaCost": 1,
+      "costLabel": "1 PM",
+      "effect": "heal",
+      "powerBonusPercent": 14.999999999999991,
+      "magnitude": 11.499999999999998,
+      "durationTicks": 0,
+      "cooldownTicks": 4,
+      "target": "Goblin Guard",
+      "targetId": "event-2"
+    }
+  },
+  {
+    "id": "cast-spell",
+    "label": "Spank · 1 PM",
+    "enabled": true,
+    "payload": {
+      "spellId": "spank",
+      "spellTitle": "Spank",
+      "image": "/images/icons/lust_icon.webp",
+      "manaCost": 1,
+      "costLabel": "1 PM",
+      "effect": "lust",
+      "powerBonusPercent": 0,
+      "magnitude": 18,
+      "durationTicks": 0,
+      "cooldownTicks": 4,
+      "target": "Brawler 1",
+      "targetId": "day-1-raid-raider-1",
+      "manaSteal": 3
+    }
+  },
+  {
+    "id": "cast-spell",
+    "label": "Marque écarlate · 1 PM",
+    "enabled": true,
+    "payload": {
+      "spellId": "blood.crimson-mark",
+      "spellTitle": "Marque écarlate",
+      "image": "/images/spells/crimson-mark.webp",
+      "manaCost": 1,
+      "costLabel": "1 PM",
+      "effect": "debuff",
+      "powerBonusPercent": 0,
+      "magnitude": 0.15,
+      "durationTicks": 2,
+      "cooldownTicks": 3,
+      "target": "Brawler 1",
+      "targetId": "day-1-raid-raider-1",
+      "soulEffect": "marked"
+    }
+  },
+  {
+    "id": "cast-spell",
+    "label": "Transfert vital · 1 PM",
+    "enabled": false,
+    "disabledReason": "Ce sort nécessite un défenseur vivant dans le combat.",
+    "payload": {
+      "spellId": "blood.vital-transfer",
+      "spellTitle": "Transfert vital",
+      "image": "/images/spells/vital-transfer.webp",
+      "manaCost": 1,
+      "costLabel": "1 PM",
+      "effect": "heal",
+      "powerBonusPercent": 14.999999999999991,
+      "magnitude": 17.249999999999996,
+      "durationTicks": 0,
+      "cooldownTicks": 4,
+      "target": "Goblin Guard",
+      "targetId": "event-2"
+    }
+  },
+  {
+    "id": "battle-command",
+    "label": "Ordonner à Goblin Guard : attaquer Brawler 1",
+    "enabled": true,
+    "payload": {
+      "actorId": "event-2",
+      "targetId": "day-1-raid-raider-1",
+      "act": "attack"
+    }
+  },
+  {
+    "id": "battle-command",
+    "label": "Ordonner à Goblin Guard : magie (20 mana) sur Brawler 1",
+    "enabled": false,
+    "disabledReason": "Pas assez de mana.",
+    "payload": {
+      "actorId": "event-2",
+      "targetId": "day-1-raid-raider-1",
+      "act": "magic"
+    }
+  },
+  {
+    "id": "battle-command",
+    "label": "Ordonner à Goblin Guard : Assaut fuyant (30 luxure) sur Brawler 1",
+    "enabled": false,
+    "disabledReason": "Pas assez de luxure pour cette capacité.",
+    "payload": {
+      "actorId": "event-2",
+      "targetId": "day-1-raid-raider-1",
+      "act": "special"
+    }
+  },
+  {
+    "id": "battle-command",
+    "label": "Ordonner à Goblin Guard : action de luxure sur Brawler 1",
+    "enabled": true,
+    "payload": {
+      "actorId": "event-2",
+      "targetId": "day-1-raid-raider-1",
+      "act": "lust"
+    }
+  },
+  {
+    "id": "battle-command",
+    "label": "Limite : Goblin Guard et Aiden → Brawler 1",
+    "enabled": false,
+    "disabledReason": "La jauge de Limite n’est pas encore pleine.",
+    "payload": {
+      "actorId": "event-2",
+      "targetId": "day-1-raid-raider-1",
+      "act": "limit"
+    }
+  },
+  {
+    "id": "end-battle-turn",
+    "label": "Terminer le tour",
+    "enabled": true
+  }
+]

@@ -1,0 +1,2524 @@
+{
+  "columns": [
+    "source",
+    "id",
+    "label",
+    "enabled",
+    "disabledReason",
+    "payload",
+    "costOrMinutes"
+  ],
+  "rows": [
+    [
+      "dto/amenities.ts:54",
+      "open-sanctuary",
+      "'Ouvrir le Sanctuaire'",
+      "!sanctuary",
+      "sanctuary ?? ''",
+      null,
+      null
+    ],
+    [
+      "dto/amenities.ts:74",
+      "toggle-prepared-spell",
+      "!known ? 'Not Learned' : prepared ? 'Unprepare' : 'Prepare'",
+      "!reason",
+      "reason ?? ''",
+      "{ spellId: spell.id }",
+      null
+    ],
+    [
+      "dto/amenities.ts:81",
+      "upgrade-spell",
+      "rank >= MAX_SPELL_RANK ? 'Rank Maximum' : `Improve to Rank ${rank + 1} · ${SPELL_UPGRADE_COST} Gold`",
+      "upgradeEnabled",
+      "!known ? 'Learn this spell first.' : rank >= MAX_SPELL_RANK ? 'This spell already reached its maximum rank.' : state.player.level < spell.requiredLevel ? `Requires level ${spell.requiredLevel}.` : 'Not enough Gold.'",
+      "{ spellId: spell.id }",
+      null
+    ],
+    [
+      "dto/battle.ts:85",
+      "simple-strike",
+      "`Attaque simple · ${simpleProfile.power} PV de base · ${simpleStyleLabel} (${simpleProfile.statLabel})${simpleHeritage} · ${strikeTarget?.name ?? 'Adversaire'} · 0 ressource`",
+      "simpleReason === '' && strikeTarget !== undefined",
+      "strikeTarget === undefined ? 'Aucun adversaire présent.' : simpleReason",
+      null,
+      null
+    ],
+    [
+      "dto/battle.ts:106",
+      "lust-impulse",
+      "`Impulsion LUST · ${lustProfile.power} Luxure · ${lustProfile.statLabel} · ${lustTarget?.name ?? 'Adversaire'} · 0 ressource`",
+      "lustReason === ''",
+      "lustReason",
+      null,
+      null
+    ],
+    [
+      "dto/battle.ts:115",
+      "shadow-strike",
+      "`Frappe de l’ombre · ${strikeDamage} PV de base · ${strikeTarget?.name ?? 'Adversaire'} · 1 énergie`",
+      "shadowEnabled",
+      "!lordActive ? `${state.player.name} n’est pas le personnage actif.` : !canAct ? `L’action de ${state.player.name} est déjà utilisée pour cette activation.` : 'Pas assez d’énergie.'",
+      null,
+      null
+    ],
+    [
+      "dto/battle.ts:135",
+      "sin-lust-act",
+      "`Correction · ${damage} PV · −8 pp CTRL${sinCorrectionMarks(state) ? ' · marque' : ''} · 2 tours · ${correction.label}`",
+      "!reason",
+      "reason",
+      "{ act: 'correction', targetId: sinTarget.id }",
+      null
+    ],
+    [
+      "dto/battle.ts:144",
+      "sin-lust-act",
+      "`Bris · ${label} −${breakMagnitude} pp · 2 tours · ${breaking.label}`",
+      "!reason",
+      "reason",
+      "{ act: 'break', targetId: sinTarget.id, resistance: axis }",
+      null
+    ],
+    [
+      "dto/battle.ts:153",
+      "sin-lust-act",
+      "`Doigts experts · ${fingers.label}`",
+      "fingersEnabled",
+      "fingersLust <= 0 ? 'Talent de Luxure « lust.hands.fingers » requis.' : !lordActive ? `${state.player.name} n’est pas le personnage actif.` : !canAct ? `L’action de ${state.player.name} est déjà utilisée pour cette activation.` : fingers.reason ? fingers.reason : 'La cible a atteint sa limite de luxure.'",
+      "{ act: 'fingers' }",
+      null
+    ],
+    [
+      "dto/battle.ts:172",
+      "sin-lust-act",
+      "`Bord · ${edge.label}`",
+      "edgeEnabled",
+      "edgeDefer <= 0 ? 'Talent de Luxure « lust.hands.edge » requis.' : !lordActive ? `${state.player.name} n’est pas le personnage actif.` : !canAct ? `L’action de ${state.player.name} est déjà utilisée pour cette activation.` : edge.reason ? edge.reason : 'La cible n’a pas de luxure à différer.'",
+      "{ act: 'edge' }",
+      null
+    ],
+    [
+      "dto/battle.ts:224",
+      "cast-spell",
+      "`${spell.title} · ${payment.label}`",
+      "enabled",
+      "disabledReason",
+      "{ spellId: spell.id, spellTitle: spell.title, image: spell.image, manaCost: payment.quote.mana, costLabel: payment.label, effect: spell.effect, ...combatSpellPreview(state, spell, { ...(sinTarget ?? active.raid.raider), mana: active.raid.raider.mana }, active.world.tick), durationTicks: spell.durationTicks, cooldownTicks: spell.cooldownTicks, target: spell.effect === 'heal' || spell.effect === 'buff' ? defender?.name ?? 'Allié' : sinTarget?.name ?? 'Adversaire', ...(spell.effect === 'heal' || spell.effect === 'buff' ? (defender ? { targetId: defender.id } : {}) : { targetId: sinTarget?.id ?? 'raider' }), ...(spell.manaSteal === undefined ? {} : { manaSteal: spell.manaSteal }), ...(spell.soulEffect === undefined ? {} : { soulEffect: spell.soulEffect }), }",
+      null
+    ],
+    [
+      "dto/battle.ts:314",
+      "battle-command",
+      "entry.label",
+      "entry.enabled",
+      "entry.reason",
+      "{ actorId: actor.id, targetId: raider.id, act: entry.act }",
+      null
+    ],
+    [
+      "dto/battle.ts:325",
+      "end-battle-turn",
+      "'Terminer le tour'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/characters.ts:119",
+      "toggle-slave-raid",
+      "slave.raidEquipped === true ? 'Remove from Defense' : 'Add to Defense'",
+      "!managementLocked",
+      "managementLocked ? 'The defense team cannot change during an invasion.' : ''",
+      "{ slaveId: slave.id }",
+      null
+    ],
+    [
+      "dto/characters.ts:128",
+      "recover-slave",
+      "`Recover (${captiveCareCost(state)} Gold)`",
+      "(slave.raidEquipped === true || !!urbanResident) && !managementLocked && state.dungeon.gold >= captiveCareCost(state) && (slave.raidHp ?? slaveMaxHp(slave)) < (slave.raidMaxHp ?? slaveMaxHp(slave))",
+      "slave.raidEquipped !== true && !urbanResident ? 'Equip this slave for defense first.' : managementLocked ? 'Recovery is not available during an invasion.' : state.dungeon.gold < captiveCareCost(state) ? 'Not enough Gold.' : 'This slave does not need recovery.'",
+      "{ slaveId: slave.id }",
+      null
+    ],
+    [
+      "dto/characters.ts:144",
+      "train-slave-lust",
+      "`Train Lust · ${SIN_ACT_COHERENCE_COST} COH`",
+      "!managementLocked && (slave.roomId !== null || isPactBoundResident(state, slave)) && slaveLustStage(slave).stage !== 'broken' && state.player.soul.coherence >= SIN_ACT_COHERENCE_COST",
+      "managementLocked ? 'Training is unavailable during an invasion.' : slave.roomId === null && !isPactBoundResident(state, slave) ? 'Assign her to a room first.' : slaveLustStage(slave).stage === 'broken' ? 'She is completely overwhelmed — let her lust cool down first.' : 'Pas assez de cohérence.'",
+      "{ slaveId: slave.id }",
+      null
+    ],
+    [
+      "dto/characters.ts:162",
+      "recall-slave",
+      "'Recall from Post'",
+      "!managementLocked",
+      "managementLocked ? 'She cannot be recalled during an invasion.' : ''",
+      "{ slaveId: slave.id }",
+      null
+    ],
+    [
+      "dto/characters.ts:174",
+      "assign-slave-task",
+      "`Task · ${task.title}`",
+      "!managementLocked",
+      "managementLocked ? 'Tasks cannot change during an invasion.' : ''",
+      "{ slaveId: slave.id, taskId: task.id }",
+      null
+    ],
+    [
+      "dto/characters.ts:193",
+      "give-slave-item",
+      "label",
+      "!managementLocked && slotsFree && affordable",
+      "managementLocked ? 'Equipment cannot change during an invasion.' : !slotsFree ? `She already wears ${MAX_SLAVE_EQUIPPED} items.` : 'Not enough Gold.'",
+      "{ slaveId: slave.id, itemId: item.id, title: item.title, image: item.image, rarity: item.rarity, description: describeItemEffects(item.effects) }",
+      null
+    ],
+    [
+      "dto/characters.ts:207",
+      "remove-slave-item",
+      "`Remove · ${item?.title ?? itemId}`",
+      "!managementLocked",
+      "managementLocked ? 'Equipment cannot change during an invasion.' : ''",
+      "{ slaveId: slave.id, itemId }",
+      null
+    ],
+    [
+      "dto/characters.ts:216",
+      "assign-slave-job",
+      "`${SLAVE_JOB_LABELS[job]}${slave.job === job ? ' · Assigned' : ''}`",
+      "!managementLocked && slave.job !== job",
+      "managementLocked ? 'Duties cannot change during a raid.' : 'This duty is already assigned.'",
+      "{ slaveId: slave.id, job }",
+      null
+    ],
+    [
+      "dto/characters.ts:286",
+      "train-slave-skill",
+      "rank === 0 ? `Train · ${definition.title}` : `Upgrade · Rank ${nextRank}`",
+      "true",
+      "''",
+      "{ slaveId: slave.id, skillId: definition.id }",
+      null
+    ],
+    [
+      "dto/characters.ts:293",
+      "train-slave-skill",
+      "rank === 0 ? `Train · ${definition.title}` : `Upgrade · Rank ${nextRank}`",
+      "false",
+      "missionLocked ? 'Ce personnage est actuellement en mission.' : state.activeRaid !== null ? 'Training is unavailable during a raid.' : rank >= definition.maxRank ? 'This skill is already mastered.' : level < definition.requiredLevel ? `Requires slave level ${definition.requiredLevel}.` : slaveTrainingPoints(slave) < nextRank ? `Requires ${nextRank} Training Points.` : 'Not enough Gold.'",
+      "{ slaveId: slave.id, skillId: definition.id }",
+      null
+    ],
+    [
+      "dto/characters.ts:347",
+      "train-slave-lust",
+      "`LUST · ${title} · ${SIN_ACT_COHERENCE_COST} COH`",
+      "enabled",
+      "reason",
+      "{ slaveId: slave.id, act: tag, coherenceCost: SIN_ACT_COHERENCE_COST }",
+      null
+    ],
+    [
+      "dto/characters.ts:369",
+      "hold-scene",
+      "`Hold · ${scene.title}`",
+      "enabled",
+      "missionLocked ? 'Ce personnage est actuellement en mission.' : state.activeRaid !== null ? 'Scenes cannot be held during a raid.' : 'She is too exhausted for a scene right now.'",
+      "{ slaveId: slave.id, sceneId: scene.id }",
+      null
+    ],
+    [
+      "dto/characters.ts:400",
+      "train-slave-stat",
+      "`Train · ${definition.label} ${value + 1}`",
+      "true",
+      "''",
+      "{ slaveId: slave.id, stat: definition.id }",
+      null
+    ],
+    [
+      "dto/characters.ts:407",
+      "train-slave-stat",
+      "`Train · ${definition.label} ${value + 1}`",
+      "false",
+      "missionLocked ? 'Ce personnage est actuellement en mission.' : state.activeRaid !== null ? 'Training is unavailable during a raid.' : value >= MAX_CHARACTER_STAT ? 'This characteristic is already at its maximum.' : 'Requires 1 Training Point.'",
+      "{ slaveId: slave.id, stat: definition.id }",
+      null
+    ],
+    [
+      "dto/dungeon.ts:86",
+      "npc-service",
+      "service",
+      "perk.reason === ''",
+      "perk.reason",
+      "{ npcId: npc.npcId, service, minutes: perk.minutes, label: perk.label }",
+      null
+    ],
+    [
+      "dto/dungeon.ts:95",
+      "npc-service",
+      "service",
+      "!actionReason",
+      "actionReason",
+      "{ npcId: npc.npcId, service, minutes: def.minutes, label: def.label }",
+      null
+    ],
+    [
+      "dto/dungeon.ts:105",
+      "upgrade-research",
+      "state.researchLevel >= MAX_RESEARCH_LEVEL ? `Research · Mastered (${MAX_RESEARCH_LEVEL})` : `Research · Level ${state.researchLevel + 1} (${researchCost} Gold)`",
+      "state.researchLevel < MAX_RESEARCH_LEVEL && state.dungeon.gold >= researchCost",
+      "state.researchLevel >= MAX_RESEARCH_LEVEL ? 'Research is already mastered.' : 'Not enough Gold.'",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:115",
+      "open-dungeon-manager",
+      "'Dungeon Manager'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:116",
+      "open-slave-rooms",
+      "'Slave Rooms'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:117",
+      "open-buildings",
+      "'Buildings & Workshop'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:118",
+      "open-amenities",
+      "'Amenities'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:119",
+      "end-day",
+      "'End Day'",
+      "state.surface.position === 'helliyard' && state.surface.travel === null",
+      "'Revenez à Helliyard par la carte du monde pour terminer la journée.'",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:123",
+      "set-difficulty",
+      "`${difficulty[0]!.toUpperCase()}${difficulty.slice(1)}${state.difficulty === difficulty ? ' · Selected' : ''}`",
+      "state.onboardingStage === 'destiny'",
+      "state.onboardingStage === 'destiny' ? '' : 'La difficulté sera choisie à l’aube des Marches.'",
+      "{ difficulty }",
+      null
+    ],
+    [
+      "dto/dungeon.ts:134",
+      "begin-onboarding",
+      "'Commencer l’aventure'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:137",
+      "continue-onboarding",
+      "'Choisir votre voie'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:140",
+      "commit-character",
+      "'Valider cette identité'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:143",
+      "commit-origin",
+      "'Valider cette classe de personnage'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:146",
+      "commit-awakening",
+      "'Confirmer le Premier Éveil'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:149",
+      "start-game",
+      "'Begin Game'",
+      "hasStarterDefenses(state)",
+      "'Choose one trap and one monster in two different rooms first.'",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:166",
+      "skip-tutorial",
+      "'Passer le tutoriel'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:171",
+      "save-load",
+      "'Sauvegarder / Charger'",
+      "state.activeRaid === null",
+      "'Disponible entre deux raids.'",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:172",
+      "open-guidebook",
+      "'Guide du royaume'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:173",
+      "open-encyclopedia",
+      "'Encyclopédie'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:174",
+      "open-raid-diary",
+      "'Journal des raids'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:175",
+      "open-slave-packs",
+      "'Packs des résidents'",
+      "state.surface.position === 'helliyard'",
+      "'Disponible à Helliyard.'",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:179",
+      "main-menu",
+      "'Main Menu'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:180",
+      "quick-menu",
+      "'Quick Menu'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:184",
+      "main-menu",
+      "'Main Menu'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:185",
+      "quick-menu",
+      "'Quick Menu'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:189",
+      "back-to-amenities",
+      "'Back to Amenities'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:190",
+      "quick-menu",
+      "'Quick Menu'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:194",
+      "main-menu",
+      "'Main Menu'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:195",
+      "quick-menu",
+      "'Quick Menu'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:199",
+      "back-to-town",
+      "'Revenir au quartier'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:200",
+      "quick-menu",
+      "'Quick Menu'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:204",
+      "open-world-map",
+      "'Carte du monde'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:208",
+      "edit-layout",
+      "state.layoutEditing ? 'Finish Layout' : 'Edit Layout'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:210",
+      "main-menu",
+      "'Main Menu'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:211",
+      "quick-menu",
+      "'Quick Menu'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:212",
+      "end-day",
+      "'End Day'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:219",
+      "main-menu",
+      "'Donjon'",
+      "state.surface.position === 'helliyard' && state.surface.travel === null",
+      "'Revenez à Helliyard par la carte du monde.'",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:221",
+      "open-world-map",
+      "'Monde'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:222",
+      "open-hero",
+      "state.player.name",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:223",
+      "open-inventory",
+      "'Inventaire'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/dungeon.ts:224",
+      "open-journal",
+      "'Journal'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/hero.ts:71",
+      "unlock-skill",
+      "`Apprendre · ${nextCost} PG`",
+      "lockReason === '' && canAfford",
+      "lockReason !== '' ? lockReason : `Requires ${nextCost} Skill Point${nextCost > 1 ? 's' : ''}.`",
+      "{ skillId: skill.id }",
+      null
+    ],
+    [
+      "dto/hero.ts:84",
+      "upgrade-skill",
+      "`Améliorer au rang ${rank + 1} · ${nextCost} PG`",
+      "upgradeReason === null && canAfford",
+      "upgradeReason ?? `Requires ${nextCost} Skill Point${nextCost > 1 ? 's' : ''}.`",
+      "{ skillId: skill.id }",
+      null
+    ],
+    [
+      "dto/hero.ts:95",
+      "upgrade-skill",
+      "'Rank Maximum'",
+      "false",
+      "'This skill already reached its maximum rank.'",
+      "{ skillId: skill.id }",
+      null
+    ],
+    [
+      "dto/hero.ts:107",
+      "unequip-skill",
+      "'Unequip'",
+      "true",
+      "''",
+      "{ skillId: skill.id }",
+      null
+    ],
+    [
+      "dto/hero.ts:108",
+      "equip-skill",
+      "'Equip'",
+      "state.player.equippedSkillIds.length < MAX_EQUIPPED_SKILLS",
+      "`Equip no more than ${MAX_EQUIPPED_SKILLS} skills.`",
+      "{ skillId: skill.id }",
+      null
+    ],
+    [
+      "dto/hero.ts:229",
+      "allocate-stat",
+      "`+1 ${definition.label}`",
+      "state.player.statPoints >= 1",
+      "'No Stat Points available.'",
+      "{ stat: definition.id }",
+      null
+    ],
+    [
+      "dto/hero.ts:270",
+      "equipped ? 'unequip-equipment' : 'equip-equipment'",
+      "equipped ? 'Unequip' : 'Equip'",
+      "true",
+      "''",
+      "{ instanceId: instance.id, equipmentId: item.id }",
+      null
+    ],
+    [
+      "dto/hero.ts:284",
+      "activate-equipment-loadout",
+      "loadout.id === state.player.equipmentState.activeLoadoutId ? 'Configuration active' : 'Activer'",
+      "loadout.id !== state.player.equipmentState.activeLoadoutId",
+      "'Cette configuration est déjà active.'",
+      "{ loadoutId: loadout.id }",
+      null
+    ],
+    [
+      "dto/hero.ts:293",
+      "rename-equipment-loadout",
+      "'Renommer'",
+      "true",
+      "''",
+      "{ loadoutId: loadout.id }",
+      null
+    ],
+    [
+      "dto/hero.ts:300",
+      "delete-equipment-loadout",
+      "'Supprimer'",
+      "state.player.equipmentState.loadouts.length > 1 && loadout.id !== state.player.equipmentState.activeLoadoutId",
+      "loadout.id === state.player.equipmentState.activeLoadoutId ? 'Activez une autre configuration avant de supprimer celle-ci.' : 'Gardez au moins une configuration.'",
+      "{ loadoutId: loadout.id }",
+      null
+    ],
+    [
+      "dto/hero.ts:312",
+      "create-equipment-loadout",
+      "'Nouvelle configuration'",
+      "true",
+      "''",
+      "{ name: `Configuration ${state.player.equipmentState.loadouts.length + 1}` }",
+      null
+    ],
+    [
+      "dto/hero.ts:328",
+      "set-portrait",
+      "portrait.id === state.player.portraitId ? 'Selected' : 'Set Portrait'",
+      "portrait.id !== state.player.portraitId",
+      "''",
+      "{ portraitId: portrait.id }",
+      null
+    ],
+    [
+      "dto/heroProgression.ts:181",
+      "soul-action",
+      "`Apprendre · ${pg} PG + ${ps} PS · ${mastery} maîtrise`",
+      "!reason",
+      "reason ?? ''",
+      "{ mode: 'learn', id: power.id, version: state.dungeon.version }",
+      null
+    ],
+    [
+      "dto/heroProgression.ts:187",
+      "soul-action",
+      "prepared ? 'Retirer de la préparation' : 'Préparer'",
+      "!reason",
+      "reason ?? ''",
+      "{ mode: 'prepare', id: power.id, version: state.dungeon.version }",
+      null
+    ],
+    [
+      "dto/heroProgression.ts:191",
+      "soul-action",
+      "trap ? 'Retirer des pièges' : 'Préparer pour les pièges'",
+      "!trapReason",
+      "trapReason ?? ''",
+      "{ mode: 'prepare', id: power.id, context: 'trap', version: state.dungeon.version }",
+      null
+    ],
+    [
+      "dto/heroProgression.ts:197",
+      "soul-action",
+      "'Réinitialiser le talent'",
+      "reset.reason",
+      "{ mode: 'reset-talent', id: power.id }",
+      null,
+      null
+    ],
+    [
+      "dto/heroProgression.ts:242",
+      "purchase-spell",
+      "`Apprendre · ${cost} or`",
+      "reason",
+      "{ spellId: spell.id }",
+      null,
+      null
+    ],
+    [
+      "dto/heroProgression.ts:248",
+      "toggle-prepared-spell",
+      "prepared ? 'Retirer de la préparation' : 'Préparer'",
+      "reason",
+      "{ spellId: spell.id }",
+      null,
+      null
+    ],
+    [
+      "dto/heroProgression.ts:252",
+      "upgrade-spell",
+      "`Améliorer au rang ${rank + 1} · ${SPELL_UPGRADE_COST} or`",
+      "reason",
+      "{ spellId: spell.id }",
+      null,
+      null
+    ],
+    [
+      "dto/heroProgression.ts:326",
+      "sin-learn",
+      "`${rank ? 'Améliorer' : 'Apprendre'} · rang ${rank + 1} · ${cost} PG`",
+      "reason",
+      "{ id: talent.id, rank: rank + 1 }",
+      null,
+      null
+    ],
+    [
+      "dto/heroProgression.ts:339",
+      "sin-learn",
+      "`Découvrir · ${cost} PG`",
+      "reason",
+      "{ id: entry.id }",
+      null,
+      null
+    ],
+    [
+      "dto/raid.ts:133",
+      "end-battle-turn",
+      "'Valider le résultat'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/raid.ts:138",
+      "continue-domination",
+      "'Continue'",
+      "true",
+      "''",
+      "{ sceneId: scene.sceneId, step: scene.currentStep, }",
+      null
+    ],
+    [
+      "dto/raid.ts:150",
+      "perform-domination",
+      "`Dominate · ${ACT_LABELS[act] ?? act}`",
+      "true",
+      "''",
+      "{ act }",
+      null
+    ],
+    [
+      "dto/raid.ts:161",
+      "resolve-capture",
+      "'Kiss · +75 Gold, +20 XP'",
+      "true",
+      "''",
+      "{ choice: 'kiss' }",
+      null
+    ],
+    [
+      "dto/raid.ts:162",
+      "resolve-capture",
+      "'Enslave · +30 XP'",
+      "true",
+      "''",
+      "{ choice: 'enslave' }",
+      null
+    ],
+    [
+      "dto/raid.ts:165",
+      "resolve-capture",
+      "'Complete LUST Sequence'",
+      "true",
+      "''",
+      "{ choice: 'enslave' }",
+      null
+    ],
+    [
+      "dto/raid.ts:169",
+      "resolve-capture",
+      "'Resurrect · +15 XP, joins your troops'",
+      "true",
+      "''",
+      "{ choice: 'resurrect' }",
+      null
+    ],
+    [
+      "dto/raid.ts:181",
+      "return-to-dungeon",
+      "'Return to Dungeon'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/raid.ts:184",
+      "continue-raid",
+      "'Continue Raid'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/raid.ts:201",
+      "advance-raid",
+      "startsAtEntrance ? 'Start Raid' : 'Advance Raiders'",
+      "!encounterActive",
+      "'Resolve the current encounter before advancing.'",
+      null,
+      null
+    ],
+    [
+      "dto/raid.ts:220",
+      "simple-strike",
+      "`Attaque simple · ${simpleProfile.power} PV de base · ${simpleStyleLabel} (${simpleProfile.statLabel})${simpleHeritage} · ${strikeTarget.name ?? 'Adversaire'} · 0 ressource`",
+      "simpleEnabled",
+      "!hasRoom ? 'Advance the raider into a room first.' : !canTakeBonusAction ? 'Your bonus action is already spent this round.' : ''",
+      null,
+      null
+    ],
+    [
+      "dto/raid.ts:235",
+      "lust-impulse",
+      "`Impulsion LUST · ${lustProfile.power} Luxure · ${lustProfile.statLabel} · ${strikeTarget.name ?? 'Adversaire'} · 0 ressource`",
+      "simpleEnabled && !lustTargetFull",
+      "!hasRoom ? 'Advance the raider into a room first.' : !canTakeBonusAction ? 'Your bonus action is already spent this round.' : lustTargetFull ? 'La cible a atteint sa limite de luxure.' : ''",
+      null,
+      null
+    ],
+    [
+      "dto/raid.ts:249",
+      "shadow-strike",
+      "`Frappe de l’ombre · ${strikeDamage} PV de base · ${strikeTarget.name ?? 'Adversaire'} · 1 énergie`",
+      "shadowEnabled",
+      "!hasRoom ? 'Advance the raider into a room first.' : !canTakeBonusAction ? 'Your bonus action is already spent this round.' : 'Not enough Energy.'",
+      null,
+      null
+    ],
+    [
+      "dto/raid.ts:265",
+      "sin-lust-act",
+      "`Correction · ${damage} PV · −8 pp CTRL · 2 tours · ${correction.label}`",
+      "!reason && target.hp > 0",
+      "reason || 'Cible invalide.'",
+      "{ act: 'correction', targetId: target.id ?? 'raider' }",
+      null
+    ],
+    [
+      "dto/raid.ts:315",
+      "cast-spell",
+      "`${spell.title} · ${payment.label}`",
+      "enabled",
+      "disabledReason",
+      "{ spellId: spell.id, category: spell.tags.includes('soul') ? 'heritage' : spell.effect === 'lust' ? 'lust' : 'magic', spellTitle: spell.title, image: spell.image, manaCost: payment.quote.mana, costLabel: payment.label, effect: spell.effect, ...combatSpellPreview(state, spell, { ...target, mana: active.raid.raider.mana }, active.world.tick, active.raid.battle !== null), durationTicks: spell.durationTicks, cooldownTicks: spell.cooldownTicks, target: spell.effect === 'heal' || spell.effect === 'buff' ? battleDefender?.name ?? 'Allié' : (target.name ?? 'Adversaire'), ...(spell.effect === 'heal' || spell.effect === 'buff' ? (battleDefender ? { targetId: battleDefender.id } : {}) : { targetId: target.id ?? 'raider' }), ...(spell.manaSteal === undefined ? {} : { manaSteal: spell.manaSteal }), ...(spell.soulEffect === undefined ? {} : { soulEffect: spell.soulEffect }), }",
+      null
+    ],
+    [
+      "dto/raid.ts:346",
+      "trigger-trap",
+      "`Déclencher · ${definition?.title ?? occupant.trapId}`",
+      "!reason",
+      "reason",
+      "{ trapId: occupant.id }",
+      null
+    ],
+    [
+      "dto/raid.ts:349",
+      "continue-trap",
+      "`Intervention de ${state.player.name}`",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/raid.ts:351",
+      "end-battle-turn",
+      "active.raid.trapEncounter !== null ? active.raid.trapPhase === 'result' ? 'Poursuivre' : 'Voir le résultat' : 'End Turn'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:94",
+      "build-room",
+      "`${slot.cost} Gold`",
+      "rankUnlocked && previousBuilt && canAfford",
+      "reason",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:112",
+      "build-room",
+      "`${slot.cost} Gold`",
+      "previousBuilt && canAfford",
+      "reason",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:121",
+      "open-room",
+      "'Open Room'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:122",
+      "assign-slave",
+      "'Assign Slave'",
+      "room.occupants.length === 0 && availableSlave !== undefined",
+      "room.occupants.length > 0 ? 'This room is occupied.' : 'No available slaves.'",
+      "availableSlave === undefined ? undefined : { slaveId: availableSlave.id }",
+      null
+    ],
+    [
+      "dto/rooms.ts:129",
+      "unassign-slave",
+      "'Unassign'",
+      "assignedSlave?.kind === 'slave' && !assignedOnMission",
+      "assignedSlave?.kind !== 'slave' ? 'This room has no assigned slave.' : assignedMissionReason",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:135",
+      "train-slave",
+      "`Train · +${SLAVE_TRAIN_XP} XP · ${SLAVE_TRAIN_COST} Gold`",
+      "assignedSlave?.kind === 'slave' && !assignedOnMission && state.dungeon.gold >= SLAVE_TRAIN_COST",
+      "assignedSlave?.kind !== 'slave' ? 'Assign a slave first.' : assignedMissionReason || 'Not enough Gold.'",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:141",
+      "train-slave-lust",
+      "`Train Lust · ${SIN_ACT_COHERENCE_COST} COH`",
+      "(() => { const occupant = room.occupants.find((item) => item.kind === 'slave'); if (occupant?.kind !== 'slave') { return false; } const slave = state.dungeon.slaves.get(occupant.slaveId); return ( slave !== undefined && !isSlaveOnMission(state, slave.id) && slaveLustStage(slave).stage !== 'broken' && state.activeRaid === null && state.player.soul.coherence >= SIN_ACT_COHERENCE_COST ); })()",
+      "(() => { const occupant = room.occupants.find((item) => item.kind === 'slave'); const slave = occupant?.kind === 'slave' ? state.dungeon.slaves.get(occupant.slaveId) : undefined; if (slave === undefined) { return 'Assign a slave first.'; } if (isSlaveOnMission(state, slave.id)) return 'Ce personnage est actuellement en mission.'; if (slaveLustStage(slave).stage === 'broken') { return 'She is completely overwhelmed — let her lust cool down first.'; } if (state.activeRaid !== null) { return 'Training is unavailable during a raid.'; } return state.player.soul.coherence < SIN_ACT_COHERENCE_COST ? 'Pas assez de cohérence.' : ''; })()",
+      "(() => { const occupant = room.occupants.find((item) => item.kind === 'slave'); return occupant?.kind === 'slave' ? { slaveId: occupant.slaveId } : undefined; })()",
+      null
+    ],
+    [
+      "dto/rooms.ts:178",
+      "recover-slave",
+      "`Recover (${SLAVE_CARE_COST} Gold)`",
+      "(() => { const occupant = room.occupants.find((item) => item.kind === 'slave'); if (occupant?.kind !== 'slave') { return false; } const slave = state.dungeon.slaves.get(occupant.slaveId); if (slave === undefined || slave.raidEquipped !== true || isSlaveOnMission(state, slave.id)) { return false; } const maxHp = slave.raidMaxHp ?? slaveMaxHp(slave); return state.dungeon.gold >= SLAVE_CARE_COST && (slave.raidHp ?? maxHp) < maxHp; })()",
+      "!room.occupants.some((occupant) => occupant.kind === 'slave') ? 'Assign a slave first.' : assignedMissionReason || 'Only an equipped defense slave needs recovery.'",
+      "(() => { const occupant = room.occupants.find((item) => item.kind === 'slave'); return occupant?.kind === 'slave' ? { slaveId: occupant.slaveId } : undefined; })()",
+      null
+    ],
+    [
+      "dto/rooms.ts:201",
+      "move-room-up",
+      "'Move Up'",
+      "state.layoutEditing && index > 0",
+      "'Enable Edit Layout first.'",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:202",
+      "move-room-down",
+      "'Move Down'",
+      "state.layoutEditing && index < state.slaveRooms.length - 1",
+      "'Enable Edit Layout first.'",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:250",
+      "oldTrap?.kind === 'trap' && oldTrap.trapId === trap.id ? 'arm-trap' : 'place-trap'",
+      "'R\\u00e9parer ' + trap.title + ' - ' + cost + ' or'",
+      "state.dungeon.gold >= cost",
+      "'Or insuffisant.'",
+      "{ occupantId: trap.id, image: trap.image, description: trapSummary(trap) }",
+      null
+    ],
+    [
+      "dto/rooms.ts:255",
+      "remove-occupant",
+      "'Annuler cette d\\u00e9fense'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:259",
+      "place-monster",
+      "'Invoquer ' + monster.title + ' - ' + cost + ' or'",
+      "state.dungeon.gold >= cost",
+      "'Or insuffisant.'",
+      "{ occupantId: monster.id, image: monster.image, description: monsterSummary(monster) }",
+      null
+    ],
+    [
+      "dto/rooms.ts:267",
+      "remove-occupant",
+      "'Choose Another Room'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:281",
+      "place-trap",
+      "starter ? `Libre · ${trap.title}` : stock > 0 ? `Installer · ${trap.title} (${stock} en réserve)` : `${trap.title} · ${cost} or`",
+      "starter || stock > 0 || state.dungeon.gold >= cost",
+      "starter || stock > 0 ? '' : 'Or insuffisant.'",
+      "{ occupantId: trap.id, version: state.dungeon.version, image: trap.image, description: trapSummary(trap), }",
+      null
+    ],
+    [
+      "dto/rooms.ts:298",
+      "place-monster",
+      "starter ? `Free · ${monster.title}` : inReserve ? `Réinstaller · ${monster.title} (réserve)` : `${monster.title} · ${cost} Gold`",
+      "starter || inReserve || state.dungeon.gold >= cost",
+      "starter || inReserve ? '' : 'Not enough Gold.'",
+      "{ occupantId: monster.id, image: monster.image, description: monsterSummary(monster), }",
+      null
+    ],
+    [
+      "dto/rooms.ts:313",
+      "remove-occupant",
+      "'Choose Another Room'",
+      "true",
+      "''",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:318",
+      "remove-occupant",
+      "'Remove Occupant'",
+      "occupied && !postedOnMission",
+      "postedMissionReason || 'This room is empty.'",
+      "undefined",
+      null
+    ],
+    [
+      "dto/rooms.ts:326",
+      "upgrade-room",
+      "room.tier >= 3 ? 'Upgrade Room (3/3)' : `Upgrade Room (${room.tier}/3) · ${(room.tier + 1) ** 2 * 1_000} Gold`",
+      "room.tier < 3 && state.dungeon.gold >= BigInt((room.tier + 1) ** 2 * 1_000)",
+      "room.tier >= 3 ? 'Maximum tier reached.' : 'Not enough Gold.'",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:337",
+      "buy-trap",
+      "`Acheter ${definition.title} · ${cost} or`",
+      "state.dungeon.gold >= cost",
+      "'Or insuffisant.'",
+      "{ occupantId: definition.id, version: state.dungeon.version, image: definition.image, description: trapSummary(definition) }",
+      null
+    ],
+    [
+      "dto/rooms.ts:341",
+      "remove-trap",
+      "`Retirer ${traps.find(item => item.id === installed.trapId)?.title ?? installed.trapId}`",
+      "true",
+      "''",
+      "{ occupantId: installed.id, version: state.dungeon.version }",
+      null
+    ],
+    [
+      "dto/rooms.ts:346",
+      "replace-trap",
+      "`Remplacer par ${definition.title}${stock > 0 ? ' · Réserve' : ` · ${cost} or`}`",
+      "stock > 0 || state.dungeon.gold >= cost",
+      "'Or insuffisant.'",
+      "{ occupantId: definition.id, replaceId: installed.id, version: state.dungeon.version, image: definition.image, description: trapSummary(definition) }",
+      null
+    ],
+    [
+      "dto/rooms.ts:354",
+      "trap.armed ? 'disarm-trap' : 'arm-trap'",
+      "`${trap.armed ? 'Désarmer' : 'Armer'} ${traps.find(item => item.id === trap.trapId)?.title ?? trap.trapId}`",
+      "true",
+      "''",
+      "{ occupantId: trap.id }",
+      null
+    ],
+    [
+      "dto/rooms.ts:365",
+      "recall-slave",
+      "'Recall Slave'",
+      "!postedOnMission",
+      "postedMissionReason",
+      "{ slaveId: postedSlave.slaveId }",
+      null
+    ],
+    [
+      "dto/rooms.ts:376",
+      "post-slave",
+      "available === undefined ? 'Post Slave' : `Post Slave · ${available.name}`",
+      "available !== undefined",
+      "available === undefined ? 'No slave is available to post here.' : ''",
+      "available === undefined ? undefined : { slaveId: available.id }",
+      null
+    ],
+    [
+      "dto/rooms.ts:389",
+      "train-monster",
+      "`Train Monster · ${MONSTER_TRAINING_COST} Gold`",
+      "monster.level < MAX_MONSTER_LEVEL && state.dungeon.gold >= MONSTER_TRAINING_COST",
+      "monster.level >= MAX_MONSTER_LEVEL ? 'Maximum level reached.' : 'Not enough Gold.'",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:399",
+      "evolve-monster",
+      "`Evolve · ${evolution.title} (+${evolution.hpBonus} HP, +${evolution.attackBonus} Attack)`",
+      "monster.level >= evolution.requiredLevel",
+      "`Requires level ${evolution.requiredLevel}.`",
+      "{ evolutionId: evolution.id, image: evolution.image }",
+      null
+    ],
+    [
+      "dto/rooms.ts:474",
+      "move-room-up",
+      "'Move Up'",
+      "state.layoutEditing && index > 0",
+      "'Enable Edit Layout first.'",
+      null,
+      null
+    ],
+    [
+      "dto/rooms.ts:475",
+      "move-room-down",
+      "'Move Down'",
+      "state.layoutEditing && index < state.floorRoomIds.length - 1",
+      "'Enable Edit Layout first.'",
+      null,
+      null
+    ],
+    [
+      "dto/town.ts:91",
+      "enter-town-location",
+      "minutes ? `Entrer · ${minutes} min` : 'Entrer'",
+      "enabled",
+      "reason ?? ''",
+      "{ locationId: location.id }",
+      null
+    ],
+    [
+      "dto/town.ts:123",
+      "purchase-market-slave",
+      "`Buy · ${offer.price} Gold`",
+      "enabled",
+      "!hasAvailableSlaveRoom ? 'Build or empty a slave room first.' : 'Not enough Gold.'",
+      "{ offerId: offer.id }",
+      null
+    ],
+    [
+      "dto/town.ts:141",
+      "sell-slave",
+      "`Vendre · ${price} or`",
+      "!essential",
+      "essential ? 'Ce personnage essentiel ne peut pas être vendu.' : ''",
+      "{ slaveId: slave.id }",
+      null
+    ],
+    [
+      "dto/town.ts:158",
+      "purchase-treasure",
+      "`Buy · ${MANA_PHIAL_COST} Gold`",
+      "enabled",
+      "state.player.mana >= PLAYER_MANA_CAP ? 'Mana is already full.' : 'Not enough Gold.'",
+      "{ itemId: MANA_PHIAL_ID }",
+      null
+    ],
+    [
+      "dto/town.ts:169",
+      "purchase-treasure",
+      "'Acheter et ranger'",
+      "affordable",
+      "'Or insuffisant.'",
+      "{ itemId: MANA_PHIAL_ID, store: true }",
+      null
+    ],
+    [
+      "dto/town.ts:176",
+      "purchase-trap",
+      "`Acheter · ${cost} or`",
+      "state.dungeon.gold >= cost",
+      "'Or insuffisant.'",
+      "{ trapId: trap.id, version: state.dungeon.version }",
+      null
+    ],
+    [
+      "dto/town.ts:202",
+      "purchase-spell",
+      "known ? 'Learned' : `Learn · ${cost} Gold`",
+      "enabled",
+      "known ? 'Already learned.' : !levelOk ? `Requires level ${spell.requiredLevel}.` : 'Not enough Gold.'",
+      "{ spellId: spell.id }",
+      null
+    ],
+    [
+      "dto/workshop.ts:25",
+      "built ? 'upgrade-building' : 'construct-building'",
+      "maxed ? `Level ${level} · Max` : built ? `Upgrade to Level ${nextLevel} · ${goldCost} Gold + ${materialCost} Materials` : `Build · ${goldCost} Gold + ${materialCost} Materials`",
+      "disabledReason === ''",
+      null,
+      "{ buildingId: building.id }",
+      null
+    ],
+    [
+      "dto/workshop.ts:70",
+      "'craft-item' as const",
+      "`Craft · ${goldCost} Gold + ${materialCost} Materials`",
+      "disabledReason === ''",
+      null,
+      "{ recipeId: recipe.id }",
+      null
+    ],
+    [
+      "dto/workshop.ts:112",
+      "'use-domain-consumable' as const",
+      "`Boire · +${recovery} mana · 0 or`",
+      "disabledReason === undefined",
+      null,
+      "{ itemId: item.id }",
+      null
+    ],
+    [
+      "dto/workshop.ts:142",
+      "'craft-domain-item' as const",
+      "`Fabriquer · ${quote.goldCost} or`",
+      "quote.available",
+      null,
+      "{ recipeId: recipe.id }",
+      null
+    ],
+    [
+      "city/dto.ts:78",
+      "city-explore",
+      "`Explore · ${formatCityDuration(minutes)}`",
+      "reasons.length === 0",
+      "reasons[0]",
+      "undefined",
+      "formatCityDuration(minutes)"
+    ],
+    [
+      "city/dto.ts:97",
+      "city-infiltrate",
+      "`Infiltrate · Search (${formatCityDuration(searchMinutes)})`",
+      "pendingReason === undefined && blockedReason === undefined && timeOk && undiscovered > 0 && resources.energy >= 1",
+      "pendingReason ?? blockedReason ?? (!timeOk ? 'The town has closed for the day.' : undiscovered === 0 ? 'Every lead is already in your dossiers.' : resources.energy < 1 ? 'Not enough Energy.' : undefined)",
+      "undefined",
+      "`${formatCityDuration(searchMinutes)} · 1 Energy`"
+    ],
+    [
+      "city/dto.ts:145",
+      "city-plant-chaos-seed",
+      "'Sow Chaos · Plant a seed'",
+      "reasons.length === 0",
+      "reasons[0]",
+      "undefined",
+      "`${formatCityDuration(minutes)} · ${cost.mana} Mana · ${cost.energy} Energy · ${cost.gold} Gold · ${cost.materials} Materials`"
+    ],
+    [
+      "city/dto.ts:169",
+      "city-conquer",
+      "'Seize the City'",
+      "reasons.length === 0",
+      "reasons[0]",
+      "undefined",
+      "`${formatCityDuration(minutes)} · ${cost.mana} Mana · ${cost.energy} Energy · ${cost.gold} Gold`"
+    ],
+    [
+      "city/dto.ts:193",
+      "city-govern",
+      "directive.label",
+      "reasons.length === 0",
+      "reasons[0]",
+      "{ directiveId: directive.id }",
+      "`${directive.gold > 0n ? `${directive.gold} Gold` : `${directive.mana} Mana`}`"
+    ],
+    [
+      "city/dto.ts:222",
+      "city-resolve-event",
+      "choice.label",
+      "enabled",
+      "disabledReason",
+      "{ eventId: city.pendingEvent?.id ?? '', choiceId: choice.id }",
+      null
+    ],
+    [
+      "city/dto.ts:249",
+      "city-resolve-event",
+      "'Poursuivre'",
+      "true",
+      "undefined",
+      "{ eventId: city.pendingEvent.id, choiceId: '__dismiss__', }",
+      null
+    ],
+    [
+      "city/dto.ts:293",
+      "city-infiltrate",
+      "`Infiltrate · ${formatCityDuration(CITY_ACTION_MINUTES.infiltrateDossier)}`",
+      "enabled",
+      null,
+      "{ dossierId: dossier.id }",
+      null
+    ],
+    [
+      "city/dto.ts:346",
+      "city-adventure-choice",
+      "entry.choice.label",
+      "enabled",
+      "reason",
+      "{ adventureId: adventureState.adventureId, nodeId: adventureState.currentNodeId, choiceId: entry.choice.id, }",
+      null
+    ],
+    [
+      "city/dto.ts:405",
+      "city-audience",
+      "faction+' · manifester son Essence · réputation '+standing+'/100'+(standing===2?' · offre de fragment':'')",
+      "!reason",
+      "reason",
+      "{faction}",
+      "'1 h'"
+    ],
+    [
+      "world/activities.ts:162",
+      "world-investigate",
+      "label",
+      null,
+      "unavailable ?? reason ?? timeReason(state, minutes)",
+      "{ step }",
+      "minutes"
+    ],
+    [
+      "world/activities.ts:225",
+      "world-guild",
+      "choice.label",
+      null,
+      "reason",
+      "{ step: 'counter', contractId: scene.contractId, dialogueId: scene.dialogueId, choiceId: choice.id, }",
+      "0"
+    ],
+    [
+      "world/activities.ts:239",
+      "world-guild",
+      "label",
+      null,
+      "reason",
+      "payload",
+      "minutes"
+    ],
+    [
+      "world/activities.ts:310",
+      "world-rest",
+      "'Se reposer'",
+      null,
+      "reason",
+      "undefined",
+      "minutes"
+    ],
+    [
+      "world/dto.ts:66",
+      "use-consumable",
+      "'Boire une fiole'",
+      null,
+      "state.activeRaid ? 'Disponible entre deux raids.' : state.player.mana >= PLAYER_MANA_CAP ? 'Votre mana est déjà plein.' : undefined",
+      "{ itemId: MANA_PHIAL_ID }",
+      "0"
+    ],
+    [
+      "world/dto.ts:85",
+      "city-explore",
+      "district.name",
+      null,
+      "cityAccessReason(state) ?? timeReason(state, minutes)",
+      "{ district: district.id }",
+      "minutes"
+    ],
+    [
+      "world/dto.ts:111",
+      "world-open-place",
+      "'Revenir sur place'",
+      null,
+      "surfaceBlock(state)",
+      null,
+      null
+    ],
+    [
+      "world/dto.ts:112",
+      "world-travel",
+      "'Confirmer le trajet'",
+      null,
+      "place.locked ?? reason",
+      "{ destination: place.id }",
+      "route && unlocked ? travelMinutes(state, place.id) : undefined"
+    ],
+    [
+      "world/dto.ts:119",
+      "open-world-map",
+      "'Sortir vers la carte'",
+      null,
+      "surfaceBlock(state)",
+      null,
+      null
+    ],
+    [
+      "world/dto.ts:132",
+      "world-resolve-travel",
+      "'Échanger des nouvelles'",
+      null,
+      "undefined",
+      "{ encounterId: activeTravel.id, choice: 'speak' }",
+      "0"
+    ],
+    [
+      "world/dto.ts:133",
+      "world-resolve-travel",
+      "'Poursuivre la route'",
+      null,
+      "undefined",
+      "{ encounterId: activeTravel.id, choice: 'pass' }",
+      "0"
+    ],
+    [
+      "dialogue/taverniereQuestActions.ts:36",
+      "taverniere-quest-start",
+      "'Découvrir son mariage avec Joran'",
+      "true",
+      "''",
+      null,
+      "'30 min'"
+    ],
+    [
+      "dialogue/taverniereQuestActions.ts:61",
+      "taverniere-quest-route-love",
+      "'Proposer à Joran de rejoindre la chevalerie'",
+      "unavailable === ''",
+      "unavailable",
+      null,
+      "'2h'"
+    ],
+    [
+      "dialogue/taverniereQuestActions.ts:69",
+      "taverniere-quest-route-neutral",
+      "'Lui demander de quitter Joran'",
+      "unavailable === ''",
+      "unavailable",
+      null,
+      "'2h'"
+    ],
+    [
+      "dialogue/taverniereQuestActions.ts:77",
+      "taverniere-quest-route-yandere",
+      "'Exiger une preuve de son dévouement'",
+      "unavailable === '' && yandere && breakResourceReason === ''",
+      "unavailable || breakResourceReason || (yandere ? '' : 'Exige 100 d’attachement et 100 de convoitise.')",
+      null,
+      "`${breakCost} + 2h`"
+    ],
+    [
+      "dialogue/taverniereQuestActions.ts:85",
+      "taverniere-quest-route-espionage",
+      "'Envoyer une résidente approcher Joran'",
+      "unavailable === '' && slaveReason === ''",
+      "unavailable || slaveReason",
+      null,
+      "'3h'"
+    ],
+    [
+      "dialogue/tsunadeQuestActions.ts:14",
+      "tsunade-quest-start",
+      "'Lui demander ce qui se passe'",
+      "true",
+      "''",
+      null,
+      "'Sans coût'"
+    ],
+    [
+      "dialogue/tsunadeQuestActions.ts:31",
+      "`tsunade-quest-choice-${choice.id}`",
+      "choice.label",
+      "choice.enabled && reason === ''",
+      "reason",
+      null,
+      "choice.minutes === 0 ? 'Sans coût' : `${choice.minutes} min`"
+    ],
+    [
+      "urban/combat.ts:594",
+      "urban-capture",
+      "urban.battle.outcome?.type === 'raider-captured' ? `Sceller un pacte · ${enemy.name}` : `Capturer · ${enemy.name} vaincu`",
+      "true",
+      null,
+      "{ battleId: urban.id }",
+      null
+    ],
+    [
+      "urban/combat.ts:598",
+      "urban-leave",
+      "'Retour au lieu'",
+      "true",
+      null,
+      null,
+      null
+    ],
+    [
+      "urban/combat.ts:609",
+      "urban-action",
+      "`Attaque simple · ${simpleProfile.power} PV de base · ${simpleStyleLabel} (${simpleProfile.statLabel})${simpleHeritage} · ${enemy.name} · 0 ressource`",
+      "active",
+      null,
+      "{ ...payload, action: 'simple-attack' }",
+      null
+    ],
+    [
+      "urban/combat.ts:611",
+      "urban-action",
+      "`Impulsion LUST · ${lustProfile.power} Luxure · ${lustProfile.statLabel} · ${enemy.name} · 0 ressource`",
+      "active && !lustFull",
+      null,
+      "{ ...payload, action: 'lust-impulse' }",
+      null
+    ],
+    [
+      "urban/combat.ts:616",
+      "urban-action",
+      "`Attaquer · ${Math.floor(shadowStrikeDamage(state) * (1 + sinCombatDamagePercent(state, enemy, urban.world.tick) / 100))} PV de base · ${enemy.name} · 1 énergie`",
+      "active && state.player.energy >= SHADOW_STRIKE_ENERGY_COST",
+      null,
+      "{ ...payload, action: 'attack' }",
+      null
+    ],
+    [
+      "urban/combat.ts:618",
+      "urban-action",
+      "`Correction · ${Math.floor(correctionDamage * (1 + sinCombatDamagePercent(state, enemy, urban.world.tick) / 100))} PV · −8 pp CTRL${sinCorrectionMarks(state) ? ' · marque' : ''} · 2 tours · ${correction.label}`",
+      "correctionReason === undefined",
+      null,
+      "{ ...payload, action: 'correction', targetId: enemy.id }",
+      null
+    ],
+    [
+      "urban/combat.ts:627",
+      "urban-action",
+      "`Bris · ${label} −${breakMagnitude} pp · 2 tours · ${breaking.label}`",
+      "reason === undefined",
+      null,
+      "{ ...payload, action: 'break', targetId: enemy.id, resistance: axis }",
+      null
+    ],
+    [
+      "urban/combat.ts:633",
+      "urban-action",
+      "`${spell.tags.includes('soul') ? 'Héritage' : spell.effect === 'lust' ? 'LUST' : 'Magie'} · ${spell.title} · ${spellPayment(state, spell, 'urban').label}`",
+      "reason === undefined",
+      null,
+      "{ ...payload, action: 'spell', spellId: spell.id, effect: spell.effect, ...combatSpellPreview(state, spell, enemy, urban.world.tick), durationTicks: spell.durationTicks, cooldownTicks: spell.cooldownTicks, target: spell.effect === 'heal' || spell.effect === 'buff' ? ally.name : enemy.name, targetId: spell.effect === 'heal' || spell.effect === 'buff' ? ally.id : enemy.id, ...(spell.manaSteal === undefined ? {} : { manaSteal: spell.manaSteal }) }",
+      null
+    ],
+    [
+      "urban/combat.ts:643",
+      "urban-action",
+      "'Objet · Fiole de mana'",
+      "active && state.player.mana < PLAYER_MANA_CAP",
+      null,
+      "{ ...payload, action: 'item' }",
+      null
+    ],
+    [
+      "urban/combat.ts:644",
+      "urban-action",
+      "'Commander l’esclave'",
+      "active",
+      null,
+      "{ ...payload, action: 'command' }",
+      null
+    ],
+    [
+      "urban/combat.ts:645",
+      "urban-action",
+      "'Fuir'",
+      "active",
+      null,
+      "{ ...payload, action: 'flee' }",
+      null
+    ],
+    [
+      "urban/combat.ts:646",
+      "urban-action",
+      "'Terminer le tour'",
+      "urban.result === null && urban.battle.activeActorId === urban.battle.lord.id",
+      null,
+      "{ ...payload, action: 'end-turn' }",
+      null
+    ],
+    [
+      "urban/registry.ts:97",
+      "urban-resolve",
+      "choices[choice]",
+      "true",
+      null,
+      "{ battleId: battle.id, revision: 1, choice }",
+      null
+    ],
+    [
+      "urban/registry.ts:372",
+      "urban-pact-start",
+      "'Sceller un pacte d’âme'",
+      "true",
+      null,
+      "{ battleId: battle.id }",
+      null
+    ],
+    [
+      "urban/registry.ts:383",
+      "urban-pact-cancel",
+      "'Annuler'",
+      "true",
+      null,
+      "{ battleId, revision }",
+      null
+    ],
+    [
+      "urban/registry.ts:387",
+      "urban-pact-contract",
+      "`${roles[role]} · ${specialty}`",
+      "true",
+      null,
+      "{ battleId, primary: role, specialty, revision }",
+      null
+    ],
+    [
+      "urban/registry.ts:397",
+      "urban-pact-scene",
+      "scene.title",
+      "true",
+      null,
+      "{ battleId, sceneId: scene.id, revision, ...('image' in scene ? { image: scene.image } : {}) }",
+      null
+    ],
+    [
+      "urban/registry.ts:406",
+      "urban-pact-conclude",
+      "'Conclure le pacte'",
+      "true",
+      null,
+      "{ battleId, revision }",
+      null
+    ],
+    [
+      "urban/registry.ts:534",
+      "urban-contract",
+      "option.label",
+      "true",
+      null,
+      "{ receiptId: event.receiptId, revision: c?.revision ?? 0, key: option.key }",
+      null
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:26",
+      "greet",
+      "Saluer",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:27",
+      "discuss",
+      "Discuter",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "30 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:28",
+      "seduce",
+      "Séduire",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "1 action"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:29",
+      "gift",
+      "Offrir un cadeau (10 or)",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 or"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:30",
+      "private-meeting",
+      "Proposer un tête-à-tête",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "15 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:31",
+      "hypnotize",
+      "Hypnotiser",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "3 COH"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:32",
+      "lust-tease",
+      "LUST · Aguicher",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:33",
+      "lust-kiss",
+      "LUST · Embrasser",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:34",
+      "lust-spank",
+      "LUST · Fesser",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:35",
+      "lust-undress",
+      "LUST · Déshabiller",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:36",
+      "lust-armor-break",
+      "LUST · Briser l'armure",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:37",
+      "lust-magic-touch",
+      "LUST · Toucher magique",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min + 1 mana"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:38",
+      "lust-toy",
+      "LUST · Jouet",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:39",
+      "lust-oral",
+      "LUST · Oral",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:40",
+      "lust-breast",
+      "LUST · Poitrine",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:41",
+      "lust-vaginal",
+      "LUST · Pénétration",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "15 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:42",
+      "ask-quest",
+      "Demander une quête",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "30 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:43",
+      "rumor",
+      "Écouter les rumeurs",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "30 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:44",
+      "information",
+      "Acheter un renseignement",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "30 min + or"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:45",
+      "apologize",
+      "S’excuser",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "packages/content/src/dialogue/actions.ts:46",
+      "end",
+      "Terminer la conversation",
+      "dialogueDto.actions.enabled",
+      "dialogueDto.actions.disabledReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      ""
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:27",
+      "tsunade-quest-choice-tsunade.c1.ask-losses",
+      "« Depuis combien de temps tu perds ? »",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:28",
+      "tsunade-quest-choice-tsunade.c1.observe",
+      "Observer la table et les joueurs",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:29",
+      "tsunade-quest-choice-tsunade.c1.play",
+      "Accepter une petite partie avec elle",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "15 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:30",
+      "tsunade-quest-choice-tsunade.c1.leave",
+      "Lui laisser le temps et revenir plus tard",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "0 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:38",
+      "tsunade-quest-choice-tsunade.c1.press-gently",
+      "« Je ne te demande pas de régler ça ce soir. »",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:39",
+      "tsunade-quest-choice-tsunade.c1.ask-dealer",
+      "Demander à la tavernière qui organise les parties",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:47",
+      "tsunade-quest-choice-tsunade.c1.tell-observation",
+      "Lui dire ce que tu as remarqué",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:48",
+      "tsunade-quest-choice-tsunade.c1.ask-taverniere",
+      "Interroger la tavernière discrètement",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:56",
+      "tsunade-quest-choice-tsunade.c1.keep-mark",
+      "Mémoriser la marque sans insister",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "0 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:57",
+      "tsunade-quest-choice-tsunade.c1.ask-mark",
+      "Lui montrer la carte",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:65",
+      "tsunade-quest-choice-tsunade.c2.taverniere",
+      "Écouter la tavernière",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:66",
+      "tsunade-quest-choice-tsunade.c2.note",
+      "Examiner le billet abandonné",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:67",
+      "tsunade-quest-choice-tsunade.c2.rumor",
+      "Chercher une rumeur dans le quartier",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "15 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:68",
+      "tsunade-quest-choice-tsunade.c2.talk",
+      "Revenir parler à Tsunade",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:69",
+      "tsunade-quest-choice-tsunade.c2.pause",
+      "Suspendre l’enquête pour le moment",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "0 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:77",
+      "tsunade-quest-choice-tsunade.c2.contract",
+      "« Montre-moi le contrat. »",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:78",
+      "tsunade-quest-choice-tsunade.c2.who-profits",
+      "« Qui profite de cette dette ? »",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:79",
+      "tsunade-quest-choice-tsunade.c2.negotiate",
+      "« Je peux t’aider à négocier. »",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:80",
+      "tsunade-quest-choice-tsunade.c2.think",
+      "« J’ai besoin de réfléchir. »",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "0 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:88",
+      "tsunade-quest-choice-tsunade.c3.observe",
+      "Repérer les entrées et les allées venues",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "15 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:89",
+      "tsunade-quest-choice-tsunade.c3.ask-contact",
+      "Demander une introduction à un contact des bas-fonds",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "20 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:90",
+      "tsunade-quest-choice-tsunade.c3.skip",
+      "Suivre la piste du contrat par les registres publics",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "30 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:98",
+      "tsunade-quest-choice-tsunade.c3.blackjack",
+      "S’asseoir à la table de vingt-et-un (2 jetons)",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:99",
+      "tsunade-quest-choice-tsunade.c3.dice",
+      "Tenter le jeu des deux dés (2 jetons)",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:100",
+      "tsunade-quest-choice-tsunade.c3.observe",
+      "Observer le croupier sans miser",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:101",
+      "tsunade-quest-choice-tsunade.c3.staff-talk",
+      "Parler au personnel de la salle",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:102",
+      "tsunade-quest-choice-tsunade.c3.ledger",
+      "Chercher le registre des contrats",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "20 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:103",
+      "tsunade-quest-choice-tsunade.c3.leave",
+      "Quitter la salle avec Tsunade",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "0 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:111",
+      "tsunade-quest-choice-tsunade.c3.staff-croupier",
+      "Demander au croupier comment les contrats circulent",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:112",
+      "tsunade-quest-choice-tsunade.c3.staff-serveuse",
+      "Échanger avec la serveuse et proposer une alliance",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:113",
+      "tsunade-quest-choice-tsunade.c3.staff-ledger",
+      "Suivre la serveuse jusqu’aux archives",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "15 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:114",
+      "tsunade-quest-choice-tsunade.c3.staff-leave",
+      "Revenir à la table sans mise",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "0 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:122",
+      "tsunade-quest-choice-tsunade.c3.hit",
+      "Tirer une carte",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "2 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:123",
+      "tsunade-quest-choice-tsunade.c3.stand",
+      "S’arrêter et laisser jouer le croupier",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "2 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:124",
+      "tsunade-quest-choice-tsunade.c3.fold",
+      "Abandonner la manche",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "0 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:132",
+      "tsunade-quest-choice-tsunade.c3.dice-even",
+      "Parier pair",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "2 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:133",
+      "tsunade-quest-choice-tsunade.c3.dice-odd",
+      "Parier impair",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "2 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:134",
+      "tsunade-quest-choice-tsunade.c3.dice-fold",
+      "Retirer la mise avant le lancer",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "0 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:142",
+      "tsunade-quest-choice-tsunade.c3.meet",
+      "Demander une audience à Kuroba Marraine",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:143",
+      "tsunade-quest-choice-tsunade.c3.copy",
+      "Copier les numéros du registre puis partir",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "15 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:144",
+      "tsunade-quest-choice-tsunade.c3.replay",
+      "Revenir à une autre table pour une seconde partie",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:145",
+      "tsunade-quest-choice-tsunade.c3.staff",
+      "Interroger le personnel avant de décider",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:146",
+      "tsunade-quest-choice-tsunade.c3.leave-result",
+      "Quitter la salle sans autre mise",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "0 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:147",
+      "tsunade-quest-choice-tsunade.c3.refuse",
+      "Refuser de jouer et chercher une autre entrée",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:155",
+      "tsunade-quest-choice-tsunade.c4.contract",
+      "Demander à lire le contrat d’âme",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:156",
+      "tsunade-quest-choice-tsunade.c4.account",
+      "Exiger le détail des cinq cents pièces",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:157",
+      "tsunade-quest-choice-tsunade.c4.promise",
+      "Rappeler la promesse faite à Tsunade",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:158",
+      "tsunade-quest-choice-tsunade.c4.listen",
+      "La laisser exposer son offre",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:166",
+      "tsunade-quest-choice-tsunade.c4.offer-repayment",
+      "Proposer un échéancier vérifiable",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:167",
+      "tsunade-quest-choice-tsunade.c4.ask-allies",
+      "Demander un arbitrage aux factions de la ville",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "15 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:168",
+      "tsunade-quest-choice-tsunade.c4.spy",
+      "Faire vérifier les comptes par les Ombres",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "20 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:169",
+      "tsunade-quest-choice-tsunade.c4.refuse",
+      "Refuser cette offre et partir",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "0 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:177",
+      "tsunade-quest-choice-tsunade.c5.support",
+      "Soutenir Tsunade et négocier sa libération",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "30 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:178",
+      "tsunade-quest-choice-tsunade.c5.retake",
+      "Imposer une reprise politique des comptes",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "45 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:179",
+      "tsunade-quest-choice-tsunade.c5.dismantle",
+      "Démanteler le cartel par les preuves réunies",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "60 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:180",
+      "tsunade-quest-choice-tsunade.c5.ally",
+      "Accepter l’alliance proposée par Kuroba",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "30 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:181",
+      "tsunade-quest-choice-tsunade.c5.control-casino",
+      "Prendre le contrôle économique de la salle",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "60 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:182",
+      "tsunade-quest-choice-tsunade.c5.face-marraine",
+      "Affronter Kuroba dans le combat urbain",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:190",
+      "tsunade-quest-choice-tsunade.greed.collect",
+      "Encaisser les contrats du casino",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "10 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:191",
+      "tsunade-quest-choice-tsunade.greed.refuse",
+      "Refuser la couronne et refermer le registre",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "0 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:199",
+      "tsunade-quest-choice-tsunade.greed.bind",
+      "Lier les dettes du cartel au casino",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "15 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:200",
+      "tsunade-quest-choice-tsunade.greed.stop",
+      "Arrêter là et rendre les comptes",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "5 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:208",
+      "tsunade-quest-choice-tsunade.greed.crown",
+      "Couronner la voie de l’avarice",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "20 min"
+    ],
+    [
+      "apps/api/src/game/quests/tsunadeDebtScenario.ts:209",
+      "tsunade-quest-choice-tsunade.greed.abandon",
+      "Abandonner la couronne et briser les contrats",
+      "narrativeDto.choice.enabled && !tsunadeChoiceBlockReason",
+      "tsunadeChoiceBlockReason",
+      "{ dialogueId, revision, actionId, commandId }",
+      "0 min"
+    ]
+  ]
+}
