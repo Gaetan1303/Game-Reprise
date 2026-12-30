@@ -27,5 +27,6 @@ export const ranks = [
 export const tuning = {
   fatigueStop: 80, fatigueResume: 40, fatiguePerHour: 6, recoveryPerHour: 12,
   aptitudePercent: 2, pointPercent: 3, maxShifts: 24,
+  careHp: 10, urgentPriority: 10, infrastructurePercent: 5,
   workUnit: 6000, trainingXp: 2, mentorXp: 2,
 };

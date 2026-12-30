@@ -1,0 +1,131 @@
+import type { Slave } from '../../../../../packages/domain/src/models.js';
+import { grantMastery, shiftAt, type Profession, type Shift } from '../../../../../packages/domain/src/workforce.js';
+import { occupations, ranks, tuning } from '../../../../../packages/content/src/workforce.js';
+import type { GameState } from '../state/types.js';
+import { addMaterials, buildingLevel, dungeonMaterials, materialsCap } from '../systems/materials.js';
+import { pushCityLog } from '../city/state.js';
+import { slaveMaxHp } from '../systems/allies.js';
+import { missionCommand } from '../missions/commands.js';
+import { eligibleMissionAgents } from '../missions/runtime.js';
+import { MISSION_BASE_CAPACITY, MISSION_ECONOMY } from '../missions/economy.js';
+import { LOCAL_MISSIONS } from '../missions/engine.js';
+import { aptitude } from './residents.js';
+
+export interface Work {
+  job: Profession;
+  target: string;
+  priority: number;
+  rate: number;
+  remaining: number;
+  advance: (units: number) => boolean;
+}
+
+export function learn(state: GameState, slave: Slave, job: Profession, xp: number) {
+  const earned = grantMastery(slave.career!, job, xp, ranks.map(r => r.xp));
+  if (earned) pushCityLog(state.city, state.day, 'workforce',
+    slave.name + ' · ' + occupations[job].name + ' · ' + aptitude(slave, job).rank, state.nextId);
+}
+
+function expedition(state: GameState, slave: Slave, shift: Shift) {
+  const workforce = state.dungeon.workforce!;
+  const cost = MISSION_ECONOMY.gather.cost;
+  if (shift.end - state.city.minuteOfDay < LOCAL_MISSIONS.gather.minutes ||
+      workforce.budget < cost || state.dungeon.gold < BigInt(cost) ||
+      (state.missions?.missions.filter(m => !m.result).length ?? 0) >= MISSION_BASE_CAPACITY ||
+      state.surface.position !== 'helliyard' || state.surface.travel || !slave.characterId ||
+      !eligibleMissionAgents(state).has(slave.characterId)) return false;
+  missionCommand(state, 'mission-start', { version: state.dungeon.version, agentId: slave.characterId, kind: 'gather' });
+  workforce.budget -= cost;
+  slave.career!.current = { activity: 'explorer', reason: 'Expédition de collecte' };
+  return true;
+}
+
+export function collectionPosts(state: GameState) {
+  return 1 + buildingLevel(state, 'quarry') + buildingLevel(state, 'workshop');
+}
+
+function localWork(state: GameState, slave: Slave, job: Profession, target: string, priority: number,
+  complete: () => void, quality = 0): Work {
+  const career = slave.career!;
+  const rate = aptitude(slave, job).rate + quality;
+  return {
+    job, target, priority, rate, remaining: tuning.workUnit - (career.progress[job] ?? 0),
+    advance(units) {
+      const total = (career.progress[job] ?? 0) + units;
+      career.progress[job] = total % tuning.workUnit;
+      if (total < tuning.workUnit) return false;
+      complete();
+      return true;
+    },
+  };
+}
+
+function training(state: GameState, slave: Slave, subject: Profession, workers: Slave[]) {
+  return localWork(state, slave, 'trainer', subject, 0, () => {
+    const mentor = workers.find(other => other !== slave && other.career?.current?.activity === subject &&
+      aptitude(other, subject).xp >= ranks[3]!.xp);
+    learn(state, slave, subject, tuning.trainingXp + (mentor ? tuning.mentorXp : 0));
+    pushCityLog(state.city, state.day, 'workforce', slave.name + ' · formation en ' + occupations[subject].name, state.nextId);
+  });
+}
+
+function care(state: GameState, worker: Slave, patient: Slave) {
+  return localWork(state, worker, 'healer', patient.id, tuning.urgentPriority, () => {
+    patient.raidHp = Math.min(patient.raidMaxHp ?? slaveMaxHp(patient), patient.raidHp! + tuning.careHp);
+    pushCityLog(state.city, state.day, 'workforce', patient.name + ' · soins reçus', state.nextId);
+  });
+}
+
+export function assignWork(state: GameState, workers: Slave[]) {
+  const assignments = new Map<Slave, Work>();
+  const priority = state.dungeon.workforce!.priorities;
+  const shift = (s: Slave) => shiftAt(s.career!.shifts, state.day, state.city.minuteOfDay);
+  const free = workers.filter(s => s.career && s.career.current?.activity !== 'rest' && s.career?.current?.activity !== 'personal' &&
+    s.career?.current?.activity !== 'travel');
+  const injured = free.filter(s => s.raidHp !== undefined && s.raidHp < (s.raidMaxHp ?? slaveMaxHp(s)));
+  const quality = buildingLevel(state, 'quarry') * tuning.infrastructurePercent;
+  let posts = Math.min(collectionPosts(state), materialsCap(state) - dungeonMaterials(state));
+  const score = (s: Slave) => (shift(s)?.priority ?? 0) * 1000 + aptitude(s, 'collector').rate;
+  free.sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id));
+  for (const slave of free) {
+    const requested = shift(slave);
+    const activity = requested?.activity ?? 'auto';
+    if (activity === 'explorer' && requested && expedition(state, slave, requested)) continue;
+    const options: Work[] = [];
+    const patient = injured[0];
+    if (patient) options.push(care(state, slave, patient));
+    if (activity === 'trainer') options.push(training(state, slave, requested?.subject ?? 'collector', workers));
+    if (posts > 0 && slave.raidHp !== 0) {
+      options.push(localWork(state, slave, 'collector', 'stock', priority.collector ?? 0, () => {
+        if (addMaterials(state, 1)) state.dungeon.workforce!.produced++;
+      }, quality));
+    }
+    const selected = options.find(o => o.job === activity) ?? options.sort((a, b) => b.priority - a.priority)[0];
+    if (!selected) {
+      slave.career!.current = { activity: 'rest', reason: 'Aucun poste compatible' };
+      continue;
+    }
+    if (selected.job === 'collector') posts--;
+    if (selected.job === 'healer') injured.shift();
+    slave.career!.current = {
+      activity: selected.job, target: selected.target,
+      reason: activity === selected.job ? 'Planning' : activity === 'auto' ? 'Priorité du domaine' : 'Poste de remplacement',
+    };
+    assignments.set(slave, selected);
+  }
+  return assignments;
+}
+
+export function perform(state: GameState, assignments: Map<Slave, Work>, minutes: number) {
+  let produced = 0;
+  for (const [slave, work] of assignments) {
+    const career = slave.career!;
+    const fatigue = career.fatigueUnits + minutes * tuning.fatiguePerHour;
+    slave.fatigue += Math.floor(fatigue / 60);
+    career.fatigueUnits = fatigue % 60;
+    if (!work.advance(minutes * work.rate)) continue;
+    learn(state, slave, work.job, 1);
+    if (work.job === 'collector') produced++;
+  }
+  if (produced) pushCityLog(state.city, state.day, 'workforce', 'Collecte · +' + produced + ' matériaux', state.nextId);
+}

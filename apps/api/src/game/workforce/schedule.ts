@@ -8,7 +8,7 @@ import { residentBlock } from './residents.js';
 
 export function enableWorkforce(state: GameState) {
   if (state.dungeon.workforce) throw new Error('Intendance déjà active.');
-  state.dungeon.workforce = { version: 1, resolved: missionMinute(state.day, state.city.minuteOfDay) };
+  state.dungeon.workforce = { version: 1, budget: 0, produced: 0, priorities: {}, resolved: missionMinute(state.day, state.city.minuteOfDay) };
   pushCityLog(state.city, state.day, 'workforce', 'Intendance activée.', state.nextId);
 }
 
@@ -19,6 +19,21 @@ export function scheduleCommand(state: GameState, payload: Readonly<Record<strin
   if (payload.version !== state.dungeon.version) throw new Error('Actualisez l’intendance.');
   if (action === 'workforce-enable') return enableWorkforce(state);
   if (!state.dungeon.workforce) throw new Error('Activez l’intendance.');
+  if (action === 'workforce-policy') {
+    const { job, priority, budget } = payload;
+    if (budget !== undefined) {
+      if (typeof budget !== 'number' || !Number.isSafeInteger(budget) || budget < 0 || BigInt(budget) > state.dungeon.gold) {
+        throw new Error('Budget invalide.');
+      }
+      state.dungeon.workforce.budget = budget;
+    }
+    if (job !== undefined) {
+      if (!professions.includes(job as Profession) || typeof priority !== 'number' ||
+          !Number.isInteger(priority) || priority < 0 || priority > 9) throw new Error('Priorité invalide.');
+      state.dungeon.workforce.priorities[job as Profession] = priority;
+    }
+    return;
+  }
   const slave = state.dungeon.slaves.get(String(payload.slaveId));
   if (!slave) throw new Error('Résident inconnu.');
   const reason = residentBlock(state, slave);

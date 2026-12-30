@@ -142,7 +142,7 @@ function resolveBuildings(state: GameState) {
   // Boucles de gestion des bâtiments : production de matériaux puis entretien.
   const quarryLevel = buildingLevel(state, 'quarry');
   const workshopLevel = buildingLevel(state, 'workshop');
-  const produced = quarryLevel * 4 + workshopLevel * 2;
+  const produced = state.dungeon.workforce ? 0 : quarryLevel * 4 + workshopLevel * 2;
   if (produced > 0) {
     addMaterials(state, produced);
   }

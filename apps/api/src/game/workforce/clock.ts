@@ -6,6 +6,7 @@ import type { GameState } from '../state/types.js';
 import { missionMinute } from '../missions/engine.js';
 import { syncMissions } from '../missions/runtime.js';
 import { pushCityLog } from '../city/state.js';
+import { assignWork, perform } from './activities.js';
 import { residentBlock } from './residents.js';
 
 function changeActivity(state: GameState, slave: Slave, career: Career, activity: Activity, reason: string) {
@@ -62,7 +63,13 @@ export function syncWorkforce(state: GameState) {
         next = Math.min(next, now + Math.ceil(untilResume / tuning.recoveryPerHour));
       }
     }
+    const assignments = assignWork(state, [...state.dungeon.slaves.values()]);
+    for (const [slave, work] of assignments) {
+      const untilStop = (tuning.fatigueStop - slave.fatigue) * 60 - slave.career!.fatigueUnits;
+      next = Math.min(next, now + Math.ceil(untilStop / tuning.fatiguePerHour), now + Math.ceil(work.remaining / work.rate));
+    }
     state.city.minuteOfDay = next;
+    perform(state, assignments, next - now);
     for (const slave of state.dungeon.slaves.values()) {
       const career = slave.career;
       if (career?.current?.activity === 'rest') recover(slave, career, next - now);

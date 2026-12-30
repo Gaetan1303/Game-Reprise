@@ -218,7 +218,7 @@ export interface LedgerEntry {
 }
 
 export interface Dungeon {
-  workforce?: { version: 1; resolved: number };
+  workforce?: { version: 1; resolved: number; budget: number; produced: number; priorities: Partial<Record<import('./workforce.js').Profession, number>> };
   id: string;
   name: string;
   gold: bigint;

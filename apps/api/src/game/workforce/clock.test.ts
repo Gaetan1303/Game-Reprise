@@ -5,7 +5,7 @@ import { consumeDayMinutes } from '../city/state.js';
 import { syncWorkforce } from './clock.js';
 import { exportSave, restoreSave } from '../persistence/save.js';
 
-export function ready() {
+function ready() {
   const state = createGameState();
   state.setupComplete = true;
   state.onboardingStage = 'day-one';
@@ -17,6 +17,7 @@ it('résout le repos automatique une fois, même après chargement et découpage
   const state = ready();
   const slave = state.dungeon.slaves.get('slave-1')!;
   slave.fatigue = 85;
+  state.dungeon.slaves.get('slave-2')!.job = 'maintenance';
   const copy = restoreSave(state, exportSave(state));
   consumeDayMinutes(state, 480);
   syncWorkforce(state);

@@ -179,7 +179,7 @@ import { syncWorkforce } from '../workforce/clock.js';
 import { scheduleCommand } from '../workforce/schedule.js';
 
 const RECEIPTED_ACTIONS = new Set([
-  'workforce-enable', 'workforce-schedule', 'workforce-point',
+  'workforce-enable', 'workforce-policy', 'workforce-schedule', 'workforce-point',
   'craft-domain-item', 'use-domain-consumable',
   'unlock-skill', 'upgrade-skill', 'purchase-spell', 'purchase-trap', 'upgrade-spell', 'sin-learn', 'allocate-stat',
   'sin-pardon', 'sin-full-pardon', 'sin-nap', 'battle-command', 'cast-spell', 'end-battle-turn',
@@ -678,6 +678,7 @@ const WORLD_COMMANDS = new Set(['world-travel', 'world-resolve-travel', 'world-i
 
 const managementCommands = new Map<string, (state: GameState, payload: Readonly<Record<string, unknown>>, actionId: string) => void | { dungeon: ReturnType<typeof dungeonDto> }>([
   ['workforce-enable', scheduleCommand],
+  ['workforce-policy', scheduleCommand],
   ['workforce-schedule', scheduleCommand],
   ['workforce-point', scheduleCommand],
   ['edit-layout', editLayoutCommand],
