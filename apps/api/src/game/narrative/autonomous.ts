@@ -8,7 +8,7 @@ import type {
 import { NARRATIVE_LIMITS } from './types.js';
 import * as state from './state.js';
 import { publishEvent } from './events.js';
-import { listAutonomousTemplates } from './autonomousRegistry.js';
+import { isAutonomousTemplateActive, listAutonomousTemplates } from './autonomousRegistry.js';
 
 export interface AutonomousEvaluationContext {
   minute: number;
@@ -110,6 +110,7 @@ function eligible(
   context: AutonomousEvaluationContext,
 ): boolean {
   if (template.enabled === false) return false;
+  if (!isAutonomousTemplateActive(template)) return false;
   if (template.when && !evaluateAutonomousCondition(template.when, context)) return false;
   const receipt = state.getAutonomousReceipt(template.id);
   if (receipt?.lastMinute === context.minute) return false;

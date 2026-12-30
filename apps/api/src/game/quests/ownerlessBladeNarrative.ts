@@ -10,8 +10,10 @@ import { currentGameState } from '../narrative/runtime.js';
 import { rememberNarrative } from '../narrative/memory.js';
 import {
   listAutonomousTemplates,
+  registerAutonomousActivation,
   registerAutonomousTemplate,
 } from '../narrative/autonomousRegistry.js';
+import { listInstances as listNarrativeInstances } from '../narrative/state.js';
 import {
   subscribeNarrativeEvents,
   type NarrativeEventSubscriber,
@@ -25,6 +27,7 @@ import { ownerlessBladeScenario } from './ownerlessBladeScenario.js';
 import {
   OWNERLESS_BLADE_SCENARIO_ID,
   OWNERLESS_COMPLETED_FLAG,
+  OWNERLESS_ABANDONED_FLAG,
   OWNERLESS_UNLOCK_FLAGS,
 } from './ownerlessBladeAccess.js';
 
@@ -92,7 +95,6 @@ function resolveEffect(_ctx: unknown, effect: Effect): boolean {
   setStoryFlag(state, OWNERLESS_COMPLETED_FLAG);
   setStoryFlag(state, `OWNERLESS_ROUTE_${trajectory.toUpperCase()}`);
   setStoryFlag(state, unlockFlags[trajectory as keyof typeof unlockFlags]);
-  disableOwnerlessBladeAutonomousTemplates();
   return true;
 }
 
@@ -198,10 +200,17 @@ const autonomousTemplates = [
   },
 ] as const;
 
-export function disableOwnerlessBladeAutonomousTemplates(): void {
-  for (const template of listAutonomousTemplates()) {
-    if (!template.id.startsWith('ownerless-') || template.enabled === false) continue;
-    registerAutonomousTemplate({ ...template, version: template.version + 1, enabled: false });
+function ownerlessTemplateActive(): boolean {
+  const state = currentGameState();
+  if (!state || state.storyFlags[OWNERLESS_COMPLETED_FLAG] || state.storyFlags[OWNERLESS_ABANDONED_FLAG]) return false;
+  return listNarrativeInstances().some(instance =>
+    instance.scenarioId === OWNERLESS_BLADE_SCENARIO_ID &&
+    (instance.status === 'active' || instance.status === 'waiting'));
+}
+
+function registerOwnerlessActivations(): void {
+  for (const template of autonomousTemplates) {
+    registerAutonomousActivation(template.id, ownerlessTemplateActive);
   }
 }
 
@@ -248,6 +257,7 @@ export function registerOwnerlessBladeNarrative(): void {
   registerNodeHandler('travel', ownerlessTravelNode);
   if (!getScenario(OWNERLESS_BLADE_SCENARIO_ID)) registerScenario(ownerlessBladeScenario);
   ensureAutonomousTemplates();
+  registerOwnerlessActivations();
   unsubscribeOwnerlessEvents?.();
   unsubscribeOwnerlessEvents = subscribeNarrativeEvents(ownerlessEventSubscriber);
 }

@@ -126,7 +126,7 @@ Quatre templates versionnés sont enregistrés :
 | `ownerless-council-summons` | `NARRATIVE_APPOINTMENT` | `ownerless:council` | Invitation confirmée |
 | `ownerless-verite-revealed` | `NARRATIVE_REVELATION` | `ownerless:verite` | Révélation confirmée |
 
-Les templates ont des cooldowns et des limites de répétition. Ils sont désactivés à la résolution ou à l’abandon ; un abandon pose `OWNERLESS_ABANDONED` et refuse une reprise automatique. Les attentes reprennent uniquement avec le type et la corrélation exacts. Les échéances utilisent `onDeadline: continue` pour ouvrir une récupération plutôt qu’échouer toute l’instance.
+Les templates ont des cooldowns et des limites de répétition. Leurs définitions restent immuables dans le registre global : l’activation est évaluée par partie courante via un adaptateur d’activation, sans mutation globale. Une partie terminée (`OWNERLESS_COMPLETED`) ou abandonnée (`OWNERLESS_ABANDONED`) n’émet plus, sans empêcher une autre partie active du même processus d’émettre ; un abandon refuse aussi une reprise automatique. Les attentes reprennent uniquement avec le type et la corrélation exacts. Les échéances utilisent `onDeadline: continue` pour ouvrir une récupération plutôt qu’échouer toute l’instance.
 
 Les nouveaux types d’événements sont ajoutés au catalogue narratif. Les activités city qui consomment du temps synchronisent le runtime après une commande réussie, sans horloge `Date.now()`.
 
@@ -134,7 +134,7 @@ Les nouveaux types d’événements sont ajoutés au catalogue narratif. Les act
 
 Les checkpoints automatiques sont créés aux nœuds `act1.checkpoint`, `act2.checkpoint` et `act3.checkpoint`. Ils conservent le graphe, la pile, la visite, la révision et l’attente. Ils ne restaurent pas le monde métier.
 
-Les tests couvrent la sauvegarde/rechargement pendant une attente, la reprise par événement, les receipts et la désactivation des templates. Le checkpoint manuel existant reste disponible dans l’UI narrative.
+Les tests couvrent la sauvegarde/rechargement pendant une attente, la reprise par événement, les receipts et l’activation des templates par partie après redémarrage du serveur. Le scénario et ses adaptateurs sont réenregistrés à la restauration d’une sauvegarde et à la création du serveur HTTP, avant toute projection DTO. Le checkpoint manuel existant reste disponible dans l’UI narrative.
 
 ## Commandes et point d’entrée
 
