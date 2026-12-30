@@ -1,3 +1,4 @@
+import { syncWorkforce } from '../workforce/clock.js';
 import { syncMissions } from '../missions/runtime.js';
 import { pendingAtInvasion, resolveSoulOperation } from '../soul/sanctuary.js';
 import { CITY_CLOCK_CLOSE_MINUTE, CITY_CLOCK_OPEN_MINUTE } from '../../../../../packages/domain/src/city.js';
@@ -44,6 +45,7 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
       op.attending = false;
     } else if (op) op.attending = true;
     // Settle daytime deadlines before the night raid changes agent availability.
+    syncWorkforce(state);
     syncMissions(state);
     return resolveDaily(state);
   } catch (error) {

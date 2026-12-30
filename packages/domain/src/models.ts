@@ -218,6 +218,7 @@ export interface LedgerEntry {
 }
 
 export interface Dungeon {
+  workforce?: { version: 1; resolved: number };
   id: string;
   name: string;
   gold: bigint;

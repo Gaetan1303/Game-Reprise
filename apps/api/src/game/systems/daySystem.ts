@@ -1,3 +1,4 @@
+import { syncWorkforce } from '../workforce/clock.js';
 import { settlePacts } from '../soul/pacts.js';
 import { resolveNpcPerksDay } from '../npc/perks.js';
 import type { GameState } from '../state/types.js';
@@ -166,6 +167,7 @@ export function resolveDaily(state: GameState) {
   if (city.lastResolvedDay === state.day) {
     throw new Error('La journée a déjà été résolue ; terminez d’abord le raid de la nuit.');
   }
+  syncWorkforce(state);
   const eventRng = new SeededRandom(state.day * 104_729 + state.dungeon.version);
   state.dayEvent = dayEvents[Math.floor(eventRng.next() * dayEvents.length)]!;
   const economy = state.services.economy.resolve(

@@ -175,7 +175,11 @@ const VERSIONED_PROGRESSION_ACTIONS = new Set([
  * (même motif que soul-action). Un rejeu avec le même identifiant et la même
  * charge ne redépense rien ; un identifiant réutilisé avec une autre charge est refusé.
  */
+import { syncWorkforce } from '../workforce/clock.js';
+import { scheduleCommand } from '../workforce/schedule.js';
+
 const RECEIPTED_ACTIONS = new Set([
+  'workforce-enable', 'workforce-schedule', 'workforce-point',
   'craft-domain-item', 'use-domain-consumable',
   'unlock-skill', 'upgrade-skill', 'purchase-spell', 'purchase-trap', 'upgrade-spell', 'sin-learn', 'allocate-stat',
   'sin-pardon', 'sin-full-pardon', 'sin-nap', 'battle-command', 'cast-spell', 'end-battle-turn',
@@ -230,6 +234,8 @@ export function applyGlobalAction(
   const operationBody = () => {
     const result = applyGlobalActionInternal(state, actionId, payload);
     syncPrologueNarrativeFromLegacy(state);
+    const previous = state.dungeon.workforce?.resolved;
+    syncWorkforce(state);
     const completed = syncMissions(state);
     const entry = actionId === 'craft-domain-item' ? state.craftingHistory.at(-1) : undefined;
     // Le lot est intégralement validé ou annulé. Le journal unitaire est borné.
@@ -241,7 +247,7 @@ export function applyGlobalAction(
       gold: (entry.goldCost * BigInt(quantity)).toString(),
     };
     if (completed.length > 0) state.dungeon.version += 1;
-    if (completed.length) return { ...result, ...(batch ? { batch } : {}), dungeon: dungeonDto(state) };
+    if (completed.length || previous !== state.dungeon.workforce?.resolved) return { ...result, ...(batch ? { batch } : {}), dungeon: dungeonDto(state) };
     if (batch) return { ...result, batch };
     return result;
   };
@@ -671,6 +677,9 @@ function applyGlobalActionInternal(
 const WORLD_COMMANDS = new Set(['world-travel', 'world-resolve-travel', 'world-investigate', 'world-guild', 'world-rest']);
 
 const managementCommands = new Map<string, (state: GameState, payload: Readonly<Record<string, unknown>>, actionId: string) => void | { dungeon: ReturnType<typeof dungeonDto> }>([
+  ['workforce-enable', scheduleCommand],
+  ['workforce-schedule', scheduleCommand],
+  ['workforce-point', scheduleCommand],
   ['edit-layout', editLayoutCommand],
   ['set-hero', setHeroCommand],
   ['open-hero', openHeroCommand],
