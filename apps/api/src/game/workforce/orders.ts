@@ -17,6 +17,7 @@ export function pending(state: Pick<GameState, 'dungeon'>, target: string) {
 function transition(state: GameState, order: Order, status: Order['status']) {
   order.status = status;
   order.history.push({ status, at: missionMinute(state.day, state.city.minuteOfDay) });
+  if (order.history.length > tuning.historyLimit) order.history.shift();
   pushCityLog(state.city, state.day, 'workforce', order.target + ' · ' + ({
     ready: 'réservé', paused: 'suspendu', running: 'en cours', done: 'terminé', cancelled: 'annulé',
   })[status], state.nextId);
@@ -71,7 +72,8 @@ export function orderCommand(state: GameState, payload: Readonly<Record<string, 
 }
 
 export function constructionCapacity(state: GameState) {
-  return 1 + buildingLevel(state, 'workshop') + buildingLevel(state, 'storeroom') + state.builtAmenities.size;
+  const supervised = [...state.dungeon.slaves.values()].some(s => s.career?.assignmentDay === state.day);
+  return 1 + buildingLevel(state, 'workshop') + buildingLevel(state, 'storeroom') + state.builtAmenities.size + Number(supervised);
 }
 
 function finishConstruction(state: GameState, order: Order) {

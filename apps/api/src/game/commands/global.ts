@@ -237,6 +237,7 @@ export function applyGlobalAction(
     syncPrologueNarrativeFromLegacy(state);
     const previous = state.dungeon.workforce?.resolved;
     syncWorkforce(state);
+    if (state.dungeon.workforce && !state.activeRaid) resolveSoulOperation(state);
     const completed = syncMissions(state);
     const entry = actionId === 'craft-domain-item' ? state.craftingHistory.at(-1) : undefined;
     // Le lot est intégralement validé ou annulé. Le journal unitaire est borné.
@@ -670,7 +671,7 @@ function applyGlobalActionInternal(
     touchSinManualAction(state);
     if (actionId === 'upgrade-research' || actionId === 'craft-item') discoverFragment(state);
     soulMasteryForWork(state,actionId);
-    resolveSoulOperation(state);
+    if (!state.dungeon.workforce) resolveSoulOperation(state);
     if (result) return result;
   }
   state.dungeon.version += 1;

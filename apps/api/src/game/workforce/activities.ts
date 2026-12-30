@@ -5,6 +5,7 @@ import type { GameState } from '../state/types.js';
 import { availableOrders, constructionCapacity, orderWork, startOrder } from './orders.js';
 import { addMaterials, reservedRaw, spendMaterials, buildingLevel, dungeonMaterials, materialsCap } from '../systems/materials.js';
 import { pushCityLog } from '../city/state.js';
+import { urbanDutyAllowed } from '../urban/registry.js';
 import { slaveMaxHp } from '../systems/allies.js';
 import { missionCommand } from '../missions/commands.js';
 import { eligibleMissionAgents } from '../missions/runtime.js';
@@ -19,6 +20,7 @@ export interface Work {
   rate: number;
   remaining: number;
   advance: (units: number) => boolean;
+  team?: Work[];
 }
 
 export function learn(state: GameState, slave: Slave, job: Profession, xp: number) {
@@ -77,15 +79,16 @@ function care(state: GameState, worker: Slave, patient: Slave) {
   });
 }
 
-function patientNeeded(injured: Slave[], activity: string) {
-  return injured.length > 0 && (activity === 'healer' || activity === 'auto');
-}
-
 export function assignWork(state: GameState, workers: Slave[]) {
   const assignments = new Map<Slave, Work>();
   const priority = state.dungeon.workforce!.priorities;
+  const support = workers.filter(s => s.career?.current?.activity === 'rest' && s.fatigue > 0)
+    .sort((a, b) => b.fatigue - a.fatigue || a.id.localeCompare(b.id));
+  let guards = 1 + buildingLevel(state, 'guard-post');
+  let steward = true;
   const shift = (s: Slave) => shiftAt(s.career!.shifts, state.day, state.city.minuteOfDay);
   const orders = availableOrders(state);
+  const crews = new Map<string, Work[]>();
   let maintenance = Math.min(Number(state.dungeon.gold / BigInt(tuning.maintenanceGold)), Math.floor(dungeonMaterials(state) / tuning.maintenanceMaterials));
   let construction = constructionCapacity(state);
   let workshop = buildingLevel(state, 'workshop');
@@ -96,16 +99,30 @@ export function assignWork(state: GameState, workers: Slave[]) {
   const injured = free.filter(s => s.raidHp !== undefined && s.raidHp < (s.raidMaxHp ?? slaveMaxHp(s)));
   const quality = buildingLevel(state, 'quarry') * tuning.infrastructurePercent;
   let posts = Math.min(collectionPosts(state), materialsCap(state) - dungeonMaterials(state) - reservedRaw(state));
-  const score = (s: Slave) => (shift(s)?.priority ?? 0) * 1000 + aptitude(s, 'collector').rate;
+  const score = (s: Slave) => {
+    const requested = shift(s);
+    const job = requested?.activity ?? 'auto';
+    const skill = job === 'auto' ? orders[0]?.job ?? 'collector' : job;
+    return (requested?.priority ?? 0) * 1000 + (skill === 'rest' || skill === 'personal' || skill === 'travel' ? 0 : aptitude(s, skill).rate);
+  };
   free.sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id));
   for (const slave of free) {
     const requested = shift(slave);
-    const activity = requested?.activity ?? 'auto';
-    if (activity === 'explorer' && requested && expedition(state, slave, requested)) continue;
+    const activity = slave.task === 'repair-traps' ? 'technician' : requested?.activity ?? 'auto';
+    if (slave.task === 'repair-traps' && (!traps.length || maintenance === 0)) {
+      slave.career!.current = { activity: 'rest', reason: 'Aucun piège à entretenir' };
+      continue;
+    }
+    if (activity === 'explorer' && requested && slave.raidHp !== 0 && expedition(state, slave, requested)) continue;
     const options: Work[] = [];
-    const order = orders.find(o => o.job === activity && (o.kind === 'craft' ? workshop > 0 : construction > 0)) ??
-      orders.find(o => o.kind === 'craft' ? workshop > 0 : construction > 0);
-    if (order && slave.raidHp !== 0 && (activity === 'builder' || !patientNeeded(injured, activity))) options.push(orderWork(state, slave, order));
+    const canStaff = (order: typeof orders[number]) => {
+      if (order.kind === 'craft') return workshop > 0;
+      const crew = crews.get(order.id);
+      return crew ? crew.length < 1 + buildingLevel(state, 'workshop') : construction > 0;
+    };
+    const order = orders.find(o => o.job === activity && canStaff(o)) ??
+      orders.find(o => !crews.has(o.id) && canStaff(o)) ?? orders.find(canStaff);
+    if (order && slave.raidHp !== 0) options.push(orderWork(state, slave, order));
     const trap = traps[0];
     if (trap?.kind === 'trap' && slave.raidHp !== 0 &&
         maintenance > 0) {
@@ -117,9 +134,25 @@ export function assignWork(state: GameState, workers: Slave[]) {
         pushCityLog(state.city, state.day, 'workforce', 'Entretien · ' + trap.trapId, state.nextId);
       }));
     }
+    if (activity === 'guard' && guards > 0 && slave.raidHp !== 0 && urbanDutyAllowed(state, slave.characterId, 'defense')) {
+      options.push(localWork(state, slave, 'guard', 'defense', 0, () => {
+        slave.career!.guardDay = state.day;
+      }));
+    }
+    const beneficiary = support[0];
+    if (activity === 'service' && beneficiary && slave.raidHp !== 0) {
+      options.push(localWork(state, slave, 'service', beneficiary.id, 0, () => {
+        beneficiary.fatigue = Math.max(0, beneficiary.fatigue - tuning.serviceRecovery);
+      }));
+    }
+    if (activity === 'steward' && steward && orders.length && slave.raidHp !== 0) {
+      options.push(localWork(state, slave, 'steward', 'intendance', 0, () => {
+        slave.career!.assignmentDay = state.day;
+      }));
+    }
     const patient = injured[0];
-    if (patient) options.push(care(state, slave, patient));
-    if (activity === 'trainer') options.push(training(state, slave, requested?.subject ?? 'collector', workers));
+    if (patient && slave.raidHp !== 0) options.push(care(state, slave, patient));
+    if (activity === 'trainer' && slave.raidHp !== 0) options.push(training(state, slave, requested?.subject ?? 'collector', workers));
     if (posts > 0 && slave.raidHp !== 0) {
       options.push(localWork(state, slave, 'collector', 'stock', priority.collector ?? 0, () => {
         if (addMaterials(state, 1)) state.dungeon.workforce!.produced++;
@@ -132,14 +165,24 @@ export function assignWork(state: GameState, workers: Slave[]) {
     }
     if (order && selected.target === order.id) {
       startOrder(state, order);
-      if (order.kind === 'craft') workshop--;
-      else construction--;
-      orders.splice(orders.indexOf(order), 1);
+      if (order.kind === 'craft') {
+        workshop--;
+        orders.splice(orders.indexOf(order), 1);
+      } else {
+        const crew = crews.get(order.id) ?? [];
+        if (!crew.length) construction--;
+        crew.push(selected);
+        crews.set(order.id, crew);
+        selected.team = crew;
+      }
     }
     if (selected.job === 'technician') {
       traps.shift();
       maintenance--;
     }
+    if (selected.job === 'guard') guards--;
+    if (selected.job === 'service') support.shift();
+    if (selected.job === 'steward') steward = false;
     if (selected.job === 'collector') posts--;
     if (selected.job === 'healer') injured.shift();
     slave.career!.current = {
@@ -158,7 +201,14 @@ export function perform(state: GameState, assignments: Map<Slave, Work>, minutes
     const fatigue = career.fatigueUnits + minutes * tuning.fatiguePerHour;
     slave.fatigue += Math.floor(fatigue / 60);
     career.fatigueUnits = fatigue % 60;
-    if (!work.advance(minutes * work.rate)) continue;
+    if (work.team && work.team[0] !== work) continue;
+    const rate = work.team?.reduce((total, member) => total + member.rate, 0) ?? work.rate;
+    if (!work.advance(minutes * rate)) continue;
+    if (work.team) {
+      for (const [member, task] of assignments) {
+        if (member !== slave && task.team === work.team) learn(state, member, work.job, 1);
+      }
+    }
     learn(state, slave, work.job, 1);
     if (work.job === 'collector') produced++;
   }

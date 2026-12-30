@@ -50,6 +50,8 @@ export interface Career {
   shifts: Shift[];
   skills: Partial<Record<Profession, Mastery>>;
   resting: boolean;
+  guardDay?: number;
+  assignmentDay?: number;
   fatigueUnits: number;
   progress: Partial<Record<Profession, number>>;
   current?: { activity: Activity; reason: string; target?: string };

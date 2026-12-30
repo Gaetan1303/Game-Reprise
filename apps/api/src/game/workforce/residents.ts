@@ -19,7 +19,7 @@ export function residentBlock(state: GameState, slave: Slave): string | undefine
   }
   if (slave.raidEquipped || state.urbanCompanionId === slave.id) return 'Défense ou escorte';
   if (state.dialogue?.status === 'ACTIVE' && state.dialogue.targetCharacterId === person.id) return 'Dialogue';
-  if (slave.job !== 'idle' || slave.task) return 'Affectation historique';
+  if ((slave.job !== 'idle' || slave.task) && !(slave.job === 'maintenance' && slave.task === 'repair-traps')) return 'Affectation historique';
   if (state.urbanRegistry?.resolutions.some(e => e.personId === person.id && e.transfer)) {
     const contract = state.urbanRegistry.contracts.find(c => c.personId === person.id);
     if (!contract?.active || contract.sin || contract.primary !== 'company') return 'Contrat réservé';

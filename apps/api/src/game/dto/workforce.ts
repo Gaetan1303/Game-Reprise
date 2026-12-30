@@ -48,7 +48,7 @@ export function workforceDto(state: GameState): WorkforceDto {
       status: { ready: 'En attente', running: 'En cours', paused: 'Suspendu', done: 'Terminé', cancelled: 'Annulé' }[order.status],
       blocked: active && !team.length ? 'En attente de personnel ou de poste' : '',
       percent: Math.floor(100 * amount / (order.work * order.quantity)),
-      estimate: team.length ? Math.ceil((order.work * order.quantity - amount) / aptitude(team[0]!, order.job).rate) : null,
+      estimate: team.length ? Math.ceil((order.work * order.quantity - amount) / team.reduce((sum, worker) => sum + aptitude(worker, order.job).rate, 0)) : null,
       workers: team.map(s => s.name),
       gold: active || order.status === 'paused' ? String(order.gold * BigInt(remaining) / BigInt(order.quantity)) : '0',
       inputs: active || order.status === 'paused' ? order.inputs.map(p =>

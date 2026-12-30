@@ -1,3 +1,4 @@
+import { isSlaveOnMission } from '../missions/runtime.js';
 import { residentPortrait } from '../raid/images.js';
 import type { Slave, RaidActor } from '../../../../../packages/domain/src/models.js';
 import { slaveEquipmentEffects, slaveCharacterStats, slaveLustStage } from './characters.js';
@@ -23,9 +24,10 @@ function slaveAttackPower(slave: Slave): number {
   return 4 + 2 * (slave.level ?? 1) + (slave.stats.might ?? 0);
 }
 
-export function equippedSlaveAllies(state: Pick<GameState, 'dungeon'>): RaidActor[] {
+export function equippedSlaveAllies(state: Pick<GameState, 'dungeon' | 'day' | 'missions'>): RaidActor[] {
   return [...state.dungeon.slaves.values()]
-    .filter((slave) => slave.raidEquipped === true)
+    .filter((slave) => slave.raidEquipped === true ||
+      (slave.career?.guardDay === state.day && slave.career.current?.activity === 'guard' && !isSlaveOnMission(state, slave.id) && (slave.raidHp ?? 1) > 0))
     .sort((left, right) => left.id.localeCompare(right.id))
     .map(slaveAlly);
 }

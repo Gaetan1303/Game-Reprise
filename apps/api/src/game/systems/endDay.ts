@@ -37,6 +37,7 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
   try {
     const op=pendingAtInvasion(state);
     city.minuteOfDay=CITY_CLOCK_CLOSE_MINUTE;
+    syncWorkforce(state);
     resolveSoulOperation(state);
     if (op && ritual !== 'interrupt' && ritual !== 'continue') throw new Error('Choisissez de suspendre ou de poursuivre le rituel.');
     if (op && ritual === 'interrupt') {
@@ -45,7 +46,6 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
       op.attending = false;
     } else if (op) op.attending = true;
     // Settle daytime deadlines before the night raid changes agent availability.
-    syncWorkforce(state);
     syncMissions(state);
     return resolveDaily(state);
   } catch (error) {

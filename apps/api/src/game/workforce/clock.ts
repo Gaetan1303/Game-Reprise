@@ -6,7 +6,8 @@ import type { GameState } from '../state/types.js';
 import { missionMinute } from '../missions/engine.js';
 import { syncMissions } from '../missions/runtime.js';
 import { pushCityLog } from '../city/state.js';
-import { assignWork, perform } from './activities.js';
+import { resolveSoulOperation } from '../soul/sanctuary.js';
+import { assignWork, perform, learn } from './activities.js';
 import { residentBlock } from './residents.js';
 
 function changeActivity(state: GameState, slave: Slave, career: Career, activity: Activity, reason: string) {
@@ -33,6 +34,17 @@ function recover(slave: Slave, career: Career, minutes: number) {
   career.fatigueUnits = slave.fatigue ? ((units % 60) + 60) % 60 : 0;
 }
 
+function settle(state: GameState) {
+  const results = syncMissions(state);
+  for (const result of results) {
+    if (result.outcome !== 'success') continue;
+    const mission = state.missions?.missions.find(m => m.id === result.missionId);
+    if (mission?.kind !== 'gather') continue;
+    const worker = [...state.dungeon.slaves.values()].find(s => s.characterId === result.agentId);
+    if (worker?.career?.current?.activity === 'explorer') learn(state, worker, 'explorer', 1);
+  }
+}
+
 /** Résout seulement le temps déjà avancé par le jeu, avec les échéances en minutes absolues. */
 export function syncWorkforce(state: GameState) {
   const workforce = state.dungeon.workforce;
@@ -44,14 +56,19 @@ export function syncWorkforce(state: GameState) {
   state.city.minuteOfDay = start;
   while (state.city.minuteOfDay < end) {
     const now = state.city.minuteOfDay;
-    syncMissions(state);
+    settle(state);
     let next = end;
+    const soul = state.player.soul;
+    for (const deadline of [soul.ritual?.due, soul.analysis?.due, soul.operation?.due]) {
+      if (deadline !== undefined && deadline > base + now) next = Math.min(next, deadline - base);
+    }
     for (const mission of state.missions?.missions ?? []) {
       if (!mission.result && mission.dueAt > base + now) next = Math.min(next, mission.dueAt - base);
     }
     for (const slave of state.dungeon.slaves.values()) {
       if (!slave.career && residentBlock(state, slave)) continue;
       const career = slave.career ??= newCareer();
+      career.shifts = career.shifts.filter(s => s.day === undefined || s.day >= state.day);
       plan(state, slave, career);
       for (const shift of career.shifts) {
         if (shift.day !== undefined && shift.day !== state.day) continue;
@@ -66,7 +83,8 @@ export function syncWorkforce(state: GameState) {
     const assignments = assignWork(state, [...state.dungeon.slaves.values()]);
     for (const [slave, work] of assignments) {
       const untilStop = (tuning.fatigueStop - slave.fatigue) * 60 - slave.career!.fatigueUnits;
-      next = Math.min(next, now + Math.ceil(untilStop / tuning.fatiguePerHour), now + Math.ceil(work.remaining / work.rate));
+      const rate = work.team?.reduce((total, member) => total + member.rate, 0) ?? work.rate;
+      next = Math.min(next, now + Math.ceil(untilStop / tuning.fatiguePerHour), now + Math.ceil(work.remaining / rate));
     }
     state.city.minuteOfDay = next;
     perform(state, assignments, next - now);
@@ -75,6 +93,7 @@ export function syncWorkforce(state: GameState) {
       if (career?.current?.activity === 'rest') recover(slave, career, next - now);
     }
     workforce.resolved = base + next;
+    if ([soul.ritual?.due, soul.analysis?.due, soul.operation?.due].includes(base + next)) resolveSoulOperation(state);
   }
-  syncMissions(state);
+  settle(state);
 }

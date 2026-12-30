@@ -95,7 +95,7 @@ function runAssignedTasks(state: GameState) {
       } else if (task === 'repair-traps' && slave.job === 'maintenance' && !state.dungeon.workforce) {
         for (const other of state.dungeon.rooms.values()) {
           for (const occupant of other.occupants) {
-            if (!state.dungeon.workforce && occupant.kind === 'trap' && !occupant.armed) {
+            if (occupant.kind === 'trap' && !occupant.armed) {
               occupant.armed = true;
             }
           }
