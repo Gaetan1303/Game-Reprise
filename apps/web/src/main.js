@@ -26,6 +26,7 @@ import { createCityView } from './pages/city.js';
 import { createCityActions } from './pages/city-actions.js';
 import { createJrpgPages } from './pages/jrpg.js';
 import { renderWorldCodex } from './pages/world-codex.js';
+import { renderIntendance, renderOrders } from './pages/workforce.js';
 import { createBuildingsView } from './pages/buildings.js';
 import { createAmenitiesView } from './pages/amenities.js';
 import { renderMissions } from './pages/missions.js';
@@ -244,12 +245,14 @@ function renderScreen(dungeon, data) {
   } else if (dungeon.view === 'hero' || dungeon.view === 'sanctuary') {
     screen.append(renderHeroPage(dungeon));
   } else if (dungeon.view === 'dungeon-manager') {
+    if (dungeon.workforce?.enabled) screen.append(renderOrders(dungeon.workforce, createDungeonAction));
     screen.append(renderDungeonManager(data.floors, dungeon));
   } else if (dungeon.view === 'slave-room-manager') {
+    if (dungeon.workforce) screen.append(renderIntendance(dungeon.workforce, createDungeonAction));
     screen.append(renderRoomGrid(data.rooms, 'Chambres des esclaves', 'Hébergement et gestion des résidents'));
     screen.append(renderMissions(dungeon, runDungeonAction));
     if (dungeon.urbanContracts?.length) screen.append(renderUrbanContracts(dungeon.urbanContracts, createDungeonAction));
-    screen.append(renderSlaves(data.slaves, dungeon.missions));
+    screen.append(renderSlaves(data.slaves, dungeon.missions, dungeon.workforce));
     const residents = dungeon.npcs.npcs.filter((npc) => npc.lastLocation === 'helliyard');
     if (residents.length) screen.append(renderNtrPanel({ ...dungeon, npcs: { ...dungeon.npcs, npcs: residents } }, { runNpcAction, openDialogue: dialogueController.openDialogue }));
   } else if (dungeon.view === 'town') {
@@ -269,6 +272,10 @@ function renderScreen(dungeon, data) {
   } else if (dungeon.view === 'amenities') {
     screen.append(renderAmenities(data.amenities));
   } else if (dungeon.view === 'buildings') {
+    if (dungeon.workforce) {
+      screen.append(renderIntendance(dungeon.workforce, createDungeonAction));
+      if (dungeon.workforce.enabled) screen.append(renderOrders(dungeon.workforce, createDungeonAction));
+    }
     screen.append(renderBuildings(dungeon));
   } else if (dungeon.view === 'amenity-room') {
     screen.append(renderAmenityDetail(data.amenity));

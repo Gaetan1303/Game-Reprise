@@ -180,7 +180,7 @@ import { scheduleCommand } from '../workforce/schedule.js';
 
 const RECEIPTED_ACTIONS = new Set([
   'construct-building', 'upgrade-building', 'build-amenity', 'workforce-order', 'workforce-craft',
-  'workforce-enable', 'workforce-policy', 'workforce-schedule', 'workforce-point',
+  'workforce-enable', 'workforce-wait', 'workforce-policy', 'workforce-schedule', 'workforce-point',
   'craft-domain-item', 'use-domain-consumable',
   'unlock-skill', 'upgrade-skill', 'purchase-spell', 'purchase-trap', 'upgrade-spell', 'sin-learn', 'allocate-stat',
   'sin-pardon', 'sin-full-pardon', 'sin-nap', 'battle-command', 'cast-spell', 'end-battle-turn',
@@ -271,7 +271,9 @@ export function applyGlobalAction(
       }
     }
   };
-  if (!RECEIPTED_ACTIONS.has(actionId) && actionId !== 'soul-action') return operation();
+  if (!RECEIPTED_ACTIONS.has(actionId) && actionId !== 'soul-action') {
+    return state.dungeon.workforce ? runInTransaction(state, operation) : operation();
+  }
   if (actionId === 'soul-action') return runInTransaction(state, operation);
 
   return runReceiptedCommand(
@@ -679,6 +681,7 @@ const WORLD_COMMANDS = new Set(['world-travel', 'world-resolve-travel', 'world-i
 
 const managementCommands = new Map<string, (state: GameState, payload: Readonly<Record<string, unknown>>, actionId: string) => void | { dungeon: ReturnType<typeof dungeonDto> }>([
   ['workforce-enable', scheduleCommand],
+  ['workforce-wait', scheduleCommand],
   ['workforce-policy', scheduleCommand],
   ['workforce-order', scheduleCommand],
   ['workforce-craft', scheduleCommand],

@@ -16,6 +16,7 @@ import { hasStarterDefenses } from '../state/rooms.js';
 import { raidActions, raidView } from './raid.js';
 import { heroDto } from './hero.js';
 import { effectiveReputation } from '../sins/engine.js';
+import { workforceDto } from './workforce.js';
 import { dungeonMaterials, materialsCap } from '../systems/materials.js';
 import { listBuildingDtos, listCraftRecipeDtos, listForgeDto } from './workshop.js';
 import { narrativeStepDto } from '../systems/narrative.js';
@@ -256,6 +257,7 @@ export function dungeonDto(state: GameState) {
     reputationGoal: state.reputationGoal,
     materials: dungeonMaterials(state),
     materialsCap: materialsCap(state),
+    workforce: workforceDto(state),
     buildings: listBuildingDtos(state),
     crafting: listCraftRecipeDtos(state),
     forge: listForgeDto(state),

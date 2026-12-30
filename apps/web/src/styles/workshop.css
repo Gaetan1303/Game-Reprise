@@ -67,3 +67,23 @@
 .domain-balance {display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:16px}
 .domain-balance div {display:grid;gap:4px;padding:12px 16px;background:var(--realm-aura);border:1px solid var(--realm-bronze);border-radius:var(--realm-radius)}
 .domain-balance strong {color:var(--realm-light);font:1.25rem var(--realm-font)}
+
+#screen :is(.workforce, .workforce-orders, .workforce-shifts) .forge-craft-controls .text-input {
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  flex: 0 1 10rem;
+}
+#screen .workforce-orders progress {
+  width: 100%;
+  accent-color: var(--realm-bronze);
+}
+#screen .slave-card .forge-panel .building-effects {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .35rem;
+}
+#screen .forge-panel summary {
+  cursor: pointer;
+  color: var(--realm-light);
+}

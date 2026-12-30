@@ -5,7 +5,7 @@ import { CITY_CLOCK_OPEN_MINUTE, CITY_CLOCK_CLOSE_MINUTE } from '../../../../../
 import { newCareer, professions, validateShift, type Shift, type Profession } from '../../../../../packages/domain/src/workforce.js';
 import { tuning } from '../../../../../packages/content/src/workforce.js';
 import { missionMinute } from '../missions/engine.js';
-import { pushCityLog } from '../city/state.js';
+import { consumeDayMinutes, pushCityLog } from '../city/state.js';
 import { residentBlock } from './residents.js';
 
 export function enableWorkforce(state: GameState) {
@@ -21,6 +21,11 @@ export function scheduleCommand(state: GameState, payload: Readonly<Record<strin
   if (payload.version !== state.dungeon.version) throw new Error('Actualisez l’intendance.');
   if (action === 'workforce-enable') return enableWorkforce(state);
   if (!state.dungeon.workforce) throw new Error('Activez l’intendance.');
+  if (action === 'workforce-wait') {
+    if (state.city.minuteOfDay >= CITY_CLOCK_CLOSE_MINUTE) throw new Error('La journée est terminée.');
+    consumeDayMinutes(state, Math.min(60, CITY_CLOCK_CLOSE_MINUTE - state.city.minuteOfDay));
+    return;
+  }
   if (action === 'workforce-craft') return queueCraft(state, payload, reserve);
   if (action === 'workforce-order') return orderCommand(state, payload);
   if (action === 'workforce-policy') {

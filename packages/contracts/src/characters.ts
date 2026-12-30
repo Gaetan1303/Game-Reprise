@@ -120,6 +120,9 @@ export interface SlaveDto extends CharacterSheetDto {
   raidMaxHp?: number;
   charmed?: boolean;
   originRaiderId?: string;
+  originProfileId?: string;
+  originVariantId?: string;
+  originLevel?: number;
   scenes: SlaveSceneDto[];
   lustActs: LustActDto[];
   actions: DungeonAction[];

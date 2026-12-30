@@ -1,9 +1,11 @@
 import { createElement, createHeading } from '../ui/dom.js';
 import { isEquipmentAction } from '../ui/raider-profile.js';
+import { renderCareer } from './workforce.js';
 import { missionDate } from './missions.js';
 
 export function createResidentsView({ createDungeonAction, renderRaiderProfileSheet }) {
-  function renderSlaves(slaves, missions) {
+  function renderSlaves(slaves, missions, workforce) {
+    const careers = new Map((workforce?.residents ?? []).map(person => [person.id, person]));
     const assignments = new Map((missions?.missions ?? []).filter(mission => !mission.result)
       .flatMap(mission => (mission.agentIds ?? [mission.agentId]).map(id => [id, mission])));
     const available = new Set((missions?.agents ?? []).map(agent => agent.id));
@@ -47,6 +49,8 @@ export function createResidentsView({ createDungeonAction, renderRaiderProfileSh
         if (!matches) continue;
         const card = createElement('article', 'slave-card');
         card.append(renderRaiderProfileSheet(slave));
+        const career = careers.get(slave.id);
+        if (career) card.append(renderCareer(workforce, career, createDungeonAction));
         if (assignment || eligible) card.append(createElement('p', 'character-meta',
           assignment ? `En expédition · Retour prévu : ${missionDate(assignment.dueAt)}` : 'Disponible pour une expédition'));
         card.append(createElement(
