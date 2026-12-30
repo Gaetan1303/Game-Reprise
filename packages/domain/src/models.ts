@@ -71,6 +71,10 @@ export interface Room {
 }
 
 export interface Slave {
+  career?: import('./workforce.js').Career;
+  originProfileId?: string;
+  originVariantId?: string;
+  originLevel?: number;
   id: string;
   dungeonId: string;
   roomId: string | null;

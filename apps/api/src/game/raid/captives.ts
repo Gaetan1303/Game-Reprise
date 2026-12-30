@@ -12,7 +12,7 @@ export function createCapturedSlave(state: Pick<GameState, 'nextId' | 'dungeon' 
   const { profile, sheet } = classDefinition;
   const raider = active.raid.raider;
   const slaveId = state.nextId();
-  const characterId = raider.id ? `raider-${raider.id}` : `raider-${slaveId}`;
+  const characterId = `raider-${raider.id ?? active.pendingCapture?.id ?? slaveId}`;
   return {
     id: slaveId,
     dungeonId: state.dungeon.id,
@@ -26,6 +26,9 @@ export function createCapturedSlave(state: Pick<GameState, 'nextId' | 'dungeon' 
     job: 'idle',
     assignedAt: null,
     stats: { ...sheet.stats },
+    originProfileId: active.raiderProfileId,
+    originVariantId: active.raiderVariantId,
+    originLevel: active.raiderLevel,
     charmed: raider.lust >= raider.maxLust,
     originRaiderId: raider.id ?? active.pendingCapture?.id,
     portrait: raider.image ?? profile?.image ?? null,
