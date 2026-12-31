@@ -1,3 +1,4 @@
+import { settleCore } from './core.js';
 import type { GameState } from '../state/types.js';
 import { missionMinute } from '../missions/engine.js';
 import { slaveAlly } from '../systems/allies.js';
@@ -54,7 +55,9 @@ function finish(state: GameState, campaign: Campaign, result: Campaign['result']
     slave.raidMaxHp = campaign.encounter.raid.raider.maxHp;
   }
   campaign.result = result;
+  if (result === 'victory') state.versus!.cores.get(campaign.to)!.physical = 'reached';
   log(state, campaign, result === 'victory' ? 'Cœur atteint' : result === 'withdrawal' ? 'Retrait' : 'Invasion repoussée');
+  if (result === 'victory' && campaign.from !== state.dungeon.id) settleCore(state, campaign.id, 'occupy');
 }
 
 export function resolveCampaign(state: GameState, campaign: Campaign, mode: 'step' | 'auto' | 'withdraw') {

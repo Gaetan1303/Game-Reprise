@@ -1,4 +1,5 @@
 import type { GameState } from '../state/types.js';
+import { administer, rebuild, settleCore } from './core.js';
 import { mobilize, resolveCampaign } from './campaign.js';
 import { generate } from './generation.js';
 import { dispatch, treaty, scout } from './diplomacy.js';
@@ -19,7 +20,12 @@ export function versusCommand(state: GameState, action: string, payload: Readonl
   if (!world) throw new Error('Monde régional inactif.');
   const home = state.dungeon.id;
   const target = String(payload.target);
-  if (action === 'versus-invade') {
+  if (action === 'versus-rebuild') rebuild(state);
+  else if (action === 'versus-admin') administer(state, target, String(payload.operation), String(payload.buildingId));
+  else if (action === 'versus-core') {
+    if (!world.campaigns.some(c => c.from === home && c.id === payload.campaignId)) throw new Error('Résolution interdite.');
+    settleCore(state, String(payload.campaignId), String(payload.outcome));
+  } else if (action === 'versus-invade') {
     mobilize(state, home, target, String(payload.unit), payload.manual === true);
   } else if (['versus-step', 'versus-auto', 'versus-withdraw'].includes(action)) {
     const campaign = world.campaigns.find(c => c.id === payload.campaignId && c.from === home);

@@ -48,7 +48,7 @@ export function advanceDomains(state: GameState) {
       withDomain(state, domain, local => {
         const minute = local.city.minuteOfDay;
         local.city.minuteOfDay = Math.max(CITY_CLOCK_OPEN_MINUTE, world.resolved - missionMinute(state.day, 0));
-        if (local.city.minuteOfDay === CITY_CLOCK_OPEN_MINUTE || !domain.dungeon.workforce!.orders.length) decide(local, domain);
+        if (!domain.direct && (local.city.minuteOfDay === CITY_CLOCK_OPEN_MINUTE || !domain.dungeon.workforce!.orders.length)) decide(local, domain);
         local.city.minuteOfDay = minute;
         syncWorkforce(local);
       });

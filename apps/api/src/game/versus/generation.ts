@@ -1,3 +1,4 @@
+import { initCore } from './core.js';
 import type { GameState } from '../state/types.js';
 import { SeededRandom } from '../../../../../packages/sim/src/index.js';
 import { WORLD_PLACES, HOME } from '../../../../../packages/content/src/worldMap.js';
@@ -61,5 +62,7 @@ export function generate(state: GameState, seed: number, count: number, gold = T
     });
   }
   state.versus = world;
+  initCore(state, home, state.floorRoomIds.at(-1)!, 'you');
+  for (const domain of world.domains.values()) initCore(state, domain.dungeon.id, domain.floorRoomIds.at(-1)!, domain.master);
   return world;
 }

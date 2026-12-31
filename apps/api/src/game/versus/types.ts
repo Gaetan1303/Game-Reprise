@@ -6,6 +6,7 @@ export type LocalState = Pick<GameState, 'player' | 'buildings' | 'domainInvento
 
 export interface Domain extends LocalState {
   dungeon: Omit<Dungeon, 'characters'>;
+  direct?: boolean;
   sequence: number;
   master: string;
   site: string;
@@ -21,6 +22,7 @@ export interface RivalWorld {
   resolved: number;
   scouts: Map<string, string>;
   treaties: { id: string; parties: string[]; kind: string; active: boolean; started: number; ended?: number }[];
+  cores: Map<string, { room: string; authority: string; link: 'active'; physical: 'protected' | 'reached' | 'occupied' }>;
   campaigns: Campaign[];
   convoys: { id: string; from: string; to: string; itemId: string; quantity: number; due: number; delivered?: number }[];
 }
@@ -34,6 +36,7 @@ export interface Campaign {
   manual: boolean;
   due: number;
   encounter?: import('./battle.js').Encounter;
+  outcome?: string;
   result?: 'victory' | 'defeat' | 'withdrawal';
   history: { at: number; message: string }[];
 }
