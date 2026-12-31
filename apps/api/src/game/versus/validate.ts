@@ -48,6 +48,12 @@ export function validateRegion(state: GameState) {
     requireValid(core && core.authority === (domain?.master ?? 'you') && core.link === 'active' &&
       ['reached', 'occupied', 'protected'].includes(core.physical) && (domain?.floorRoomIds ?? state.floorRoomIds).includes(core.room));
   }
+  if (world.emptySites !== undefined) {
+    requireValid(world.emptySites instanceof Set);
+    for (const target of world.emptySites) {
+      requireValid(!world.territories.has(target) && WORLD_PLACES.some(p => p.id === target && p.kind === 'village'));
+    }
+  }
   for (const [mission, target] of world.scouts) {
     requireValid(WORLD_PLACES.some(p => p.id === target && p.kind === 'village') && state.missions?.missions.some(m => m.id === mission && m.kind === 'local-recon'));
   }

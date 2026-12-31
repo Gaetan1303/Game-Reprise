@@ -9,6 +9,16 @@ import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city
 import { buildingQuote } from '../systems/workshop.js';
 import { BUILDING_DEFINITIONS } from '../../../../../packages/content/src/crafting.js';
 import { localState } from './types.js';
+import { orderStatusLabels } from '../dto/workforce.js';
+import { craftingRecipeFor, craftingItemFor } from '../../../../../packages/content/src/craftingCatalog.js';
+
+const buildingNames: Record<string, string> = {
+  workshop: 'Atelier', quarry: 'Carrière', storeroom: 'Entrepôt', 'guard-post': 'Poste de garde', bathhouse: 'Bains',
+};
+
+function orderName(id: string) {
+  return buildingNames[id] ?? craftingRecipeFor(id)?.name ?? id;
+}
 
 export function versusDto(state: GameState) {
   const { versus: world, dungeon } = state;
@@ -27,8 +37,12 @@ export function versusDto(state: GameState) {
   const paused = own.some(c => c.manual && c.encounter && !c.result);
   const locations = places.map(place => {
     const domain = [...world.domains.values()].find(d => d.site === place.id && known.includes(d.dungeon.id));
-    if (!domain) return { site: place.name, actions: [...agents].map(agentId => action('scout',
-      'Reconnaître · ' + dungeon.characters.get(agentId)!.identity.name, { agentId, target: place.id })) };
+    if (!domain) {
+      if (world.emptySites?.has(place.id)) return { site: place.name, status: 'Aucun donjon repéré', actions: [] };
+      if ([...world.scouts.values()].includes(place.id)) return { site: place.name, status: 'Reconnaissance en cours', actions: [] };
+      return { site: place.name, status: 'Zone à reconnaître', actions: [...agents].map(agentId => action('scout',
+        'Reconnaître · ' + dungeon.characters.get(agentId)!.identity.name, { agentId, target: place.id })) };
+    }
     const target = domain.dungeon.id;
     const person = dungeon.characters.get(domain.master)!;
     const control = world.territories.get(place.id)!.control;
@@ -39,7 +53,8 @@ export function versusDto(state: GameState) {
       actions.push(action('treaty', 'Rompre le traité', { target, kind: 'break' }));
       if (pact.kind === 'trade') {
         for (const part of state.domainInventory.stacks.filter(s => RAW_MATERIAL_IDS.includes(s.definitionId))) {
-          actions.push(action('send', 'Envoyer 1 · ' + part.definitionId, { target, itemId: part.definitionId, quantity: 1 }));
+          actions.push(action('send', 'Envoyer 1 · ' + (craftingItemFor(part.definitionId)?.name ?? part.definitionId),
+            { target, itemId: part.definitionId, quantity: 1 }));
         }
       }
     } else if (!occupied) {
@@ -56,14 +71,19 @@ export function versusDto(state: GameState) {
       actions.push(action('admin', domain.direct ? 'Déléguer' : 'Gérer directement', { target, operation: domain.direct ? 'delegate' : 'direct' }));
       if (domain.direct) for (const building of BUILDING_DEFINITIONS) {
         const quote = buildingQuote(localState(state, domain), building);
-        if (!quote.reason) actions.push(action('admin', building.title + ' · ' + quote.goldCost + ' or', { target, operation: 'build', buildingId: building.id }));
+        if (!quote.reason) actions.push(action('admin', orderName(building.id) + ' · ' + quote.goldCost + ' or',
+          { target, operation: 'build', buildingId: building.id }));
       }
     }
     return { site: place.name, name: domain.dungeon.name, master: person.identity.name, portrait: person.identity.portrait,
       temperament: person.personality.temperament, pact: pact?.kind, minutes: route(state, home, target),
       controlled: occupied, actions, administration: occupied ? { gold: String(domain.dungeon.gold),
         population: domain.dungeon.slaves.size, stock: dungeonMaterials(domain), produced: domain.dungeon.workforce?.produced,
-        orders: domain.dungeon.workforce?.orders.map(o => o.target + ' · ' + o.status), events: domain.events.slice(-5) } : undefined };
+        orders: domain.dungeon.workforce?.orders.map(o => orderName(o.target) + ' · ' + orderStatusLabels[o.status]),
+        events: domain.events.slice(-5).map(message => {
+          const [target, ...details] = message.split(' · ');
+          return [orderName(target!), ...details].join(' · ');
+        }) } : undefined };
   });
   const campaigns = own.map(c => {
     const actions = [];
@@ -82,6 +102,6 @@ export function versusDto(state: GameState) {
   return { locations, campaigns, paused, wait: !paused && state.city.minuteOfDay < CITY_CLOCK_CLOSE_MINUTE ? action('wait', 'Avancer d’une heure') : null,
     rebuild: world.territories.get(site(state, home))!.control !== home ? action('rebuild', 'Reprendre Helliyard') : null,
     convoys: world.convoys.filter(c => c.from === home || c.to === home).map(c => ({
-      item: c.itemId, quantity: c.quantity, delivered: !!c.delivered, remaining: Math.max(0, c.due - world.resolved),
+      item: craftingItemFor(c.itemId)?.name ?? c.itemId, quantity: c.quantity, delivered: !!c.delivered, remaining: Math.max(0, c.due - world.resolved),
     })) };
 }

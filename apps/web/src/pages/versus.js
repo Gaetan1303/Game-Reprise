@@ -49,7 +49,12 @@ export function renderVersus(data, createAction) {
       card.append(createArtwork(place.portrait, place.master, 'jrpg-destination-art', '/images/rooms/empty_room.webp'));
       details.append(createElement('p', undefined, place.name + ' · ' + place.master),
         createElement('p', 'room-meta', [place.temperament, place.minutes + ' min', place.pact].filter(Boolean).join(' · ')));
-    } else details.append(createElement('p', 'room-meta', 'Zone à reconnaître'));
+    } else {
+      details.append(createElement('p', 'room-meta', place.status));
+      if (place.status === 'Zone à reconnaître' && !place.actions.length) {
+        details.append(createElement('p', 'room-meta', 'Un agent disponible à Helliyard est requis.'));
+      }
+    }
     const admin = place.administration;
     if (admin) {
       details.append(createElement('p', undefined, admin.population + ' habitants · ' + admin.gold + ' or · ' +

@@ -10,6 +10,10 @@ import { collectionPosts } from '../workforce/activities.js';
 import { constructionCapacity } from '../workforce/orders.js';
 import { buildingLevel, reservedRaw } from '../systems/materials.js';
 
+export const orderStatusLabels = {
+  ready: 'En attente', running: 'En cours', paused: 'Suspendu', done: 'Terminé', cancelled: 'Annulé',
+};
+
 export function workforceDto(state: GameState): WorkforceDto {
   const { workforce, slaves, version } = state.dungeon;
   const canManage = state.setupComplete && !state.activeRaid && !state.city.pendingEvent && !state.surface.travel &&
@@ -45,7 +49,7 @@ export function workforceDto(state: GameState): WorkforceDto {
       [...state.slaveRooms, ...state.floorSlots].find(s => s.roomId === order.target)?.title ?? order.target;
     return {
       id: order.id, name, kind: order.kind, priority: order.priority, quantity: order.quantity, produced: order.produced,
-      status: { ready: 'En attente', running: 'En cours', paused: 'Suspendu', done: 'Terminé', cancelled: 'Annulé' }[order.status],
+      status: orderStatusLabels[order.status],
       blocked: active && !team.length ? 'En attente de personnel ou de poste' : '',
       percent: Math.floor(100 * amount / (order.work * order.quantity)),
       estimate: team.length ? Math.ceil((order.work * order.quantity - amount) / team.reduce((sum, worker) => sum + aptitude(worker, order.job).rate, 0)) : null,
