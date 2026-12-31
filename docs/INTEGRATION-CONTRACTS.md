@@ -23,3 +23,18 @@ workforce/schedule reçoit les intentions du joueur et vérifie la version. work
 workforce/orders gère les états, l'or via LedgerService, les matières via spendMaterials et les livraisons. La fiche de la salle et le niveau du bâtiment changent à la livraison. Les commandes de forge utilisent la consommation et la sortie de domain/crafting. Les réservations sont attachées aux ordres. La capacité de stockage inclut les matières réservées. Les mutations passent par les transactions existantes et le reçu commandId. Les événements d'intendance sont inscrits dans city.history puis projetés dans le journal web.
 
 Les commandes de planning et la file de forge sont disponibles en gestion à Helliyard. Les DTO en lecture seule portent les raisons, les affectations et les estimations. Le contrat WorkforceDto est défini dans packages/contracts. Le validateur de reprise intervient après les migrations du registre et de l'inventaire. Les versions antérieures sans extension conservent leurs mécanismes jusqu'à activation.
+
+## Donjon vs Donjon
+
+| Propriétaire | Lecteurs et mutations | Temps et protection |
+|---|---|---|
+| Character, Dungeon, Workforce | registry, generation, withDomain. Identités mondiales, stocks, ordres et comptes locaux. | Le codec conserve les identités. Le rollback restaure les comptes et les files. |
+| Économie, inventaire et craft | economy, workshop, materials, ledger, crafting. Les ordres passent par les devis et réservations. | Échéances existantes, débit local, aucune fusion des stocks. |
+| Missions, relations, diplomatie | scout utilise missionCommand. contact, treaty et dispatch enregistrent les accords et convois. | Fin de mission, livraison unique et contrôle préalable de la capacité. |
+| Raids et combat urbain | battle pilote RaidSim sur le défenseur. urban/combat conserve ses propres commandes. | Rencontre sérialisée, unité mobilisée indisponible, résolution unique. |
+| LUST, Péchés, pactes et contrats | Modules historiques propriétaires des effets et des prérequis. Le domaine lit les indisponibilités. | Aucune mutation stratégique de ces états. |
+| Héritages, talents, Résonance et Blessure | player et soul/charge portent les droits personnels. Les maîtres disposent de leurs propres ressources. | Aucun transfert de capacité. |
+| Dialogue, quêtes, Chaos, stabilité et factions | narrative/runtime reçoit territory.changed. world/dto projette les campagnes connues. | Événement corrélé, aucun barème régional ajouté. |
+| Journal et interface | city.history, historique des campagnes, versusDto et pages/versus. | Visibilité limitée aux participants et connaissances de You. |
+
+Les commandes versus passent par applyGlobalAction, le contrôle de version et les reçus. Le rollback commun contient le registre régional. Le bloc optionnel versus de la sauvegarde est contrôlé par validateRegistry et validateRegion.
