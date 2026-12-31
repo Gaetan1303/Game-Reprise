@@ -19,7 +19,7 @@ import { resolveNpcPsycheDay } from './npcPsyche.js';
 import { ensureRelations } from '../relations/engine.js';
 import { relaxAllSuspicion } from '../relations/suspicion.js';
 
-function recoverDefenders(state: GameState) {
+export function recoverDefenders(state: GameState) {
   const bathhouseRecovery = buildingLevel(state, 'bathhouse') * BATHHOUSE_FATIGUE_RECOVERY_PER_LEVEL;
   for (const slave of state.dungeon.slaves.values()) {
     const extraRecovery = Math.round(
@@ -138,7 +138,7 @@ function payIncomeBonuses(state: Pick<GameState, 'dungeon' | 'services'>, baseIn
   return eventIncome;
 }
 
-function resolveBuildings(state: GameState) {
+export function resolveBuildings(state: GameState) {
   // Boucles de gestion des bâtiments : production de matériaux puis entretien.
   const quarryLevel = buildingLevel(state, 'quarry');
   const workshopLevel = buildingLevel(state, 'workshop');
@@ -159,6 +159,13 @@ function resolveBuildings(state: GameState) {
   }
 }
 
+export function settleEconomy(state: GameState) {
+  return state.services.economy.resolve(
+    state.dungeon,
+    heroUpkeepDiscountPercent(state) + buildingLevel(state, 'storeroom') * STOREROOM_UPKEEP_DISCOUNT_PER_LEVEL,
+  );
+}
+
 export function resolveDaily(state: GameState) {
   // Idempotence : la journée ne peut être résolue qu'une seule fois. Un double
   // clic, une relance réseau ou un appel direct ne doit produire ni double
@@ -170,10 +177,7 @@ export function resolveDaily(state: GameState) {
   syncWorkforce(state);
   const eventRng = new SeededRandom(state.day * 104_729 + state.dungeon.version);
   state.dayEvent = dayEvents[Math.floor(eventRng.next() * dayEvents.length)]!;
-  const economy = state.services.economy.resolve(
-    state.dungeon,
-    heroUpkeepDiscountPercent(state) + buildingLevel(state, 'storeroom') * STOREROOM_UPKEEP_DISCOUNT_PER_LEVEL,
-  );
+  const economy = settleEconomy(state);
   contractDay(state);
   recoverDefenders(state);
   runAssignedTasks(state);

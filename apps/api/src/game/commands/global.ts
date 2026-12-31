@@ -175,6 +175,7 @@ const VERSIONED_PROGRESSION_ACTIONS = new Set([
  * (même motif que soul-action). Un rejeu avec le même identifiant et la même
  * charge ne redépense rien ; un identifiant réutilisé avec une autre charge est refusé.
  */
+import { advanceDomains } from '../versus/economy.js';
 import { syncWorkforce } from '../workforce/clock.js';
 import { scheduleCommand } from '../workforce/schedule.js';
 
@@ -237,6 +238,7 @@ export function applyGlobalAction(
     syncPrologueNarrativeFromLegacy(state);
     const previous = state.dungeon.workforce?.resolved;
     syncWorkforce(state);
+    advanceDomains(state);
     if (state.dungeon.workforce && !state.activeRaid) resolveSoulOperation(state);
     const completed = syncMissions(state);
     const entry = actionId === 'craft-domain-item' ? state.craftingHistory.at(-1) : undefined;
@@ -273,7 +275,7 @@ export function applyGlobalAction(
     }
   };
   if (!RECEIPTED_ACTIONS.has(actionId) && actionId !== 'soul-action') {
-    return state.dungeon.workforce ? runInTransaction(state, operation) : operation();
+    return state.dungeon.workforce || state.versus ? runInTransaction(state, operation) : operation();
   }
   if (actionId === 'soul-action') return runInTransaction(state, operation);
 

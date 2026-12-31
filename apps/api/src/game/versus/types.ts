@@ -6,6 +6,7 @@ export type LocalState = Pick<GameState, 'player' | 'buildings' | 'domainInvento
 
 export interface Domain extends LocalState {
   dungeon: Omit<Dungeon, 'characters'>;
+  sequence: number;
   master: string;
   site: string;
   events: string[];
@@ -23,7 +24,7 @@ export interface RivalWorld {
 export function localState(state: GameState, domain: Domain): GameState {
   // La vue est éphémère. Le seul registre Character est celui du monde.
   return {
-    ...state, ...domain, versus: undefined, dungeon: { ...domain.dungeon, characters: state.dungeon.characters },
+    ...state, ...domain, nextId: () => domain.dungeon.id + '-event-' + domain.sequence++, versus: undefined, dungeon: { ...domain.dungeon, characters: state.dungeon.characters },
     city: { ...state.city, history: [], pendingEvent: null }, activeRaid: null, urbanBattle: null,
     urbanCompanionId: null, urbanRegistry: undefined, dialogue: null, npcs: undefined,
     surface: { ...state.surface, position: 'helliyard', travel: null },

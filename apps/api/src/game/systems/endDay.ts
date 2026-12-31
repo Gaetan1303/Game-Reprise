@@ -1,3 +1,4 @@
+import { closeDomains } from '../versus/economy.js';
 import { syncWorkforce } from '../workforce/clock.js';
 import { syncMissions } from '../missions/runtime.js';
 import { pendingAtInvasion, resolveSoulOperation } from '../soul/sanctuary.js';
@@ -47,6 +48,7 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
     } else if (op) op.attending = true;
     // Settle daytime deadlines before the night raid changes agent availability.
     syncMissions(state);
+    closeDomains(state);
     return resolveDaily(state);
   } catch (error) {
     restoreRollback(state, previous);

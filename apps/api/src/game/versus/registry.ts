@@ -28,7 +28,7 @@ export function registerDomain(state: GameState, world: RivalWorld, id: string, 
   void characters;
   for (const room of rooms) dungeon.upgrades.set('room:' + room.id, room.tier);
   const domain: Domain = {
-    master, site, dungeon, player, buildings, slaveRooms, floorSlots, floorRoomIds, builtAmenities,
+    sequence: 0, master, site, dungeon, player, buildings, slaveRooms, floorSlots, floorRoomIds, builtAmenities,
     itemStock: {}, materialCursor: 0, craftingHistory: [], domainInventory: createDomainInventory(id),
     missions: { missions: [] }, rank: 1, events: [],
   };
