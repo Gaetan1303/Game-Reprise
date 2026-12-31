@@ -1,0 +1,89 @@
+{
+  "chantier": "DONJON VS DONJON V1.2",
+  "depot": "Gaetan1303/Game-Reprise",
+  "branche": "vibe/dvd-persistent-losses-dungeon-core-07bf7b",
+  "shaInitial": "9846595d5fc7cf92ab01eb7967f0500adf6a74ef",
+  "shaFinal": "1ee0817fa00f86b06ac3402a9e3dc5f792b977eb",
+  "statut": "BLOQUÉ",
+  "verdict": "BLOQUÉ",
+  "indicateurs": {
+    "Critère 15": "PARTIEL",
+    "Critère 16": "BLOQUÉ",
+    "Tests LOSS réussis": "11 / 13 validés ; 13 exécutés",
+    "Tests CORE réussis": "14 / 15 validés ; CORE-06 bloqué",
+    "Isolation multidomaine": "VALIDÉE",
+    "Non-régression LUST": "VALIDÉE",
+    "Non-régression des Péchés": "VALIDÉE",
+    "Non-régression des pactes": "VALIDÉE",
+    "Compatibilité des sauvegardes": "PARTIELLE",
+    "Régressions introduites": "0 confirmée",
+    "Décisions non arbitrées": "Cycle spirituel, issues irréversibles, dégâts structurels, armées composites, coûts définitifs et parité exhaustive",
+    "GitHub Actions": "EN ATTENTE après PR",
+    "Verdict": "BLOQUÉ"
+  },
+  "lots": [
+    { "id": 0, "nom": "Audit et caractérisation", "sha": "66965ff63a01aeb6af769064a4403494c7ee50c4", "statut": "TERMINÉ" },
+    { "id": 1, "nom": "Isolation et transactions", "sha": "b07ca95bf2e07226b615dd64d5432b944a5dac0f", "statut": "TERMINÉ" },
+    { "id": 2, "nom": "Pertes militaires", "sha": "b07ca95bf2e07226b615dd64d5432b944a5dac0f", "statut": "PARTIEL" },
+    { "id": 3, "nom": "Cœur physique", "sha": "1ee0817fa00f86b06ac3402a9e3dc5f792b977eb", "statut": "TERMINÉ" },
+    { "id": 4, "nom": "Cœur spirituel", "sha": null, "statut": "BLOQUÉ" },
+    { "id": 5, "nom": "Réparation et reconstruction", "sha": "1ee0817fa00f86b06ac3402a9e3dc5f792b977eb", "statut": "TERMINÉ avec coûts à arbitrer" },
+    { "id": 6, "nom": "Interfaces et validation", "sha": "1ee0817fa00f86b06ac3402a9e3dc5f792b977eb", "statut": "TERMINÉ pour le périmètre actif" }
+  ],
+  "testsLoss": [
+    { "id": "LOSS-01", "statut": "VALIDÉ" },
+    { "id": "LOSS-02", "statut": "VALIDÉ" },
+    { "id": "LOSS-03", "statut": "VALIDÉ" },
+    { "id": "LOSS-04", "statut": "VALIDÉ" },
+    { "id": "LOSS-05", "statut": "VALIDÉ" },
+    { "id": "LOSS-06", "statut": "PARTIEL", "reserve": "Armée de plusieurs attaquants non implémentée" },
+    { "id": "LOSS-07", "statut": "VALIDÉ" },
+    { "id": "LOSS-08", "statut": "PARTIEL", "reserve": "Parité exhaustive joueur/IA non démontrée" },
+    { "id": "LOSS-09", "statut": "VALIDÉ" },
+    { "id": "LOSS-10", "statut": "VALIDÉ" },
+    { "id": "LOSS-11", "statut": "VALIDÉ" },
+    { "id": "LOSS-12", "statut": "VALIDÉ" },
+    { "id": "LOSS-13", "statut": "VALIDÉ" }
+  ],
+  "testsCore": [
+    { "id": "CORE-01", "statut": "VALIDÉ" },
+    { "id": "CORE-02", "statut": "VALIDÉ" },
+    { "id": "CORE-03", "statut": "VALIDÉ" },
+    { "id": "CORE-04", "statut": "VALIDÉ" },
+    { "id": "CORE-05", "statut": "VALIDÉ" },
+    { "id": "CORE-06", "statut": "BLOQUÉ", "reserve": "Arbitrage spirituel requis" },
+    { "id": "CORE-07", "statut": "VALIDÉ" },
+    { "id": "CORE-08", "statut": "VALIDÉ" },
+    { "id": "CORE-09", "statut": "VALIDÉ" },
+    { "id": "CORE-10", "statut": "VALIDÉ" },
+    { "id": "CORE-11", "statut": "VALIDÉ", "reserve": "Champs optionnels et anciennes campagnes testés" },
+    { "id": "CORE-12", "statut": "VALIDÉ" },
+    { "id": "CORE-13", "statut": "VALIDÉ" },
+    { "id": "CORE-14", "statut": "VALIDÉ" },
+    { "id": "CORE-15", "statut": "VALIDÉ" }
+  ],
+  "verifications": [
+    { "commande": "git diff --check", "code": 0 },
+    { "commande": "pnpm run typecheck", "code": 0 },
+    { "commande": "pnpm run lint", "code": 0 },
+    { "commande": "pnpm test", "fichiers": 171, "tests": 1403, "echecs": 0, "code": 0 },
+    { "commande": "tests LUST/Péchés/pactes/raids/versus ciblés", "fichiers": 22, "tests": 181, "echecs": 0, "code": 0 },
+    { "commande": "pnpm build", "manifeste": 4825, "code": 0 },
+    { "commande": "node scripts/smoke-http.mjs build", "resultat": "SMOKE OK", "code": 0 },
+    { "commande": "pnpm test:e2e", "scenarios": 29, "echecs": 0, "code": 0 },
+    { "commande": "pnpm test:e2e e2e/versus.spec.mjs", "scenarios": 2, "echecs": 0, "code": 0 }
+  ],
+  "decisionsNonArbitrees": [
+    "Transitions spirituelles et issues irréversibles",
+    "Dégâts structurels et destruction",
+    "Armées composites, mort, disparition et détention",
+    "Coûts définitifs de reconstruction et guerres IA prolongées",
+    "Parité exhaustive joueur/IA et retour à une version antérieure du moteur"
+  ],
+  "regressions": {
+    "P0": 0,
+    "P1": 0,
+    "confirmees": 0
+  },
+  "conclusion": "BLOQUÉ — ne pas fusionner automatiquement"
+}
