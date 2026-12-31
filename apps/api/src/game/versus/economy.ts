@@ -68,7 +68,7 @@ export function closeDomains(state: GameState) {
   for (const domain of state.versus.domains.values()) {
     withDomain(state, domain, local => {
       settleEconomy(local);
-      recoverDefenders(local);
+      recoverDefenders(local, { restoreMonsters: false });
       resolveBuildings(local);
     });
   }

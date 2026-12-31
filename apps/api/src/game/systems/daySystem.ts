@@ -19,7 +19,7 @@ import { resolveNpcPsycheDay } from './npcPsyche.js';
 import { ensureRelations } from '../relations/engine.js';
 import { relaxAllSuspicion } from '../relations/suspicion.js';
 
-export function recoverDefenders(state: GameState) {
+export function recoverDefenders(state: GameState, options: { restoreMonsters?: boolean } = {}) {
   const bathhouseRecovery = buildingLevel(state, 'bathhouse') * BATHHOUSE_FATIGUE_RECOVERY_PER_LEVEL;
   for (const slave of state.dungeon.slaves.values()) {
     const extraRecovery = Math.round(
@@ -29,6 +29,7 @@ export function recoverDefenders(state: GameState) {
       slave.fatigue = Math.max(0, slave.fatigue - extraRecovery);
     }
   }
+  if (options.restoreMonsters === false) return;
   for (const room of state.dungeon.rooms.values()) {
     for (const occupant of room.occupants) {
       if (occupant.kind !== 'monster') {
