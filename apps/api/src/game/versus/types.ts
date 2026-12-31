@@ -21,7 +21,21 @@ export interface RivalWorld {
   resolved: number;
   scouts: Map<string, string>;
   treaties: { id: string; parties: string[]; kind: string; active: boolean; started: number; ended?: number }[];
+  campaigns: Campaign[];
   convoys: { id: string; from: string; to: string; itemId: string; quantity: number; due: number; delivered?: number }[];
+}
+
+export interface Campaign {
+  id: string;
+  from: string;
+  to: string;
+  unit: string;
+  supply: number;
+  manual: boolean;
+  due: number;
+  encounter?: import('./battle.js').Encounter;
+  result?: 'victory' | 'defeat' | 'withdrawal';
+  history: { at: number; message: string }[];
 }
 
 export function localState(state: GameState, domain: Domain): GameState {

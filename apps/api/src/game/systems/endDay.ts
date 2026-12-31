@@ -49,6 +49,7 @@ export function resolveEndDay(state: GameState, ritual?: unknown) {
     // Settle daytime deadlines before the night raid changes agent availability.
     syncMissions(state);
     closeDomains(state);
+    if (state.versus?.campaigns.some(c => !c.result && c.encounter && c.manual)) throw new Error('Terminez la campagne avant le raid nocturne.');
     return resolveDaily(state);
   } catch (error) {
     restoreRollback(state, previous);

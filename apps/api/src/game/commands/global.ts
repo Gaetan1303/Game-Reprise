@@ -298,6 +298,10 @@ function applyGlobalActionInternal(
   actionId: string,
   payload: Readonly<Record<string, unknown>> = {},
 ) {
+  if (state.versus?.campaigns.some(c => c.manual && c.encounter && !c.result) &&
+      !['versus-step', 'versus-auto', 'versus-withdraw', 'save-load', 'open-world-map'].includes(actionId)) {
+    throw new Error('Terminez la rencontre militaire.');
+  }
   assertSurfaceCommand(state, actionId, payload);
   if (typeof payload.slaveId === 'string' && ['train-slave-lust', 'hold-scene', 'sell-slave'].includes(actionId)) {
     const slave = state.dungeon.slaves.get(payload.slaveId);

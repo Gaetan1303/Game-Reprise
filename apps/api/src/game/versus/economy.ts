@@ -1,3 +1,4 @@
+import { planConflict, settleCampaigns } from './campaign.js';
 import { settleDiplomacy } from './diplomacy.js';
 import type { GameState } from '../state/types.js';
 import { buildingFor } from '../../../../../packages/content/src/crafting.js';
@@ -34,17 +35,28 @@ export function advanceDomains(state: GameState) {
   if (!world || state.activeRaid) return;
   const end = missionMinute(state.day, state.city.minuteOfDay);
   if (end <= world.resolved) return;
-  for (const domain of world.domains.values()) {
-    withDomain(state, domain, local => {
-      const minute = local.city.minuteOfDay;
-      local.city.minuteOfDay = Math.max(CITY_CLOCK_OPEN_MINUTE, world.resolved - missionMinute(state.day, 0));
-      if (local.city.minuteOfDay === CITY_CLOCK_OPEN_MINUTE || !domain.dungeon.workforce!.orders.length) decide(local, domain);
-      local.city.minuteOfDay = minute;
-      syncWorkforce(local);
-    });
+  const base = missionMinute(state.day, 0);
+  world.resolved = Math.max(world.resolved, base + CITY_CLOCK_OPEN_MINUTE);
+  state.city.minuteOfDay = world.resolved - base;
+  planConflict(state);
+  while (world.resolved < end) {
+    const deadlines = [...world.campaigns.filter(c => !c.result).map(c => c.due),
+      ...world.convoys.filter(c => !c.delivered).map(c => c.due)];
+    const next = Math.min(end, ...deadlines.filter(d => d > world.resolved));
+    state.city.minuteOfDay = next - base;
+    for (const domain of world.domains.values()) {
+      withDomain(state, domain, local => {
+        const minute = local.city.minuteOfDay;
+        local.city.minuteOfDay = Math.max(CITY_CLOCK_OPEN_MINUTE, world.resolved - missionMinute(state.day, 0));
+        if (local.city.minuteOfDay === CITY_CLOCK_OPEN_MINUTE || !domain.dungeon.workforce!.orders.length) decide(local, domain);
+        local.city.minuteOfDay = minute;
+        syncWorkforce(local);
+      });
+    }
+    world.resolved = next;
+    settleDiplomacy(state);
+    settleCampaigns(state);
   }
-  world.resolved = end;
-  settleDiplomacy(state);
 }
 
 export function closeDomains(state: GameState) {

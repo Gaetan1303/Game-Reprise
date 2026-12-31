@@ -1,4 +1,5 @@
 import type { GameState } from '../state/types.js';
+import { mobilize, resolveCampaign } from './campaign.js';
 import { generate } from './generation.js';
 import { dispatch, treaty, scout } from './diplomacy.js';
 import { consumeDayMinutes } from '../city/state.js';
@@ -18,7 +19,13 @@ export function versusCommand(state: GameState, action: string, payload: Readonl
   if (!world) throw new Error('Monde régional inactif.');
   const home = state.dungeon.id;
   const target = String(payload.target);
-  if (action === 'versus-wait') {
+  if (action === 'versus-invade') {
+    mobilize(state, home, target, String(payload.unit), payload.manual === true);
+  } else if (['versus-step', 'versus-auto', 'versus-withdraw'].includes(action)) {
+    const campaign = world.campaigns.find(c => c.id === payload.campaignId && c.from === home);
+    if (!campaign) throw new Error('Campagne inaccessible.');
+    resolveCampaign(state, campaign, action === 'versus-step' ? 'step' : action === 'versus-auto' ? 'auto' : 'withdraw');
+  } else if (action === 'versus-wait') {
     const minutes = Math.min(60, CITY_CLOCK_CLOSE_MINUTE - state.city.minuteOfDay);
     if (!minutes) throw new Error('La journée est terminée.');
     consumeDayMinutes(state, minutes);

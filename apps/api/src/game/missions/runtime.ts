@@ -25,6 +25,7 @@ export function isSlaveOnMission(state: Pick<GameState, 'missions' | 'dungeon'>,
 }
 
 export function assertSlaveNotOnMission(state: Pick<GameState, 'missions' | 'dungeon'>, slaveId: string): void {
+  if (state.dungeon.slaves.get(slaveId)?.mobilized) throw new Error('Unité mobilisée.');
   if (isSlaveOnMission(state, slaveId)) throw new Error('Ce personnage est actuellement en mission.');
 }
 
@@ -32,6 +33,7 @@ function residentAvailable(state: AvailabilityState, id: string): boolean {
   const character = state.dungeon.characters.get(id);
   const slave = [...state.dungeon.slaves.values()].find(entry => entry.characterId === id);
   if (character?.affiliations.some(id => id.startsWith('rival-') && id !== state.dungeon.id)) return false;
+  if (slave?.mobilized) return false;
   const eligibleStatus = character?.status === 'resident' ||
     (character?.status === 'enslaved' && slave !== undefined);
   const recruited = state.urbanRegistry?.resolutions.some(e => e.personId === id && e.choice === 'recruit' && e.transfer === 'housed');

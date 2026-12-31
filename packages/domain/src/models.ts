@@ -71,6 +71,7 @@ export interface Room {
 }
 
 export interface Slave {
+  mobilized?: string;
   career?: import('./workforce.js').Career;
   originProfileId?: string;
   originVariantId?: string;
