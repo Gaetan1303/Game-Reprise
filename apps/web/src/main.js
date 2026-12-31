@@ -26,6 +26,7 @@ import { createCityView } from './pages/city.js';
 import { createCityActions } from './pages/city-actions.js';
 import { createJrpgPages } from './pages/jrpg.js';
 import { renderWorldCodex } from './pages/world-codex.js';
+import { renderVersus } from './pages/versus.js';
 import { renderIntendance, renderOrders } from './pages/workforce.js';
 import { createBuildingsView } from './pages/buildings.js';
 import { createAmenitiesView } from './pages/amenities.js';
@@ -261,6 +262,7 @@ function renderScreen(dungeon, data) {
     screen.append(renderTownLocation(data.townLocation), jrpg.renderService(data.townLocation, dungeon));
   } else if (dungeon.view === 'world-map' || dungeon.view === 'villages') {
     screen.append(dungeon.world.travel ? jrpg.renderTravel(dungeon.world) : jrpg.renderMap(dungeon.world));
+    if (!dungeon.world.travel && dungeon.versus) screen.append(renderVersus(dungeon.versus, createDungeonAction));
   } else if (dungeon.view === 'settlement') {
     screen.append(jrpg.renderSettlement(dungeon.world, dungeon));
   } else if (dungeon.view === 'journal') {

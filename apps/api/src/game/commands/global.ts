@@ -238,6 +238,7 @@ export function applyGlobalAction(
     const result = applyGlobalActionInternal(state, actionId, payload);
     syncPrologueNarrativeFromLegacy(state);
     const previous = state.dungeon.workforce?.resolved;
+    const regionalMinute = state.versus?.resolved;
     syncWorkforce(state);
     if (state.dungeon.workforce && !state.activeRaid) resolveSoulOperation(state);
     const completed = syncMissions(state);
@@ -252,7 +253,7 @@ export function applyGlobalAction(
       gold: (entry.goldCost * BigInt(quantity)).toString(),
     };
     if (completed.length > 0) state.dungeon.version += 1;
-    if (completed.length || previous !== state.dungeon.workforce?.resolved) return { ...result, ...(batch ? { batch } : {}), dungeon: dungeonDto(state) };
+    if (completed.length || regionalMinute !== state.versus?.resolved || previous !== state.dungeon.workforce?.resolved) return { ...result, ...(batch ? { batch } : {}), dungeon: dungeonDto(state) };
     if (batch) return { ...result, batch };
     return result;
   };
