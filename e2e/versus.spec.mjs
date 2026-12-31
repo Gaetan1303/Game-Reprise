@@ -19,6 +19,7 @@ test('la carte active les domaines et conserve la région après sauvegarde', as
   await panel.getByLabel('Nombre de rivaux').fill('2');
   await panel.getByRole('button', { name: 'Générer la région' }).click();
   await expect(panel.getByText('Zone à reconnaître')).toHaveCount(2);
+  await expect(panel.getByText('Un agent disponible à Helliyard est requis.')).toHaveCount(2);
   await panel.getByRole('button', { name: 'Avancer d’une heure' }).click();
   await expect(page.locator('body')).toContainText('09:00');
   const save = (await (await request.get(base + '/save')).json()).save;
@@ -63,12 +64,11 @@ test('reconnaissance, invasion, occupation et administration depuis la carte', a
   await panel.getByLabel('Nombre de rivaux').fill('1');
   await click('Générer la région');
   for (let attempt = 0; attempt < 3 && !await button('Envahir').isVisible(); attempt++) {
-    const zones = panel.locator('article').filter({ hasText: 'Zone à reconnaître' });
-    const scout = zones.nth(attempt % 2).getByRole('button', { name: 'Reconnaître' }).first();
-    await scout.click();
-    await expect(zones.nth(attempt % 2).getByRole('button', { name: 'Reconnaître' })).toHaveCount(1);
+    await click('Reconnaître');
+    await expect(panel.getByText('Reconnaissance en cours')).toBeVisible();
     await click('Avancer d’une heure');
     await click('Avancer d’une heure');
+    await expect(panel.getByText('Reconnaissance en cours')).toHaveCount(0);
   }
   await click('Envahir');
   await expect(panel.locator('.versus-campaign')).toContainText('Trajet · 95 min');
@@ -81,9 +81,17 @@ test('reconnaissance, invasion, occupation et administration depuis la carte', a
   await click('Occuper');
   await click('Gérer directement');
   await expect(button('Déléguer')).toBeVisible();
+  await expect(panel.getByText('Atelier · Terminé')).toBeVisible();
+  await expect(button('Carrière')).toBeVisible();
   await panel.scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('occupation.png'), animations: 'disabled' });
   const snapshot = await save();
   expect(snapshot.versus.domains.value[0][1].direct).toBe(true);
   expect(snapshot.versus.campaigns[0].outcome).toBe('occupy');
+  expect(snapshot.versus.emptySites.value).toHaveLength(1);
+  expect((await request.post(base + '/save', { data: { save: JSON.stringify(snapshot) } })).ok()).toBe(true);
+  await action('open-world-map');
+  await page.reload();
+  await expect(panel.getByText('Aucun donjon repéré')).toBeVisible();
+  await expect(button('Déléguer')).toBeVisible();
 });

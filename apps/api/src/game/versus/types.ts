@@ -21,6 +21,7 @@ export interface RivalWorld {
   known: Map<string, string[]>;
   resolved: number;
   scouts: Map<string, string>;
+  emptySites?: Set<string>;
   treaties: { id: string; parties: string[]; kind: string; active: boolean; started: number; ended?: number }[];
   cores: Map<string, { room: string; authority: string; link: 'active'; physical: 'protected' | 'reached' | 'occupied' }>;
   campaigns: Campaign[];
