@@ -19,6 +19,9 @@ export interface RivalWorld {
   territories: Map<string, { owner: string; control: string; influence: string[] }>;
   known: Map<string, string[]>;
   resolved: number;
+  scouts: Map<string, string>;
+  treaties: { id: string; parties: string[]; kind: string; active: boolean; started: number; ended?: number }[];
+  convoys: { id: string; from: string; to: string; itemId: string; quantity: number; due: number; delivered?: number }[];
 }
 
 export function localState(state: GameState, domain: Domain): GameState {

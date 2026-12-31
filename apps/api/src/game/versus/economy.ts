@@ -1,3 +1,4 @@
+import { settleDiplomacy } from './diplomacy.js';
 import type { GameState } from '../state/types.js';
 import { buildingFor } from '../../../../../packages/content/src/crafting.js';
 import { craftingRecipeFor } from '../../../../../packages/content/src/craftingCatalog.js';
@@ -43,6 +44,7 @@ export function advanceDomains(state: GameState) {
     });
   }
   world.resolved = end;
+  settleDiplomacy(state);
 }
 
 export function closeDomains(state: GameState) {

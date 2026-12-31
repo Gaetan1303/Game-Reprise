@@ -175,6 +175,7 @@ const VERSIONED_PROGRESSION_ACTIONS = new Set([
  * (même motif que soul-action). Un rejeu avec le même identifiant et la même
  * charge ne redépense rien ; un identifiant réutilisé avec une autre charge est refusé.
  */
+import { versusCommand } from '../versus/commands.js';
 import { advanceDomains } from '../versus/economy.js';
 import { syncWorkforce } from '../workforce/clock.js';
 import { scheduleCommand } from '../workforce/schedule.js';
@@ -238,9 +239,9 @@ export function applyGlobalAction(
     syncPrologueNarrativeFromLegacy(state);
     const previous = state.dungeon.workforce?.resolved;
     syncWorkforce(state);
-    advanceDomains(state);
     if (state.dungeon.workforce && !state.activeRaid) resolveSoulOperation(state);
     const completed = syncMissions(state);
+    advanceDomains(state);
     const entry = actionId === 'craft-domain-item' ? state.craftingHistory.at(-1) : undefined;
     // Le lot est intégralement validé ou annulé. Le journal unitaire est borné.
     const quantity = entry ? Number(payload.quantity ?? 1) : 1;
@@ -274,7 +275,7 @@ export function applyGlobalAction(
       }
     }
   };
-  if (!RECEIPTED_ACTIONS.has(actionId) && actionId !== 'soul-action') {
+  if (!actionId.startsWith('versus-') && !RECEIPTED_ACTIONS.has(actionId) && actionId !== 'soul-action') {
     return state.dungeon.workforce || state.versus ? runInTransaction(state, operation) : operation();
   }
   if (actionId === 'soul-action') return runInTransaction(state, operation);
@@ -658,6 +659,11 @@ function applyGlobalActionInternal(
       state.player.soul.receipts.push({id:commandId,fingerprint});
       state.dungeon.version++;
       return {dungeon:dungeonDto(state)};
+    }
+    if (actionId.startsWith('versus-')) {
+      versusCommand(state, actionId, payload);
+      state.dungeon.version++;
+      return { dungeon: dungeonDto(state) };
     }
     const handler = managementCommands.get(actionId);
     if (!handler) {
