@@ -45,8 +45,14 @@ export function validateRegion(state: GameState) {
     const known = world.known.get(id);
     requireValid(known?.includes(id) && known.every(k => ids.has(k)));
     const core = world.cores.get(id);
-    requireValid(core && core.authority === (domain?.master ?? 'you') && core.link === 'active' &&
-      ['reached', 'occupied', 'protected'].includes(core.physical) && (domain?.floorRoomIds ?? state.floorRoomIds).includes(core.room));
+    requireValid(core && core.authority === (domain?.master ?? 'you') &&
+      ['active', 'affaibli', 'conteste', 'scelle', 'rompu', 'restauration'].includes(core.link) &&
+      ['protected', 'exposed', 'reached', 'contested', 'occupied', 'damaged', 'repairing', 'restored', 'destroyed'].includes(core.physical) &&
+      (domain?.floorRoomIds ?? state.floorRoomIds).includes(core.room));
+    requireValid(core.physicalHistory === undefined || (Array.isArray(core.physicalHistory) && core.physicalHistory.every(transition =>
+      transition && typeof transition.cause === 'string' && Number.isSafeInteger(transition.at) &&
+      ['protected', 'exposed', 'reached', 'contested', 'occupied', 'damaged', 'repairing', 'restored', 'destroyed'].includes(transition.from) &&
+      ['protected', 'exposed', 'reached', 'contested', 'occupied', 'damaged', 'repairing', 'restored', 'destroyed'].includes(transition.to))));
   }
   if (world.emptySites !== undefined) {
     requireValid(world.emptySites instanceof Set);
@@ -85,6 +91,20 @@ export function validateRegion(state: GameState) {
       const rooms = world.domains.get(campaign.to)?.dungeon.rooms ?? state.dungeon.rooms;
       requireValid(raid.raider.id === campaign.unit && raid.roomIds.every(id => rooms.has(id)));
       requireValid(raid.raider.hp >= 0 && raid.raider.hp <= raid.raider.maxHp && campaign.encounter.steps <= 1024);
+      if (campaign.encounter.combatDungeon) {
+        const combat = campaign.encounter.combatDungeon;
+        requireValid(combat.rooms instanceof Map && combat.slaves instanceof Map &&
+          [...combat.rooms.keys()].every(id => rooms.has(id)));
+      }
+      requireValid(campaign.encounter.trapSnapshot === undefined || Array.isArray(campaign.encounter.trapSnapshot));
+      requireValid(campaign.encounter.defenders === undefined || Array.isArray(campaign.encounter.defenders));
+    }
+    if (campaign.lossReport) {
+      const report = campaign.lossReport;
+      requireValid(report.campaignId === campaign.id && Number.isSafeInteger(report.resolvedAt) &&
+        Array.isArray(report.units) && Array.isArray(report.defenders) && Array.isArray(report.monsters) &&
+        Array.isArray(report.equipment) && Array.isArray(report.consumables) && Array.isArray(report.traps) &&
+        Array.isArray(report.structures) && Array.isArray(report.resources) && typeof report.recoveryRequired === 'boolean');
     }
   }
   for (const dungeon of [state.dungeon, ...[...world.domains.values()].map(d => d.dungeon)]) {

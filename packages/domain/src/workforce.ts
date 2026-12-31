@@ -7,7 +7,7 @@ export type Activity = Profession | 'auto' | 'rest' | 'personal' | 'travel';
 
 export interface Order {
   id: string;
-  kind: 'building' | 'cell' | 'floor' | 'amenity' | 'tier' | 'craft';
+  kind: 'building' | 'cell' | 'floor' | 'amenity' | 'tier' | 'craft' | 'core-repair';
   target: string;
   level: number;
   job: Profession;

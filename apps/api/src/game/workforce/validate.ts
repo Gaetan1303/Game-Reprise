@@ -35,6 +35,15 @@ function checkOrder(state: GameState, order: Order) {
       part.itemId === order.inputs[i]?.itemId && part.quantity === order.inputs[i]?.quantity));
     return;
   }
+  if (order.kind === 'core-repair') {
+    const core = state.versus?.cores.get(state.dungeon.id);
+    const total = order.inputs.reduce((sum, part) => sum + part.quantity, 0);
+    check(core && order.target === state.dungeon.id && order.quantity === 1 && order.job === 'technician' && order.level === 0);
+    check(order.gold === BigInt(tuning.maintenanceGold) && order.work === tuning.workUnit);
+    check(total === tuning.maintenanceMaterials && order.inputs.every(part => RAW_MATERIAL_IDS.includes(part.itemId)));
+    check(order.status === 'done' || order.status === 'cancelled' || core.physical === 'occupied' || core.physical === 'repairing');
+    return;
+  }
   check(order.quantity === 1 && order.job === 'builder' && natural(order.level) && order.level < 3);
   check(order.work === tuning.workUnit * tuning.constructionHours * (order.level + 1));
   check(order.inputs.every(part => RAW_MATERIAL_IDS.includes(part.itemId)));

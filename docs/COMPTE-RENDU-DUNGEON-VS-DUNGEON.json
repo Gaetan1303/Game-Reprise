@@ -7,10 +7,17 @@
   "date": "2026-12-31",
   "statut": "PARTIEL",
   "verdict": "NO GO",
+  "v1_2": {
+    "rapport": "COMPTE-RENDU-DVD-15-16.json",
+    "shaCode": "1ee0817fa00f86b06ac3402a9e3dc5f792b977eb",
+    "critere15": "PARTIEL",
+    "critere16": "BLOQUÉ",
+    "verdict": "BLOQUÉ"
+  },
   "indicateurs": {
     "Statut global": "PARTIEL",
-    "Conformité aux arbitrages": "5 / 15",
-    "Critères d’acceptation validés": "14 / 30",
+    "Conformité aux arbitrages": "4 / 15",
+    "Critères d’acceptation validés": "13 / 30",
     "Lots entièrement validés": "1 / 10",
     "Tests réussis": "1 415 distincts",
     "Tests échoués": "0 sur les suites finales",
@@ -97,9 +104,9 @@
     {
       "id": "ARB-09",
       "name": "Cœur physique et spirituel",
-      "status": "CONFORME",
-      "proof": "core.initCore",
-      "detail": "Salle, état physique et lien nominatif",
+      "status": "PARTIEL",
+      "proof": "coreLifecycle",
+      "detail": "Physique et reconstruction actives ; cycle spirituel bloqué en attente d’arbitrage",
       "test": "core"
     },
     {
@@ -254,15 +261,15 @@
       "id": 15,
       "name": "Les pertes sont persistantes.",
       "status": "PARTIEL",
-      "proof": "campaign",
-      "reserve": "Équipement et pertes multiples à vérifier"
+      "proof": "losses",
+      "reserve": "Armées composites, dégâts structurels et parité exhaustive à vérifier"
     },
     {
       "id": 16,
       "name": "Les cœurs disposent de leurs dimensions physique et spirituelle.",
-      "status": "VALIDÉ",
-      "proof": "core",
-      "reserve": "Lien actif et salle du coffre"
+      "status": "BLOQUÉ",
+      "proof": "coreLifecycle",
+      "reserve": "Cycle spirituel et issues irréversibles en attente d’arbitrage V1.2"
     },
     {
       "id": 17,
@@ -365,11 +372,12 @@
   ],
   "comptage": {
     "total": 30,
-    "valides": 14,
+    "valides": 13,
     "partiels": 16,
+    "bloques": 1,
     "echoues": 0,
     "nonVerifies": 0,
-    "taux": 0.4666666666666667
+    "taux": 0.4333333333333333
   },
   "lots": [
     {
@@ -602,7 +610,7 @@
       "reproduction": "Services sur localState",
       "origine": "Risque non confirmé",
       "correctif": "Auditer les dépendances",
-      "statut": "À vérifier"
+      "statut": "Corrigée · isolation clonée et tests registry V1.2"
     }
   ],
   "decisionsNonArbitrees": [
@@ -708,6 +716,22 @@
       "justification": "Débit au départ",
       "impact": "Coût du repli",
       "reversible": "Oui",
+      "validation": "Propriétaire"
+    },
+    {
+      "id": "D14",
+      "decision": "Game design · cycle spirituel et issues irréversibles du cœur",
+      "justification": "Aucune règle validée dans les documents existants",
+      "impact": "CORE-06 bloqué et critère 16 bloqué",
+      "reversible": "Non pour les conséquences irréversibles",
+      "validation": "Propriétaire"
+    },
+    {
+      "id": "D15",
+      "decision": "Game design · dégâts structurels et armées composites",
+      "justification": "Aucune durabilité ou composition validée",
+      "impact": "Critère 15 partiel",
+      "reversible": "À définir",
       "validation": "Propriétaire"
     }
   ],
