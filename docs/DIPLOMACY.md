@@ -1,0 +1,3 @@
+# Diplomatie
+
+Une mission local-recon réussie révèle le maître et son domaine si la zone est habitée. La mission en cours masque les commandes de départ sur le site. Une reconnaissance réussie sans fort renseigne emptySites et empêche un nouveau départ vers ce site. Les agents, durées et résultats suivent les services de mission. Les relations sont directionnelles. Un contact autorise un accord commercial ou une trêve. L’alliance exige le rang 2 à titre expérimental. La rupture ferme l’accord et réduit la confiance. Les traités actifs bloquent la mobilisation. Les négociations, refus, obligations et attaques surprises restent à définir.

@@ -1,0 +1,945 @@
+{
+  "chantier": "DONJON VS DONJON V1.1",
+  "depot": "Gaetan1303/Game-Reprise",
+  "branche": "feature/dungeon-versus-dungeon",
+  "shaInitial": "9f9e0de3b3365cfb75166ac7037b5d6e5048b2f3",
+  "shaFinal": "e94f60b23267661c6dd09f0752c2d61aac0282a3",
+  "date": "2026-12-31",
+  "statut": "PARTIEL",
+  "verdict": "NO GO",
+  "indicateurs": {
+    "Statut global": "PARTIEL",
+    "Conformité aux arbitrages": "5 / 15",
+    "Critères d’acceptation validés": "14 / 30",
+    "Lots entièrement validés": "1 / 10",
+    "Tests réussis": "1 415 distincts",
+    "Tests échoués": "0 sur les suites finales",
+    "Tests non exécutés": "Couverture incomplète du §49, nombre indéterminé",
+    "Régressions P0 introduites": "1 défaut de validation corrigé",
+    "Régressions P1 introduites": "0 confirmée",
+    "Régressions P2 introduites": "3 corrigées",
+    "Régressions P3 introduites": "1 corrigée",
+    "Modifications métier non autorisées": "Aucune confirmée, choix provisoires au §17",
+    "Non-régression LUST": "Partiellement démontrée",
+    "Non-régression des Péchés": "Partiellement démontrée",
+    "Compatibilité des sauvegardes": "Partielle",
+    "Isolation multidomaine": "Partielle",
+    "Simulation IA complète": "Non",
+    "GitHub Actions": "Windows et Ubuntu réussis sur e94f60b",
+    "Arbitrages bloquants": "§17 et §18",
+    "Verdict de fusion": "NO GO"
+  },
+  "arbitrages": [
+    {
+      "id": "ARB-01",
+      "name": "Génération procédurale",
+      "status": "CONFORME",
+      "proof": "generation.generate",
+      "detail": "Graine et profils persistants",
+      "test": "generation"
+    },
+    {
+      "id": "ARB-02",
+      "name": "Territoires fixes et dynamiques",
+      "status": "CONFORME",
+      "proof": "core.settleCore",
+      "detail": "Contrôle distinct de la propriété et influence sur le site",
+      "test": "core"
+    },
+    {
+      "id": "ARB-03",
+      "name": "Économie identique joueur/IA",
+      "status": "PARTIEL",
+      "proof": "economy.decide",
+      "detail": "Devis et entretien partagés, couverture partielle des métiers",
+      "test": "economy"
+    },
+    {
+      "id": "ARB-04",
+      "name": "Maîtres narratifs et générés",
+      "status": "PARTIEL",
+      "proof": "generation.generate",
+      "detail": "Maîtres générés uniquement",
+      "test": "generation"
+    },
+    {
+      "id": "ARB-05",
+      "name": "Armées selon le maître et le domaine",
+      "status": "PARTIEL",
+      "proof": "campaign.mobilize",
+      "detail": "Un résident par campagne",
+      "test": "campaign"
+    },
+    {
+      "id": "ARB-06",
+      "name": "Logistique variable",
+      "status": "CONFORME",
+      "proof": "diplomacy.route",
+      "detail": "Durée et coût liés au trajet",
+      "test": "diplomacy"
+    },
+    {
+      "id": "ARB-07",
+      "name": "Guerre selon relations et contexte",
+      "status": "PARTIEL",
+      "proof": "campaign.planConflict",
+      "detail": "Contact et traités, contexte limité",
+      "test": "campaign"
+    },
+    {
+      "id": "ARB-08",
+      "name": "Invasion directe",
+      "status": "CONFORME",
+      "proof": "battle.step",
+      "detail": "Parcours réel des salles",
+      "test": "battle"
+    },
+    {
+      "id": "ARB-09",
+      "name": "Cœur physique et spirituel",
+      "status": "CONFORME",
+      "proof": "core.initCore",
+      "detail": "Salle, état physique et lien nominatif",
+      "test": "core"
+    },
+    {
+      "id": "ARB-10",
+      "name": "Gestion directe et gouverneurs",
+      "status": "PARTIEL",
+      "proof": "core.administer",
+      "detail": "Construction directe et délégation",
+      "test": "core"
+    },
+    {
+      "id": "ARB-11",
+      "name": "Transport selon les moyens",
+      "status": "PARTIEL",
+      "proof": "diplomacy.dispatch",
+      "detail": "Convoi terrestre uniquement",
+      "test": "diplomacy"
+    },
+    {
+      "id": "ARB-12",
+      "name": "Diplomatie progressive",
+      "status": "PARTIEL",
+      "proof": "diplomacy.treaty",
+      "detail": "Trois types, alliance au rang 2",
+      "test": "diplomacy"
+    },
+    {
+      "id": "ARB-13",
+      "name": "Simulation complète IA contre IA",
+      "status": "PARTIEL",
+      "proof": "campaign.resolveCampaign",
+      "detail": "Une invasion, sans campagne prolongée",
+      "test": "campaign"
+    },
+    {
+      "id": "ARB-14",
+      "name": "Reconstruction après défaite",
+      "status": "PARTIEL",
+      "proof": "core.rebuild",
+      "detail": "Reprise du contrôle et intendance",
+      "test": "core"
+    },
+    {
+      "id": "ARB-15",
+      "name": "Plusieurs voies vers le Trône Cendré",
+      "status": "NON IMPLÉMENTÉ",
+      "proof": "world/dto.journalDto",
+      "detail": "Conditions en attente",
+      "test": null
+    }
+  ],
+  "criteres": [
+    {
+      "id": 1,
+      "name": "Helliyard conserve son fonctionnement historique.",
+      "status": "VALIDÉ",
+      "proof": "characterization",
+      "reserve": "Journée et coûts historiques"
+    },
+    {
+      "id": 2,
+      "name": "Plusieurs domaines peuvent exister simultanément.",
+      "status": "VALIDÉ",
+      "proof": "registry",
+      "reserve": "Deux rivaux et Helliyard"
+    },
+    {
+      "id": 3,
+      "name": "Les identités restent persistantes.",
+      "status": "VALIDÉ",
+      "proof": "generation",
+      "reserve": "Reprise des profils"
+    },
+    {
+      "id": 4,
+      "name": "Les domaines sont générés procéduralement.",
+      "status": "VALIDÉ",
+      "proof": "generation",
+      "reserve": "Graine et villages accessibles"
+    },
+    {
+      "id": 5,
+      "name": "Les maîtres disposent d'une autonomie réelle.",
+      "status": "PARTIEL",
+      "proof": "economy",
+      "reserve": "Politique courte"
+    },
+    {
+      "id": 6,
+      "name": "Les IA utilisent les mêmes règles économiques que You.",
+      "status": "PARTIEL",
+      "proof": "economy",
+      "reserve": "Seuls les services utilisés sont communs"
+    },
+    {
+      "id": 7,
+      "name": "Les domaines produisent réellement leurs ressources.",
+      "status": "VALIDÉ",
+      "proof": "economy",
+      "reserve": "Production et entretien"
+    },
+    {
+      "id": 8,
+      "name": "Les territoires évoluent.",
+      "status": "VALIDÉ",
+      "proof": "core",
+      "reserve": "Contrôle et influence"
+    },
+    {
+      "id": 9,
+      "name": "Les relations diplomatiques fonctionnent.",
+      "status": "PARTIEL",
+      "proof": "diplomacy",
+      "reserve": "Accords sans négociation"
+    },
+    {
+      "id": 10,
+      "name": "Les transports sont persistants.",
+      "status": "VALIDÉ",
+      "proof": "diplomacy",
+      "reserve": "Livraison unique"
+    },
+    {
+      "id": 11,
+      "name": "Les armées utilisent de véritables unités.",
+      "status": "VALIDÉ",
+      "proof": "campaign",
+      "reserve": "Un résident"
+    },
+    {
+      "id": 12,
+      "name": "Les invasions directes sont fonctionnelles.",
+      "status": "VALIDÉ",
+      "proof": "battle",
+      "reserve": "Parcours des salles"
+    },
+    {
+      "id": 13,
+      "name": "Les combats manuels et automatiques utilisent les mêmes règles.",
+      "status": "VALIDÉ",
+      "proof": "battle",
+      "reserve": "Même transition par tour"
+    },
+    {
+      "id": 14,
+      "name": "Les guerres IA contre IA sont entièrement simulées.",
+      "status": "PARTIEL",
+      "proof": "campaign",
+      "reserve": "Une seule offensive"
+    },
+    {
+      "id": 15,
+      "name": "Les pertes sont persistantes.",
+      "status": "PARTIEL",
+      "proof": "campaign",
+      "reserve": "Équipement et pertes multiples à vérifier"
+    },
+    {
+      "id": 16,
+      "name": "Les cœurs disposent de leurs dimensions physique et spirituelle.",
+      "status": "VALIDÉ",
+      "proof": "core",
+      "reserve": "Lien actif et salle du coffre"
+    },
+    {
+      "id": 17,
+      "name": "Les conquêtes ne dupliquent aucune donnée.",
+      "status": "PARTIEL",
+      "proof": "core",
+      "reserve": "Identités et or vérifiés sur un cas"
+    },
+    {
+      "id": 18,
+      "name": "Les domaines conquis peuvent être administrés.",
+      "status": "PARTIEL",
+      "proof": "core",
+      "reserve": "Construction et délégation"
+    },
+    {
+      "id": 19,
+      "name": "Helliyard peut être reconstruit après une défaite.",
+      "status": "PARTIEL",
+      "proof": "core",
+      "reserve": "Reprise immédiate"
+    },
+    {
+      "id": 20,
+      "name": "Les systèmes narratifs restent compatibles.",
+      "status": "PARTIEL",
+      "proof": "core",
+      "reserve": "Quêtes historiques, impacts régionaux limités"
+    },
+    {
+      "id": 21,
+      "name": "LUST ne subit pas de régression.",
+      "status": "PARTIEL",
+      "proof": "characterization",
+      "reserve": "Recette historique, couverture indirecte limitée"
+    },
+    {
+      "id": 22,
+      "name": "Les sept Péchés conservent leurs règles.",
+      "status": "PARTIEL",
+      "proof": "characterization",
+      "reserve": "Règles historiques uniquement"
+    },
+    {
+      "id": 23,
+      "name": "Les héritages et talents conservent leurs effets.",
+      "status": "PARTIEL",
+      "proof": "characterization",
+      "reserve": "Effets historiques"
+    },
+    {
+      "id": 24,
+      "name": "Les pactes et contrats historiques sont préservés.",
+      "status": "PARTIEL",
+      "proof": "characterization",
+      "reserve": "Pactes et contrats historiques"
+    },
+    {
+      "id": 25,
+      "name": "Les sauvegardes restent utilisables.",
+      "status": "PARTIEL",
+      "proof": "validation",
+      "reserve": "Cas de reprise du §13"
+    },
+    {
+      "id": 26,
+      "name": "Les tests passent.",
+      "status": "PARTIEL",
+      "proof": "CI",
+      "reserve": "Suites existantes et nouvelles"
+    },
+    {
+      "id": 27,
+      "name": "Les performances sont mesurées.",
+      "status": "VALIDÉ",
+      "proof": "measure-versus",
+      "reserve": "Mesures synthétiques au-delà de trois"
+    },
+    {
+      "id": 28,
+      "name": "Les interfaces utilisent les véritables données métier.",
+      "status": "VALIDÉ",
+      "proof": "dto",
+      "reserve": "Carte et occupation"
+    },
+    {
+      "id": 29,
+      "name": "Les arbitrages ouverts sont clairement identifiés.",
+      "status": "VALIDÉ",
+      "proof": "§17",
+      "reserve": "Arbitrages du §53"
+    },
+    {
+      "id": 30,
+      "name": "L'architecture reste compatible avec les futurs développements de Helliyard.",
+      "status": "PARTIEL",
+      "proof": "registry",
+      "reserve": "Couplage à GameState"
+    }
+  ],
+  "comptage": {
+    "total": 30,
+    "valides": 14,
+    "partiels": 16,
+    "echoues": 0,
+    "nonVerifies": 0,
+    "taux": 0.4666666666666667
+  },
+  "lots": [
+    {
+      "id": 0,
+      "name": "Audit et caractérisation",
+      "statut": "TERMINÉ",
+      "satisfaites": 7,
+      "total": 7,
+      "sha": "52fb346c991ca2ff3fef20ae057da0cf392cdea4"
+    },
+    {
+      "id": 1,
+      "name": "Architecture multidomaine",
+      "statut": "PARTIEL",
+      "satisfaites": 5,
+      "total": 6,
+      "sha": "6cb379eaacee95ff5943e491e5456e7f6bcc7fa8"
+    },
+    {
+      "id": 2,
+      "name": "Monde procédural",
+      "statut": "PARTIEL",
+      "satisfaites": 5,
+      "total": 6,
+      "sha": "655c3098589464344204bafc1a2ed59c353ee92f"
+    },
+    {
+      "id": 3,
+      "name": "Économie et autonomie",
+      "statut": "PARTIEL",
+      "satisfaites": 4,
+      "total": 6,
+      "sha": "eba1545d8d2156fe306af70a867b2d3cb921e281"
+    },
+    {
+      "id": 4,
+      "name": "Diplomatie et renseignement",
+      "statut": "PARTIEL",
+      "satisfaites": 4,
+      "total": 6,
+      "sha": "2fc2eafe8e5779675c4eecffb808cd543f7be678"
+    },
+    {
+      "id": 5,
+      "name": "Généralisation du combat",
+      "statut": "PARTIEL",
+      "satisfaites": 3,
+      "total": 7,
+      "sha": "d8b85c615a74cd2b54a7e46756fec8f846095c12"
+    },
+    {
+      "id": 6,
+      "name": "Guerres et invasions",
+      "statut": "PARTIEL",
+      "satisfaites": 3,
+      "total": 7,
+      "sha": "168d1ad82b3599f111d243ce9e7b28621ceffe3f"
+    },
+    {
+      "id": 7,
+      "name": "Cœur et conquête",
+      "statut": "PARTIEL",
+      "satisfaites": 2,
+      "total": 6,
+      "sha": "0a5dc6202ab609550f6233a305ec1607ecdc8eb4"
+    },
+    {
+      "id": 8,
+      "name": "Monde narratif",
+      "statut": "PARTIEL",
+      "satisfaites": 0,
+      "total": 7,
+      "sha": "729a2aecaf7c350d4ec68daeb777f62abd92d3e3"
+    },
+    {
+      "id": 9,
+      "name": "Interfaces et stabilisation",
+      "statut": "PARTIEL",
+      "satisfaites": 6,
+      "total": 9,
+      "sha": "9277c6511263d1526ed79cfa6893b4f039ebe9c8"
+    }
+  ],
+  "tests": [
+    {
+      "commande": "pnpm run typecheck",
+      "reussis": null,
+      "echecs": 0,
+      "ignores": 0,
+      "duree": "Non relevée",
+      "code": 0
+    },
+    {
+      "commande": "pnpm run lint",
+      "reussis": null,
+      "echecs": 0,
+      "ignores": 0,
+      "duree": "Non relevée",
+      "code": 0
+    },
+    {
+      "commande": "pnpm test",
+      "reussis": 1386,
+      "echecs": 0,
+      "ignores": 0,
+      "duree": "39,51 s",
+      "code": 0
+    },
+    {
+      "commande": "pnpm build",
+      "reussis": null,
+      "echecs": 0,
+      "ignores": 0,
+      "duree": "Non relevée",
+      "code": 0
+    },
+    {
+      "commande": "node scripts/smoke-http.mjs build",
+      "reussis": null,
+      "echecs": 0,
+      "ignores": 0,
+      "duree": "Non relevée",
+      "code": 0
+    },
+    {
+      "commande": "pnpm test:e2e",
+      "reussis": 28,
+      "echecs": 0,
+      "ignores": 0,
+      "duree": "3,5 min",
+      "code": 0
+    },
+    {
+      "commande": "pnpm test:e2e e2e/versus.spec.mjs",
+      "reussis": 2,
+      "echecs": 0,
+      "ignores": 0,
+      "duree": "16,8 s",
+      "code": 0
+    },
+    {
+      "commande": "node scripts/measure-versus.mjs",
+      "reussis": null,
+      "echecs": 0,
+      "ignores": 0,
+      "duree": "Non relevée",
+      "code": 0
+    },
+    {
+      "commande": "pnpm test:e2e (CI Ubuntu)",
+      "reussis": 29,
+      "echecs": 0,
+      "ignores": 0,
+      "duree": "Non relevée",
+      "code": 0
+    }
+  ],
+  "ci": {
+    "sha": "e94f60b23267661c6dd09f0752c2d61aac0282a3",
+    "run": 52911272919,
+    "windows": "success",
+    "verify": "success"
+  },
+  "anomalies": [
+    {
+      "id": "A1",
+      "gravite": "P2",
+      "systeme": "Temps",
+      "description": "État variable selon le découpage",
+      "reproduction": "480 min contre 8 × 60",
+      "origine": "Introduite",
+      "correctif": "Échéances communes",
+      "statut": "Corrigée · economy.test.ts"
+    },
+    {
+      "id": "A2",
+      "gravite": "P2",
+      "systeme": "Campagne",
+      "description": "Franchissement de la pause manuelle",
+      "reproduction": "Avance au-delà de l’arrivée",
+      "origine": "Découverte en recette",
+      "correctif": "Arrêt à échéance par versus-wait",
+      "statut": "Vérifiée · campaign.test.ts"
+    },
+    {
+      "id": "A3",
+      "gravite": "P0",
+      "systeme": "Sauvegarde",
+      "description": "Contrôle orphelin et cargaison invalide",
+      "reproduction": "Altérer le bloc versus",
+      "origine": "Introduite",
+      "correctif": "Validation avant reprise",
+      "statut": "Corrigée · validation.test.ts"
+    },
+    {
+      "id": "A4",
+      "gravite": "P3",
+      "systeme": "Carte",
+      "description": "Libellés workshop, done et Quarry",
+      "reproduction": "Gestion directe du Comptoir",
+      "origine": "Introduite",
+      "correctif": "Traduire les libellés",
+      "statut": "Corrigée · versus.spec.mjs"
+    },
+    {
+      "id": "A5",
+      "gravite": "P2",
+      "systeme": "Renseignement",
+      "description": "Zone vide encore proposée après reconnaissance",
+      "reproduction": "Graine 42, un rival, premier village",
+      "origine": "Introduite",
+      "correctif": "Mémoriser les zones reconnues",
+      "statut": "Corrigée · versus.spec.mjs"
+    },
+    {
+      "id": "A6",
+      "gravite": "P2",
+      "systeme": "Carte",
+      "description": "Absence d’indication sans agent disponible",
+      "reproduction": "Activer après le prologue",
+      "origine": "Introduite",
+      "correctif": "Expliquer le prérequis",
+      "statut": "Corrigée · versus.spec.mjs"
+    },
+    {
+      "id": "A7",
+      "gravite": "P1",
+      "systeme": "Contexte",
+      "description": "Risque de partage indirect entre maîtres",
+      "reproduction": "Services sur localState",
+      "origine": "Risque non confirmé",
+      "correctif": "Auditer les dépendances",
+      "statut": "À vérifier"
+    }
+  ],
+  "decisionsNonArbitrees": [
+    {
+      "id": "D1",
+      "decision": "Game design · Deux résidents, budget du tutoriel et stock initial de 20",
+      "justification": "Budget de la partie initiale",
+      "impact": "Démarrage des rivaux",
+      "reversible": "Oui",
+      "validation": "Propriétaire"
+    },
+    {
+      "id": "D2",
+      "decision": "Technique · Génération explicite sur les abords accessibles",
+      "justification": "Carte existante",
+      "impact": "Activation optionnelle",
+      "reversible": "Oui",
+      "validation": "Revue technique"
+    },
+    {
+      "id": "D3",
+      "decision": "Game design · Trêve et commerce au contact, alliance au rang 2",
+      "justification": "Progression par le rang",
+      "impact": "Accès aux traités",
+      "reversible": "Oui",
+      "validation": "Propriétaire"
+    },
+    {
+      "id": "D4",
+      "decision": "Game design · Une matière par heure de route entamée",
+      "justification": "Mesure du trajet",
+      "impact": "Coût militaire",
+      "reversible": "Oui",
+      "validation": "Propriétaire"
+    },
+    {
+      "id": "D5",
+      "decision": "Game design · Atelier puis dépôt ou carrière, un lingot",
+      "justification": "Services de production",
+      "impact": "Priorités de chantier",
+      "reversible": "Oui",
+      "validation": "Propriétaire"
+    },
+    {
+      "id": "D6",
+      "decision": "Game design · Une première offensive pour un maître ambitieux",
+      "justification": "Initiative du maître",
+      "impact": "Premier conflit",
+      "reversible": "Oui",
+      "validation": "Propriétaire"
+    },
+    {
+      "id": "D7",
+      "decision": "Game design · Occupation sans changement de propriété ni de lien",
+      "justification": "Protection des liens",
+      "impact": "Contrôle distinct",
+      "reversible": "Oui",
+      "validation": "Propriétaire"
+    },
+    {
+      "id": "D8",
+      "decision": "Game design · Reprise immédiate de Helliyard avec activation de l’intendance",
+      "justification": "Continuité de la partie",
+      "impact": "Reprise provisoire",
+      "reversible": "Oui",
+      "validation": "Propriétaire"
+    },
+    {
+      "id": "D9",
+      "decision": "Technique · Ordre de résolution par échéance, puis convoi et guerre",
+      "justification": "Déterminisme",
+      "impact": "Convois avant invasions",
+      "reversible": "Oui",
+      "validation": "Revue technique"
+    },
+    {
+      "id": "D10",
+      "decision": "Game design · Exclusion des défenses nécessitant un arbitrage LUST",
+      "justification": "Protection P0",
+      "impact": "Défenses incompatibles refusées",
+      "reversible": "Oui",
+      "validation": "Propriétaire"
+    },
+    {
+      "id": "D11",
+      "decision": "Technique · versus v1 facultatif et emptySites optionnel",
+      "justification": "Sauvegardes historiques",
+      "impact": "Conservation des sites vides après reconnaissance",
+      "reversible": "Oui",
+      "validation": "Revue technique"
+    },
+    {
+      "id": "D12",
+      "decision": "Technique · limite de 1 024 transitions",
+      "justification": "Arrêt des boucles",
+      "impact": "Refus de rencontre au seuil",
+      "reversible": "Oui",
+      "validation": "Revue technique"
+    },
+    {
+      "id": "D13",
+      "decision": "Game design · retrait sans remboursement",
+      "justification": "Débit au départ",
+      "impact": "Coût du repli",
+      "reversible": "Oui",
+      "validation": "Propriétaire"
+    }
+  ],
+  "performancesHelliyard": {
+    "mesures": [
+      "open-world-map (ms)",
+      "dungeonDto (ms)",
+      "sauvegarde (octets)",
+      "restoreSave (ms)",
+      "end-day (ms)"
+    ],
+    "initial": [
+      2.032600000000002,
+      2.0965000000005602,
+      74607,
+      3.622400000000198,
+      3.6593000000002576
+    ],
+    "final": [
+      1.975399999999354,
+      1.9221999999999753,
+      74607,
+      3.4495999999999185,
+      3.6688999999996668
+    ],
+    "echauffements": 11,
+    "echantillons": 51
+  },
+  "simulation": {
+    "seed": 77,
+    "version": 1,
+    "initial": [
+      {
+        "id": "rival-comptoir-des-invoques",
+        "gold": "1750",
+        "stock": 20,
+        "population": 2,
+        "forces": [
+          {
+            "id": "rival-comptoir-des-invoques-resident-0-sheet",
+            "hp": 84
+          },
+          {
+            "id": "rival-comptoir-des-invoques-resident-1-sheet",
+            "hp": 59
+          }
+        ],
+        "defenses": [
+          "trap",
+          [
+            "stone-sentinel",
+            90
+          ]
+        ]
+      },
+      {
+        "id": "rival-hameau-des-passeurs",
+        "gold": "1750",
+        "stock": 20,
+        "population": 2,
+        "forces": [
+          {
+            "id": "rival-hameau-des-passeurs-resident-0-sheet",
+            "hp": 84
+          },
+          {
+            "id": "rival-hameau-des-passeurs-resident-1-sheet",
+            "hp": 88
+          }
+        ],
+        "defenses": [
+          "trap",
+          [
+            "stone-sentinel",
+            90
+          ]
+        ]
+      }
+    ],
+    "supply": 2,
+    "history": [
+      {
+        "at": 480,
+        "message": "Mobilisation · Priestess 1 · 2 matériaux"
+      },
+      {
+        "at": 565,
+        "message": "Invasion · hameau-des-passeurs"
+      },
+      {
+        "at": 565,
+        "message": "Cœur atteint"
+      },
+      {
+        "at": 565,
+        "message": "Occupation des abords"
+      }
+    ],
+    "events": [
+      "ROOM_ENTERED",
+      "TRAP_TRIGGERED",
+      "TRAP_ENCOUNTER_RESOLVED",
+      "CORRIDOR_ENTERED",
+      "ROOM_ENTERED",
+      "RAIDER_ATTACKED",
+      "MONSTER_ATTACKED",
+      "RAIDER_ATTACKED",
+      "RAIDER_ATTACKED",
+      "RAIDER_ATTACKED",
+      "MONSTER_ATTACKED",
+      "RAIDER_ATTACKED",
+      "RAIDER_ATTACKED",
+      "RAIDER_ATTACKED",
+      "MONSTER_ATTACKED",
+      "RAIDER_ATTACKED",
+      "RAIDER_ATTACKED",
+      "RAIDER_ATTACKED",
+      "MONSTER_ATTACKED",
+      "RAIDER_ATTACKED",
+      "RAIDER_ATTACKED",
+      "RAIDER_ATTACKED",
+      "DEFENDER_DOWN",
+      "BATTLE_STARTED",
+      "BATTLE_WON",
+      "CORRIDOR_ENTERED",
+      "ROOM_ENTERED",
+      "RAID_COMPLETE"
+    ],
+    "result": "victory",
+    "outcome": "occupy",
+    "final": [
+      {
+        "id": "rival-comptoir-des-invoques",
+        "gold": "1350",
+        "stock": 9,
+        "population": 2,
+        "forces": [
+          {
+            "id": "rival-comptoir-des-invoques-resident-0-sheet",
+            "hp": 84
+          },
+          {
+            "id": "rival-comptoir-des-invoques-resident-1-sheet",
+            "hp": 59
+          }
+        ],
+        "defenses": [
+          "trap",
+          [
+            "stone-sentinel",
+            90
+          ]
+        ]
+      },
+      {
+        "id": "rival-hameau-des-passeurs",
+        "gold": "1345",
+        "stock": 14,
+        "population": 2,
+        "forces": [
+          {
+            "id": "rival-hameau-des-passeurs-resident-0-sheet",
+            "hp": 84
+          },
+          {
+            "id": "rival-hameau-des-passeurs-resident-1-sheet",
+            "hp": 88
+          }
+        ],
+        "defenses": [
+          "trap",
+          [
+            "stone-sentinel",
+            0
+          ]
+        ]
+      }
+    ],
+    "control": "rival-comptoir-des-invoques"
+  },
+  "historique": [
+    {
+      "sha": "52fb346c991ca2ff3fef20ae057da0cf392cdea4",
+      "message": "audit: identifier les dépendances de Helliyard et caractériser les transactions"
+    },
+    {
+      "sha": "6cb379eaacee95ff5943e491e5456e7f6bcc7fa8",
+      "message": "feat: isoler les domaines, leurs comptes et leur persistance"
+    },
+    {
+      "sha": "655c3098589464344204bafc1a2ed59c353ee92f",
+      "message": "feat: générer les maîtres et les domaines aux abords des villages accessibles"
+    },
+    {
+      "sha": "eba1545d8d2156fe306af70a867b2d3cb921e281",
+      "message": "feat: résoudre la production et les dépenses des rivaux sur le temps commun"
+    },
+    {
+      "sha": "2fc2eafe8e5779675c4eecffb808cd543f7be678",
+      "message": "feat: relier la reconnaissance, les accords et les convois aux services existants"
+    },
+    {
+      "sha": "d8b85c615a74cd2b54a7e46756fec8f846095c12",
+      "message": "feat: piloter les invasions manuelles et automatiques avec RaidSim"
+    },
+    {
+      "sha": "168d1ad82b3599f111d243ce9e7b28621ceffe3f",
+      "message": "feat: mobiliser les résidents et résoudre les invasions aux échéances communes"
+    },
+    {
+      "sha": "0a5dc6202ab609550f6233a305ec1607ecdc8eb4",
+      "message": "feat: distinguer victoire, contrôle territorial et administration du domaine"
+    },
+    {
+      "sha": "729a2aecaf7c350d4ec68daeb777f62abd92d3e3",
+      "message": "feat: publier les changements de contrôle dans le journal et le moteur narratif"
+    },
+    {
+      "sha": "9277c6511263d1526ed79cfa6893b4f039ebe9c8",
+      "message": "feat: exposer les campagnes et la diplomatie sur la carte des Marches"
+    },
+    {
+      "sha": "07ffaa447aa8478a4ecdba22a43282922bca4bfc",
+      "message": "fix: sécuriser les références, les échéances et la reprise des campagnes"
+    },
+    {
+      "sha": "e16ca15f3af1b661204207cd2038453cd1888ff1",
+      "message": "test: verifier le parcours de reconnaissance et de conquete depuis la carte"
+    },
+    {
+      "sha": "e94f60b23267661c6dd09f0752c2d61aac0282a3",
+      "message": "fix: conserver les zones reconnues et clarifier les actions de la carte"
+    }
+  ]
+}
