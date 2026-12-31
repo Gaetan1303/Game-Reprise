@@ -10,6 +10,7 @@ import { tutorialSpells } from '../soul/spellbook.js';
 import { pendingAtInvasion } from '../soul/sanctuary.js';
 import type { GameState } from '../state/types.js';
 import { RESEARCH_LEVEL_COSTS, MAX_RESEARCH_LEVEL } from '../state/definitions.js';
+import { versusDto } from '../versus/dto.js';
 import { makeDungeonAction } from './actions.js';
 import { npcServiceDef } from '../../../../../packages/content/src/index.js';
 import { hasStarterDefenses } from '../state/rooms.js';
@@ -275,6 +276,7 @@ export function dungeonDto(state: GameState) {
     storyFlags: Object.fromEntries(Object.entries(state.storyFlags).filter(([key]) => !key.startsWith('V04_') && !key.startsWith('OWNERLESS_') && !/^SEEN_[IATQRF]\d\d$/.test(key))),
     storyClues: state.storyClues,
     world: worldDto(state),
+    versus: versusDto(state),
     inventory: state.activeView === 'inventory' ? inventoryDto(state) : null,
     npcs: visibleNpcs(state),
     systemAction: null,

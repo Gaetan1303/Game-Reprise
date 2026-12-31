@@ -18,6 +18,12 @@ function inRange(value: number, args: Record<string, Scalar>): boolean {
 
 /** Adaptateurs monde réutilisables ; les lectures ne mutent jamais GameState. */
 export function registerWorldNarrativeAdapters(): void {
+  registerPredicate('domain-control', (_context, _id, args) => {
+    const state = currentGameState();
+    if (!state?.versus || typeof args.site !== 'string') return false;
+    const territory = state.versus.territories.get(args.site);
+    return territory?.control === state.dungeon.id && state.versus.known.get(state.dungeon.id)?.includes(territory.owner) === true;
+  });
   registerPredicate('story-flag', (_context, _id, args) => {
     const state = currentGameState();
     return typeof args.flag === 'string' && state?.storyFlags[args.flag] === true;

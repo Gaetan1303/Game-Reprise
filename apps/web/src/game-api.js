@@ -4,7 +4,10 @@ const API_BASE = globalThis.location?.port === '3001' ? '' : 'http://127.0.0.1:3
 const forgeActions = new Set(['craft-domain-item', 'use-domain-consumable']);
 const workforceActions = ['workforce-enable', 'workforce-wait', 'workforce-policy', 'workforce-order',
   'workforce-craft', 'workforce-schedule', 'workforce-point'];
+const versusActions = ['start', 'wait', 'scout', 'treaty', 'send', 'invade', 'step', 'auto', 'withdraw', 'core', 'admin', 'rebuild']
+  .map(id => 'versus-' + id);
 const RECEIPTED_ACTION_IDS = new Set([
+  ...versusActions,
   ...workforceActions, 'construct-building', 'upgrade-building', 'build-amenity',
   ...forgeActions,
   'unlock-skill',
@@ -146,6 +149,7 @@ export function createGameApi({ getStartGamePayload, getCharacterCommitPayload, 
   });
 
   const dungeonActionHandlers = Object.freeze({
+    ...Object.fromEntries(versusActions.map(id => [id, postDungeonAction])),
     ...Object.fromEntries(workforceActions.map(id => [id, postDungeonAction])),
     'urban-select-companion': (action) => postDungeonAction(action),
     'urban-start': (action) => postDungeonAction(action),

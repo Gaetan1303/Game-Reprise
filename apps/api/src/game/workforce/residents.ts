@@ -9,6 +9,7 @@ export function residentBlock(state: GameState, slave: Slave): string | undefine
   const person = state.dungeon.characters.get(slave.characterId ?? '');
   const room = slave.roomId ? state.dungeon.rooms.get(slave.roomId) : undefined;
   if (!person || !person.adult || person.essential) return 'Identité indisponible';
+  if (slave.mobilized) return 'Mobilisation militaire';
   if (isSlaveOnMission(state, slave.id)) return 'En mission';
   if (person.status === 'enslaved' && (!slave.originRaiderId || room?.kind !== 'slave_room')) {
     return 'En attente d’accueil';
