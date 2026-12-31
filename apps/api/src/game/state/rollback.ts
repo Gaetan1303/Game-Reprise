@@ -22,6 +22,7 @@ type ActiveRaidRollback = {
  * (Object.assign) pour ne pas invalider les références capturées par les appelants.
  */
 export interface StateRollback {
+  readonly versus: GameState['versus'];
   readonly dungeon: GameState['dungeon'];
   readonly player: GameState['player'];
   readonly city: GameState['city'];
@@ -106,6 +107,7 @@ function restoreActiveRaid(state: GameState, snapshot: ActiveRaidRollback): Acti
 
 export function captureRollback(state: GameState): StateRollback {
   return {
+    versus: structuredClone(state.versus),
     dungeon: structuredClone(state.dungeon),
     player: structuredClone(state.player),
     city: structuredClone(state.city),
@@ -165,6 +167,7 @@ export function captureRollback(state: GameState): StateRollback {
 }
 
 export function restoreRollback(state: GameState, snapshot: StateRollback): void {
+  state.versus = snapshot.versus;
   replaceRoot(state.dungeon, snapshot.dungeon);
   replaceRoot(state.player, snapshot.player);
   replaceRoot(state.city, snapshot.city);

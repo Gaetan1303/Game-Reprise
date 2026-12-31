@@ -38,6 +38,7 @@ export interface SaveSnapshot {
   version: 1 | 2 | 3;
   activeRaid?: ActiveRaidSnapshot;
   dungeon: Dungeon;
+  versus?: GameState['versus'];
   player: PlayerResources;
   day: number;
   reputationGoal: number;

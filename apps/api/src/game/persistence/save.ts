@@ -10,6 +10,7 @@ import { heritageBattleModifiers } from '../soul/heritages.js';
 import type { GameState } from '../state/types.js';
 import { BUILDING_DEFINITIONS, MAX_BUILDING_LEVEL, buildingFor, itemFor } from '../../../../../packages/content/src/index.js';
 import { readSnapshot, type SaveSnapshot } from './snapshot.js';
+import { validateRegistry } from '../versus/registry.js';
 import { validateWorkforce } from '../workforce/validate.js';
 import { isRecord, isInteger } from '../state/validation.js';
 import { encodeSaveValue } from './codec.js';
@@ -75,6 +76,7 @@ export function exportSave(state: GameState): string {
   const snapshot: SaveSnapshot = {
     format: 'game-reprise-save',
     version: state.storyFlags.PROLOGUE_V04 || state.activeRaid !== null ? 3 : 2,
+    versus: state.versus,
     dungeon: { ...state.dungeon, materials: dungeonMaterials(state) },
     materialsVersion: 1,
     materialCursor: state.materialCursor,
@@ -288,6 +290,8 @@ export function restoreSave(currentState: GameState, serialized: unknown): GameS
     state.activeView = raid.complete ? 'raid-result' : raid.pendingCapture ? 'capture-resolution' : 'raid';
   }
   if (state.urbanBattle !== null) state.activeView = 'urban-combat';
+  state.versus = snapshot.versus;
+  validateRegistry(state);
   validateWorkforce(state);
   state.restoreCounters(snapshot.idSequence, snapshot.clockTick);
   if (state.storyFlags.PROLOGUE_V04 && !state.storyFlags.V04_EXTENDED_DEFENSES && ['main-menu', 'intro', 'awakening', 'learning'].includes(state.onboardingStage)) {

@@ -115,6 +115,7 @@ export interface EncyclopediaKnowledge {
 }
 
 export interface GameState {
+  versus?: import('../versus/types.js').RivalWorld;
   missions?: import('../missions/engine.js').MissionRegistry;
   surface: import('../../../../../packages/domain/src/worldProgress.js').WorldProgress;
   dungeon: Dungeon;
