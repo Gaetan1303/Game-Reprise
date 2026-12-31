@@ -8,6 +8,7 @@ import { createRoom } from '../state/factory.js';
 import { missionMinute } from '../missions/engine.js';
 import type { Work } from './activities.js';
 import { aptitude } from './residents.js';
+import { completeCoreRepair } from '../versus/coreLifecycle.js';
 import type { Slave } from '../../../../../packages/domain/src/models.js';
 
 export function pending(state: Pick<GameState, 'dungeon'>, target: string) {
@@ -36,7 +37,7 @@ export function reserve(state: GameState, order: Omit<Order, 'id' | 'history' | 
   return entry;
 }
 
-export function construct(state: GameState, kind: 'building' | 'cell' | 'floor' | 'amenity' | 'tier',
+export function construct(state: GameState, kind: 'building' | 'cell' | 'floor' | 'amenity' | 'tier' | 'core-repair',
   target: string, level: number, gold: bigint, materials = 0) {
   if (pending(state, target)) throw new Error('Chantier déjà réservé.');
   const before = new Map(state.domainInventory.stacks.map(s => [s.definitionId, s.quantity]));
@@ -45,8 +46,8 @@ export function construct(state: GameState, kind: 'building' | 'cell' | 'floor' 
   const inputs = RAW_MATERIAL_IDS.map(itemId => ({
     itemId, quantity: (before.get(itemId) ?? 0) - (remaining.get(itemId) ?? 0),
   })).filter(part => part.quantity > 0);
-  reserve(state, { kind, target, level, gold, inputs, quantity: 1, job: 'builder',
-    work: tuning.workUnit * tuning.constructionHours * (level + 1), priority: tuning.orderPriority });
+  reserve(state, { kind, target, level, gold, inputs, quantity: 1, job: kind === 'core-repair' ? 'technician' : 'builder',
+    work: tuning.workUnit * (kind === 'core-repair' ? 1 : tuning.constructionHours) * (level + 1), priority: tuning.orderPriority });
 }
 
 export function orderCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
@@ -84,6 +85,12 @@ function finishConstruction(state: GameState, order: Order) {
     const room = state.dungeon.rooms.get(target)!;
     room.tier = level === 1 ? 2 : 3;
     state.dungeon.upgrades.set('room:' + target, room.tier);
+  } else if (kind === 'core-repair') {
+    const world = state.versus;
+    const core = world?.cores.get(state.dungeon.id);
+    const territory = world && [...world.territories.values()].find(entry => entry.owner === state.dungeon.id);
+    if (!world || !core || !territory) throw new Error('Cœur de Helliyard introuvable.');
+    completeCoreRepair(core, territory, state.dungeon.id, missionMinute(state.day, state.city.minuteOfDay));
   } else {
     const cell = kind === 'cell';
     const slot = (cell ? state.slaveRooms : state.floorSlots).find(s => s.roomId === target)!;
