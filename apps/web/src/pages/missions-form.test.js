@@ -1,16 +1,14 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderMissions } from './missions.js';
 
-vi.mock('../ui/dom.js', () => {
-  function createElement(tag, className, text = '') {
-    return {
-      tag, className, textContent: text, children: [], value: '', selectedOptions: [], disabled: false, listeners: {},
-      append(...children) { this.children.push(...children); if (tag === 'select' && !this.value) this.value = children[0]?.value ?? ''; },
-      setAttribute() {}, addEventListener(name, fn) { this.listeners[name] = fn; },
-    };
-  }
-  return { createElement, createHeading: () => createElement('h2') };
+beforeEach(() => {
+  vi.stubGlobal('document', { createElement: tag => ({
+    tag, textContent: '', children: [], value: '', selectedOptions: [], disabled: false, listeners: {},
+    append(...children) { this.children.push(...children); if (tag === 'select' && !this.value) this.value = children[0]?.value ?? ''; },
+    setAttribute() {}, removeAttribute() {}, addEventListener(name, fn) { this.listeners[name] = fn; },
+  }) });
 });
+afterEach(() => vi.unstubAllGlobals());
 
 function texts(node) {
   return [node.textContent, ...node.children.flatMap(texts)];
@@ -36,7 +34,9 @@ describe('mission form', () => {
     const start = elements.find(node => node.tag === 'button' && node.textContent === 'Envoyer en mission');
     const reason = elements.find(node => node.className === 'disabled-reason');
     expect(start.disabled).toBe(true);
-    expect(start.title).toContain('3/3');
+    expect(reason.hidden).toBe(true);
+    elements.find(node => node.children.includes(start)).listeners.click();
+    expect(reason.hidden).toBe(false);
     expect(reason.textContent).toContain('3/3');
     const checkbox = elements.find(node => node.tag === 'input');
     checkbox.checked = true;

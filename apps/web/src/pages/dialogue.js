@@ -7,7 +7,7 @@ export function dialogueActionGroup(action) {
 }
 
 import { calm } from '../ui/motion.js';
-import { createElement } from '../ui/dom.js';
+import { attachDisabledReason, createElement } from '../ui/dom.js';
 import { createPortrait } from '../ui/portrait.js';
 import { resolveApiAssetUrl } from '../game-api.js';
 
@@ -187,7 +187,6 @@ function render(dto, handlers, actionScene = null) {
     const chance = action.chance == null ? '' : ` · ${action.chance} %`;
     button.textContent = action.cost ? `${action.label} (${action.cost})${chance}` : `${action.label}${chance}`;
     button.disabled = !action.enabled;
-    button.title = action.disabledReason || '';
     button.addEventListener('click', () => {
       if (button.disabled) return;
       button.disabled = true;
@@ -195,7 +194,7 @@ function render(dto, handlers, actionScene = null) {
     });
     const control = createElement('div', 'dialogue-action-control');
     control.append(button);
-    if (!action.enabled && action.disabledReason) control.append(createElement('small', 'disabled-reason', action.disabledReason));
+    if (!action.enabled && action.disabledReason) attachDisabledReason(control, button, action.disabledReason);
     groups.get(group).append(control);
   }
   card.append(actions);
@@ -284,7 +283,7 @@ export function createDialogueController({ post, request, dungeonId, showToast, 
         else void close();
       }
       if (event.key === 'Tab') {
-        const controls = [...overlay.querySelectorAll('button:not(:disabled):not([hidden]),summary')];
+        const controls = [...overlay.querySelectorAll('button:not(:disabled):not([hidden]),[role=button][tabindex="0"],summary')];
         if (event.shiftKey && event.target === controls[0]) {
           event.preventDefault();
           controls.at(-1)?.focus();

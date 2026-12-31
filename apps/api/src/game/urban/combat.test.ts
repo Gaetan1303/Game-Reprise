@@ -5,6 +5,9 @@ import { startDialogueCommand, dialogueActionCommand } from '../commands/dialogu
 import { selectUrbanCompanion, startUrbanBattle, urbanBattleAction, leaveUrbanBattle, urbanBattleDto, urbanBattleBlockReason } from './combat.js';
 import { currentDialogue } from '../dialogue/state.js';
 import { triggerGuardBattle } from '../dialogue/engine.js';
+import { listSlaveDtos } from '../dto/characters.js';
+import { listSlaveRoomDtos } from '../dto/rooms.js';
+import { applyRoomAction } from '../commands/rooms.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import { applyGlobalAction } from '../commands/global.js';
 import { ensureSinState, sinCombatDamagePercent } from '../sins/engine.js';
@@ -60,6 +63,35 @@ describe('combat urbain', () => {
     expect(restored.urbanBattle?.phase).toBe('resolved');
     expect(restored.urbanRegistry?.resolutions).toHaveLength(1);
     expect(restored.dungeon.characters.get('npc-villageoise')?.status).toMatch(/captured|detained/);
+  });
+
+  it('soigne une captive à 0 PV depuis sa chambre et restaure les caractéristiques manquantes', () => {
+    const state = won();
+    resolveUrban(state, { battleId: state.urbanBattle!.id, revision: 1, choice: 'capture' });
+    leaveUrbanBattle(state);
+    state.surface.position = 'helliyard';
+    const captive = [...state.dungeon.slaves.values()].find(s => s.characterId === 'npc-villageoise')!;
+    expect(captive.raidHp).toBe(0);
+    const stats = { ...captive.stats };
+    captive.stats = { might: stats.might! };
+    delete captive.raidMaxHp;
+    const restored = restoreSave(createGameState(), exportSave(state));
+    const sheet = listSlaveDtos(restored).find(s => s.id === captive.id)!;
+    expect(sheet.stats).toEqual(stats);
+    expect(sheet.statTrainings).toHaveLength(6);
+    expect(sheet.raidMaxHp).toBeGreaterThan(0);
+    const room = listSlaveRoomDtos(restored).find(r => r.id === captive.roomId)!;
+    expect(room.occupant).toMatchObject({ hp: 0, maxHp: sheet.raidMaxHp });
+    const care = room.actions.find(a => a.id === 'recover-slave')!;
+    expect(care.enabled).toBe(true);
+    expect(sheet.actions.find(a => a.id === 'recover-slave')).toEqual(care);
+    const gold = restored.dungeon.gold;
+    applyRoomAction(restored, room.id, care.id, care.payload);
+    expect(restored.dungeon.gold).toBe(gold - 150n);
+    expect(listSlaveRoomDtos(restored).find(r => r.id === room.id)?.occupant?.hp).toBe(sheet.raidMaxHp);
+    expect(restored.dungeon.slaves.get(captive.id)!.raidHp).toBe(sheet.raidMaxHp);
+    expect(() => applyGlobalAction(restored, 'recover-slave', care.payload)).toThrow();
+    expect(restored.dungeon.gold).toBe(gold - 150n);
   });
 
   it('ferme une victoire historique sans décision rétroactive, même après deux migrations', () => {

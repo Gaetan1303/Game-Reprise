@@ -119,7 +119,13 @@ test('forge du domaine : réserve nominative, fabrication multiple, potions, pi�
   const fullDrink = page.locator('.forge-item-row', { hasText: 'Teinture de mana' })
     .locator('button[data-action-id="use-domain-consumable"]');
   await expect(fullDrink).toBeDisabled();
-  await expect(fullDrink).toHaveAttribute('title', 'Votre mana est déjà plein.');
+  const manaReason = fullDrink.locator('..').locator('.disabled-reason');
+  await expect(manaReason).toBeHidden();
+  await fullDrink.locator('..').click();
+  await expect(manaReason).toBeVisible();
+  await expect(manaReason).toHaveText('Votre mana est déjà plein.');
+  await fullDrink.locator('..').click();
+  await expect(manaReason).toBeHidden();
   // Mana baissé : double clic = une seule consommation.
   fixture.player.mana = 4;
   await loadSave(fixture);

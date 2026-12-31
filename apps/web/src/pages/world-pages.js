@@ -1,4 +1,4 @@
-import { createElement, createHeading } from '../ui/dom.js';
+import { attachDisabledReason, createElement, createHeading } from '../ui/dom.js';
 import { createPortrait } from '../ui/portrait.js';
 import { FACTIONS, NPCS } from './world-codex.js';
 
@@ -58,7 +58,7 @@ function ntrMeter(label, value, max = 100) {
 function ntrButton(deps, id, payload, label, enabled, why) {
   const button = createElement('button', 'action-button ntr-action', label);
   button.disabled = !enabled;
-  button.title = why || '';
+  if (!enabled) button.dataset.reason = why;
   button.addEventListener('click', async () => {
     if (button.disabled) return;
     button.disabled = true;
@@ -113,7 +113,7 @@ function renderNtrCard(deps, npc) {
   const talk = createElement('button', 'action-button ntr-action dialogue-open', 'Discuter');
   talk.type = 'button';
   talk.disabled = Boolean(blocked) || typeof deps.openDialogue !== 'function';
-  talk.title = blocked || 'Ouvrir ou reprendre la conversation';
+  if (blocked) talk.dataset.reason = blocked;
   talk.addEventListener('click', async () => {
     if (talk.disabled) return;
     talk.disabled = true;
@@ -122,11 +122,18 @@ function renderNtrCard(deps, npc) {
   });
   const hypnosis = npc.actions.find(action => action.id === 'hypnotize');
   const hypnotize = ntrButton(deps, 'npc-hypnotize', { npcId: npc.npcId }, 'Hypnotiser', !blocked && hypnosis?.enabled, blocked || hypnosis?.why || 'Pouvoir indisponible.');
-  if (hypnosis) hypnotize.title = [hypnosis.cost, hypnosis.chance == null ? '' : hypnosis.chance + ' %', hypnotize.title].filter(Boolean).join(' · ');
-  actions.append(attack, talk, hypnotize);
+  for (const button of [attack, talk, hypnotize]) {
+    if (!button.dataset.reason) actions.append(button);
+    else {
+      const control = createElement('div', 'action-wrap');
+      control.append(button);
+      attachDisabledReason(control, button, button.dataset.reason);
+      actions.append(control);
+    }
+  }
   card.append(actions);
-  if (hypnosis) card.append(createElement('small', 'muted', hypnotize.title));
-  if (blocked) card.append(createElement('small', 'disabled-reason', blocked));
+  const cost = [hypnosis?.cost, hypnosis?.chance == null ? '' : hypnosis.chance + ' %'].filter(Boolean).join(' · ');
+  if (cost) card.append(createElement('small', 'muted', cost));
   return card;
 }
 

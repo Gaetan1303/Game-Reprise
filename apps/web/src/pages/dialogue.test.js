@@ -26,8 +26,13 @@ describe('dialogue presentation', () => {
     const elements = render([action('greet'), action('hypnotize', false)]);
     const button = elements.find(el => el.dataset?.actionId === 'hypnotize');
     expect(button.disabled).toBe(true);
-    expect(button.title).toBe('Ressource insuffisante');
-    expect(elements.some(el => el.textContent === 'Ressource insuffisante')).toBe(true);
+    const reason = elements.find(el => el.textContent === 'Ressource insuffisante');
+    expect(reason.hidden).toBe(true);
+    const control = elements.find(el => el.children.includes(button));
+    control.events.click();
+    expect(reason.hidden).toBe(false);
+    control.events.click();
+    expect(reason.hidden).toBe(true);
   });
   it('prioritizes narrative choices and hides unavailable branches and social commands', () => {
     const elements = render([action('tsunade-quest-choice-continue'), action('tsunade-quest-choice-secret', false), action('seduce'), action('end')]);

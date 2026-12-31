@@ -43,17 +43,25 @@ export function renderVersus(data, createAction) {
     card.append(createElement('h3', undefined, campaign.history.at(-1)));
     card.append(createElement('p', 'room-meta', [militaryLabels[campaign.status] ?? campaign.status,
       campaign.remaining ? 'Trajet · ' + campaign.remaining + ' min' :
-        [campaign.room, campaign.turn, campaign.hp === undefined ? '' : campaign.hp + ' PV'].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')));
-    if (campaign.lossReport) {
+        [campaign.room, campaign.round ? 'Tour ' + campaign.round : '', campaign.fighter, campaign.hp === undefined ? '' : campaign.hp + ' PV'].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')));
+    if (campaign.members?.length > 1) {
+      for (const member of campaign.members) {
+        card.append(createElement('p', 'room-meta', `${member.name} · ${member.hp}/${member.maxHp} PV`));
+      }
+    }
+    if (campaign.result && campaign.lossReport) {
       const wounded = campaign.lossReport.units.filter(unit => unit.hpAfter < unit.hpBefore || unit.hpAfter <= 0).length +
         campaign.lossReport.defenders.filter(unit => unit.hpAfter < unit.hpBefore || unit.hpAfter <= 0).length;
       const monsters = campaign.lossReport.monsters.filter(monster => monster.hpAfter < monster.hpBefore).length;
       card.append(createElement('p', 'room-meta',
-        `Bilan · ${wounded} unité(s) affectée(s) · ${monsters} monstre(s) · ${campaign.lossReport.resources[0]?.materialsLost ?? 0} matériau(x) de supply`));
+        `Bilan · ${wounded} unité(s) affectée(s) · ${monsters} monstre(s) · ${campaign.lossReport.resources[0]?.materialsLost ?? 0} matériau(x) de ravitaillement`));
     }
     const log = createElement('details');
     log.append(createElement('summary', undefined, 'Journal de campagne'));
-    for (const entry of [...campaign.history, ...campaign.battle ?? []]) log.append(createElement('p', undefined, entry));
+    const [departure, arrival, ...outcomes] = campaign.history;
+    for (const entry of [departure, arrival, ...campaign.battle ?? [], ...outcomes]) {
+      if (entry) log.append(createElement('p', undefined, entry));
+    }
     card.append(log, ...campaign.actions.map(createAction));
     panel.append(card);
   }

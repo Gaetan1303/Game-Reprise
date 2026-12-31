@@ -65,8 +65,11 @@ test('Skills et Talents avec l’API de production et une sauvegarde isolée', a
   const skill = skills.getByRole('complementary', { name: 'Détails de la sélection' });
   await expect(skill.getByText('Coût de base · 1 mana')).toBeVisible();
   await expect(skill.getByText(/Recharge · 4 tours du héros/)).toBeVisible();
-  await expect(skill.getByRole('button', { name: 'Retirer de la préparation' })).toBeDisabled();
-  await expect(skill.getByText('Rendez-vous au Sanctuaire pour modifier la préparation.')).toBeVisible();
+  await expect(skill.getByRole('button', { name: 'Retirer de la préparation', exact: true })).toBeDisabled();
+  const unavailable = skill.getByText('Rendez-vous au Sanctuaire pour modifier la préparation.');
+  await expect(unavailable).toBeHidden();
+  await skill.getByRole('button', { name: 'Retirer de la préparation', exact: true }).locator('..').click();
+  await expect(unavailable).toBeVisible();
   await expect(skills.getByRole('searchbox')).toHaveValue('transfert vital');
   await page.screenshot({ path: testInfo.outputPath('skills.png'), fullPage: true });
 
@@ -100,6 +103,10 @@ test('Skills et Talents avec l’API de production et une sauvegarde isolée', a
   await expect(grimoire.getByRole('button', { name: 'Préparer', exact: true })).toBeVisible();
   await grimoire.getByRole('button', { name: 'Préparer', exact: true }).click();
   await expect(grimoire.getByRole('button', { name: 'Retirer de la préparation' })).toBeVisible();
+  await page.getByRole('button', { name: 'Général', exact: true }).click();
+  await page.getByRole('searchbox').fill('Logistique de fer');
+  await grimoire.getByRole('button', { name: 'Apprendre · 1 PG' }).dblclick();
+  await expect(grimoire.getByText(/Rang 1\/3/)).toBeVisible();
   await page.getByRole('button', { name: 'Retour à la fiche Héros' }).click();
   const lustTab = page.getByRole('tab', { name: 'LUST', exact: true });
   await lustTab.focus();
@@ -113,11 +120,10 @@ test('Skills et Talents avec l’API de production et une sauvegarde isolée', a
   const talent = talents.getByRole('complementary', { name: 'Détails de la sélection' });
   await expect(talent.locator('.progression-notice')).toContainText(/planification|système requis/i);
   await expect(talent.getByText(/Requis · .*planification/i)).toBeVisible();
-  await expect(talent.getByRole('button', { name: /Apprendre/ })).toBeDisabled();
+  await expect(talent.locator('button[data-action-id="unlock-skill"]')).toBeDisabled();
 
   await talents.getByRole('searchbox').fill('Logistique de fer');
   await expect(talent.getByRole('heading', { name: 'Logistique de fer' })).toBeVisible();
-  await talent.getByRole('button', { name: 'Apprendre · 1 PG' }).dblclick();
   await expect(talent.getByText(/Rang 1\/3/)).toBeVisible();
   await expect(talents.getByText(/Niveau 2 · 1 PG/)).toBeVisible();
   await talent.getByRole('button', { name: 'Équiper', exact: true }).click();

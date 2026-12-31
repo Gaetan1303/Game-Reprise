@@ -1,7 +1,8 @@
 import type { GameState } from '../state/types.js';
 import { missionMinute } from '../missions/engine.js';
 import { validateWorkforce } from '../workforce/validate.js';
-import { localState } from './types.js';
+import { campaignUnits, localState } from './types.js';
+import { MAX_RAIDER_GROUP_SIZE } from '../../../../../packages/domain/src/invasion.js';
 import { RAW_MATERIAL_IDS, dungeonMaterials } from '../systems/materials.js';
 import { WORLD_PLACES, HOME } from '../../../../../packages/content/src/worldMap.js';
 
@@ -80,17 +81,29 @@ export function validateRegion(state: GameState) {
     requireValid(ids.has(campaign.from) && ids.has(campaign.to) && campaign.from !== campaign.to);
     requireValid(Number.isSafeInteger(campaign.due) && campaign.due > 0 && Number.isSafeInteger(campaign.supply) && campaign.supply > 0);
     const source = world.domains.get(campaign.from)?.dungeon ?? state.dungeon;
-    const unit = source.slaves.get(campaign.unit);
+    const units = campaignUnits(campaign);
+    requireValid(Array.isArray(units) && units[0] === campaign.unit && units.length <= MAX_RAIDER_GROUP_SIZE &&
+      new Set(units).size === units.length && units.every(id => typeof id === 'string' && id));
     if (!campaign.result) {
-      requireValid(unit?.mobilized === campaign.id && !busy.has(campaign.from) && !busy.has(campaign.to));
+      requireValid(units.every(id => source.slaves.get(id)?.mobilized === campaign.id) &&
+        !busy.has(campaign.from) && !busy.has(campaign.to));
       busy.add(campaign.from);
       busy.add(campaign.to);
     }
     if (campaign.encounter) {
       const raid = campaign.encounter.raid;
       const rooms = world.domains.get(campaign.to)?.dungeon.rooms ?? state.dungeon.rooms;
-      requireValid(raid.raider.id === campaign.unit && raid.roomIds.every(id => rooms.has(id)));
-      requireValid(raid.raider.hp >= 0 && raid.raider.hp <= raid.raider.maxHp && campaign.encounter.steps <= 1024);
+      const actors = [raid.raider, ...raid.reinforcements ?? []];
+      requireValid(actors.length === units.length && units.every(id => actors.some(actor => actor.id === id)));
+      requireValid(actors.every(actor => actor.hp >= 0 && actor.hp <= actor.maxHp) &&
+        raid.roomIds.every(id => rooms.has(id)) && campaign.encounter.steps <= 1024);
+      if (raid.battle && !campaign.result) {
+        const battle = raid.battle;
+        requireValid(raid.military && raid.lordAway && !battle.outcome &&
+          battle.turnOrder[battle.turnIndex] === battle.activeActorId && units.includes(battle.activeActorId!) &&
+          battle.actors.some(actor => actor.id === battle.activeActorId && actor.side === 'invader' && actor.hp > 0));
+        requireValid(battle.actors.every(actor => actor.side !== 'invader' || units.includes(actor.id)));
+      }
       if (campaign.encounter.combatDungeon) {
         const combat = campaign.encounter.combatDungeon;
         requireValid(combat.rooms instanceof Map && combat.slaves instanceof Map &&
@@ -105,11 +118,12 @@ export function validateRegion(state: GameState) {
         Array.isArray(report.units) && Array.isArray(report.defenders) && Array.isArray(report.monsters) &&
         Array.isArray(report.equipment) && Array.isArray(report.consumables) && Array.isArray(report.traps) &&
         Array.isArray(report.structures) && Array.isArray(report.resources) && typeof report.recoveryRequired === 'boolean');
+      requireValid(report.units.length === units.length && report.units.every((entry, index) => entry.unitId === units[index]));
     }
   }
   for (const dungeon of [state.dungeon, ...[...world.domains.values()].map(d => d.dungeon)]) {
     for (const unit of dungeon.slaves.values()) {
-      if (unit.mobilized) requireValid(world.campaigns.some(c => c.id === unit.mobilized && c.from === dungeon.id && c.unit === unit.id && !c.result));
+      if (unit.mobilized) requireValid(world.campaigns.some(c => c.id === unit.mobilized && c.from === dungeon.id && campaignUnits(c).includes(unit.id) && !c.result));
     }
   }
 }

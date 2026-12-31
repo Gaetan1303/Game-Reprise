@@ -1,6 +1,8 @@
 import type { GameState } from '../state/types.js';
+import { monsters } from '../../../../../packages/content/src/monsters.js';
+import type { Encounter } from './battle.js';
 import { sites } from './generation.js';
-import { available } from './campaign.js';
+import { available, expeditionGroup, supplyPerUnit } from './campaign.js';
 import { route, site } from './diplomacy.js';
 import { eligibleMissionAgents } from '../missions/runtime.js';
 import { dungeonMaterials, RAW_MATERIAL_IDS } from '../systems/materials.js';
@@ -8,7 +10,7 @@ import { makeDungeonAction } from '../dto/actions.js';
 import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city.js';
 import { buildingQuote } from '../systems/workshop.js';
 import { BUILDING_DEFINITIONS } from '../../../../../packages/content/src/crafting.js';
-import { localState } from './types.js';
+import { campaignUnits, localState } from './types.js';
 import { orderStatusLabels } from '../dto/workforce.js';
 import { craftingRecipeFor, craftingItemFor } from '../../../../../packages/content/src/craftingCatalog.js';
 import { militaryStatus } from './losses.js';
@@ -20,6 +22,39 @@ const buildingNames: Record<string, string> = {
 
 function orderName(id: string) {
   return buildingNames[id] ?? craftingRecipeFor(id)?.name ?? id;
+}
+
+function battleLog(encounter: Encounter) {
+  const names = new Map<string, string>();
+  for (const actor of [encounter.raid.raider, ...encounter.raid.reinforcements ?? [], ...encounter.defenders ?? []]) {
+    if (actor.id && actor.name) names.set(actor.id, actor.name);
+  }
+  for (const room of encounter.combatDungeon?.rooms.values() ?? []) {
+    for (const occupant of room.occupants) {
+      if (occupant.kind !== 'monster') continue;
+      const title = monsters.find(m => m.id === occupant.monsterId)?.title;
+      if (title) names.set(occupant.id, title);
+    }
+  }
+  const labels: Record<string, string> = {
+    ROOM_ENTERED: 'Entrée dans la salle', CORRIDOR_ENTERED: 'Passage dans le couloir',
+    TRAP_TRIGGERED: 'Piège déclenché', TRAP_ENCOUNTER_RESOLVED: 'Piège franchi',
+    BATTLE_STARTED: 'Combat engagé', BATTLE_WON: 'Salle remportée', RAID_DEFEATED: 'Assaut repoussé',
+    RAID_COMPLETE: 'Coffre atteint', RAID_ABORTED: 'Assaut interrompu', ACTOR_STUNNED: 'Étourdissement',
+    RAIDER_MISSED: 'Attaque esquivée',
+  };
+  return encounter.world.events.map(event => {
+    const data = event.payload as { actorId?: string; targetId?: string; amount?: number; damage?: number; title?: string };
+    const actor = names.get(data?.actorId ?? '') ?? 'Combattant';
+    if (event.type === 'RAIDER_ATTACKED' || event.type === 'MONSTER_ATTACKED') {
+      const target = names.get(data.targetId ?? '') ?? 'Adversaire';
+      return `${actor} → ${target} · ${data.damage ?? data.amount} dégâts`;
+    }
+    if (event.type === 'DEFENDER_DOWN') return actor + ' · Hors combat';
+    if (event.type === 'RAIDER_REPLACED') return actor + ' prend la tête du groupe';
+    if (event.type === 'ROOM_ENTERED' && data?.title) return 'Entrée · ' + data.title;
+    return labels[event.type] ?? event.type;
+  });
 }
 
 export function versusDto(state: GameState) {
@@ -64,6 +99,13 @@ export function versusDto(state: GameState) {
         if (kind !== 'alliance' || state.rank >= 2) actions.push(action('treaty', label!, { target, kind }));
       }
       if (!own.some(c => !c.result)) {
+        const group = expeditionGroup(state, home, target);
+        if (group.length > 1) {
+          const cost = supplyPerUnit(route(state, home, target)) * group.length;
+          const names = group.map(s => s.name).join(', ');
+          actions.push(action('invade', `Envahir en groupe · ${names} · ${cost} matériaux`,
+            { target, unit: group[0]!.id, manual: true, group: true }));
+        }
         for (const unit of available(state, home)) {
           actions.push(action('invade', 'Envahir · ' + unit.name, { target, unit: unit.id, manual: true }));
         }
@@ -93,25 +135,41 @@ export function versusDto(state: GameState) {
   });
   const campaigns = own.map(c => {
     const actions = [];
+    const raid = c.encounter?.raid;
+    const battle = raid?.battle;
     const source = world.domains.get(c.from);
     const unit = (source?.dungeon ?? dungeon).slaves.get(c.unit);
     if (!c.result && c.from === home) {
-      if (c.encounter) actions.push(action('step', 'Tour suivant', { campaignId: c.id }), action('auto', 'Résoudre automatiquement', { campaignId: c.id }));
+      if (battle && !battle.outcome) {
+        for (const actor of battle.actors) {
+          if (actor.side !== 'dungeon' || actor.hp <= 0) continue;
+          actions.push(action('step', `Attaquer · ${actor.name} · ${actor.hp}/${actor.maxHp} PV`,
+            { campaignId: c.id, targetId: actor.id }));
+        }
+      } else if (c.encounter) actions.push(action('step', 'Tour suivant', { campaignId: c.id }));
+      if (c.encounter) actions.push(action('auto', 'Résoudre automatiquement', { campaignId: c.id }));
       actions.push(action('withdraw', 'Retrait', { campaignId: c.id }));
     }
     if (c.result === 'victory' && !c.outcome && c.from === home) {
       actions.push(action('core', 'Occuper', { campaignId: c.id, outcome: 'occupy' }), action('core', 'Se retirer', { campaignId: c.id, outcome: 'release' }));
     }
-    const raid = c.encounter?.raid;
     const outcomes = c.result === 'victory' && !c.outcome && c.from === home
       ? Object.entries(CORE_OUTCOME_CONTRACTS).map(([outcome, contract]) => ({
         outcome, enabled: contract.enabled, conditions: contract.conditions,
       }))
       : [];
-    return { id: c.id, actions, result: c.result, supply: c.supply, remaining: Math.max(0, c.due - world.resolved),
-      status: unit ? militaryStatus(state, unit, c) : 'indisponible', lossReport: c.lossReport, outcomes,
-      room: raid?.enteredRoomId, hp: raid?.raider.hp, turn: raid?.battle?.activeActorId,
-      history: c.history.map(e => e.message), battle: c.encounter?.world.events.slice(-12).map(e => e.type) };
+    const members = campaignUnits(c).map(id => {
+      const fighter = [raid?.raider, ...raid?.reinforcements ?? []].find(a => a?.id === id);
+      const resident = (source?.dungeon ?? dungeon).slaves.get(id);
+      const report = c.lossReport?.units.find(u => u.unitId === id);
+      return { name: fighter?.name ?? resident?.name ?? id, hp: fighter?.hp ?? report?.hpAfter,
+        maxHp: fighter?.maxHp ?? report?.maxHpAfter };
+    });
+    return { id: c.id, actions, members, result: c.result, supply: c.supply, remaining: Math.max(0, c.due - world.resolved),
+      status: unit ? militaryStatus(state, unit, c) : 'indisponible', lossReport: c.result ? c.lossReport : undefined, outcomes,
+      room: raid?.enteredRoomId, hp: raid?.raider.hp, turn: battle?.activeActorId,
+      round: battle?.round, fighter: battle?.actors.find(a => a.id === battle.activeActorId)?.name,
+      history: c.history.map(e => e.message), battle: c.encounter ? battleLog(c.encounter) : undefined };
   });
   const homeCore = world.cores.get(home);
   const restoration = state.dungeon.workforce?.orders.find(order => order.kind === 'core-repair' && order.target === home &&

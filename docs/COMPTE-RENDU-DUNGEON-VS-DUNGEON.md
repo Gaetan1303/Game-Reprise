@@ -684,3 +684,31 @@ Le code de la livraison V1.2 est identifié par `1ee0817fa00f86b06ac3402a9e3dc5f
 Les pertes d’une unité, des défenseurs, des monstres, des pièges déclenchés et du supply sont persistantes. Le cœur physique et la reconstruction Workforce sont exécutables. Les transitions spirituelles, les dégâts structurels et les issues de destruction restent non activées.
 
 Détails : [compte rendu DVD 15/16](COMPTE-RENDU-DVD-15-16.md) · [pertes](PERSISTENT-LOSSES.md) · [cœur](DUNGEON-CORE.md). Verdict V1.2 : **BLOQUÉ — ne pas fusionner automatiquement**.
+
+## Addendum V1.3 — groupes et ciblage manuel
+
+Base de travail `3bd34d32a09c5c31edded37fb21be6404f8262e2`. Ce lot local complète les critères 11, 12, 13 et 15. Les rapports précédents décrivent leurs versions respectives.
+
+| Périmètre | Comportement vérifié | Preuve |
+|---|---|---|
+| Mobilisation | Groupe de résidents issus du domaine de départ. Le coût est multiplié par l’effectif. Les unités étrangères et doublons sont refusés avant paiement. | [campaign.test.ts](../apps/api/src/game/versus/campaign.test.ts) |
+| Attaque | La rencontre marque une pause à chaque tour d’attaquant. Le choix du joueur et la sélection automatique passent par le même calcul. | [battleSim.ts](../packages/sim/src/battleSim.ts) · [battle.test.ts](../apps/api/src/game/versus/battle.test.ts) |
+| Reprise | La sauvegarde conserve les membres, les PV, l’initiative et le journal. Une cible amie, une version périmée ou une identité dupliquée est refusée. | [validate.ts](../apps/api/src/game/versus/validate.ts) · [campaign.test.ts](../apps/api/src/game/versus/campaign.test.ts) |
+| Retrait | Une unité à 0 PV reste indisponible. Le suivant prend la tête. Le retrait libère tout le groupe et conserve les pertes. | [losses.ts](../apps/api/src/game/versus/losses.ts) · [campaign.test.ts](../apps/api/src/game/versus/campaign.test.ts) |
+| Carte | Départ collectif, trajet, choix de cible, journal, résolution automatique et gestion directe après occupation. | [versus.spec.mjs](../e2e/versus.spec.mjs) |
+
+### Décisions de ce lot
+
+La taille du groupe reprend la limite de trois raiders. Le joueur peut envoyer un seul résident ou les premiers résidents disponibles dans la limite du stock. Le même choix s’applique à l’offensive autonome du maître ambitieux. Chaque membre consomme une matière par heure de route entamée. Cette extension du coût et la priorité de sélection restent à valider pour l’équilibrage. Le premier combattant valide prend la tête quand le précédent tombe. Le mode automatique cible le premier défenseur vivant.
+
+### Simulation
+
+La graine 71 génère deux rivaux à 08 h 00. Une avance de 240 minutes déclenche une offensive du Comptoir des Invoqués contre le Hameau des Passeurs sans commande de You. Deux résidents partent avec quatre matériaux. À 09 h 25 ils atteignent le cœur et occupent les abords. Les deux combattants commencent à 91 PV. Le bilan conserve 77 et 91 PV. La garnison passe de 45 à 0 PV. Le stock du Comptoir passe de 20 à 6 matériaux avec quatre matériaux de ravitaillement et dix de chantier. Le stock du Hameau passe de 20 à 11. Chaque domaine passe de 2 100 à 1 700 or. Les graines 1, 3, 5 et 7 ont aussi produit une victoire suivie d’une occupation, vérifiée après reprise. Cette série couvre une offensive par partie. Le test de la graine 71 se reproduit avec `pnpm exec vitest run apps/api/src/game/versus/campaign.test.ts`.
+
+### Limites
+
+Les groupes restent composés de résidents. Le contrôle manuel couvre les attaques physiques et le choix de la cible. La défense de Helliyard reste automatique. Les compétences tactiques, les renforts en cours de campagne et les guerres prolongées restent à intégrer. Le critère 15 reste partiel. Les arbitrages du cœur spirituel restent ouverts. Le verdict de fusion demeure **NO GO**.
+
+### Vérification locale
+
+Le typecheck, ESLint, le build et le smoke test HTTP sont réussis. Vitest a exécuté 1 408 tests sur 171 fichiers. Les 29 scénarios Playwright sont passés. La CI de ce lot local reste à vérifier.

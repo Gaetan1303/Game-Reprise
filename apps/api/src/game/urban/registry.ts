@@ -1,7 +1,7 @@
 import type { GameState } from '../state/types.js';
 import type { Slave } from '../../../../../packages/domain/src/models.js';
 import { SIN_IDS, SIN_LABELS, type SinId } from '../../../../../packages/content/src/sins.js';
-import { npcDefinitionById } from '../../../../../packages/content/src/npcs.js';
+import { npcDefinitionById, type NpcDefinition } from '../../../../../packages/content/src/npcs.js';
 import { NTR_TUNING } from '../../../../../packages/lust/src/bond.js';
 import { ensureNpcSnapshot } from '../npc/chain.js';
 import { npcPortrait } from '../npc/assets.js';
@@ -100,6 +100,11 @@ export function resolutionActions(state: GameState, battle: UrbanBattle) {
   }));
 }
 
+function npcStats(npc: NpcDefinition) {
+  return { might: npc.cha, agility: npc.rank + 3, wits: npc.ment, will: npc.ment,
+    charm: npc.cha, presence: npc.rank + 3 };
+}
+
 function place(state: GameState, event: Resolution) {
   const room = getAvailableSlaveRoom(state);
   if (!room || event.transfer !== 'waiting') return;
@@ -111,12 +116,12 @@ function place(state: GameState, event: Resolution) {
       id: state.nextId(), dungeonId: state.dungeon.id, characterId: person.id,
       originNpcId: npc.id, name: person.identity.name, portrait: person.identity.portrait || npcPortrait(npc.id, 'calm') || null,
       roomId: null, assignedAt: null, job: 'idle', charm: npc.cha, level: npc.rank,
-      stats: { might: npc.cha, agility: npc.rank + 3, wits: npc.ment, will: npc.ment,
-        charm: npc.cha, presence: npc.rank + 3 }, obedience: 0, corruption: 0, fatigue: 0,
+      stats: npcStats(npc), obedience: 0, corruption: 0, fatigue: 0,
     };
     state.dungeon.slaves.set(resident.id, resident);
   }
   if (event.choice === 'capture') {
+    resident.stats = { ...npcStats(npc), ...resident.stats };
     resident.raidHp = 0;
     resident.raidMaxHp = slaveMaxHp(resident);
     resident.raidEquipped = false;
@@ -328,8 +333,7 @@ export function concludePact(state: GameState, payload: Readonly<Record<string, 
       originNpcId: npc.id, name: person.identity.name,
       portrait: person.identity.portrait || npcPortrait(npc.id, 'calm') || null,
       roomId: null, assignedAt: null, job: 'idle', charm: npc.cha, level: npc.rank,
-      stats: { might: npc.cha, agility: npc.rank + 3, wits: npc.ment, will: npc.ment,
-        charm: npc.cha, presence: npc.rank + 3 }, obedience: 0, corruption: 0, fatigue: 0,
+      stats: npcStats(npc), obedience: 0, corruption: 0, fatigue: 0,
       bond: 'pact',
       raidHp: enemy?.hp ?? undefined, raidMaxHp: enemy?.maxHp ?? undefined,
       raidEquipped: false,
@@ -623,6 +627,12 @@ export function restoreUrbanRegistry(raw: unknown, state: GameState): UrbanRegis
         : e.choice === 'capture' ? 'detained' : 'resident';
       if (person.status !== expected || transferred.has(person.id) ||
           (e.transfer === 'housed') !== !!residentFor(state, person.id)) invalid();
+      if (e.choice === 'capture' && e.transfer === 'housed') {
+        const resident = residentFor(state, person.id)!;
+        const npc = npcDefinitionById(person.originNpcId!);
+        if (npc) resident.stats = { ...npcStats(npc), ...resident.stats };
+        if (resident.raidHp !== undefined && !resident.raidMaxHp) resident.raidMaxHp = slaveMaxHp(resident);
+      }
       transferred.add(person.id);
     }
     receipts.add(e.receiptId);

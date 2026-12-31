@@ -33,6 +33,9 @@ export function createRoomsView({ createRoomAction, roomDialog, roomDetail }) {
             : `Level ${occupant.level} · ${occupant.experience ?? 0}/${occupant.experienceToNextLevel ?? 100} XP`,
         ));
       }
+      if (occupant.kind === 'slave' && occupant.hp !== undefined) {
+        details.append(createElement('span', 'occupant-progress', `PV · ${occupant.hp}/${occupant.maxHp}`));
+      }
       if (occupant.evolution !== undefined) {
         details.append(createElement('span', 'occupant-evolution', occupant.evolution));
       }

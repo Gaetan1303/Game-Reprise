@@ -14,6 +14,70 @@
     "critere16": "BLOQUÉ",
     "verdict": "BLOQUÉ"
   },
+  "v1_3": {
+    "base": "3bd34d32a09c5c31edded37fb21be6404f8262e2",
+    "statut": "PARTIEL",
+    "verdict": "NO GO",
+    "criteres": {
+      "11": "VALIDÉ",
+      "12": "VALIDÉ",
+      "13": "VALIDÉ",
+      "15": "PARTIEL",
+      "16": "BLOQUÉ"
+    },
+    "arbitrages": {
+      "ARB-05": "PARTIEL",
+      "ARB-13": "PARTIEL"
+    },
+    "decisions": [
+      "Groupe jusqu’à trois résidents disponibles dans la limite du stock",
+      "Une matière par résident et par heure de route entamée",
+      "Premier défenseur vivant en automatique",
+      "Relève du chef par le premier combattant valide"
+    ],
+    "tests": {
+      "vitest": 1408,
+      "fichiers": 171,
+      "playwright": 29,
+      "echecs": 0,
+      "typecheck": "OK",
+      "lint": "OK",
+      "build": "OK",
+      "smokeHTTP": "OK",
+      "ci": "NON VÉRIFIÉ"
+    },
+    "simulation": {
+      "seed": 71,
+      "depart": 480,
+      "occupation": 565,
+      "ressources": 4,
+      "pvAvant": [
+        91,
+        91
+      ],
+      "pvApres": [
+        77,
+        91
+      ],
+      "pvMonstre": [
+        45,
+        0
+      ],
+      "resultat": "victory",
+      "issue": "occupy",
+      "autresSeeds": [
+        1,
+        3,
+        5,
+        7
+      ]
+    },
+    "limites": [
+      "Défense automatique",
+      "Unités résidentes uniquement",
+      "Compétences tactiques et guerres prolongées à intégrer"
+    ]
+  },
   "indicateurs": {
     "Statut global": "PARTIEL",
     "Conformité aux arbitrages": "4 / 15",

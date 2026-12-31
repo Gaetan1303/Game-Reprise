@@ -32,7 +32,6 @@ import { raiderClassFor } from '../raid/profileRegistry.js';
 import { ACT_LABELS } from '../../../../../packages/lust/src/domination.js';
 import { slaveSceneLabel, slaveSceneRank } from '../assets/actTags.js';
 import { makeDungeonAction } from './actions.js';
-import { captiveCareCost } from '../soul/heritages.js';
 import {
   SLAVE_TASKS,
   SLAVE_JOBS,
@@ -42,7 +41,7 @@ import {
   SCENE_MAX_FATIGUE,
   MAX_RAIDER_LEVEL,
 } from '../state/definitions.js';
-import { slaveMaxHp } from '../systems/allies.js';
+import { recoveryQuote } from '../systems/allies.js';
 import type { Slave } from '../../../../../packages/domain/src/models.js';
 import { maxRaiderLevel } from '../../../../../packages/domain/src/invasion.js';
 import { SIN_ACT_COHERENCE_COST } from '../sins/engine.js';
@@ -58,6 +57,7 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
       const character = slave.characterId
         ? state.dungeon.characters.get(slave.characterId)
         : undefined;
+      const recovery = recoveryQuote(state, slave);
       const urbanResident = state.urbanRegistry?.resolutions.some(e => e.personId === slave.characterId && e.transfer === 'housed');
       const missionLocked = isCharacterOnMission(state, character?.id ?? slave.characterId ?? slave.id);
       return {
@@ -112,7 +112,7 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
         })),
       ...(slave.raidEquipped === undefined ? {} : { raidEquipped: slave.raidEquipped }),
       ...(slave.raidHp === undefined ? {} : { raidHp: slave.raidHp }),
-      ...(slave.raidMaxHp === undefined ? {} : { raidMaxHp: slave.raidMaxHp }),
+      ...(slave.raidHp === undefined && slave.raidMaxHp === undefined ? {} : { raidMaxHp: recovery.maxHp }),
       ...(slave.charmed === undefined ? {} : { charmed: slave.charmed }),
       ...(slave.originRaiderId === undefined ? {} : { originRaiderId: slave.originRaiderId }),
       ...characterSheetDto(state, slave),
@@ -130,18 +130,9 @@ export function listSlaveDtos(state: GameState): SlaveDto[] {
         ),
         makeDungeonAction(
           'recover-slave',
-          `Recover (${captiveCareCost(state)} Gold)`,
-          (slave.raidEquipped === true || !!urbanResident) &&
-            !managementLocked &&
-            state.dungeon.gold >= captiveCareCost(state) &&
-            (slave.raidHp ?? slaveMaxHp(slave)) < (slave.raidMaxHp ?? slaveMaxHp(slave)),
-          slave.raidEquipped !== true && !urbanResident
-            ? 'Equip this slave for defense first.'
-            : managementLocked
-              ? 'Recovery is not available during an invasion.'
-              : state.dungeon.gold < captiveCareCost(state)
-                ? 'Not enough Gold.'
-                : 'This slave does not need recovery.',
+          `Soigner (${recovery.cost} Gold)`,
+          !recovery.reason,
+          recovery.reason,
           { slaveId: slave.id },
         ),
         makeDungeonAction(

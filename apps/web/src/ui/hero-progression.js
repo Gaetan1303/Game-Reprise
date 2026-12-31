@@ -62,12 +62,12 @@ function appendList(container, title, values) {
 
 export function renderHeroProgression(dungeon, selection, createAction, { tree = false, openTalent, magic = false, prepare = false } = {}) {
   const hero = dungeon.hero;
-  const heading = tree ? 'Arbres de talents' : prepare ? 'Grimoire et équipement spirituel' : magic ? 'Magie et grimoire' : 'Skills';
+  const heading = tree ? 'Arbres de talents' : prepare ? 'Compétences et grimoire' : magic ? 'Magie et grimoire' : 'Skills';
   const section = createElement('section', 'hero-progression-view');
   const header = createElement('header', 'progression-heading');
   header.append(createElement('h2', undefined, heading),
     createElement('p', undefined, `${hero.name} · Niveau ${hero.level} · ${hero.skillPoints} PG · ${dungeon.mana} mana`));
-  if (!tree) header.append(createElement('p', 'muted', prepare ? 'Préparez vos pouvoirs, équipez un talent ou réinitialisez un talent de voie acquis.' : magic ?
+  if (!tree) header.append(createElement('p', 'muted', prepare ? 'Apprenez ou améliorez vos compétences, préparez vos pouvoirs et équipez vos talents.' : magic ?
     'Consultez les sorts connus et leurs restrictions. La préparation se fait au Sanctuaire.' :
     'Parcourez les capacités du héros, leurs effets et les conditions pour les utiliser.'));
   section.append(header);
@@ -117,10 +117,10 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
     if (summary.childNodes.length) section.append(summary);
   }
 
-  const prepares = action => ['toggle-prepared-spell', 'equip-skill', 'unequip-skill'].includes(action.id) ||
+  const sanctuaryAction = action => isUpgrade(action) || ['toggle-prepared-spell', 'equip-skill', 'unequip-skill'].includes(action.id) ||
     ['prepare', 'reset-talent'].includes(action.payload?.mode);
   const entries = hero.progression.entries.filter(entry => (!tree || entry.talent) && (!magic || entry.magic) &&
-    (!prepare || entry.actions.some(prepares)));
+    (!prepare || entry.actions.some(sanctuaryAction)));
   const families = (magic || prepare) ? FAMILIES.filter(([id]) => entries.some(entry => entry.family === id)) : FAMILIES;
   selection.family ??= tree ? 'general' : families[0]?.[0] ?? 'general';
   selection.query ??= '';
@@ -194,7 +194,7 @@ export function renderHeroProgression(dungeon, selection, createAction, { tree =
     }
     appendList(details, 'Conditions d’utilisation', entry.restrictions);
     const actions = createElement('div', 'progression-actions');
-    actions.append(...entry.actions.filter(action => !prepare || prepares(action)).map(createAction));
+    actions.append(...entry.actions.filter(action => !prepare || sanctuaryAction(action)).map(createAction));
     if (openTalent && entry.talent) {
       const jump = createElement('button', 'action-button', 'Voir dans les arbres de talents');
       jump.type = 'button';

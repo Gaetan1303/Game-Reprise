@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { renderNtrPanel } from './world-pages.js';
 
 class Element {
-  constructor(tag) { this.tag = tag; this.children = []; this.events = {}; this.disabled = false; this.textContent = ''; }
+  constructor(tag) { this.tag = tag; this.children = []; this.dataset = {}; this.events = {}; this.disabled = false; this.textContent = ''; }
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; }
   setAttribute(name, value) { this[name] = value; }
@@ -35,7 +35,10 @@ describe('NPC LUST panel', () => {
     expect(buttons.map(el => el.textContent)).toEqual(['Attaquer', 'Discuter', 'Hypnotiser']);
     expect(buttons[0].disabled).toBe(true);
     expect(buttons[2].disabled).toBe(true);
-    expect(buttons[2].title).toContain('Cohérence insuffisante.');
+    const reason = elements.find(el => el.textContent === 'Cohérence insuffisante.');
+    expect(reason.hidden).toBe(true);
+    elements.find(el => el.children.includes(buttons[2])).events.click();
+    expect(reason.hidden).toBe(false);
     await buttons[2].events.click();
     expect(calls).toEqual([]);
     await buttons[1].events.click();

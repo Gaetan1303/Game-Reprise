@@ -249,6 +249,9 @@
   cursor: not-allowed;
   border-color: var(--realm-border);
 }
+[aria-expanded][role="button"] > button:disabled { pointer-events: none; }
+[aria-expanded][role="button"]:has(> button:disabled) { cursor: pointer; }
+.disabled-reason[hidden] { display: none !important; }
 #screen .disabled-reason, .dialogue-overlay .disabled-reason {
   color: var(--realm-danger);
   font-size: .82rem;

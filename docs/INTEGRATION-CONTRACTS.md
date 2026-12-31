@@ -31,10 +31,12 @@ Les commandes de planning et la file de forge sont disponibles en gestion à Hel
 | Character, Dungeon, Workforce | registry, generation, withDomain. Identités mondiales, stocks, ordres et comptes locaux. | Le codec conserve les identités. Le rollback restaure les comptes et les files. |
 | Économie, inventaire et craft | economy, workshop, materials, ledger, crafting. Les ordres passent par les devis et réservations. | Échéances existantes, débit local, aucune fusion des stocks. |
 | Missions, relations, diplomatie | scout utilise missionCommand. contact, treaty et dispatch enregistrent les accords et convois. | Fin de mission, livraison unique et contrôle préalable de la capacité. |
-| Raids et combat urbain | battle pilote RaidSim sur le défenseur. urban/combat conserve ses propres commandes. | Rencontre sérialisée, unité mobilisée indisponible, résolution unique. |
+| Raids et combat urbain | battle pilote RaidSim sur le défenseur. urban/combat conserve ses propres commandes. | Rencontre sérialisée, groupe mobilisé indisponible, résolution unique. |
 | LUST, Péchés, pactes et contrats | Modules historiques propriétaires des effets et des prérequis. Le domaine lit les indisponibilités. | Aucune mutation stratégique de ces états. |
 | Héritages, talents, Résonance et Blessure | player et soul/charge portent les droits personnels. Les maîtres disposent de leurs propres ressources. | Aucun transfert de capacité. |
 | Dialogue, quêtes, Chaos, stabilité et factions | narrative/runtime reçoit territory.changed. world/dto projette les campagnes connues. | Événement corrélé, aucun barème régional ajouté. |
 | Journal et interface | city.history, historique des campagnes, versusDto et pages/versus. | Visibilité limitée aux participants et connaissances de You. |
+
+La commande `versus-invade` accepte `group: true` pour mobiliser les résidents indiqués sur la carte. `versus-step` accepte `targetId` uniquement pendant le tour d’un attaquant en campagne manuelle. Le moteur valide la cible vivante et applique l’attaque physique. Les mêmes actions alimentent le journal et les pertes. `versus-auto` peut prendre la suite d’un tour manuel.
 
 Les commandes versus passent par applyGlobalAction, le contrôle de version et les reçus. Le rollback commun contient le registre régional. Le bloc optionnel versus de la sauvegarde est contrôlé par validateRegistry et validateRegion.

@@ -348,14 +348,14 @@ export class BattleSim {
     return battle.actors.filter((actor) => actor.side === 'dungeon' && actor.hp > 0);
   }
 
-  begin(battle: BattleState): void {
+  begin(battle: BattleState, pauseForInvader = false): void {
     if (battle.outcome !== null) {
       return;
     }
     if (battle.activeActorId === null) {
       battle.activeActorId = battle.turnOrder[battle.turnIndex] ?? battle.lord.id;
     }
-    this.runUntilPlayerActivation(battle);
+    this.runUntilPlayerActivation(battle, pauseForInvader);
   }
 
   private lustMachineOf(battle: BattleState, invader: BattleActor): LustMachine {
@@ -968,7 +968,22 @@ export class BattleSim {
     this.runUntilPlayerActivation(battle);
   }
 
-  private runUntilPlayerActivation(battle: BattleState): void {
+  advanceInvader(battle: BattleState, targetId?: string): void {
+    const invader = battle.actors.find(actor => actor.id === battle.activeActorId);
+    if (battle.outcome || !invader || invader.side !== 'invader' || invader.hp <= 0 ||
+        battle.turnOrder[battle.turnIndex] !== invader.id) {
+      throw new Error('Tour de l’attaquant indisponible.');
+    }
+    const defenders = this.livingDefenders(battle);
+    const target = targetId === undefined ? defenders[0] : defenders.find(actor => actor.id === targetId);
+    if (!target) throw new Error('Cible indisponible.');
+    this.resolveInvaderTurn(battle, invader, target);
+    if (battle.outcome) return;
+    this.nextActivation(battle);
+    this.runUntilPlayerActivation(battle, true);
+  }
+
+  private runUntilPlayerActivation(battle: BattleState, pauseForInvader = false): void {
     const guard = (MAX_BATTLE_ROUNDS + 2) * (battle.turnOrder.length + 1);
     for (let step = 0; step < guard && battle.outcome === null; step += 1) {
       const actorId = battle.turnOrder[battle.turnIndex] ?? battle.lord.id;
@@ -982,6 +997,7 @@ export class BattleSim {
       const actor = battle.actors.find((candidate) => candidate.id === actorId);
       if (actor !== undefined && actor.hp > 0) {
         if (actor.side === 'invader') {
+          if (pauseForInvader) return;
           this.resolveInvaderTurn(battle, actor);
         } else {
           this.resolveDefenderTurn(battle, actor);
@@ -1067,7 +1083,7 @@ export class BattleSim {
     }
   }
 
-  private resolveInvaderTurn(battle: BattleState, invader: BattleActor): void {
+  private resolveInvaderTurn(battle: BattleState, invader: BattleActor, target = this.livingDefenders(battle)[0]): void {
     if (this.hasStatus(invader, 'stun')) {
       this.emit('ACTOR_STUNNED', { actorId: invader.id });
       return;
@@ -1076,7 +1092,6 @@ export class BattleSim {
       this.emit('ACTOR_DOMINATED', { actorId: invader.id });
       return;
     }
-    const target = this.livingDefenders(battle)[0];
     if (target === undefined) {
       battle.outcome = { type: 'room-cleared', raiderId: invader.id };
       return;

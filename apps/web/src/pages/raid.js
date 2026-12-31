@@ -42,11 +42,12 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
     const art = createArtwork(selected?.image ?? '/images/icons/trap_icon.webp', selected?.title ?? 'Piège', 'trap-main-art', '/images/icons/trap_icon.webp');
     const trapName = createElement('h3', undefined, selected?.title ?? 'Aucun piège prêt');
     const trapInfo = createElement('p', 'trap-kicker');
+    let inspected = false;
     const updatePreview = () => {
       art.src = selected?.image ?? '/images/icons/trap_icon.webp';
       art.alt = selected?.title ?? 'Piège';
       trapName.textContent = selected?.title ?? 'Aucun piège prêt';
-      trapInfo.textContent = selected ? `${families[selected.family] ?? selected.family} · ${selected.effect} ${selected.magnitude} · ${selected.armed ? 'Armé' : selected.disabledReason}` : '';
+      trapInfo.textContent = selected ? `${families[selected.family] ?? selected.family} · ${selected.effect} ${selected.magnitude} · ${selected.armed ? 'Armé' : inspected ? selected.disabledReason : 'Désarmé'}` : '';
       primary.replaceChildren();
       const action = phase === 'selection' ? dungeon.actions.find(item => item.id === 'trigger-trap' && item.payload?.trapId === selected?.id)
         : phase === 'trap' ? dungeon.actions.find(item => item.id === 'continue-trap')
@@ -75,8 +76,7 @@ export function createRaidView({ renderBattle, createDungeonAction, saveRaid }) 
           button.type = 'button';
           button.append(createArtwork(trap.image, trap.title, 'trap-card-art', '/images/icons/trap_icon.webp'),
             createElement('span', undefined, trap.title), createElement('small', undefined, `${families[trap.family] ?? trap.family} · ${trap.effect} ${trap.magnitude}`));
-          if (!trap.enabled) button.append(createElement('small', 'disabled-reason', trap.disabledReason));
-          button.addEventListener('click', () => { selected = trap; for (const card of cards.children) card.classList.remove('is-selected'); button.classList.add('is-selected'); updatePreview(); });
+          button.addEventListener('click', () => { inspected = true; selected = trap; for (const card of cards.children) card.classList.remove('is-selected'); button.classList.add('is-selected'); updatePreview(); });
           cards.append(button);
         }
       };

@@ -15,7 +15,7 @@ export function createHeroView({ createDungeonAction, post, request, showToast, 
   const talentsSelection = {};
 
   const magicSelection = { family: 'essence' };
-  const grimoireSelection = { family: 'essence', filter: 'owned' };
+  const grimoireSelection = { family: 'essence', filter: 'all' };
   let dispose = () => {};
 
   function disposeHeroPage() {
