@@ -1,3 +1,4 @@
+import { publishNarrativeEvent } from '../narrative/runtime.js';
 import type { GameState } from '../state/types.js';
 import { pushCityLog } from '../city/state.js';
 import { master, site } from './diplomacy.js';
@@ -27,6 +28,10 @@ export function settleCore(state: GameState, campaignId: string, outcome: string
   const message = outcome === 'occupy' ? 'Occupation des abords' : 'Retrait après victoire';
   campaign.history.push({ at: world.resolved, message });
   if ([campaign.from, campaign.to].includes(state.dungeon.id)) pushCityLog(state.city, state.day, 'versus', message, state.nextId);
+  if ([campaign.from, campaign.to].includes(state.dungeon.id)) {
+    publishNarrativeEvent(state, { id: 'territory-' + campaign.id, type: 'territory.changed',
+      correlationId: campaign.id, payload: { site: site(state, campaign.to), control: territory.control, outcome } });
+  }
   const relation = ensureRelation(state, master(state, campaign.to), master(state, campaign.from));
   recordInteraction(state, relation, 'conflict', message, state.nextId);
 }
