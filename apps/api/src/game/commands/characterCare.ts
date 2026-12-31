@@ -4,7 +4,7 @@ import { npcActScenes, npcScenesByTags } from '../npc/assets.js';
 import { slaveSceneLabel } from '../assets/actTags.js';
 import { requireString } from './validation.js';
 import type { GameState } from '../state/types.js';
-import { slaveMaxHp } from '../systems/allies.js';
+import { recoveryQuote, slaveMaxHp } from '../systems/allies.js';
 import { dungeonDto } from '../dto/dungeon.js';
 import {
   SLAVE_LUST_TRAIN_AMOUNT,
@@ -12,7 +12,6 @@ import {
   SLAVE_TASKS,
 } from '../state/definitions.js';
 import { SIN_ACT_COHERENCE_COST, sinSpendCoherence } from '../sins/engine.js';
-import { captiveCareCost } from '../soul/heritages.js';
 import {
   slaveLustStage,
   slaveEquipmentEffects,
@@ -58,27 +57,10 @@ export function toggleSlaveRaidCommand(state: GameState, payload: Readonly<Recor
 
 export function recoverSlaveCommand(state: GameState, payload: Readonly<Record<string, unknown>>) {
   const slaveId = requireString(payload.slaveId, 'A slave id is required.');
-  if (state.activeRaid !== null) {
-    throw new Error('Recovery is not available during an invasion.');
-  }
   const slave = state.dungeon.slaves.get(slaveId);
-  if (slave === undefined) {
-    throw new Error('Slave not found.');
-  }
-  assertSlaveNotOnMission(state, slaveId);
-  const maxHp = slave.raidMaxHp ?? slaveMaxHp(slave);
-  if (slave.raidEquipped !== true && !state.urbanRegistry?.resolutions.some(e => e.personId === slave.characterId && e.transfer === 'housed')) {
-    throw new Error('Equip this slave for defense before caring for her.');
-  }
-  if ((slave.raidHp ?? maxHp) >= maxHp) {
-    throw new Error('This slave does not need recovery.');
-  }
-  // Héritage Dominateur draconique : −15 % au coût de soins de ses captifs.
-  // Coût partagé avec la fiche du captif (dto/characters.ts).
-  const careCost = captiveCareCost(state);
-  if (state.dungeon.gold < careCost) {
-    throw new Error('Not enough Gold.');
-  }
+  if (!slave) throw new Error('Slave not found.');
+  const { cost: careCost, maxHp, reason } = recoveryQuote(state, slave);
+  if (reason) throw new Error(reason);
   state.services.ledger.apply(state.dungeon, -careCost, `recover-slave:${slave.id}`);
   slave.raidMaxHp = maxHp;
   slave.raidHp = maxHp;

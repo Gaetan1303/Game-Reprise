@@ -1,3 +1,4 @@
+import { captiveCareCost } from '../soul/heritages.js';
 import { isSlaveOnMission } from '../missions/runtime.js';
 import { residentPortrait } from '../raid/images.js';
 import type { Slave, RaidActor } from '../../../../../packages/domain/src/models.js';
@@ -7,6 +8,21 @@ import { characterStatCombatBonuses } from '../../../../../packages/content/src/
 
 export function slaveMaxHp(slave: Slave): number {
   return 30 + 10 * (slave.level ?? 1) + 3 * (slave.stats.will ?? 0) + (slaveEquipmentEffects(slave).defenseHp ?? 0);
+}
+
+export function recoveryQuote(state: GameState, slave: Slave) {
+  const cost = captiveCareCost(state);
+  const maxHp = slave.raidMaxHp || slaveMaxHp(slave);
+  let reason = '';
+  if (state.activeRaid) reason = 'Recovery is not available during an invasion.';
+  else if (isSlaveOnMission(state, slave.id)) reason = 'Ce personnage est actuellement en mission.';
+  else if (slave.mobilized) reason = 'Unité mobilisée.';
+  else if (slave.raidHp === undefined && !slave.raidEquipped &&
+      !state.urbanRegistry?.resolutions.some(e => e.personId === slave.characterId && e.transfer === 'housed')) {
+    reason = 'Equip this slave for defense before caring for her.';
+  } else if ((slave.raidHp ?? maxHp) >= maxHp) reason = 'This slave does not need recovery.';
+  else if (state.dungeon.gold < cost) reason = 'Not enough Gold.';
+  return { cost, maxHp, reason };
 }
 
 export function refreshSlaveRaidVitals(slave: Slave): void {

@@ -6,7 +6,7 @@ export function conversationFrame(createElement, { className, label, modal = tru
   if (modal) overlay.setAttribute('aria-modal', 'true');
   if (modal) overlay.addEventListener('keydown', event => {
     if (event.key !== 'Tab') return;
-    const controls = [...overlay.querySelectorAll('button:not(:disabled), summary, a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')]
+    const controls = [...overlay.querySelectorAll('button:not(:disabled), [role=button][tabindex="0"], summary, a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')]
       .filter(element => !element.hidden && element.getClientRects().length > 0);
     if (!controls.length) { event.preventDefault(); return; }
     const first = controls[0];

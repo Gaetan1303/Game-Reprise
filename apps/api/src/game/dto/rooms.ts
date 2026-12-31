@@ -7,7 +7,6 @@ import {
   MONSTER_EXPERIENCE_TO_LEVEL,
   SLAVE_TRAIN_COST,
   SLAVE_TRAIN_XP,
-  SLAVE_CARE_COST,
   TRAP_COSTS,
   MONSTER_TRAINING_COST,
   MAX_MONSTER_LEVEL,
@@ -18,7 +17,7 @@ import { pending } from '../workforce/orders.js';
 import { makeAction } from './actions.js';
 import { getRoom, getAvailableSlave, starterDefenses, getPostableSlave } from '../state/rooms.js';
 import { slaveLustStage } from '../systems/characters.js';
-import { slaveMaxHp } from '../systems/allies.js';
+import { recoveryQuote, slaveMaxHp } from '../systems/allies.js';
 import { SIN_ACT_COHERENCE_COST } from '../sins/engine.js';
 import { isSlaveOnMission } from '../missions/runtime.js';
 
@@ -34,6 +33,7 @@ export function roomOccupantDto(state: Pick<GameState, 'dungeon'>, occupant: Occ
       label: slave?.name ?? occupant.slaveId,
       ...(slave?.portrait === undefined || slave.portrait === null ? {} : { image: residentPortrait(slave.portrait, slaveLustStage(slave).stage) ?? slave.portrait }),
       ...(slave?.level === undefined ? {} : { level: slave.level }),
+      ...(slave?.raidHp === undefined ? {} : { hp: slave.raidHp, maxHp: slave.raidMaxHp || slaveMaxHp(slave) }),
     };
   }
   if (occupant.kind === 'trap') {
@@ -116,6 +116,8 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
   const room = getRoom(state, slot.roomId);
   const availableSlave = getAvailableSlave(state);
   const assignedSlave = room.occupants.find((occupant) => occupant.kind === 'slave');
+  const resident = assignedSlave && state.dungeon.slaves.get(assignedSlave.slaveId);
+  const recovery = resident && recoveryQuote(state, resident);
   const assignedOnMission = assignedSlave?.kind === 'slave' && isSlaveOnMission(state, assignedSlave.slaveId);
   const assignedMissionReason = assignedOnMission ? 'Ce personnage est actuellement en mission.' : '';
   const actions = [
@@ -178,26 +180,10 @@ function slaveRoomActions(state: GameState, slot: RoomSlot, index: number): Room
     ),
     makeAction(
       'recover-slave',
-      `Recover (${SLAVE_CARE_COST} Gold)`,
-      (() => {
-        const occupant = room.occupants.find((item) => item.kind === 'slave');
-        if (occupant?.kind !== 'slave') {
-          return false;
-        }
-        const slave = state.dungeon.slaves.get(occupant.slaveId);
-        if (slave === undefined || slave.raidEquipped !== true || isSlaveOnMission(state, slave.id)) {
-          return false;
-        }
-        const maxHp = slave.raidMaxHp ?? slaveMaxHp(slave);
-        return state.dungeon.gold >= SLAVE_CARE_COST && (slave.raidHp ?? maxHp) < maxHp;
-      })(),
-      !room.occupants.some((occupant) => occupant.kind === 'slave')
-        ? 'Assign a slave first.'
-        : assignedMissionReason || 'Only an equipped defense slave needs recovery.',
-      (() => {
-        const occupant = room.occupants.find((item) => item.kind === 'slave');
-        return occupant?.kind === 'slave' ? { slaveId: occupant.slaveId } : undefined;
-      })(),
+      recovery ? `Soigner (${recovery.cost} Gold)` : 'Soigner',
+      !!recovery && !recovery.reason,
+      recovery?.reason ?? 'Assign a slave first.',
+      resident ? { slaveId: resident.id } : undefined,
     ),
     makeAction('move-room-up', 'Move Up', state.layoutEditing && index > 0, 'Enable Edit Layout first.'),
     makeAction(

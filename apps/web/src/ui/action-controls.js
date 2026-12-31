@@ -1,3 +1,4 @@
+import { attachDisabledReason } from './dom.js';
 import { resolveApiAssetUrl } from '../game-api.js';
 
 const ROOM_ACTION_TOASTS = {
@@ -121,7 +122,6 @@ export function createActionControls({
     const button = createElement('button', className, actionLabel(action));
     button.dataset.actionId = action.id;
     button.disabled = !action.enabled;
-    if (!action.enabled && action.disabledReason) button.title = action.disabledReason;
     if (action.confirm !== undefined) {
       button.dataset.confirm = action.confirm;
     }
@@ -251,9 +251,7 @@ export function createActionControls({
     wrapper.append(button);
     if (action.minutes > 0) wrapper.append(createElement('small', 'jrpg-action-time', `${action.minutes} min`));
     if (action.description) wrapper.append(createElement('small', 'jrpg-action-description', action.description));
-    if (!action.enabled) {
-      wrapper.append(createElement('span', 'disabled-reason', action.disabledReason));
-    }
+    if (!action.enabled && action.disabledReason) attachDisabledReason(wrapper, button, action.disabledReason);
     return wrapper;
   }
 

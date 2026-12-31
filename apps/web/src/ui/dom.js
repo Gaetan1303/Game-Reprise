@@ -15,6 +15,41 @@ export function createElement(tag, className, text) {
   return element;
 }
 
+// Le bouton reste désactivé. Son conteneur ouvre l’explication au clic ou au clavier.
+export function attachDisabledReason(wrapper, button, reason) {
+  const hint = createElement('small', 'disabled-reason');
+  hint.hidden = true;
+  wrapper.append(hint);
+  const toggle = () => {
+    if (!button.disabled || !hint.textContent) return;
+    hint.hidden = !hint.hidden;
+    wrapper.setAttribute('aria-expanded', String(!hint.hidden));
+  };
+  wrapper.addEventListener('click', toggle);
+  wrapper.addEventListener('keydown', event => {
+    if (event.target !== wrapper || !['Enter', ' '].includes(event.key)) return;
+    event.preventDefault();
+    toggle();
+  });
+  const update = text => {
+    hint.textContent = text;
+    hint.hidden = true;
+    wrapper.tabIndex = text ? 0 : -1;
+    wrapper.setAttribute('aria-expanded', 'false');
+    if (text) {
+      wrapper.setAttribute('role', 'button');
+      wrapper.setAttribute('aria-label', 'Afficher le motif');
+      wrapper.setAttribute('aria-description', button.textContent);
+    } else {
+      wrapper.removeAttribute('role');
+      wrapper.removeAttribute('aria-label');
+      wrapper.removeAttribute('aria-description');
+    }
+  };
+  update(reason ?? '');
+  return update;
+}
+
 export function createHeading(title, subtitle) {
   const header = createElement('header', 'screen-heading');
   if (subtitle !== undefined) {

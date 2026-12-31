@@ -1,4 +1,4 @@
-import { createElement, createHeading } from '../ui/dom.js';
+import { attachDisabledReason, createElement, createHeading } from '../ui/dom.js';
 
 const LABELS = {
   'local-recon': 'Reconnaissance locale', gather: 'Collecte', ruins: 'Exploration des ruines',
@@ -55,7 +55,9 @@ export function renderMissions(dungeon, runDungeonAction) {
   const selected = new Set();
   const start = createElement('button', 'action-button', 'Envoyer en mission');
   start.type = 'button';
-  const startReason = createElement('small', 'disabled-reason');
+  const startControl = createElement('div', 'action-wrap');
+  startControl.append(start);
+  const setReason = attachDisabledReason(startControl, start);
   let submitting = false;
   function refresh() {
     const def = data.catalogue.find(entry => entry.kind === kind.value);
@@ -72,14 +74,12 @@ export function renderMissions(dungeon, runDungeonAction) {
       `En cas de réussite : ${def.reward} or · 10 XP par résident`,
       def.loot?.materials ? `+${def.loot.materials} matériau(x), selon la place en réserve` : '',
       def.loot?.manaPhials ? `Bonus si réussite et découverte (${def.event}% pour la découverte) : ${def.loot.manaPhials} fiole de mana` : `Événement : ${def.event}%`,
-      affordable ? '' : 'Or insuffisant.',
     ].filter(Boolean).join(' · ') : 'Aucune mission disponible.';
     const capacityReached = data.activeCount >= data.capacity;
     const reason = capacityReached ? `Capacité de missions atteinte (${data.activeCount}/${data.capacity}).` : '';
     start.disabled = submitting || capacityReached || selected.size === 0 || !affordable || !targetOk;
-    start.title = reason || (!affordable ? 'Or insuffisant.' : !targetOk ? 'Choisissez un réseau disponible.' : '');
-    startReason.textContent = reason;
-    startReason.hidden = !reason;
+    setReason(!start.disabled || submitting ? '' : reason || (!affordable ? 'Or insuffisant.' :
+      !targetOk ? 'Choisissez un réseau disponible.' : 'Sélectionnez un agent.'));
   }
   for (const entry of data.agents) {
     const label = createElement('label', 'room-meta');
@@ -106,7 +106,7 @@ export function renderMissions(dungeon, runDungeonAction) {
       refresh();
     }
   });
-  form.append(kind, target, open, start, startReason);
+  form.append(kind, target, open, startControl);
   section.append(form, detail, dialog);
   refresh();
   if (!data.agents.length) section.append(createElement('p', 'room-meta', 'Aucun résident disponible.'));

@@ -50,6 +50,7 @@ export interface RoomOccupantDto {
   experience?: number;
   experienceToNextLevel?: number;
   hp?: number;
+  maxHp?: number;
   attack?: number;
   effect?: string;
   combatStyle?: CombatStyle;
@@ -618,6 +619,7 @@ function isOccupant(value: unknown): value is RoomOccupantDto {
     (value.experienceToNextLevel === undefined ||
       (typeof value.experienceToNextLevel === 'number' && value.experienceToNextLevel > 0)) &&
     (value.hp === undefined || (typeof value.hp === 'number' && value.hp >= 0)) &&
+    (value.maxHp === undefined || (typeof value.maxHp === 'number' && value.maxHp > 0)) &&
     (value.attack === undefined || (typeof value.attack === 'number' && value.attack >= 0)) &&
     (value.lustAttack === undefined ||
       (typeof value.lustAttack === 'number' && value.lustAttack >= 0)) &&

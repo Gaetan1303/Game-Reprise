@@ -64,7 +64,12 @@ test('Parcours du domaine, du piège et du combat avec les commandes du serveur'
       await expect(entrance.locator('.raid-journal')).toHaveCSS('position', 'static');
       await entrance.getByRole('button', { name: 'LUST', exact: true }).click();
       const lust = page.getByRole('dialog', { name: 'LUST' });
-      await expect(lust.getByRole('button', { name: /Spank/ })).toBeDisabled();
+      const spank = lust.locator('button[aria-label*="Spank"]');
+      await expect(spank).toBeDisabled();
+      const reason = spank.locator('..').locator('.disabled-reason');
+      await expect(reason).toBeHidden();
+      await spank.locator('..').click();
+      await expect(reason).toBeVisible();
       await expect(lust).toContainText(state.actions.find(a => a.payload?.spellId === 'spank').disabledReason);
       await page.keyboard.press('Escape');
       await expect(lust).toHaveCount(0);
@@ -117,17 +122,23 @@ test('Parcours du domaine, du piège et du combat avec les commandes du serveur'
         await button.click();
         const choices = page.locator('.battle-action-dialog-choices');
         displayed.push(...await choices.locator('button[data-action-id]').evaluateAll(nodes =>
-          nodes.map(node => [node.dataset.actionId, node.disabled, node.title])));
+          nodes.map(node => [node.dataset.actionId, node.disabled, node.parentElement.querySelector('.disabled-reason')?.textContent ?? ''])));
         for (const blocked of await choices.locator('button:disabled').all()) {
-          const reason = await blocked.getAttribute('title');
-          if (reason) await expect(blocked.locator('..')).toContainText(reason);
+          const hint = blocked.locator('..').locator('.disabled-reason');
+          if (await hint.count()) {
+            await expect(hint).toBeHidden();
+            await blocked.locator('..').press('Enter');
+            await expect(hint).toBeVisible();
+            await blocked.locator('..').press('Space');
+            await expect(hint).toBeHidden();
+          }
         }
       }
       const expected = raid.battle.actions.filter(a => a.id !== 'end-battle-turn')
         .map(a => [a.id, !a.enabled, a.enabled ? '' : a.disabledReason]);
       expect(displayed.sort()).toEqual(expected.sort());
       await dock.getByRole('button', { name: /Magie/ }).click();
-      await expect(page.getByRole('button', { name: /Mending Light/ })).toBeDisabled();
+      await expect(page.locator('button').filter({ hasText: /Mending Light/ })).toBeDisabled();
       await expect(page.getByRole('button', { name: /Ember Bolt/ })).toBeEnabled();
       const spell = raid.battle.actions.find(a => a.payload?.spellId === 'blood.crimson-mark');
       const cast = page.getByRole('button', { name: /Marque écarlate/ });
