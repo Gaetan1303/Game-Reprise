@@ -56,6 +56,9 @@ export function advanceDomains(state: GameState) {
     world.resolved = next;
     settleDiplomacy(state);
     settleCampaigns(state);
+    if (world.campaigns.some(c => c.manual && c.encounter && !c.result) && next < end) {
+      throw new Error('Une invasion interrompt cette action. Avancez jusqu’à son échéance.');
+    }
   }
 }
 

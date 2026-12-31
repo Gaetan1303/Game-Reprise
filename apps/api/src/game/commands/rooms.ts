@@ -408,6 +408,9 @@ function applyRoomActionUnsafe(
 
 export function applyRoomAction(state: GameState, roomId: string, actionId: string,
   payload: Readonly<Record<string, unknown>> = {}): ReturnType<typeof applyRoomActionUnsafe> {
+  if (state.versus?.campaigns.some(c => !c.result && (c.from === state.dungeon.id || c.to === state.dungeon.id))) {
+    throw new Error('Les salles sont réservées pendant la campagne.');
+  }
   if (payload.commandId !== undefined) {
     return runReceiptedCommand(state, `room:${roomId}:${actionId}`, payload,
       () => applyRoomActionUnsafe(state, roomId, actionId, payload),

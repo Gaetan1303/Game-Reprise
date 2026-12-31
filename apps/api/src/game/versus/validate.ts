@@ -1,0 +1,89 @@
+import type { GameState } from '../state/types.js';
+import { missionMinute } from '../missions/engine.js';
+import { validateWorkforce } from '../workforce/validate.js';
+import { localState } from './types.js';
+import { RAW_MATERIAL_IDS, dungeonMaterials } from '../systems/materials.js';
+import { WORLD_PLACES, HOME } from '../../../../../packages/content/src/worldMap.js';
+
+function requireValid(value: unknown): asserts value {
+  if (!value) throw new Error('Référence régionale invalide.');
+}
+
+export function validateRegion(state: GameState) {
+  const world = state.versus;
+  if (!world) return;
+  const home = state.dungeon.id;
+  const ids = new Set([home, ...world.domains.keys()]);
+  const maxTime = missionMinute(state.day, state.city.minuteOfDay);
+  requireValid(Number.isSafeInteger(world.resolved) && world.resolved >= 0 && world.resolved <= maxTime);
+  requireValid(world.territories instanceof Map && world.known instanceof Map && world.cores instanceof Map && world.scouts instanceof Map);
+  requireValid(Array.isArray(world.convoys) && Array.isArray(world.campaigns) && Array.isArray(world.treaties));
+  const seen = new Set<string>();
+  const checkId = (id: string) => {
+    requireValid(typeof id === 'string' && id && !seen.has(id));
+    seen.add(id);
+  };
+  for (const [id, domain] of world.domains) {
+    requireValid(Number.isSafeInteger(domain.sequence) && domain.sequence >= 0);
+    requireValid(domain.dungeon.slaves instanceof Map && domain.dungeon.rooms instanceof Map && domain.buildings instanceof Map);
+    requireValid(domain.dungeon.ledger.every(e => typeof e.delta === 'bigint'));
+    requireValid(domain.domainInventory.stacks.every(s => Number.isSafeInteger(s.quantity) && s.quantity > 0));
+    requireValid(domain.dungeon.materials === dungeonMaterials(localState(state, domain)));
+    requireValid(domain.dungeon.slaves.size === new Set([...domain.dungeon.slaves.values()].map(s => s.id)).size);
+    requireValid([...domain.dungeon.rooms.values()].every(r => r.dungeonId === id));
+    requireValid([...domain.dungeon.slaves.values()].every(s => s.characterId && state.dungeon.characters.get(s.characterId)?.affiliations.includes(id)));
+    validateWorkforce(localState(state, domain));
+  }
+  if (!world.territories.size && !world.cores.size && world.domains.size && [...world.domains.values()].every(d => !d.dungeon.workforce)) return;
+  requireValid(world.territories.size === ids.size && world.known.size === ids.size && world.cores.size === ids.size);
+  for (const id of ids) {
+    const domain = world.domains.get(id);
+    const site = domain?.site ?? HOME;
+    const territory = world.territories.get(site);
+    requireValid(WORLD_PLACES.some(p => p.id === site && (id === home || p.kind === 'village' && !p.locked)));
+    requireValid(territory?.owner === id && ids.has(territory.control) && territory.influence.every(k => ids.has(k)));
+    const known = world.known.get(id);
+    requireValid(known?.includes(id) && known.every(k => ids.has(k)));
+    const core = world.cores.get(id);
+    requireValid(core && core.authority === (domain?.master ?? 'you') && core.link === 'active' &&
+      ['reached', 'occupied', 'protected'].includes(core.physical) && (domain?.floorRoomIds ?? state.floorRoomIds).includes(core.room));
+  }
+  for (const [mission, target] of world.scouts) {
+    requireValid(WORLD_PLACES.some(p => p.id === target && p.kind === 'village') && state.missions?.missions.some(m => m.id === mission && m.kind === 'local-recon'));
+  }
+  for (const treaty of world.treaties) {
+    checkId(treaty.id);
+    requireValid(treaty.parties.length === 2 && treaty.parties[0] !== treaty.parties[1] && treaty.parties.every(id => ids.has(id)));
+    requireValid(['trade', 'alliance', 'truce'].includes(treaty.kind) && typeof treaty.active === 'boolean');
+  }
+  for (const convoy of world.convoys) {
+    checkId(convoy.id);
+    requireValid(ids.has(convoy.from) && ids.has(convoy.to) && convoy.from !== convoy.to && RAW_MATERIAL_IDS.includes(convoy.itemId));
+    requireValid(Number.isSafeInteger(convoy.quantity) && convoy.quantity > 0 && Number.isSafeInteger(convoy.due) && convoy.due > 0);
+    requireValid(convoy.delivered === undefined || convoy.delivered >= convoy.due && convoy.delivered <= world.resolved);
+  }
+  const busy = new Set<string>();
+  for (const campaign of world.campaigns) {
+    checkId(campaign.id);
+    requireValid(ids.has(campaign.from) && ids.has(campaign.to) && campaign.from !== campaign.to);
+    requireValid(Number.isSafeInteger(campaign.due) && campaign.due > 0 && Number.isSafeInteger(campaign.supply) && campaign.supply > 0);
+    const source = world.domains.get(campaign.from)?.dungeon ?? state.dungeon;
+    const unit = source.slaves.get(campaign.unit);
+    if (!campaign.result) {
+      requireValid(unit?.mobilized === campaign.id && !busy.has(campaign.from) && !busy.has(campaign.to));
+      busy.add(campaign.from);
+      busy.add(campaign.to);
+    }
+    if (campaign.encounter) {
+      const raid = campaign.encounter.raid;
+      const rooms = world.domains.get(campaign.to)?.dungeon.rooms ?? state.dungeon.rooms;
+      requireValid(raid.raider.id === campaign.unit && raid.roomIds.every(id => rooms.has(id)));
+      requireValid(raid.raider.hp >= 0 && raid.raider.hp <= raid.raider.maxHp && campaign.encounter.steps <= 1024);
+    }
+  }
+  for (const dungeon of [state.dungeon, ...[...world.domains.values()].map(d => d.dungeon)]) {
+    for (const unit of dungeon.slaves.values()) {
+      if (unit.mobilized) requireValid(world.campaigns.some(c => c.id === unit.mobilized && c.from === dungeon.id && c.unit === unit.id && !c.result));
+    }
+  }
+}

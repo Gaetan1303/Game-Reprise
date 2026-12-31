@@ -44,7 +44,8 @@ export function contact(state: GameState, from: string, to: string) {
 
 export function scout(state: GameState, target: string, agentId: string) {
   const world = state.versus!;
-  if (!world.domains.has(target) || world.known.get(state.dungeon.id)!.includes(target)) throw new Error('Reconnaissance indisponible.');
+  if (world.known.get(state.dungeon.id)!.some(id => site(state, id) === target) ||
+      [...world.scouts.values()].includes(target)) throw new Error('Reconnaissance indisponible.');
   missionCommand(state, 'mission-start', { version: state.dungeon.version, agentId, kind: 'local-recon' });
   world.scouts.set(state.missions!.missions.at(-1)!.id, target);
 }
@@ -90,7 +91,8 @@ export function settleDiplomacy(state: GameState) {
   for (const [id, target] of world.scouts) {
     const result = state.missions?.missions.find(m => m.id === id)?.result;
     if (!result) continue;
-    if (result.outcome === 'success') contact(state, state.dungeon.id, target);
+    const domain = [...world.domains.values()].find(d => d.site === target);
+    if (result.outcome === 'success' && domain) contact(state, state.dungeon.id, domain.dungeon.id);
     world.scouts.delete(id);
   }
   for (const convoy of world.convoys) {

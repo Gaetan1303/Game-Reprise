@@ -1,4 +1,5 @@
 import { settleCore } from './core.js';
+import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city.js';
 import type { GameState } from '../state/types.js';
 import { missionMinute } from '../missions/engine.js';
 import { slaveAlly } from '../systems/allies.js';
@@ -30,7 +31,13 @@ export function mobilize(state: GameState, from: string, to: string, unit: strin
       world.campaigns.some(c => !c.result && [from, to].some(id => c.from === id || c.to === id))) {
     throw new Error('Mobilisation indisponible.');
   }
+  const defender = world.domains.get(to)?.dungeon ?? state.dungeon;
+  if ([...defender.rooms.values()].some(room => room.occupants.some(o =>
+    o.kind === 'trap' && o.armed && o.effect === 'lust' || o.kind === 'monster' && o.hp > 0 && o.combatStyle === 'lust'))) {
+    throw new Error('Défense hors périmètre militaire.');
+  }
   const minutes = route(state, from, to);
+  if (manual && state.city.minuteOfDay + minutes > CITY_CLOCK_CLOSE_MINUTE) throw new Error('Départ trop tardif pour une invasion manuelle.');
   const supply = Math.ceil(minutes / 60);
   if (dungeonMaterials(local) < supply) throw new Error('Ravitaillement insuffisant.');
   const debit = (domain: GameState) => spendMaterials(domain, supply);
@@ -96,8 +103,9 @@ export function planConflict(state: GameState) {
   const domains = [...world.domains.values()];
   if (domains.length < 2 || world.campaigns.length) return;
   const first = domains.find(d => state.dungeon.characters.get(d.master)?.personality.temperament === 'ambitieux');
-  if (!first) return;
-  const second = domains.find(d => d !== first)!;
+  if (!first || first.direct) return;
+  const second = domains.find(d => d !== first && !d.direct);
+  if (!second) return;
   const from = first.dungeon.id;
   const to = second.dungeon.id;
   contact(state, from, to);

@@ -15,8 +15,12 @@ it('reprend le déplacement puis le combat sans double paiement ni double résol
   const campaign = mobilize(state, home, target, 'slave-1', true);
   expect(eligibleMissionAgents(state).has('unique-mira')).toBe(false);
   const copy = restoreSave(state, exportSave(state));
-  copy.city.minuteOfDay += 120;
-  advanceDomains(copy);
+  copy.setupComplete = true;
+  copy.onboardingStage = 'day-one';
+  while (copy.versus!.resolved < campaign.due) {
+    applyGlobalAction(copy, 'versus-wait', { version: copy.dungeon.version });
+  }
+  expect(copy.versus!.resolved).toBe(campaign.due);
   const battle = restoreSave(copy, exportSave(copy));
   const resumed = battle.versus!.campaigns[0]!;
   expect(resumed.encounter).toBeDefined();

@@ -1,7 +1,7 @@
 import type { GameState } from '../state/types.js';
 import { administer, rebuild, settleCore } from './core.js';
 import { mobilize, resolveCampaign } from './campaign.js';
-import { generate } from './generation.js';
+import { generate, sites } from './generation.js';
 import { dispatch, treaty, scout } from './diplomacy.js';
 import { consumeDayMinutes } from '../city/state.js';
 import { CITY_CLOCK_CLOSE_MINUTE } from '../../../../../packages/domain/src/city.js';
@@ -32,13 +32,14 @@ export function versusCommand(state: GameState, action: string, payload: Readonl
     if (!campaign) throw new Error('Campagne inaccessible.');
     resolveCampaign(state, campaign, action === 'versus-step' ? 'step' : action === 'versus-auto' ? 'auto' : 'withdraw');
   } else if (action === 'versus-wait') {
-    const minutes = Math.min(60, CITY_CLOCK_CLOSE_MINUTE - state.city.minuteOfDay);
+    const next = world.campaigns.find(c => c.manual && !c.result);
+    const minutes = Math.min(60, CITY_CLOCK_CLOSE_MINUTE - state.city.minuteOfDay,
+      next ? next.due - world.resolved : Infinity);
     if (!minutes) throw new Error('La journée est terminée.');
     consumeDayMinutes(state, minutes);
   } else if (action === 'versus-scout') {
-    const domain = [...world.domains.values()].find(d => d.site === target);
-    if (!domain) throw new Error('Aucun signal détecté.');
-    scout(state, domain.dungeon.id, String(payload.agentId));
+    if (!sites(state).some(p => p.id === target)) throw new Error('Zone inaccessible.');
+    scout(state, target, String(payload.agentId));
   } else if (action === 'versus-treaty') {
     treaty(state, home, target, String(payload.kind));
   } else if (action === 'versus-send') {
