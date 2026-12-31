@@ -15,6 +15,9 @@ export interface RivalWorld {
   version: 1;
   seed: number;
   domains: Map<string, Domain>;
+  territories: Map<string, { owner: string; control: string; influence: string[] }>;
+  known: Map<string, string[]>;
+  resolved: number;
 }
 
 export function localState(state: GameState, domain: Domain): GameState {
@@ -23,6 +26,7 @@ export function localState(state: GameState, domain: Domain): GameState {
     ...state, ...domain, versus: undefined, dungeon: { ...domain.dungeon, characters: state.dungeon.characters },
     city: { ...state.city, history: [], pendingEvent: null }, activeRaid: null, urbanBattle: null,
     urbanCompanionId: null, urbanRegistry: undefined, dialogue: null, npcs: undefined,
+    surface: { ...state.surface, position: 'helliyard', travel: null },
     storyFlags: {}, setupComplete: true, onboardingStage: 'day-one',
   };
 }

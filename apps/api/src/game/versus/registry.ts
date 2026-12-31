@@ -8,7 +8,7 @@ import { withDomain, type Domain, type RivalWorld } from './types.js';
 
 export function createRegistry(seed: number): RivalWorld {
   if (!Number.isSafeInteger(seed)) throw new Error('Graine invalide.');
-  return { version: 1, seed, domains: new Map() };
+  return { version: 1, seed, domains: new Map(), territories: new Map(), known: new Map(), resolved: 0 };
 }
 
 export function registerDomain(state: GameState, world: RivalWorld, id: string, site: string, gold: bigint): Domain {

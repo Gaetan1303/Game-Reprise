@@ -31,6 +31,7 @@ export function assertSlaveNotOnMission(state: Pick<GameState, 'missions' | 'dun
 function residentAvailable(state: AvailabilityState, id: string): boolean {
   const character = state.dungeon.characters.get(id);
   const slave = [...state.dungeon.slaves.values()].find(entry => entry.characterId === id);
+  if (character?.affiliations.some(id => id.startsWith('rival-') && id !== state.dungeon.id)) return false;
   const eligibleStatus = character?.status === 'resident' ||
     (character?.status === 'enslaved' && slave !== undefined);
   const recruited = state.urbanRegistry?.resolutions.some(e => e.personId === id && e.choice === 'recruit' && e.transfer === 'housed');
