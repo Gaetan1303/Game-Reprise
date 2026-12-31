@@ -40,7 +40,7 @@ Les limites principales concernent les armées, les décisions tactiques, les gu
 | ARB-06 | Logistique variable | Durée et coût liés au trajet | CONFORME | [apps/api/src/game/versus/diplomacy.ts](../apps/api/src/game/versus/diplomacy.ts) · route · [apps/api/src/game/versus/diplomacy.test.ts](../apps/api/src/game/versus/diplomacy.test.ts) |
 | ARB-07 | Guerre selon relations et contexte | Contact et traités, contexte limité | PARTIEL | [apps/api/src/game/versus/campaign.ts](../apps/api/src/game/versus/campaign.ts) · planConflict · [apps/api/src/game/versus/campaign.test.ts](../apps/api/src/game/versus/campaign.test.ts) |
 | ARB-08 | Invasion directe | Parcours réel des salles | CONFORME | [apps/api/src/game/versus/battle.ts](../apps/api/src/game/versus/battle.ts) · step · [apps/api/src/game/versus/battle.test.ts](../apps/api/src/game/versus/battle.test.ts) |
-| ARB-09 | Cœur physique et spirituel | Salle, état physique et lien nominatif | CONFORME | [apps/api/src/game/versus/core.ts](../apps/api/src/game/versus/core.ts) · initCore · [apps/api/src/game/versus/core.test.ts](../apps/api/src/game/versus/core.test.ts) |
+| ARB-09 | Cœur physique et spirituel | Physique et reconstruction actives ; cycle spirituel bloqué | PARTIEL | [apps/api/src/game/versus/coreLifecycle.ts](../apps/api/src/game/versus/coreLifecycle.ts) · [apps/api/src/game/versus/core.test.ts](../apps/api/src/game/versus/core.test.ts) |
 | ARB-10 | Gestion directe et gouverneurs | Construction directe et délégation | PARTIEL | [apps/api/src/game/versus/core.ts](../apps/api/src/game/versus/core.ts) · administer · [apps/api/src/game/versus/core.test.ts](../apps/api/src/game/versus/core.test.ts) |
 | ARB-11 | Transport selon les moyens | Convoi terrestre uniquement | PARTIEL | [apps/api/src/game/versus/diplomacy.ts](../apps/api/src/game/versus/diplomacy.ts) · dispatch · [apps/api/src/game/versus/diplomacy.test.ts](../apps/api/src/game/versus/diplomacy.test.ts) |
 | ARB-12 | Diplomatie progressive | Trois types, alliance au rang 2 | PARTIEL | [apps/api/src/game/versus/diplomacy.ts](../apps/api/src/game/versus/diplomacy.ts) · treaty · [apps/api/src/game/versus/diplomacy.test.ts](../apps/api/src/game/versus/diplomacy.test.ts) |
@@ -591,8 +591,8 @@ Départ 9f9e0de3b3365cfb75166ac7037b5d6e5048b2f3 et livraison fonctionnelle e94f
 | 12 | Les invasions directes sont fonctionnelles. | VALIDÉ | [apps/api/src/game/versus/battle.ts](../apps/api/src/game/versus/battle.ts) | [apps/api/src/game/versus/battle.test.ts](../apps/api/src/game/versus/battle.test.ts) | Parcours des salles |
 | 13 | Les combats manuels et automatiques utilisent les mêmes règles. | VALIDÉ | [apps/api/src/game/versus/battle.ts](../apps/api/src/game/versus/battle.ts) | [apps/api/src/game/versus/battle.test.ts](../apps/api/src/game/versus/battle.test.ts) | Même transition par tour |
 | 14 | Les guerres IA contre IA sont entièrement simulées. | PARTIEL | [apps/api/src/game/versus/campaign.ts](../apps/api/src/game/versus/campaign.ts) | [apps/api/src/game/versus/campaign.test.ts](../apps/api/src/game/versus/campaign.test.ts) | Une seule offensive |
-| 15 | Les pertes sont persistantes. | PARTIEL | [apps/api/src/game/versus/campaign.ts](../apps/api/src/game/versus/campaign.ts) | [apps/api/src/game/versus/campaign.test.ts](../apps/api/src/game/versus/campaign.test.ts) | Équipement et pertes multiples à vérifier |
-| 16 | Les cœurs disposent de leurs dimensions physique et spirituelle. | VALIDÉ | [apps/api/src/game/versus/core.ts](../apps/api/src/game/versus/core.ts) | [apps/api/src/game/versus/core.test.ts](../apps/api/src/game/versus/core.test.ts) | Lien actif et salle du coffre |
+| 15 | Les pertes sont persistantes. | PARTIEL | [apps/api/src/game/versus/losses.ts](../apps/api/src/game/versus/losses.ts) | [apps/api/src/game/versus/losses.test.ts](../apps/api/src/game/versus/losses.test.ts) | Armées composites, dégâts structurels et parité exhaustive |
+| 16 | Les cœurs disposent de leurs dimensions physique et spirituelle. | BLOQUÉ | [apps/api/src/game/versus/coreLifecycle.ts](../apps/api/src/game/versus/coreLifecycle.ts) | [apps/api/src/game/versus/core.test.ts](../apps/api/src/game/versus/core.test.ts) | Cycle spirituel et issues irréversibles en attente d’arbitrage V1.2 |
 | 17 | Les conquêtes ne dupliquent aucune donnée. | PARTIEL | [apps/api/src/game/versus/core.ts](../apps/api/src/game/versus/core.ts) | [apps/api/src/game/versus/core.test.ts](../apps/api/src/game/versus/core.test.ts) | Identités et or vérifiés sur un cas |
 | 18 | Les domaines conquis peuvent être administrés. | PARTIEL | [apps/api/src/game/versus/core.ts](../apps/api/src/game/versus/core.ts) | [apps/api/src/game/versus/core.test.ts](../apps/api/src/game/versus/core.test.ts) | Construction et délégation |
 | 19 | Helliyard peut être reconstruit après une défaite. | PARTIEL | [apps/api/src/game/versus/core.ts](../apps/api/src/game/versus/core.ts) | [apps/api/src/game/versus/core.test.ts](../apps/api/src/game/versus/core.test.ts) | Reprise immédiate |
@@ -608,7 +608,7 @@ Départ 9f9e0de3b3365cfb75166ac7037b5d6e5048b2f3 et livraison fonctionnelle e94f
 | 29 | Les arbitrages ouverts sont clairement identifiés. | VALIDÉ | §17 | §17 | Arbitrages du §53 |
 | 30 | L'architecture reste compatible avec les futurs développements de Helliyard. | PARTIEL | [apps/api/src/game/versus/registry.ts](../apps/api/src/game/versus/registry.ts) | [apps/api/src/game/versus/registry.test.ts](../apps/api/src/game/versus/registry.test.ts) | Couplage à GameState |
 
-30 critères obligatoires, 14 validés, 16 partiels, 0 échoués et 0 non vérifiés. Taux de conformité de 14 / 30, soit 46,67 %. Les critères partiels sont exclus du numérateur.
+30 critères obligatoires, 13 validés, 16 partiels, 1 bloqué, 0 échoués et 0 non vérifiés. Taux de conformité de 13 / 30, soit 43,33 %. Les critères partiels et bloqués sont exclus du numérateur. Cette réévaluation V1.2 rétrograde le critère 16 sans augmenter le nombre de critères validés.
 
 ## 21. Autorisation de fusion
 
@@ -641,8 +641,8 @@ Départ 9f9e0de3b3365cfb75166ac7037b5d6e5048b2f3 et livraison fonctionnelle e94f
 | Indicateur | Résultat |
 |---|---|
 | Statut global | PARTIEL |
-| Conformité aux arbitrages | 5 / 15 |
-| Critères d’acceptation validés | 14 / 30 |
+| Conformité aux arbitrages | 4 / 15 |
+| Critères d’acceptation validés | 13 / 30 |
 | Lots entièrement validés | 1 / 10 |
 | Tests réussis | 1 415 distincts |
 | Tests échoués | 0 sur les suites finales |
@@ -676,3 +676,11 @@ Compléter les scénarios du §49, vérifier les ressources et modificateurs de 
 ### Ce que le propriétaire doit arbitrer
 
 Fixer le nombre de domaines, les budgets, les seuils diplomatiques, les pouvoirs du cœur, les conséquences de sa destruction et de la défaite, le sort des pactes, les droits des maîtres, les capacités des Péchés, les effets sur le Chaos et la stabilité et les conditions du Trône Cendré. Toute modification fonctionnelle de LUST reste soumise à son accord.
+
+## Addendum V1.2 — critères 15 et 16
+
+Le code de la livraison V1.2 est identifié par `1ee0817fa00f86b06ac3402a9e3dc5f792b977eb`. Le critère 15 reste **PARTIEL** pour les armées composites et la parité exhaustive. Le critère 16 est **BLOQUÉ** pour le cycle spirituel et les issues irréversibles. Le total global passe donc à **13 critères validés sur 30**, sans augmentation artificielle.
+
+Les pertes d’une unité, des défenseurs, des monstres, des pièges déclenchés et du supply sont persistantes. Le cœur physique et la reconstruction Workforce sont exécutables. Les transitions spirituelles, les dégâts structurels et les issues de destruction restent non activées.
+
+Détails : [compte rendu DVD 15/16](COMPTE-RENDU-DVD-15-16.md) · [pertes](PERSISTENT-LOSSES.md) · [cœur](DUNGEON-CORE.md). Verdict V1.2 : **BLOQUÉ — ne pas fusionner automatiquement**.

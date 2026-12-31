@@ -11,6 +11,8 @@ import { BUILDING_DEFINITIONS } from '../../../../../packages/content/src/crafti
 import { localState } from './types.js';
 import { orderStatusLabels } from '../dto/workforce.js';
 import { craftingRecipeFor, craftingItemFor } from '../../../../../packages/content/src/craftingCatalog.js';
+import { militaryStatus } from './losses.js';
+import { CORE_OUTCOME_CONTRACTS } from './coreLifecycle.js';
 
 const buildingNames: Record<string, string> = {
   workshop: 'Atelier', quarry: 'Carrière', storeroom: 'Entrepôt', 'guard-post': 'Poste de garde', bathhouse: 'Bains',
@@ -77,7 +79,11 @@ export function versusDto(state: GameState) {
     }
     return { site: place.name, name: domain.dungeon.name, master: person.identity.name, portrait: person.identity.portrait,
       temperament: person.personality.temperament, pact: pact?.kind, minutes: route(state, home, target),
-      controlled: occupied, actions, administration: occupied ? { gold: String(domain.dungeon.gold),
+      controlled: occupied, actions, core: world.cores.get(target) ? {
+        physical: world.cores.get(target)!.physical,
+        link: world.cores.get(target)!.link,
+        authority: world.cores.get(target)!.authority === domain.master ? person.identity.name : world.cores.get(target)!.authority,
+      } : undefined, administration: occupied ? { gold: String(domain.dungeon.gold),
         population: domain.dungeon.slaves.size, stock: dungeonMaterials(domain), produced: domain.dungeon.workforce?.produced,
         orders: domain.dungeon.workforce?.orders.map(o => orderName(o.target) + ' · ' + orderStatusLabels[o.status]),
         events: domain.events.slice(-5).map(message => {
@@ -87,6 +93,8 @@ export function versusDto(state: GameState) {
   });
   const campaigns = own.map(c => {
     const actions = [];
+    const source = world.domains.get(c.from);
+    const unit = (source?.dungeon ?? dungeon).slaves.get(c.unit);
     if (!c.result && c.from === home) {
       if (c.encounter) actions.push(action('step', 'Tour suivant', { campaignId: c.id }), action('auto', 'Résoudre automatiquement', { campaignId: c.id }));
       actions.push(action('withdraw', 'Retrait', { campaignId: c.id }));
@@ -95,12 +103,23 @@ export function versusDto(state: GameState) {
       actions.push(action('core', 'Occuper', { campaignId: c.id, outcome: 'occupy' }), action('core', 'Se retirer', { campaignId: c.id, outcome: 'release' }));
     }
     const raid = c.encounter?.raid;
+    const outcomes = c.result === 'victory' && !c.outcome && c.from === home
+      ? Object.entries(CORE_OUTCOME_CONTRACTS).map(([outcome, contract]) => ({
+        outcome, enabled: contract.enabled, conditions: contract.conditions,
+      }))
+      : [];
     return { id: c.id, actions, result: c.result, supply: c.supply, remaining: Math.max(0, c.due - world.resolved),
+      status: unit ? militaryStatus(state, unit, c) : 'indisponible', lossReport: c.lossReport, outcomes,
       room: raid?.enteredRoomId, hp: raid?.raider.hp, turn: raid?.battle?.activeActorId,
       history: c.history.map(e => e.message), battle: c.encounter?.world.events.slice(-12).map(e => e.type) };
   });
+  const homeCore = world.cores.get(home);
+  const restoration = state.dungeon.workforce?.orders.find(order => order.kind === 'core-repair' && order.target === home &&
+    order.status !== 'done' && order.status !== 'cancelled');
   return { locations, campaigns, paused, wait: !paused && state.city.minuteOfDay < CITY_CLOCK_CLOSE_MINUTE ? action('wait', 'Avancer d’une heure') : null,
-    rebuild: world.territories.get(site(state, home))!.control !== home ? action('rebuild', 'Reprendre Helliyard') : null,
+    core: homeCore ? { physical: homeCore.physical, link: homeCore.link, authority: homeCore.authority } : undefined,
+    restoration: restoration ? { status: restoration.status, progress: restoration.progress, work: restoration.work } : undefined,
+    rebuild: world.territories.get(site(state, home))!.control !== home && homeCore?.physical === 'occupied' ? action('rebuild', 'Réparer Helliyard') : null,
     convoys: world.convoys.filter(c => c.from === home || c.to === home).map(c => ({
       item: craftingItemFor(c.itemId)?.name ?? c.itemId, quantity: c.quantity, delivered: !!c.delivered, remaining: Math.max(0, c.due - world.resolved),
     })) };

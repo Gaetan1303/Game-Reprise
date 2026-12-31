@@ -1,5 +1,15 @@
 import { createElement, createHeading, createArtwork } from '../ui/dom.js';
 
+const physicalLabels = {
+  protected: 'Protégé', exposed: 'Exposé', reached: 'Atteint', contested: 'Contesté', occupied: 'Occupé',
+  damaged: 'Endommagé', repairing: 'En réparation', restored: 'Restauré', destroyed: 'Détruit',
+};
+const spiritualLabels = { active: 'Lié', affaibli: 'Affaibli', conteste: 'Contesté', scelle: 'Scellé', rompu: 'Rompu', restauration: 'En restauration' };
+const militaryLabels = {
+  disponible: 'Disponible', mobilise: 'Mobilisé', deplacement: 'En déplacement', engage: 'Engagé', blesse: 'Blessé',
+  recuperation: 'En récupération', retraite: 'En retraite', indisponible: 'Indisponible', disparu: 'Disparu', detenu: 'Detenu', mort: 'Mort',
+};
+
 export function renderVersus(data, createAction) {
   const panel = createElement('section', 'jrpg-page versus');
   panel.append(createHeading('Domaines des Marches', 'Reconnaissance, accords et campagnes'));
@@ -24,11 +34,23 @@ export function renderVersus(data, createAction) {
     return panel;
   }
   for (const action of [data.wait, data.rebuild]) if (action) panel.append(createAction(action));
+  if (data.core) panel.append(createElement('p', 'room-meta',
+    `Cœur de Helliyard · ${physicalLabels[data.core.physical] ?? data.core.physical} · ${spiritualLabels[data.core.link] ?? data.core.link}`));
+  if (data.restoration) panel.append(createElement('p', 'room-meta',
+    `Réparation du cœur · ${data.restoration.progress} / ${data.restoration.work} · ${data.restoration.status}`));
   for (const campaign of data.campaigns) {
     const card = createElement('article', 'jrpg-panel versus-campaign');
     card.append(createElement('h3', undefined, campaign.history.at(-1)));
-    card.append(createElement('p', 'room-meta', campaign.remaining ? 'Trajet · ' + campaign.remaining + ' min' :
-      [campaign.room, campaign.turn, campaign.hp === undefined ? '' : campaign.hp + ' PV'].filter(Boolean).join(' · ')));
+    card.append(createElement('p', 'room-meta', [militaryLabels[campaign.status] ?? campaign.status,
+      campaign.remaining ? 'Trajet · ' + campaign.remaining + ' min' :
+        [campaign.room, campaign.turn, campaign.hp === undefined ? '' : campaign.hp + ' PV'].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')));
+    if (campaign.lossReport) {
+      const wounded = campaign.lossReport.units.filter(unit => unit.hpAfter < unit.hpBefore || unit.hpAfter <= 0).length +
+        campaign.lossReport.defenders.filter(unit => unit.hpAfter < unit.hpBefore || unit.hpAfter <= 0).length;
+      const monsters = campaign.lossReport.monsters.filter(monster => monster.hpAfter < monster.hpBefore).length;
+      card.append(createElement('p', 'room-meta',
+        `Bilan · ${wounded} unité(s) affectée(s) · ${monsters} monstre(s) · ${campaign.lossReport.resources[0]?.materialsLost ?? 0} matériau(x) de supply`));
+    }
     const log = createElement('details');
     log.append(createElement('summary', undefined, 'Journal de campagne'));
     for (const entry of [...campaign.history, ...campaign.battle ?? []]) log.append(createElement('p', undefined, entry));
@@ -55,6 +77,8 @@ export function renderVersus(data, createAction) {
         details.append(createElement('p', 'room-meta', 'Un agent disponible à Helliyard est requis.'));
       }
     }
+    if (place.core) details.append(createElement('p', 'room-meta',
+      `Cœur · ${physicalLabels[place.core.physical] ?? place.core.physical} · ${spiritualLabels[place.core.link] ?? place.core.link} · Autorité : ${place.core.authority}`));
     const admin = place.administration;
     if (admin) {
       details.append(createElement('p', undefined, admin.population + ' habitants · ' + admin.gold + ' or · ' +

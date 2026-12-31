@@ -94,6 +94,8 @@ export function assignWork(state: GameState, workers: Slave[]) {
   let workshop = buildingLevel(state, 'workshop');
   const traps = [...state.dungeon.rooms.values()].flatMap(r => r.occupants)
     .filter(o => o.kind === 'trap' && o.armed && o.lastTriggeredRaiderId !== null);
+  const coreRepair = state.dungeon.workforce?.orders.some(order => order.kind === 'core-repair' &&
+    order.status !== 'done' && order.status !== 'cancelled');
   const free = workers.filter(s => s.career && s.career.current?.activity !== 'rest' && s.career?.current?.activity !== 'personal' &&
     s.career?.current?.activity !== 'travel');
   const injured = free.filter(s => s.raidHp !== undefined && s.raidHp < (s.raidMaxHp ?? slaveMaxHp(s)));
@@ -109,7 +111,7 @@ export function assignWork(state: GameState, workers: Slave[]) {
   for (const slave of free) {
     const requested = shift(slave);
     const activity = slave.task === 'repair-traps' ? 'technician' : requested?.activity ?? 'auto';
-    if (slave.task === 'repair-traps' && (!traps.length || maintenance === 0)) {
+    if (slave.task === 'repair-traps' && !coreRepair && (!traps.length || maintenance === 0)) {
       slave.career!.current = { activity: 'rest', reason: 'Aucun piège à entretenir' };
       continue;
     }

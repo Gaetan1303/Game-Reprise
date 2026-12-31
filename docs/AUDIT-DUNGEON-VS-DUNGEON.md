@@ -21,3 +21,11 @@ Base 9f9e0de3b3365cfb75166ac7037b5d6e5048b2f3, main après PR 73. Dépôt propre
 ## Risques à isoler
 
 Les règles de la ville, les bonus de You, les événements de capture et les quêtes sont couplés au domaine historique. Les états de combat du simulateur sont distincts des projections. Les blessures et les points de vie doivent être restitués à l'unité d'origine. Les décisions de conquête, de destruction et de reconstruction définitives restent soumises à arbitrage. Le cahier historique précise que You intervient tactiquement sans jauge de PV. Les tests de caractérisation couvrent la reprise, les ressources et la séparation des comptes.
+
+## Addendum V1.2 — critères 15 et 16
+
+Révision demandée : `9846595d5fc7cf92ab01eb7967f0500adf6a74ef`, qui est aussi le HEAD de `origin/main` au début de l’audit. Les fichiers `versus` et les rapports V1.1 ont été relus avec le code réel.
+
+Constats confirmés : une seule unité attaquante, des acteurs de combat copiés, une réinitialisation des monstres par la récupération régionale, une mutation des pièges avant résolution et des références partagées dans `localState()`. Le risque P0 d’isolation était donc réel, pas seulement documentaire.
+
+Correctifs caractérisés : contextes clonés et registre limité au domaine, répercution complète avec préservation des identités, transactions de campagne, copie temporaire de rencontre, réconciliation des fiches et des défenseurs, rapport dérivé des mutations, récupération régionale sans réinitialisation des monstres. Le cœur physique utilise les transitions autorisées et Workforce pour la reconstruction. Les transitions spirituelles, la destruction, les dégâts structurels et les armées composites restent bloqués ou partiels.

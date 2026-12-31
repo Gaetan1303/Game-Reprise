@@ -9,6 +9,9 @@ import { spendMaterials, dungeonMaterials } from '../systems/materials.js';
 import { withDomain, localState, type Campaign } from './types.js';
 import { contact, route, site } from './diplomacy.js';
 import { prepare, autoResolve, step } from './battle.js';
+import { captureCampaignLosses, reconcileCampaignLosses, reconcileEncounter } from './losses.js';
+import { transitionCorePhysical } from './coreLifecycle.js';
+import { runInTransaction } from '../state/rollback.js';
 
 export function available(state: GameState, id: string) {
   const domain = state.versus!.domains.get(id);
@@ -22,58 +25,75 @@ function log(state: GameState, campaign: Campaign, message: string) {
 }
 
 export function mobilize(state: GameState, from: string, to: string, unit: string, manual: boolean) {
-  const world = state.versus!;
-  const source = world.domains.get(from);
-  const local = source ? localState(state, source) : state;
-  const slave = available(state, from).find(s => s.id === unit);
-  if (!slave || from === to || !world.known.get(from)?.includes(to) ||
-      world.treaties.some(t => t.active && t.parties.includes(from) && t.parties.includes(to)) ||
-      world.campaigns.some(c => !c.result && [from, to].some(id => c.from === id || c.to === id))) {
-    throw new Error('Mobilisation indisponible.');
-  }
-  const defender = world.domains.get(to)?.dungeon ?? state.dungeon;
-  if ([...defender.rooms.values()].some(room => room.occupants.some(o =>
-    o.kind === 'trap' && o.armed && o.effect === 'lust' || o.kind === 'monster' && o.hp > 0 && o.combatStyle === 'lust'))) {
-    throw new Error('Défense hors périmètre militaire.');
-  }
-  const minutes = route(state, from, to);
-  if (manual && state.city.minuteOfDay + minutes > CITY_CLOCK_CLOSE_MINUTE) throw new Error('Départ trop tardif pour une invasion manuelle.');
-  const supply = Math.ceil(minutes / 60);
-  if (dungeonMaterials(local) < supply) throw new Error('Ravitaillement insuffisant.');
-  const debit = (domain: GameState) => spendMaterials(domain, supply);
-  if (source) withDomain(state, source, debit);
-  else debit(state);
-  const campaign: Campaign = {
-    id: state.nextId(), from, to, unit, supply, manual, history: [],
-    due: missionMinute(state.day, state.city.minuteOfDay) + minutes,
-  };
-  slave.mobilized = campaign.id;
-  world.campaigns.push(campaign);
-  log(state, campaign, 'Mobilisation · ' + slave.name + ' · ' + supply + ' matériaux');
-  return campaign;
+  return runInTransaction(state, () => {
+    const world = state.versus!;
+    const source = world.domains.get(from);
+    const local = source ? localState(state, source) : state;
+    const availableUnit = available(state, from).some(s => s.id === unit);
+    const slave = (source?.dungeon ?? state.dungeon).slaves.get(unit);
+    if (!availableUnit || !slave || from === to || !world.known.get(from)?.includes(to) ||
+        world.treaties.some(t => t.active && t.parties.includes(from) && t.parties.includes(to)) ||
+        world.campaigns.some(c => !c.result && [from, to].some(id => c.from === id || c.to === id))) {
+      throw new Error('Mobilisation indisponible.');
+    }
+    const defender = world.domains.get(to)?.dungeon ?? state.dungeon;
+    if ([...defender.rooms.values()].some(room => room.occupants.some(o =>
+      o.kind === 'trap' && o.armed && o.effect === 'lust' || o.kind === 'monster' && o.hp > 0 && o.combatStyle === 'lust'))) {
+      throw new Error('Défense hors périmètre militaire.');
+    }
+    const minutes = route(state, from, to);
+    if (manual && state.city.minuteOfDay + minutes > CITY_CLOCK_CLOSE_MINUTE) throw new Error('Départ trop tardif pour une invasion manuelle.');
+    const supply = Math.ceil(minutes / 60);
+    if (dungeonMaterials(local) < supply) throw new Error('Ravitaillement insuffisant.');
+    const campaign: Campaign = {
+      id: state.nextId(), from, to, unit, supply, manual, history: [],
+      due: missionMinute(state.day, state.city.minuteOfDay) + minutes,
+    };
+    campaign.lossReport = captureCampaignLosses(state, campaign);
+    const debit = (domain: GameState) => spendMaterials(domain, supply);
+    if (source) withDomain(state, source, debit);
+    else debit(state);
+    slave.mobilized = campaign.id;
+    world.campaigns.push(campaign);
+    log(state, campaign, 'Mobilisation · ' + slave.name + ' · ' + supply + ' matériaux');
+    return campaign;
+  });
 }
 
 function finish(state: GameState, campaign: Campaign, result: Campaign['result']) {
   const source = state.versus!.domains.get(campaign.from);
-  const slave = (source?.dungeon ?? state.dungeon).slaves.get(campaign.unit)!;
+  const slave = (source?.dungeon ?? state.dungeon).slaves.get(campaign.unit);
+  if (!slave) throw new Error('Unité de campagne introuvable.');
   delete slave.mobilized;
   if (campaign.encounter) {
     slave.raidHp = campaign.encounter.raid.raider.hp;
     slave.raidMaxHp = campaign.encounter.raid.raider.maxHp;
   }
   campaign.result = result;
-  if (result === 'victory') state.versus!.cores.get(campaign.to)!.physical = 'reached';
+  if (result === 'victory') {
+    const core = state.versus!.cores.get(campaign.to);
+    if (!core) throw new Error('Cœur de campagne introuvable.');
+    transitionCorePhysical(core, 'reached', 'campaign-victory', state.versus!.resolved);
+  }
   log(state, campaign, result === 'victory' ? 'Cœur atteint' : result === 'withdrawal' ? 'Retrait' : 'Invasion repoussée');
   if (result === 'victory' && campaign.from !== state.dungeon.id) settleCore(state, campaign.id, 'occupy');
 }
 
-export function resolveCampaign(state: GameState, campaign: Campaign, mode: 'step' | 'auto' | 'withdraw') {
+function resolveCampaignUnsafe(state: GameState, campaign: Campaign, mode: 'step' | 'auto' | 'withdraw') {
   if (campaign.result) throw new Error('Campagne terminée.');
-  if (mode === 'withdraw') return finish(state, campaign, 'withdrawal');
+  const target = state.versus!.domains.get(campaign.to);
+  if (mode === 'withdraw') {
+    if (target) withDomain(state, target, local => reconcileEncounter(local, campaign));
+    else reconcileEncounter(state, campaign);
+    finish(state, campaign, 'withdrawal');
+    reconcileCampaignLosses(state, campaign);
+    return;
+  }
   if (state.versus!.resolved < campaign.due) throw new Error('Armée en déplacement.');
   const source = state.versus!.domains.get(campaign.from);
-  const target = state.versus!.domains.get(campaign.to);
-  const slave = (source?.dungeon ?? state.dungeon).slaves.get(campaign.unit)!;
+  const slave = (source?.dungeon ?? state.dungeon).slaves.get(campaign.unit);
+  if (!slave) throw new Error('Unité de campagne introuvable.');
+  let finished = false;
   const run = (defender: GameState) => {
     if (!campaign.encounter) {
       campaign.encounter = prepare(defender, slaveAlly(slave), state.versus!.seed + campaign.due);
@@ -83,11 +103,18 @@ export function resolveCampaign(state: GameState, campaign: Campaign, mode: 'ste
     if (mode === 'auto') autoResolve(defender, encounter);
     else step(defender, encounter);
     if (encounter.raid.complete && encounter.raid.trapPhase !== 'result') {
+      reconcileEncounter(defender, campaign);
       finish(state, campaign, encounter.raid.reachedVault ? 'victory' : 'defeat');
+      finished = true;
     }
   };
   if (target) withDomain(state, target, run);
   else run(state);
+  if (finished) reconcileCampaignLosses(state, campaign);
+}
+
+export function resolveCampaign(state: GameState, campaign: Campaign, mode: 'step' | 'auto' | 'withdraw') {
+  return runInTransaction(state, () => resolveCampaignUnsafe(state, campaign, mode));
 }
 
 export function settleCampaigns(state: GameState) {
