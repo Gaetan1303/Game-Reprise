@@ -70,13 +70,19 @@ test('reconnaissance, invasion, occupation et administration depuis la carte', a
     await click('Avancer d’une heure');
     await expect(panel.getByText('Reconnaissance en cours')).toHaveCount(0);
   }
-  await click('Envahir');
+  await click('Envahir en groupe');
   await expect(panel.locator('.versus-campaign')).toContainText('Trajet · 95 min');
   await click('Avancer d’une heure');
   await expect(panel.locator('.versus-campaign')).toContainText('Trajet · 35 min');
   await click('Avancer d’une heure');
   await click('Tour suivant');
   await expect(panel.locator('.versus-campaign')).toContainText('floor-1');
+  await click('Tour suivant');
+  await expect(panel.locator('.versus-campaign')).toContainText('Tour 1');
+  await click('Attaquer');
+  await expect(panel.locator('.versus-campaign')).toContainText('Tour 1');
+  await panel.getByText('Journal de campagne').click();
+  await expect(panel.locator('.versus-campaign details')).toContainText(/→ .* · \d+ dégâts/);
   await click('Résoudre automatiquement');
   await click('Occuper');
   await click('Gérer directement');
@@ -88,6 +94,7 @@ test('reconnaissance, invasion, occupation et administration depuis la carte', a
   const snapshot = await save();
   expect(snapshot.versus.domains.value[0][1].direct).toBe(true);
   expect(snapshot.versus.campaigns[0].outcome).toBe('occupy');
+  expect(snapshot.versus.campaigns[0].lossReport.units).toHaveLength(2);
   expect(snapshot.versus.emptySites.value).toHaveLength(1);
   expect((await request.post(base + '/save', { data: { save: JSON.stringify(snapshot) } })).ok()).toBe(true);
   await action('open-world-map');

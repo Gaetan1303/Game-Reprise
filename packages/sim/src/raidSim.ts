@@ -59,6 +59,8 @@ export interface RaidState {
   violation: { monsterId: string; style: string; amount: number; text: string } | null;
   captureCause: 'lust' | 'health' | null;
   lordAway?: boolean;
+  military?: boolean;
+  reinforcements?: RaidActor[];
   trapMultiplier?: number;
   incubation?: boolean;
   playerActionUsed: boolean;
@@ -335,7 +337,7 @@ export class RaidSim {
     }
   }
 
-  endTurn(dungeon: Dungeon, raid: RaidState): void {
+  endTurn(dungeon: Dungeon, raid: RaidState, targetId?: string): void {
     if (raid.complete && !(raid.trapEncounter !== null && raid.trapPhase === 'result')) {
       throw new Error('The invasion is already over.');
     }
@@ -374,7 +376,8 @@ export class RaidSim {
     if (raid.battle === null) {
       throw new Error('No encounter is awaiting a turn.');
     }
-    this.battles.endTurn(raid.battle);
+    if (raid.military && raid.lordAway) this.battles.advanceInvader(raid.battle, targetId);
+    else this.battles.endTurn(raid.battle);
     if (!raid.battle.outcome && !raid.lordAway) raid.lordTurn++;
     this.syncRaider(raid);
     raid.playerActionUsed = raid.battle.playerActionUsed;
@@ -776,22 +779,24 @@ export class RaidSim {
     raid: RaidState,
     monsterOccupants: readonly Extract<Occupant, { kind: 'monster' }>[],
   ): void {
-    const raiderSeed: BattleSeedActor = {
-      id: raid.raider.id ?? 'raider',
-      name: raid.raider.name ?? 'Raider',
-      kind: 'raider',
-      side: 'invader',
-      ...(raid.raider.image === undefined ? {} : { image: raid.raider.image }),
-      hp: raid.raider.hp,
-      maxHp: raid.raider.maxHp,
-      attack: raid.raider.damage,
-      combatStyle: 'physical',
-      lustAttack: 0,
-      lust: raid.raider.lust,
-      maxLust: raid.raider.maxLust,
-      resistances: { ...raid.raider.resistances },
-      statuses: [...raid.raider.statuses],
-    };
+    const raiderSeeds: BattleSeedActor[] = [raid.raider, ...raid.reinforcements ?? []]
+      .filter(actor => actor.hp > 0)
+      .map(actor => ({
+        id: actor.id ?? 'raider',
+        name: actor.name ?? 'Raider',
+        kind: 'raider',
+        side: 'invader',
+        ...(actor.image === undefined ? {} : { image: actor.image }),
+        hp: actor.hp,
+        maxHp: actor.maxHp,
+        attack: actor.damage,
+        combatStyle: 'physical',
+        lustAttack: 0,
+        lust: actor.lust,
+        maxLust: actor.maxLust,
+        resistances: { ...actor.resistances },
+        statuses: [...actor.statuses],
+      }));
     const monsterSeeds: BattleSeedActor[] = monsterOccupants.map((occupant) => {
       const definition = monsters.find((item) => item.id === occupant.monsterId);
       if (definition === undefined) {
@@ -834,7 +839,7 @@ export class RaidSim {
     const battle = createBattle(
       `${raid.raider.id ?? 'raider'}-battle-${room.id}`,
       room.id,
-      [raiderSeed, ...monsterSeeds, ...allySeeds],
+      [...raiderSeeds, ...monsterSeeds, ...allySeeds],
       this.rng,
       { id: LORD_ID, name: raid.lordName },
     );
@@ -843,7 +848,7 @@ export class RaidSim {
       battle.activeActorId=battle.turnOrder[0] ?? null;
     }
     this.encounter(raid).enterBattle(battle);
-    this.battles.begin(battle);
+    this.battles.begin(battle, raid.military === true && raid.lordAway === true);
     if (!battle.outcome && !raid.lordAway) raid.lordTurn++;
     this.syncRaider(raid);
     raid.playerActionUsed = battle.playerActionUsed;
@@ -906,13 +911,28 @@ export class RaidSim {
     if (battle === null) {
       return;
     }
-    const actor = this.battles.raider(battle);
-    if (actor === undefined) {
-      return;
+    for (const unit of [raid.raider, ...raid.reinforcements ?? []]) {
+      const actor = raid.reinforcements
+        ? battle.actors.find(a => a.kind === 'raider' && a.id === unit.id)
+        : this.battles.raider(battle);
+      if (!actor) continue;
+      unit.hp = actor.hp;
+      unit.lust = actor.lust;
+      unit.statuses = actor.statuses.filter(status =>
+        (status.remainingLordTurns === undefined || isWrathStatus(status)) && status.endsAt > this.world.tick);
     }
-    raid.raider.hp = actor.hp;
-    raid.raider.lust = actor.lust;
-    raid.raider.statuses = actor.statuses.filter((status) => (status.remainingLordTurns === undefined || isWrathStatus(status)) && status.endsAt > this.world.tick);
+    this.rotateFront(raid);
+  }
+
+  private rotateFront(raid: RaidState) {
+    if (raid.raider.hp > 0 || !raid.reinforcements) return;
+    const index = raid.reinforcements.findIndex(actor => actor.hp > 0);
+    if (index < 0) return;
+    const next = raid.reinforcements[index]!;
+    raid.reinforcements[index] = raid.raider;
+    raid.raider = next;
+    raid.maxRaiderHp = next.maxHp;
+    this.emit('RAIDER_REPLACED', { actorId: next.id ?? next.name ?? 'raider' }, next);
   }
 
   private syncAllies(dungeon: Dungeon, raid: RaidState): void {
@@ -1024,6 +1044,7 @@ export class RaidSim {
   }
 
   private checkCapture(room: Room, raid: RaidState): void {
+    this.rotateFront(raid);
     if (raid.raider.hp <= 0) {
       this.encounter(raid).completeInvasion();
       raid.captured = true;

@@ -20,7 +20,7 @@ Le rapport est stocké dans `Campaign.lossReport` uniquement pour les nouvelles 
 
 | Catégorie | État implémenté | Limite |
 |---|---|---|
-| Unités | PV, PV maximum, fatigue, XP, niveau, équipement, Character, domaine et statut militaire dérivé | Une seule unité attaquante par campagne ; les armées composites restent non implémentées |
+| Unités | PV, PV maximum, fatigue, XP, niveau, équipement, Character, domaine et statut militaire dérivé | Groupes de résidents, sans unités non résidentes |
 | Défenseurs | PV et maximum persistants pour toutes les fiches du domaine cible | Aucun statut de mort automatique |
 | Monstres | PV et effets réconciliés avec les occupants d’origine | Pas de règle nouvelle de destruction ou de capture |
 | Équipements | Identifiants conservés, aucune duplication, perte calculée si un retrait existe | Aucune destruction ou récupération automatique inventée |
@@ -42,4 +42,4 @@ Les champs nouveaux sont optionnels. Les saves sans `lossReport`, sans `combatDu
 
 ## Vérification
 
-La suite `losses.test.ts` exécute 13 scénarios LOSS. Onze sont validés ; LOSS-06 reste partiel pour les armées composites et LOSS-08 pour la preuve exhaustive de parité joueur/IA. Les tests de rollback, d’idempotence, de sauvegarde et d’isolation sont inclus.
+La suite `losses.test.ts` exécute 13 scénarios LOSS. Onze sont validés ; LOSS-06 reste partiel pour les armées composites et LOSS-08 pour la preuve exhaustive de parité joueur/IA. Les tests de rollback, d’idempotence, de sauvegarde et d’isolation sont inclus. Le lot suivant couvre dans `campaign.test.ts` la perte du chef, la reprise du combat et la libération de tous les membres au retrait.

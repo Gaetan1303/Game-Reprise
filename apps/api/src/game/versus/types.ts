@@ -125,6 +125,7 @@ export interface Campaign {
   from: string;
   to: string;
   unit: string;
+  members?: string[];
   supply: number;
   manual: boolean;
   due: number;
@@ -133,6 +134,10 @@ export interface Campaign {
   result?: 'victory' | 'defeat' | 'withdrawal';
   lossReport?: CampaignLossReport;
   history: { at: number; message: string }[];
+}
+
+export function campaignUnits(campaign: Campaign) {
+  return campaign.members ?? [campaign.unit];
 }
 
 export interface TrapCombatSnapshot {

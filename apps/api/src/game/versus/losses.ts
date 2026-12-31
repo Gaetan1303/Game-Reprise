@@ -2,7 +2,7 @@ import type { GameState } from '../state/types.js';
 import type { Dungeon, Occupant, Slave } from '../../../../../packages/domain/src/models.js';
 import { slaveMaxHp } from '../systems/allies.js';
 import { dungeonMaterials, RAW_MATERIAL_IDS } from '../systems/materials.js';
-import { localState } from './types.js';
+import { campaignUnits, localState } from './types.js';
 import type {
   Campaign,
   CampaignLossReport,
@@ -31,7 +31,7 @@ function characterStatus(status: string | undefined): MilitaryStatus | undefined
 export function militaryStatus(state: GameState, slave: Slave, campaign?: Campaign): MilitaryStatus {
   const persistent = characterStatus(state.dungeon.characters.get(slave.characterId ?? '')?.status);
   if (persistent) return persistent;
-  if (campaign?.result === 'withdrawal' && campaign.unit === slave.id) return 'retraite';
+  if (campaign?.result === 'withdrawal' && campaignUnits(campaign).includes(slave.id)) return 'retraite';
   if (slave.mobilized) {
     if (campaign && !campaign.result) {
       if (campaign.encounter) return 'engage';
@@ -147,9 +147,11 @@ function inventoryQuantities(state: GameState): Map<string, number> {
 export function captureCampaignLosses(state: GameState, campaign: Campaign): CampaignLossReport {
   const source = domainState(state, campaign.from);
   const target = domainState(state, campaign.to);
-  const unit = source.dungeon.slaves.get(campaign.unit);
-  if (!unit) throw new Error('Unité de campagne introuvable.');
-  const units = [unitReport(source, campaign.from, unit, campaign)];
+  const units = campaignUnits(campaign).map(id => {
+    const unit = source.dungeon.slaves.get(id);
+    if (!unit) throw new Error('Unité de campagne introuvable.');
+    return unitReport(source, campaign.from, unit, campaign);
+  });
   const defenders = [...target.dungeon.slaves.values()].map(slave => unitReport(target, campaign.to, slave, campaign));
   const sourceInventory = inventoryQuantities(source);
   const targetInventory = inventoryQuantities(target);
@@ -214,11 +216,10 @@ export function reconcileCampaignLosses(state: GameState, campaign: Campaign): v
   if (!report) return;
   const source = domainState(state, campaign.from);
   const target = domainState(state, campaign.to);
-  const unit = source.dungeon.slaves.get(campaign.unit);
-  if (unit) {
-    const current = unitReport(source, campaign.from, unit, campaign);
-    const previous = report.units[0]!;
-    updateUnitReport(previous, current);
+  for (const previous of report.units) {
+    const unit = source.dungeon.slaves.get(previous.unitId);
+    if (!unit) throw new Error('Unité de campagne introuvable.');
+    updateUnitReport(previous, unitReport(source, campaign.from, unit, campaign));
   }
   for (const previous of report.defenders) {
     const slave = target.dungeon.slaves.get(previous.unitId);

@@ -6,11 +6,11 @@ La référence est 9f9e0de3b3365cfb75166ac7037b5d6e5048b2f3. Le périmètre des 
 |---|---|---|
 | A | characterization.test.ts, workforce.spec.mjs, raid/start.test.ts, urban/combat.test.ts | Parcours historiques exécutés séparément. Ancienne partie réelle de longue durée à vérifier. |
 | B | economy.test.ts, versus.spec.mjs | Deux rivaux, atelier, production, entretien et reprise. |
-| C | campaign.test.ts, battle.test.ts | Mobilisation, déplacement, piège, combat et restitution des PV. Chromium utilise les résidents de la partie initiale pour préparer une sauvegarde après le prologue. |
-| D | campaign.test.ts, scripts/measure-versus.mjs | Invasion entre rivaux et occupation. Conflit prolongé à vérifier. |
+| C | campaign.test.ts, battle.test.ts | Mobilisation collective, déplacement, piège, attaque ciblée, journal et restitution des PV. Chromium utilise les résidents de la partie initiale pour préparer une sauvegarde après le prologue. |
+| D | campaign.test.ts, scripts/measure-versus.mjs | Invasion collective autonome entre rivaux et occupation avec la graine 71. Conflit prolongé à vérifier. |
 | E | core.test.ts, versus.spec.mjs | Contrôle distinct de la propriété, administration directe, conservation des comptes. |
 | F | core.test.ts | Perte de contrôle, reprise et activation de Workforce. Reconstruction des bâtiments à réaliser. |
-| G | campaign.test.ts, diplomacy.test.ts | Reprise en trajet, en combat et en transit. Deuxième résolution refusée. Le navigateur reprend aussi un site reconnu vide et un domaine occupé. |
+| G | campaign.test.ts, diplomacy.test.ts | Reprise en trajet, en combat et en transit. La reprise d’un groupe vérifie le changement de chef et le rejet des identités dupliquées. Deuxième résolution refusée. Le navigateur reprend aussi un site reconnu vide et un domaine occupé. |
 
 ## Couverture du §49
 

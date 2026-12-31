@@ -15,7 +15,7 @@ export interface Encounter {
   trapSnapshot?: TrapCombatSnapshot[];
 }
 
-export function prepare(defender: GameState, actor: RaidActor, seed: number): Encounter {
+export function prepare(defender: GameState, actor: RaidActor, seed: number, reinforcements: RaidActor[] = []): Encounter {
   const combatDungeon = structuredClone(defender.dungeon);
   combatDungeon.characters = new Map();
   const trapSnapshot = trapSnapshots(combatDungeon);
@@ -23,6 +23,8 @@ export function prepare(defender: GameState, actor: RaidActor, seed: number): En
   raid.raider = structuredClone(actor);
   raid.maxRaiderHp = actor.maxHp;
   raid.lordAway = true;
+  raid.military = true;
+  if (reinforcements.length) raid.reinforcements = structuredClone(reinforcements);
   raid.allies = equippedSlaveAllies(defender);
   const defenders = raid.allies.map(ally => structuredClone(ally));
   for (const id of raid.roomIds) {
@@ -39,15 +41,17 @@ export function prepare(defender: GameState, actor: RaidActor, seed: number): En
   return { raid, world: new World({ next: defender.nextId }).snapshot(), rng: new SeededRandom(seed).snapshot(), steps: 0, combatDungeon, defenders, trapSnapshot };
 }
 
-export function step(defender: GameState, encounter: Encounter) {
+export function step(defender: GameState, encounter: Encounter, targetId?: string) {
   const { raid } = encounter;
+  if (targetId !== undefined && !raid.battle) throw new Error('Aucun combat en cours.');
   if (raid.complete && raid.trapPhase !== 'result') throw new Error('Rencontre déjà résolue.');
+  if (encounter.steps >= 1024) throw new Error('Limite technique de rencontre atteinte.');
   const world = World.restore({ next: defender.nextId }, encounter.world);
   const rng = SeededRandom.restore(encounter.rng);
   const sim = new RaidSim(world, defender.services.policies, rng, []);
   const dungeon = encounter.combatDungeon ?? defender.dungeon;
   if (raid.trapPhase === 'trap') sim.continueTrapTurn(raid);
-  else if (raid.battle || raid.trapEncounter) sim.endTurn(dungeon, raid);
+  else if (raid.battle || raid.trapEncounter) sim.endTurn(dungeon, raid, targetId);
   else sim.step(dungeon, raid);
   encounter.steps++;
   encounter.world = world.snapshot();
